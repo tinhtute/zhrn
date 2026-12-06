@@ -1,6 +1,6 @@
 {
   "name": "monoharness",
-  "description": "SDLC skill set (stages, poteto, reason, tools) and harness agents, loaded in place from the skills.sh layout for claude plugin eval.",
+  "description": "SDLC skill set (stages, poteto, reason, tools) and harness agents, loaded in place from the skills.sh layout.",
   "skills": [
     "./skills/stages",
     "./skills/reason",
