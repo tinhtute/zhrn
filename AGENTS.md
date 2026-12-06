@@ -35,7 +35,7 @@ bash scripts/ci/test-install-zhrn.sh && bash scripts/ci/test-reinstall-all.sh
 # [CI] Guard fixture tests for the pre-commit hook's ZGUARD-CORE block — .github/workflows/cli-ci.yml, job `hook-guard`
 bash scripts/ci/test-guards.sh
 
-# [CI] Skill frontmatter (every tracked SKILL.md; warnings never fail) — .github/workflows/skills-ci.yml, job `validate-skills`, on any SKILL.md change.
+# [CI] Skill frontmatter (every tracked SKILL.md; warnings never fail) — .github/workflows/skills-ci.yml, job `validate-skills`, on every PR and on master pushes that touch a SKILL.md or skill script.
 bash scripts/ci/validate-skills.sh
 
 # [CI] Skill script and check-panel tests — .github/workflows/skills-ci.yml, jobs `skill-scripts`, `risk-facts`, `panel-merge`

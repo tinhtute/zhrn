@@ -15,7 +15,7 @@
 
 ## Non-goals
 - No task database, parallel control-plane state, application runtime, or
-  orchestrator. `zhrn plan` owns only the plan's frontmatter state block. Orchestrator and AI-DLC skill-system exploration is issue #329.
+  orchestrator. `zhrn plan` owns only the plan's frontmatter state block.
 - No edits to consumer repositories beyond the managed set; no fabricated
   backfill of consumer history.
 
@@ -45,5 +45,4 @@
 
 ## What are we working on right now?
 - plan: none active; zhrn-plan-state shipped as zhrn v0.43.0 on 2026-12-05
-  (.monows/plans/completed/zhrn-plan-state.md); orchestrator and skill-system
-  follow-up stays in issue #329, MCP probe follow-ups in issue #360.
+  (.monows/plans/completed/zhrn-plan-state.md).
