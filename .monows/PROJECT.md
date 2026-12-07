@@ -6,16 +6,13 @@
   TypeScript/Bun install/update/uninstall CLI with the `zhrn plan` state machine, plus the independently installed SDLC skills,
   harness agents and workflow guards.
 - `zhrn` scaffolds and maintains a markdown-first workflow harness in a
-  consumer git repository. It does not run the lifecycle, own a task database,
-  or provide an orchestrator.
+  consumer git repository. It does not run the lifecycle.
 
 ## Who is it for?
 - The owner and contributor agents working in this repository, plus consumers
   who install the managed doc set and skills into their own repositories.
 
 ## Non-goals
-- No task database, parallel control-plane state, application runtime, or
-  orchestrator. `zhrn plan` owns only the plan's frontmatter state block.
 - No edits to consumer repositories beyond the managed set; no fabricated
   backfill of consumer history.
 
@@ -36,7 +33,7 @@
   `cli/src/projection/`, and filesystem mutation through
   `cli/src/transaction/plan.ts`.
 - state: `.monows/plans/` for lifecycle history and `.zhrn/base/` in
-  consumer repositories for installer bookkeeping. No SQLite or task database.
+  consumer repositories for installer bookkeeping.
 - workflow procedures live in `skills/stages/<stage>/references/`; the embedded
   router source is `cli/docs/embedded/WORKFLOW.md`, mirrored byte-identically to
   `.monows/WORKFLOW.md` by the CLI tests.
