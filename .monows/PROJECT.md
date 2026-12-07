@@ -14,8 +14,9 @@
 
 ## Non-goals
 - No runtime in `zhrn` that spawns, schedules or supervises agents, and no
-  state outside the plan file and git. Multi-agent modes are skill text on
-  Claude Code's native agents, /goal, /loop and background sessions.
+  lifecycle state outside the plan file and git.
+  Multi-agent modes are skill text on Claude Code's native agents, /goal, /loop
+  and background sessions.
 - No edits to consumer repositories beyond the managed set; no fabricated
   backfill of consumer history.
 
