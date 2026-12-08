@@ -191,6 +191,8 @@ lane: high-risk
 
 - 2026-12-08T13:11:45Z — teamwork — decision — fixed-interval `/loop` jobs do not stop at a handoff by themselves, so the coordinator must cancel its own job with `CronDelete` after committing the handoff; proof set `p: teamwork 9` now requires that mechanism
 
+- 2026-12-08T13:13:54Z — teamwork — decision — clarified handoff ownership: the coordinator writes the handoff and cancels its loop, while the owner or controlling session starts and pins the successor because a background session cannot drive the interactive `claude agents` pin UI itself
+
 ## Validation
 
 ## Current State and Next Action
