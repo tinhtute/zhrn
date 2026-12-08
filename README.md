@@ -77,7 +77,7 @@ npx skills add git@github.com:tinhtute/zhrn.git --list   # list without installi
 npx skills add git@github.com:tinhtute/zhrn.git -a claude-code pi -g -y
 ```
 
-The harness agents (`scout`, `worker`, `engineer`, `verifier`, `architect`)
+The harness agents (`scout`, `worker`, `engineer`, `sub-lead`, `verifier`, `architect`)
 install from a clone of this repository:
 
 ```bash

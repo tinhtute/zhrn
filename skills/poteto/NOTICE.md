@@ -9,7 +9,7 @@
 
 `skills/reason/reframe` (`9e278fe`, v0.15.48) and `skills/reason/in-your-own-words` (`dbf4981`, v0.15.23) copy the body of the `reframe` and `in-your-own-words` skills from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) unchanged (MIT, Copyright 2026 Lauren Tan); only the frontmatter is ours. It drops upstream's `disable-model-invocation: true` so `grill` can call them, which also lets the model trigger them unasked. They keep their pstack names, so installing pstack beside them collides.
 
-`playbooks/orchestrate.md` and `autopilot.md` adapt poteto-mode playbooks from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan).
+`playbooks/teamwork.md` and `autopilot.md` adapt poteto-mode playbooks from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan).
 ## Upstream sync 0.15.51 (aa9d1df)
 pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) after our pin `6b03002`. Verdicts: adopt (copy), adapt (take the idea, our text), reject (not taken).
 
@@ -43,6 +43,7 @@ Kinds:
 | playbook `pause` | `pause-safely` | rename | shorter | `13b36da` 2026-11-09 |
 | playbook `swarm` | skill `swarm` | rewrite | a playbook over `work-swarm.md` that runs on `work full`; theirs is one skill | `5ce7106` 2026-11-13 |
 | playbook `autopilot` | `autopilot-full`, `autopilot-stack` | split | one file; the `full` mode decides whether it merges | `f5fdfd7` 2026-11-09 |
+| playbook `teamwork` | deleted multi-day orchestration playbook | rename | ours keeps the multi-day program mode under a teamwork name and adds the Supervisor, phase handoff and pickup recovery; theirs deleted that playbook in `2f87c85` | #408 2026-12-08 |
 | skill `ambition` | `sharpen` | rename | adds lenses and a prompt linter | `0974b3e` 2026-10-30 |
 | skill `technical-writing` | `unslop`, `technical-writing` | split | covers only research drafts and changelogs; shares the name of their broader skill, so installing pstack beside it collides | `32b85fe` 2026-11-16 |
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |
