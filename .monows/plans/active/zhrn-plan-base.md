@@ -1,4 +1,14 @@
 ---
+zhrn-plan: 1
+lane: high-risk
+base: be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b rc=1
+phase: adopt
+phase: exercise
+after: exercise adopt
+p: adopt 1 output,unit,integration	cd cli && bun test tests/unit/plan/base.test.ts	(cd cli && bun test tests/unit/plan) && bash scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range	bash scripts/ci/test-plan-merge.sh	grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test)	grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test)
+p: exercise 1 output,unit,integration	awk '/^## Validation/{f=1} /^## Current State/{f=0} f' .monows/plans/active/zhrn-plan-base.md | grep -q "base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1"	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-guards.sh && bash scripts/ci/test-plan-invariants.sh
+---
+---
 status: active
 lane: high-risk
 ---
