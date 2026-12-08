@@ -174,6 +174,8 @@ lane: high-risk
 
 - 2026-12-08T12:55:00Z — exercise — decision — preflight review corrected the exercise proof to require all four pieces of evidence T1 names, including `first post-pickup tick`; the disposable toy proof sets were also dry-run in a local clone through the real pre-push guard so their high-risk classes and hook environment are valid before the live run
 
+- 2026-12-08T12:58:00Z — teamwork — decision — corrected the pinning rationale against the agent-view docs: `Ctrl+T` keeps a session process running while idle, the supervisor can restart an unexpected exit, and `claude stop` remains stopped rather than pinning being what makes `claude stop` survive
+
 ## Validation
 
 ## Current State and Next Action
