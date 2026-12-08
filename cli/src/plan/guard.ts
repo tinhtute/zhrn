@@ -209,7 +209,17 @@ function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], text:
       ' Log baseline line\\(s\\) \\(zhrn plan base\\)$',
     'm',
   )
-  return line.test(text)
+  const lines = text.split('\n')
+  const start = lines.findIndex((lineText) => lineText === '## Log')
+  if (start === -1) return false
+  let end = lines.length
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if ((lines[i] as string).startsWith('## ')) {
+      end = i
+      break
+    }
+  }
+  return line.test(lines.slice(start + 1, end).join('\n'))
 }
 
 /** Undoes the plan change: back to HEAD when tracked, out of the index and tree when newly added. */

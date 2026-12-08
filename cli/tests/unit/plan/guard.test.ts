@@ -105,6 +105,8 @@ describe('checkBlock: what a verb could have produced', () => {
     const text = ['# demo', '', '## Log', baseline, decision, '', '## Validation', ''].join('\n')
     expect(rules(old, next, probe(), text)).toEqual([])
     expect(rules(old, next, probe(), text.replace(decision + '\n', ''))).toEqual(['demo base: changed; only new writes base'])
+    const outsideLog = ['# demo', decision, '', '## Log', baseline, '', '## Validation', ''].join('\n')
+    expect(rules(old, next, probe(), outsideLog)).toEqual(['demo base: changed; only new writes base'])
     const wrong = block(HEAD[0]!, 'base: ' + SHA + ' rc=1', ...HEAD.slice(2), ...P)
     expect(rules(old, wrong, probe(), text)).toEqual(['demo base: changed; only new writes base'])
   })
