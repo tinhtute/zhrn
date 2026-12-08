@@ -1,6 +1,7 @@
 ---
 zhrn-plan: 1
 lane: high-risk
+base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1
 phase: sync
 phase: teamwork
 after: teamwork sync
@@ -125,6 +126,7 @@ lane: high-risk
 - 2026-12-08T09:07:10Z — sync — decision — NOTICE.md:8 and :52 recall citation: upstream e58dd04 is the 0.15.44 version commit (pstack/plugin.json "0.15.44"), so the pair was a tree pin, not a wrong commit; both lines now say "read at the v0.15.44 tree e58dd04; recall text last changed in 2f87c85" (no recall file changes between 2f87c85 and e58dd04, GitHub compare). R1 proof still rc=0
 - 2026-12-08T09:07:10Z — sync — blocked — `zhrn plan gate sync` refused: "base: proofs never ran on HEAD (no base: line), gate needs one; next: zhrn plan status". The block was hand-written at lock (19352c5), only `zhrn plan new` writes base and it refuses a plan that already has a block (cli/src/plan/verbs.ts bodyOf), and the guard refuses any later base change (cli/src/plan/guard.ts:276). Owner decision 2026-12-08: fix zhrn in a separate plan (a once-only base write for a base-less plan that runs the proofs on HEAD, metadata updates recorded with a verdict and a change log, and the lock procedure calls `zhrn plan new`), then unblock and gate sync at 3e036d6
 - 2026-12-08T09:12:50Z — sync — decision — supersedes the fix wording in the blocked entry above: owner decisions 2026-12-08 (question tool) take base from this plan's own `## Log` `baseline:` lines (19352c5 rc=1), not from running the proofs on HEAD; scope is base only; the verb appends a Log decision line; to-plan runs `zhrn plan new` at lock. Work lives in plan zhrn-plan-base on its own branch. The eventual sync gate judges 3e036d6, so its verifier must also read the 9f2c681 NOTICE.md delta or the gate names a newer judged SHA
+- 2026-12-08T11:56:53Z — plan — decision — base: none → 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1 from 6 Log baseline line(s) (zhrn plan base)
 
 ## Validation
 
