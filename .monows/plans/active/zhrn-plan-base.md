@@ -8,6 +8,7 @@ after: exercise adopt
 p: adopt 1 output,unit,integration	cd cli && bun test tests/unit/plan/base.test.ts	(cd cli && bun test tests/unit/plan) && bash scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range	bash scripts/ci/test-plan-merge.sh	grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test)	grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test)
 p: exercise 1 output,unit,integration	awk '/^## Validation/{f=1} /^## Current State/{f=0} f' .monows/plans/active/zhrn-plan-base.md | grep -q "base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1"	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-guards.sh && bash scripts/ci/test-plan-invariants.sh
 v: adopt 1 APPROVED full independent opus b66f715e02c2f7e11cfb2eb0b3c27fe03312a0ac 8c73b32e5754
+v: exercise 1 APPROVED full independent claude-opus-5-5 7b62ecb875b9a711dc7519d22b5a90758077700b 52e2968c0f81
 ---
 ---
 status: active
@@ -134,4 +135,4 @@ lane: high-risk
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: zhrn plan gate exercise --verdict APPROVED --mode full --judge independent --judge-model claude-opus-5-5 --plan zhrn-plan-base
+- exact_next_action: comment the final proof summary on PR #409; leave the plan active for the owner close decision
