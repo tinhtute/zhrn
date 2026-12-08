@@ -78,7 +78,7 @@ lane: high-risk
 - recovery: every phase is docs and agent text only, so `git revert` of a phase's commits restores the prior surfaces; the throwaway repo lives under the scratchpad and is removed with `trash`; a stuck exercise is abandoned with `claude stop` on both sessions.
 - seams: the R1–R10 grep acceptance commands; `bash scripts/ci/test-agent-models.sh` (agents/*.md vs models.json); `cd cli && bun test` (embedded projection and the WORKFLOW mirror); `bash scripts/ci/validate-skills.sh`; the throwaway exercise's plan Log.
 - phase_slug: `sync`
-  status: completed
+  status: done
   - goal: R1, R5, R7, R8, R9 | depends_on: none
   - surfaces: `skills/stages/work/references/operator-rules.md` (new), `skills/stages/work/references/work-swarm.md`, `agents/worker.md`, `agents/engineer.md`, `agents/sub-lead.md` (new), `models.json`, `skills/poteto/NOTICE.md`, `skills/poteto/playbooks/swarm.md`, `skills/poteto/playbooks/orchestrate.md` (citation only) | avoided: `skills/poteto/SKILL.md`, `skills/poteto/playbooks/autopilot.md`, `cli/src/`, `.monows/plans/completed/`
   - escalate_when: an installed agent cannot resolve a path to the operator-rules file (agents install to `~/.claude/agents`, skills elsewhere) and the only fix is a new install step; or test-agent-models.sh rejects an agent that may spawn sub-agents
@@ -91,7 +91,7 @@ lane: high-risk
     - T5 sub-lead agent: agents/sub-lead.md (opus, tier default) is the only role that may spawn agents, at most three levels below the main conversation, and reads the operator rules; models.json gains its row; worker and engineer keep "Do not spawn sub-agents" (owner: engineer, writes `agents/sub-lead.md`, `models.json` only) — output: new agent passing the policy test — check: `test -f agents/sub-lead.md && grep -q '"sub-lead"' models.json && grep -q "Do not spawn sub-agents" agents/worker.md && grep -q "Do not spawn sub-agents" agents/engineer.md && bash scripts/ci/test-agent-models.sh` — stop_if: none
   - phase check: `grep -q "0.15.51" skills/poteto/NOTICE.md && for s in 2f87c85 bf0c7cd e58dd04 dd24b67 aa9d1df; do grep -q "$s" skills/poteto/NOTICE.md || exit 1; done && grep -q "^| agent .sub-lead" skills/poteto/NOTICE.md` `test "$(git grep -l "Never pick one and build on it" -- agents skills ':!skills/poteto/NOTICE.md' | wc -l)" -eq 1 && ! git grep -n -i "no worse than base" -- agents skills ':!skills/poteto/NOTICE.md' && for a in worker engineer; do grep -q "BLOCKED" agents/$a.md && grep -q "operator-rules" agents/$a.md || exit 1; done` `test -f agents/sub-lead.md && grep -q '"sub-lead"' models.json && grep -q "Do not spawn sub-agents" agents/worker.md && grep -q "Do not spawn sub-agents" agents/engineer.md && bash scripts/ci/test-agent-models.sh` `! git grep -n "ADR 0020" -- skills agents cli/docs && grep -q "moving base" skills/stages/work/references/work-swarm.md` `grep -i "verifier" skills/poteto/playbooks/swarm.md | grep -i "required" | grep -qi "read-only"` `cd cli && bun test`
 - phase_slug: `teamwork`
-  status: completed
+  status: in-progress
   - goal: R2, R3, R4, R6, R12 | depends_on: sync
   - surfaces: `skills/poteto/playbooks/teamwork.md` (new), `skills/poteto/playbooks/orchestrate.md` (deleted), `skills/poteto/SKILL.md`, every live file linking orchestrate.md under skills, agents, cli/docs, `.monows/WORKFLOW.md`, AGENTS.md, README.md, `skills/stages/work/references/work-swarm.md` (stuck-after), `skills/poteto/NOTICE.md` (R12 attribution only), `site/assets/workflow.tldraw` and `site/assets/workflow.png` (router diagram labels only) | avoided: `models.json`, `agents/` beyond link fixes, `cli/src/`
   - escalate_when: the docs show a Supervisor edit inside the coordinator's linked worktree still forces its own worktree and `worktree.bgIsolation: "none"` is the only way to share one Log; or teamwork needs a rule that contradicts a decided Map line
@@ -164,6 +164,8 @@ lane: high-risk
 
 - 2026-12-08T12:28:57Z — teamwork — decision — follow-up review closed the last recovery gaps: retry and pickup carry forward the latest publication state whether or not the PR exists yet, and verdict Log entries name their PR branch and verified head SHA
 - 2026-12-08T12:28:57Z — teamwork — done — amended proof teamwork 7 passed all six commands, including `cd cli && bun test` (500 pass, 1 skip, 0 fail); final phase gating still needs a valid independent opus/fable verdict
+
+- 2026-12-08T12:31:53Z — teamwork — decision — PR review corrected the lifecycle metadata: valid phase statuses are planned/in-progress/checked/done; sync is `done` from its recorded gate, while teamwork stays `in-progress` until its valid independent gate succeeds
 
 ## Validation
 
