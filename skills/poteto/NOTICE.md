@@ -5,7 +5,7 @@
 
 `skills/reason/how` adapts the `how` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, MIT, Copyright 2026 Lauren Tan); the recurrence rule in `skills/stages/retro/references/retro.md` step 3 and the session mining, confidence grades and draft rules in `skills/stages/retro/references/codify.md` adapt its `automate-me` skill (`ce649c0`, v0.15.42); the count thresholds and the artifact table there are ours.
 
-`skills/stages/recall` adapts the `recall` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.44, `e58dd04`, MIT, Copyright 2026 Lauren Tan); its `state` mode, the transcript path and the `lead (unverified)` rule are ours.
+`skills/stages/recall` adapts the `recall` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (read at the v0.15.44 tree `e58dd04`; its recall text last changed in `2f87c85`; MIT, Copyright 2026 Lauren Tan); its `state` mode, the transcript path and the `lead (unverified)` rule are ours.
 
 `skills/reason/reframe` (`9e278fe`, v0.15.48) and `skills/reason/in-your-own-words` (`dbf4981`, v0.15.23) copy the body of the `reframe` and `in-your-own-words` skills from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) unchanged (MIT, Copyright 2026 Lauren Tan); only the frontmatter is ours. It drops upstream's `disable-model-invocation: true` so `grill` can call them, which also lets the model trigger them unasked. They keep their pstack names, so installing pstack beside them collides.
 
@@ -49,6 +49,6 @@ Kinds:
 | skill `how` | `how` | rewrite | the main agent explains; `scout`s explore only a complex question; theirs spawns an explainer every time | `b3f6075` 2026-11-13 |
 | agent `architect` | skill `architect` | homonym | ours challenges a design read-only in one sealed report; theirs sketches types, then implements | `1cace0a` 2026-11-13 |
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
-| skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (`e58dd04`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
+| skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
 | agent `sub-lead` | any agent (`worker.md`, `2f87c85`) | narrow | theirs lets any agent start agents; ours lets only this Opus agent spawn, at most three levels below the main conversation, and `worker` and `engineer` never do. Named `sub-lead` because "the Lead" already names the main session | #408 2026-12-08 |
