@@ -85,6 +85,9 @@ lane: high-risk
 - 2026-12-08T10:46:34Z — adopt/T3 — done — checkBlock now accepts only base none → the exact `baseFromLog` derivation when the matching R3 Log line is present and refuses other base changes as before; missing-base gate refusals name `zhrn plan base`; merge keeps a base added from none; check `(cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/plan/merge.test.ts) && bash scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range && bash scripts/ci/test-plan-merge.sh` rc=0 (95 unit pass; guard 75/75, range 9/9, merge OK; red worktree rc=1); surfaces: cli/src/plan/guard.ts, cli/tests/unit/plan/{guard,merge}.test.ts, scripts/ci/test-plan-guard.sh, scripts/ci/test-plan-merge.sh; stop_if: not matched (guardDiff already reads the checked plan text, so no new per-commit git read was needed)
 - 2026-12-08T10:46:34Z — adopt — decision — wave 2 independent review pass: the diff was reread against T2/T3 acceptance after implementation; one review finding (a multi-line final Log entry could be split by the insertion point) was fixed and covered in base.test.ts; no remaining findings (verb lock/atomic write/refusals, guard none→derived-only acceptance, and one-side base merge retention are all tested)
 
+- 2026-12-08T10:48:19Z — adopt/T4 — done — the contract now names the new writer: AGENTS.md says `zhrn plan base` writes a missing `base:` line and appends one Log decision line, CONTRACT.md lists `base` among plan verbs, block.ts says base is written by `new` or `base`, usage already lists `base`, and both WORKFLOW mirrors name it byte-identically; check `grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test)` rc=0 (500 pass, 1 skip; red rc=1 on the missing AGENTS contract); surfaces: AGENTS.md, cli/docs/CONTRACT.md, cli/src/plan/block.ts, cli/docs/embedded/WORKFLOW.md, .monows/WORKFLOW.md; stop_if: none
+- 2026-12-08T10:48:19Z — adopt — decision — wave 3 independent review pass: the diff was reread against T4 acceptance after implementation; no findings (exactly the planned contract surfaces changed, the WORKFLOW mirror is byte-identical, and the usage proof comes from the CLI itself)
+
 ## Validation
 
 ## Current State and Next Action
@@ -92,4 +95,4 @@ lane: high-risk
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: implement adopt wave 3 T4
+- exact_next_action: run the adopt phase check and gate adopt
