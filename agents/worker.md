@@ -3,6 +3,7 @@ name: worker
 description: Light peer for a mono swarm wave — owns one bounded task with a stated acceptance command: mechanical edits, link fixes, docs. Spawn with a full brief; it does not spawn sub-agents.
 model: sonnet
 effort: medium
+isolation: worktree
 maxTurns: 40
 color: green
 disallowedTools: Agent

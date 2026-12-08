@@ -3,6 +3,7 @@ name: engineer
 description: Implementation peer for a mono swarm wave — owns one bounded outcome that needs judgment: ordinary features, guards, contract and test changes. Spawn with a full brief; it does not spawn sub-agents.
 model: opus
 effort: medium
+isolation: worktree
 maxTurns: 80
 color: blue
 disallowedTools: Agent
