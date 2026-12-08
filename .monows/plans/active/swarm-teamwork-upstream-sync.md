@@ -182,6 +182,8 @@ lane: high-risk
 - 2026-12-08T13:08:00Z — exercise — decision — follow-up review closed the evidence-format ambiguity: T1, R10 and the human-readable checks now require each throwaway Log quote as its own `> ` Markdown blockquote line, matching the amended quote-only proof exactly
 - 2026-12-08T13:08:00Z — teamwork — decision — corrected PR-owner worktree wording: the installed worker/engineer definitions do not themselves carry `isolation: worktree`, so the coordinator's brief must require the owner's branch worktree and verify it through git side effects unless an agent definition supplies that isolation
 
+- 2026-12-08T13:01:00Z — exercise — decision — correction — the two immediately preceding decision entries were timestamped 13:08 prematurely; they were written and committed shortly before this correction
+
 ## Validation
 
 ## Current State and Next Action
