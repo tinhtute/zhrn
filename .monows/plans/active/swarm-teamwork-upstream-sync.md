@@ -184,6 +184,8 @@ lane: high-risk
 
 - 2026-12-08T13:01:00Z — exercise — decision — correction — the two immediately preceding decision entries were timestamped 13:08 prematurely; they were written and committed shortly before this correction
 
+- 2026-12-08T13:02:06Z — teamwork — decision — removed the remaining restart contradiction: pinning only keeps an idle session process alive; the Supervisor notifies the owner of a dead coordinator and never restarts it
+
 ## Validation
 
 ## Current State and Next Action
@@ -191,4 +193,4 @@ lane: high-risk
 - lifecycle_status: in-progress
 - blockers: waiting on signed-in Claude access (session token card or local machine card); teamwork re-gating also needs that Claude access for a valid opus/fable independent judge
 - open_items: obtain a valid independent opus/fable teamwork verdict; authenticate Claude; run the prepared throwaway teamwork exercise
-- exact_next_action: push the pinning-mechanism rework, then once Claude access arrives preflight Claude, independently review and gate teamwork, and run exercise T1 and T2 before gating exercise
+- exact_next_action: once Claude access arrives, preflight Claude, independently review and gate teamwork, then run exercise T1 and T2 before gating exercise
