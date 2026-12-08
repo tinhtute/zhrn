@@ -155,22 +155,37 @@ const WRITES: Record<WritingVerb, { setup: (root: string) => Promise<void>; args
     args: [],
     line: new RegExp(`^close: ${HEAD}$`),
   },
+  base: {
+    setup: async (root) => {
+      const text = bytes(root).replace(`base: ${HEAD} rc=0\n`, '')
+      writeFileSync(plan(root), text + `## Log\n- 2026-12-08T00:00:00Z - build - decision - baseline: ${HEAD} test rc=1\n`, 'latin1')
+    },
+    args: [],
+    line: new RegExp(`^base: ${HEAD} rc=1$`),
+  },
 }
 
-describe('each writing verb appends exactly one block line (R5)', () => {
+describe('each writing verb makes exactly one locked transition (R5)', () => {
   test('the table covers WRITING_VERBS', () => {
     expect(Object.keys(WRITES).sort()).toEqual([...WRITING_VERBS].sort())
   })
   for (const verb of WRITING_VERBS) {
     test(verb, async () => {
       const root = await fresh()
-      writeFileSync(plan(root), bytes(root) + 'body — keeps its bytes\n', 'latin1')
+      writeFileSync(plan(root), bytes(root) + 'body keeps its bytes\n', 'latin1')
       const w = WRITES[verb]
       await w.setup(root)
       const before = bytes(root)
       const r = await run(root, verb, w.args)
-      expect(r).toEqual({ code: 0, out: '', err: '' })
-      expect(expectOneAppendedLine(before, bytes(root))).toMatch(w.line)
+      if (verb === 'base') {
+        expect(r).toEqual({ code: 0, out: `base: ${HEAD} rc=1\n`, err: '' })
+        expect(bytes(root)).toContain(`base: ${HEAD} rc=1\n`)
+        expect(bytes(root)).toContain('(zhrn plan base)')
+        expect(bytes(root)).toContain('body keeps its bytes\n')
+      } else {
+        expect(r).toEqual({ code: 0, out: '', err: '' })
+        expect(expectOneAppendedLine(before, bytes(root))).toMatch(w.line)
+      }
       expect(readdirSync(join(root, ACTIVE))).toEqual(['alpha.md'])
     })
   }

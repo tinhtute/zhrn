@@ -310,6 +310,21 @@ mode_default() {
   expect "verb: close" 0 "" zhrn plan close
   add_plans
   expect "verb-made close accepted" 0 "" guard
+
+  # zhrn plan base: a base-less block gains exactly the Log-derived base; the guard reads the staged body.
+  PLAN=.monows/plans/active/demo.md
+  new_repo "$WORK/baseverb"
+  {
+    block normal | sed '/^base: /d'
+    printf '\n## Log\n- 2026-01-01T00:00:00Z — build — decision — baseline: %s proof rc=1\n' "$BASE"
+  } | stage
+  commit "base-less plan"
+  expect "verb: base derives the first Log baseline" 0 "^base: $BASE rc=1$" zhrn plan base
+  add_plans
+  expect "verb-made base accepted on the staged diff" 0 "" guard
+  sed -i "s/^base: .*/base: $SHA_C rc=1/" "$PLAN"
+  git add "$PLAN"
+  expect "base changed past the Log derivation refused" 1 "^refused: demo base: " guard
 }
 add_plans() { git add .monows/plans 2>/dev/null || true; }
 
@@ -498,6 +513,20 @@ mode_range() {
   expect "range without a plan change passes" 0 "" guard --range "$c0..$c0"
   expect "range with an unknown base exits 3" 3 "^error: zhrn plan guard: " guard --range "nope..$c1"
   expect "range without .. is a usage error" 2 "^usage: " guard --range "$c1"
+
+  new_repo "$WORK/range-base"
+  local b1 b2
+  {
+    block normal | sed '/^base: /d'
+    printf '\n## Log\n- 2026-01-01T00:00:00Z — build — decision — baseline: %s proof rc=1\n' "$BASE"
+  } | stage
+  commit "base-less plan"
+  b1=$(git rev-parse HEAD)
+  zhrn plan base >/dev/null
+  add_plans
+  commit "write base"
+  b2=$(git rev-parse HEAD)
+  expect "range accepts a verb-made base addition" 0 "" guard --range "$b1..$b2"
 }
 
 "mode_$MODE"

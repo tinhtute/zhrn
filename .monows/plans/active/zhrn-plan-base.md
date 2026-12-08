@@ -81,6 +81,10 @@ lane: high-risk
 - 2026-12-08T10:35:10Z — adopt/T5 — done — work-full.md Start now runs `zhrn plan migrate` after baseline lines on a block-less plan and commits the block alone; to-plan.md Write maps `phase check:` spans to proof sets, keeps `zhrn plan new` for an uncommitted plan and says never write the block by hand; check `grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test)` rc=0 (489 pass, 1 skip); surfaces: skills/stages/work/references/work-full.md, skills/stages/to-plan/references/to-plan.md; tested source: HEAD 880657224eb01c0e7559bba4ff294c4fdadaf5f4 plus tracked dirty diff and relevant untracked inputs sha256 17046de3c8e5; stop_if: not matched (the embedded projection test passed)
 - 2026-12-08T10:35:10Z — adopt — decision — wave 1 independent review pass: the diff was reread against T1/T5 acceptance after implementation; no findings (base derivation and later-SHA stability are tested; both docs carry exactly the planned lock-flow sentences)
 
+- 2026-12-08T10:46:34Z — adopt/T2 — done — `zhrn plan base` is a locked writing verb in PLAN_VERBS/WRITING_VERBS and usage; it writes the derived base and one R3 Log decision in one atomic write, preserves body bytes (including UTF-8 and continuation lines), and refuses existing base, missing baseline, rc above 255 and closed plans with `next:`; `gate`'s no-base refusal names `zhrn plan base`; check `cd cli && bun test tests/unit/plan/base.test.ts tests/unit/plan/verbs.test.ts tests/unit/plan/refusals.test.ts` rc=0 (118 pass; red worktree rc=1 before implementation); surfaces: cli/src/plan/{verbs,refuse,types,index}.ts, cli/tests/unit/plan/base.test.ts, cli/tests/unit/plan/{verbs,refusals}.test.ts; stop_if: not matched (no verb needs the body outside the lock)
+- 2026-12-08T10:46:34Z — adopt/T3 — done — checkBlock now accepts only base none → the exact `baseFromLog` derivation when the matching R3 Log line is present and refuses other base changes as before; missing-base gate refusals name `zhrn plan base`; merge keeps a base added from none; check `(cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/plan/merge.test.ts) && bash scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range && bash scripts/ci/test-plan-merge.sh` rc=0 (95 unit pass; guard 75/75, range 9/9, merge OK; red worktree rc=1); surfaces: cli/src/plan/guard.ts, cli/tests/unit/plan/{guard,merge}.test.ts, scripts/ci/test-plan-guard.sh, scripts/ci/test-plan-merge.sh; stop_if: not matched (guardDiff already reads the checked plan text, so no new per-commit git read was needed)
+- 2026-12-08T10:46:34Z — adopt — decision — wave 2 independent review pass: the diff was reread against T2/T3 acceptance after implementation; one review finding (a multi-line final Log entry could be split by the insertion point) was fixed and covered in base.test.ts; no remaining findings (verb lock/atomic write/refusals, guard none→derived-only acceptance, and one-side base merge retention are all tested)
+
 ## Validation
 
 ## Current State and Next Action
@@ -88,4 +92,4 @@ lane: high-risk
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: implement adopt wave 2 T2 and T3
+- exact_next_action: implement adopt wave 3 T4

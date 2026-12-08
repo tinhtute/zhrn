@@ -229,6 +229,7 @@ describe('mergeBlocks', () => {
     expect(mergeBlocks(o, high, { ...o, lane: 'tiny' })).toMatchObject({ ok: false, field: 'lane' })
     expect(mergeBlocks(null, high, o)).toMatchObject({ ok: false, field: 'lane' })
     expect(mergeBlocks(o, { ...o, base: { sha: sha(2), rc: 0 } }, { ...o, base: { sha: sha(3), rc: 0 } })).toMatchObject({ ok: false, field: 'base' })
+    expect(mergeBlocks({ ...o, base: null }, { ...o, base: { sha: sha(2), rc: 1 } }, { ...o, base: null })).toMatchObject({ ok: true, block: { base: { sha: sha(2), rc: 1 } } })
     expect(mergeBlocks(o, { ...o, phases: PHASES.slice(0, 2) }, { ...o, phases: PHASES.slice(1) })).toMatchObject({ ok: false, field: 'phase' })
   })
 })
