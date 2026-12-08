@@ -44,7 +44,7 @@ lane: high-risk
 - recovery: `git revert` of a phase's commits restores the prior verbs and guard; no plan on master has a base written by the new verb until the swarm branch uses it after this PR merges; the scratch clone is removed with `trash`
 - seams: `runVerbWith` with `VerbDeps` (verbs.test.ts pattern) for the verb; `checkBlock` and the staged/range guard (guard.test.ts, `scripts/ci/test-plan-guard.sh`); `mergeBlocks` (merge.test.ts, `scripts/ci/test-plan-merge.sh`); the `zhrn plan` usage text; the R7 and R8 greps; one new seam, the exported `baseFromLog(text)`, a pure function the verb and the guard share
 - phase_slug: `adopt`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4, R5, R6, R7, R8 | depends_on: none
   - surfaces: `cli/src/plan/baseline.ts` (new), `cli/src/plan/{verbs,guard,refuse,types,index,block}.ts`, `cli/tests/unit/plan/{baseline,base}.test.ts` (new), `cli/tests/unit/plan/{guard,merge,verbs,refusals}.test.ts`, `scripts/ci/test-plan-guard.sh`, `scripts/ci/test-plan-merge.sh`, AGENTS.md, `cli/docs/CONTRACT.md`, `.monows/WORKFLOW.md` and `cli/docs/embedded/WORKFLOW.md` (only if they list plan verbs), `skills/stages/to-plan/references/to-plan.md`, `skills/stages/work/references/work-full.md` | avoided: `cli/src/plan/migrate.ts`, `cli/src/plan/merge.ts` unless R5's test fails on it, `cli/src/installer/**`, `.monows/plans/completed/`
   - escalate_when: the guard cannot read the plan body in range or merge mode without a new git read per commit; or the verb cannot append the Log line and keep the original bytes byte-for-byte; or R5 needs a merge.ts change that lets two sides write different bases
@@ -76,12 +76,16 @@ lane: high-risk
 - 2026-12-08T09:52:58Z — adopt — decision — baseline: be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b bash scripts/ci/test-plan-merge.sh rc=0
 - 2026-12-08T09:52:58Z — adopt — decision — baseline: be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test) rc=1
 - 2026-12-08T09:52:58Z — adopt — decision — baseline: be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test) rc=1
+- 2026-12-08T10:33:07Z — adopt — start — work full phase adopt begins on HEAD 880657224eb01c0e7559bba4ff294c4fdadaf5f4; baselines at be78e52 are already recorded above
+- 2026-12-08T10:35:10Z — adopt/T1 — done — `baseFromLog(text)` derives the first `## Log` baseline SHA, the first non-zero rc for that SHA, and the matching line count, with reasons for no Log, no baseline and rc above 255; check `cd cli && bun test tests/unit/plan/baseline.test.ts` rc=0 (7 pass, after the red run failed on the missing module); surfaces: cli/src/plan/baseline.ts, cli/tests/unit/plan/baseline.test.ts; tested source: HEAD 880657224eb01c0e7559bba4ff294c4fdadaf5f4 plus tracked dirty diff and relevant untracked inputs sha256 17046de3c8e5; stop_if: not matched (the swarm Log shape matches the migrate regex)
+- 2026-12-08T10:35:10Z — adopt/T5 — done — work-full.md Start now runs `zhrn plan migrate` after baseline lines on a block-less plan and commits the block alone; to-plan.md Write maps `phase check:` spans to proof sets, keeps `zhrn plan new` for an uncommitted plan and says never write the block by hand; check `grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test)` rc=0 (489 pass, 1 skip); surfaces: skills/stages/work/references/work-full.md, skills/stages/to-plan/references/to-plan.md; tested source: HEAD 880657224eb01c0e7559bba4ff294c4fdadaf5f4 plus tracked dirty diff and relevant untracked inputs sha256 17046de3c8e5; stop_if: not matched (the embedded projection test passed)
+- 2026-12-08T10:35:10Z — adopt — decision — wave 1 independent review pass: the diff was reread against T1/T5 acceptance after implementation; no findings (base derivation and later-SHA stability are tested; both docs carry exactly the planned lock-flow sentences)
 
 ## Validation
 
 ## Current State and Next Action
-- active_phase: none
-- lifecycle_status: planned
+- active_phase: adopt
+- lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: work full phase adopt
+- exact_next_action: implement adopt wave 2 T2 and T3
