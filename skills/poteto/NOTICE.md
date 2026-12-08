@@ -43,7 +43,7 @@ Kinds:
 | playbook `pause` | `pause-safely` | rename | shorter | `13b36da` 2026-11-09 |
 | playbook `swarm` | skill `swarm` | rewrite | a playbook over `work-swarm.md` that runs on `work full`; theirs is one skill | `5ce7106` 2026-11-13 |
 | playbook `autopilot` | `autopilot-full`, `autopilot-stack` | split | one file; the `full` mode decides whether it merges | `f5fdfd7` 2026-11-09 |
-| playbook `teamwork` | deleted multi-day orchestration playbook | rename | ours keeps the multi-day program mode under a teamwork name and adds the Supervisor, phase handoff and pickup recovery; theirs deleted that playbook in `2f87c85` | #408 2026-12-08 |
+| playbook `teamwork` | playbook `orchestrate` | rename | ours keeps the multi-day program mode under a teamwork name and adds the Supervisor, phase handoff and pickup recovery; theirs deleted that playbook in `2f87c85` | `a9b811f` 2026-12-08 |
 | skill `ambition` | `sharpen` | rename | adds lenses and a prompt linter | `0974b3e` 2026-10-30 |
 | skill `technical-writing` | `unslop`, `technical-writing` | split | covers only research drafts and changelogs; shares the name of their broader skill, so installing pstack beside it collides | `32b85fe` 2026-11-16 |
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |
@@ -52,4 +52,4 @@ Kinds:
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
-| agent `sub-lead` | any agent (`worker.md`, `2f87c85`) | narrow | theirs lets any agent start agents; ours lets only this Opus agent spawn, at most three levels below the main conversation, and `worker` and `engineer` never do. Named `sub-lead` because "the Lead" already names the main session | #408 2026-12-08 |
+| agent `sub-lead` | any agent (`worker.md`, `2f87c85`) | narrow | theirs lets any agent start agents; ours lets only this Opus agent spawn, at most three levels below the main conversation, and `worker` and `engineer` never do. Named `sub-lead` because "the Lead" already names the main session | `3e036d6` 2026-12-08 |
