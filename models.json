@@ -51,6 +51,12 @@
       "tier": "default",
       "role": "read-only challenge of an adr-candidate trade-off: alternatives, strongest counterargument, reversal conditions",
       "effort": "high"
+    },
+    {
+      "agent": "sub-lead",
+      "tier": "default",
+      "role": "sub-coordinator for one program slice; the only agent that may spawn agents",
+      "effort": "medium"
     }
   ]
 }

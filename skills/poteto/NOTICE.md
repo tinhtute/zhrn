@@ -10,6 +10,20 @@
 `skills/reason/reframe` (`9e278fe`, v0.15.48) and `skills/reason/in-your-own-words` (`dbf4981`, v0.15.23) copy the body of the `reframe` and `in-your-own-words` skills from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) unchanged (MIT, Copyright 2026 Lauren Tan); only the frontmatter is ours. It drops upstream's `disable-model-invocation: true` so `grill` can call them, which also lets the model trigger them unasked. They keep their pstack names, so installing pstack beside them collides.
 
 `playbooks/orchestrate.md` and `autopilot.md` adapt poteto-mode playbooks from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan).
+## Upstream sync 0.15.51 (aa9d1df)
+pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) after our pin `6b03002`. Verdicts: adopt (copy), adapt (take the idea, our text), reject (not taken).
+
+| Commit | Change | Verdict | Why |
+|---|---|---|---|
+| `2f87c85` | adds `worker.md` operator rules | adapt | ready-for-review PRs, `type(scope)` titles, a short PR body and evidence in a file fit and go into the work skill's `operator-rules.md`; "the bar in your kickoff is the whole bar" is limited to quality checks and "make any choice you can undo" moves to the coordinator, because both conflict with our fail-closed `stop_if`/`escalate_when` gates and BLOCKED rules; "no worse than base" is not taken |
+| `2f87c85` | deletes the orchestrate playbook | adapt | we fold it into the teamwork playbook, which keeps its rules (canary, a verifier per PR, Standing Orders, Land only) rather than deleting it |
+| `2f87c85` | Opus-first routing capped at xhigh | reject | `models.json` stays the model policy |
+| `bf0c7cd` | new default models | reject | `models.json` stays the model policy |
+| `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | we ship no `comment-sicko` or `no-comments`; our `how` already explains with the main agent, so nothing carries over |
+| `e58dd04` | Gemini 4 Neon panel seat | reject | no cross-vendor panel seat (NG5); `arena` keeps our panel |
+| `dd24b67` | Gemini panel seat at `neon-xhigh` | reject | same as `e58dd04`: no cross-vendor seat (NG5) |
+| `aa9d1df` | `/no-prose` skill and eval playbook controls (paired and negative controls, blinded pairs, cross-vendor judging) | reject | neither touches multi-agent work; we ship no eval playbook, and cross-vendor judging needs the seat rejected above |
+
 ## Names that differ from pstack
 Theirs is [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) v0.15.36. Since is the commit where our current name first appeared. Add a row in the commit that introduces a new divergence.
 
@@ -19,6 +33,7 @@ Kinds:
 - `homonym`: same name, different concept.
 - `rewrite`: same name and concept, our own text.
 - `parallel`: our name predates the pstack import; the concepts overlap.
+- `narrow`: ours gives one named role what theirs grants every agent.
 
 | Ours | Theirs | Kind | Why | Since |
 |---|---|---|---|---|
@@ -36,3 +51,4 @@ Kinds:
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (`e58dd04`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
+| agent `sub-lead` | any agent (`worker.md`, `2f87c85`) | narrow | theirs lets any agent start agents; ours lets only this Opus agent spawn, at most three levels below the main conversation, and `worker` and `engineer` never do. Named `sub-lead` because "the Lead" already names the main session | #408 2026-12-08 |
