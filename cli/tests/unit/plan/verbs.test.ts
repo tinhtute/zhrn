@@ -165,7 +165,7 @@ const WRITES: Record<WritingVerb, { setup: (root: string) => Promise<void>; args
   },
 }
 
-describe('each writing verb makes exactly one locked transition (R5)', () => {
+describe('each writing verb appends exactly one block line (R5)', () => {
   test('the table covers WRITING_VERBS', () => {
     expect(Object.keys(WRITES).sort()).toEqual([...WRITING_VERBS].sort())
   })
