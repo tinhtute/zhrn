@@ -186,6 +186,8 @@ lane: high-risk
 
 - 2026-12-08T13:02:06Z — teamwork — decision — removed the remaining restart contradiction: pinning only keeps an idle session process alive; the Supervisor notifies the owner of a dead coordinator and never restarts it
 
+- 2026-12-08T13:09:57Z — teamwork — decision — corrected the restart correction against current Claude agent-view documentation: pinning keeps idle processes alive, Claude Code's own supervisor process can restart an unexpected exit, and `claude stop` marks the session stopped; the Opus Supervisor still never restarts the coordinator
+
 ## Validation
 
 ## Current State and Next Action
