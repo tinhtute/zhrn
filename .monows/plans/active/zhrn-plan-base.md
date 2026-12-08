@@ -115,9 +115,23 @@ lane: high-risk
   - `git commit -m "chore(plan): unblock and gate sync"` — rc=0, hook re-executed six sync proofs and printed `✅ Commit guards passed`, commit 9f63b0fa9cd603bea8dd1c0a6b8115004280b2e9
   - scratch remote state: nothing pushed from /home/ubuntu/scratch/zhrn-plan-base-exercise
 
+- 2026-12-08T11:22:27Z — phase `exercise` — verdict: APPROVED — mode: full (lane high-risk)
+  - `awk '/^## Validation/{f=1} /^## Current State/{f=0} f' .monows/plans/active/zhrn-plan-base.md | grep -q "base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1"` — rc=0, expected scratch output recorded in Validation
+  - `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-guards.sh && bash scripts/ci/test-plan-invariants.sh` — rc=0; independently rerun as 500 pass/1 skip, 22 valid skills, 88/88 guards, 55/55 invariants
+  - scope: on target — exercise evidence and independent-review fixes stayed inside the declared surfaces; the scratch clone's remote stayed at 4b4d39ed55536df61f7e274fd48d02dd074ad743
+  - proof_classes: output, unit, integration
+  - requirements: R9 met (exact scratch evidence recorded above); R10 met (final validation suite rc=0)
+  - rollback_point: b8182065c6e6628eedef85ad239eb0cbea658892
+  - requests: none
+  - judge: independent
+  - judge_model: claude-opus-5-5
+  - judged_sha: 7b62ecb875b9a711dc7519d22b5a90758077700b
+  - proof_gaps: judge: independent is testimony
+
+
 ## Current State and Next Action
 - active_phase: exercise
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: run exercise final validation suite and gate exercise
+- exact_next_action: zhrn plan gate exercise --verdict APPROVED --mode full --judge independent --judge-model claude-opus-5-5 --plan zhrn-plan-base
