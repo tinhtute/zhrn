@@ -45,7 +45,7 @@ lane: high-risk
 - recovery: `git revert` of a phase's commits restores the prior verbs and guard; no plan on master has a base written by the new verb until the swarm branch uses it after this PR merges; the scratch clone is removed with `trash`
 - seams: `runVerbWith` with `VerbDeps` (verbs.test.ts pattern) for the verb; `checkBlock` and the staged/range guard (guard.test.ts, `scripts/ci/test-plan-guard.sh`); `mergeBlocks` (merge.test.ts, `scripts/ci/test-plan-merge.sh`); the `zhrn plan` usage text; the R7 and R8 greps; one new seam, the exported `baseFromLog(text)`, a pure function the verb and the guard share
 - phase_slug: `adopt`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4, R5, R6, R7, R8 | depends_on: none
   - surfaces: `cli/src/plan/baseline.ts` (new), `cli/src/plan/{verbs,guard,refuse,types,index,block}.ts`, `cli/tests/unit/plan/{baseline,base}.test.ts` (new), `cli/tests/unit/plan/{guard,merge,verbs,refusals}.test.ts`, `scripts/ci/test-plan-guard.sh`, `scripts/ci/test-plan-merge.sh`, AGENTS.md, `cli/docs/CONTRACT.md`, `.monows/WORKFLOW.md` and `cli/docs/embedded/WORKFLOW.md` (only if they list plan verbs), `skills/stages/to-plan/references/to-plan.md`, `skills/stages/work/references/work-full.md` | avoided: `cli/src/plan/migrate.ts`, `cli/src/plan/merge.ts` unless R5's test fails on it, `cli/src/installer/**`, `.monows/plans/completed/`
   - escalate_when: the guard cannot read the plan body in range or merge mode without a new git read per commit; or the verb cannot append the Log line and keep the original bytes byte-for-byte; or R5 needs a merge.ts change that lets two sides write different bases
@@ -59,7 +59,7 @@ lane: high-risk
     - T4 contract docs: AGENTS.md:89 says a verb may also append one Log decision line (`zhrn plan base`); CONTRACT.md:37 lists `base`; block.ts:14 says base is written by `new` or `base`; the WORKFLOW mirror only if it lists plan verbs (owner: worker, writes AGENTS.md, `cli/docs/CONTRACT.md`, `cli/src/plan/block.ts` comment, `.monows/WORKFLOW.md`, `cli/docs/embedded/WORKFLOW.md` only) — output: four one-line edits at most — check: `grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test)` — stop_if: none
   - phase check: `cd cli && bun test tests/unit/plan/base.test.ts` `(cd cli && bun test tests/unit/plan) && bash scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range` `bash scripts/ci/test-plan-merge.sh` `grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test)` `grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test)`
 - phase_slug: `exercise`
-  status: planned
+  status: in-progress
   - goal: R9, R10 | depends_on: adopt
   - surfaces: a scratch clone under the session scratchpad; this plan's `## Validation` | avoided: every tracked file except this plan; the real swarm branch
   - escalate_when: the dev binary's gate on the clone still refuses, for a reason other than base; or the clone's pre-commit hook cannot run the dev binary as `zhrn`
@@ -89,11 +89,22 @@ lane: high-risk
 - 2026-12-08T10:48:19Z — adopt/T4 — done — the contract now names the new writer: AGENTS.md says `zhrn plan base` writes a missing `base:` line and appends one Log decision line, CONTRACT.md lists `base` among plan verbs, block.ts says base is written by `new` or `base`, usage already lists `base`, and both WORKFLOW mirrors name it byte-identically; check `grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test)` rc=0 (500 pass, 1 skip; red rc=1 on the missing AGENTS contract); surfaces: AGENTS.md, cli/docs/CONTRACT.md, cli/src/plan/block.ts, cli/docs/embedded/WORKFLOW.md, .monows/WORKFLOW.md; stop_if: none
 - 2026-12-08T10:48:19Z — adopt — decision — wave 3 independent review pass: the diff was reread against T4 acceptance after implementation; no findings (exactly the planned contract surfaces changed, the WORKFLOW mirror is byte-identical, and the usage proof comes from the CLI itself)
 
+- 2026-12-08T10:54:33Z — exercise — start — work full phase exercise begins after adopt gate APPROVED at b8182065c6e6628eedef85ad239eb0cbea658892; scratch clone is /home/ubuntu/scratch/zhrn-plan-base-exercise at 4b4d39ed55536df61f7e274fd48d02dd074ad743 and is never pushed
+- 2026-12-08T10:54:33Z — exercise/T1 — done — dev binary zhrn-dev ran `zhrn plan base --plan swarm-teamwork-upstream-sync` rc=0 with `base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1`; the base commit hook rc=0 (8ba2686c43f4b05aeb7cd181f946685a5397ccf3), `zhrn plan unblock sync` rc=0, the exact sync gate rc=0, and the unblock+gate commit hook rc=0 after re-executing six sync proofs (9f63b0fa9cd603bea8dd1c0a6b8115004280b2e9); stop_if: not matched
+
 ## Validation
 
+- 2026-12-08T10:54:33Z — exercise scratch evidence (pre-gate; not a verdict entry)
+  - `zhrn plan base --plan swarm-teamwork-upstream-sync` — rc=0, output `base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1`
+  - `git commit -m "chore(plan): write sync base"` — rc=0, hook `✅ Commit guards passed`, commit 8ba2686c43f4b05aeb7cd181f946685a5397ccf3
+  - `zhrn plan unblock sync --plan swarm-teamwork-upstream-sync` — rc=0, no output
+  - `zhrn plan gate sync --verdict APPROVE_WITH_REQUESTS --mode full --judge independent --judge-model claude-opus-5-5 --sha 3e036d6adfc6c2ada3144e4c1a5982ca3c002645 --plan swarm-teamwork-upstream-sync` — rc=0, no output
+  - `git commit -m "chore(plan): unblock and gate sync"` — rc=0, hook re-executed six sync proofs and printed `✅ Commit guards passed`, commit 9f63b0fa9cd603bea8dd1c0a6b8115004280b2e9
+  - scratch remote state: nothing pushed from /home/ubuntu/scratch/zhrn-plan-base-exercise
+
 ## Current State and Next Action
-- active_phase: adopt
+- active_phase: exercise
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: run the adopt phase check and gate adopt
+- exact_next_action: run exercise final validation suite and gate exercise
