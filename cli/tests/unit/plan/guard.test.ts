@@ -64,8 +64,8 @@ function probe(over: Partial<RuleEnv> & { rc?: number; output?: string; raise?: 
   return { env, ran }
 }
 
-function rules(old: Block | null, next: Block, p: Probe = probe()): string[] {
-  return checkBlock(old, next, p.env).map((r) => r.field + ': ' + r.rule)
+function rules(old: Block | null, next: Block, p: Probe = probe(), text = ''): string[] {
+  return checkBlock(old, next, p.env, text).map((r) => r.field + ': ' + r.rule)
 }
 
 describe('checkBlock: what a verb could have produced', () => {
@@ -91,9 +91,24 @@ describe('checkBlock: what a verb could have produced', () => {
     expect(out[0]).toContain('demo lane: changed from normal to tiny')
   })
 
-  test('base changes only through new', () => {
+  test('base changes only through new or a logged base write', () => {
     const out = rules(base, block(HEAD[0]!, 'base: ' + SHA2 + ' rc=0', ...HEAD.slice(2), ...P))
     expect(out[0]).toContain('demo base: changed')
+  })
+
+  test('base may be added from none only as baseFromLog plus its decision line', () => {
+    const withoutBase = [HEAD[0]!, ...HEAD.slice(2)]
+    const old = block(...withoutBase, ...P)
+    const next = block(HEAD[0]!, 'base: ' + SHA2 + ' rc=1', ...HEAD.slice(2), ...P)
+    const baseline = '- 2026-12-08T05:31:00Z — build — decision — baseline: ' + SHA2 + ' proof rc=1'
+    const decision = '- 2026-12-08T10:00:00Z — plan — decision — base: none → ' + SHA2 + ' rc=1 from 1 Log baseline line(s) (zhrn plan base)'
+    const text = ['# demo', '', '## Log', baseline, decision, '', '## Validation', ''].join('\n')
+    expect(rules(old, next, probe(), text)).toEqual([])
+    expect(rules(old, next, probe(), text.replace(decision + '\n', ''))).toEqual(['demo base: changed; only new writes base'])
+    const outsideLog = ['# demo', decision, '', '## Log', baseline, '', '## Validation', ''].join('\n')
+    expect(rules(old, next, probe(), outsideLog)).toEqual(['demo base: changed; only new writes base'])
+    const wrong = block(HEAD[0]!, 'base: ' + SHA + ' rc=1', ...HEAD.slice(2), ...P)
+    expect(rules(old, wrong, probe(), text)).toEqual(['demo base: changed; only new writes base'])
   })
 
   test('phase lines change only through new', () => {

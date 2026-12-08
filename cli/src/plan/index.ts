@@ -14,6 +14,7 @@ export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
   close
   block | unblock <phase>
   migrate
+  base
   guard [--staged] | --range <base>..<head> | --trailer prepare|check <msgfile>
   merge %O %A %B %P
 

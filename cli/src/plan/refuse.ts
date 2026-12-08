@@ -110,6 +110,21 @@ export const REFUSALS = {
   noBase: (p: string): Refusal => ({
     field: 'base',
     rule: 'proofs never ran on HEAD (no base: line), gate needs one',
+    next: `zhrn plan base${p}`,
+  }),
+  baseExists: (p: string): Refusal => ({
+    field: 'base',
+    rule: 'the block already has a base',
+    next: `zhrn plan status${p}`,
+  }),
+  noBaseline: (p: string): Refusal => ({
+    field: 'baseline',
+    rule: 'no baseline: line in ## Log',
+    next: `zhrn plan status${p}`,
+  }),
+  baselineRc: (rc: number, p: string): Refusal => ({
+    field: 'baseline',
+    rule: `derived rc=${rc} is above 255`,
     next: `zhrn plan status${p}`,
   }),
   closed: (sha: string, p: string): Refusal => ({

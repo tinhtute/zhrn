@@ -11,7 +11,7 @@
 //   ---
 //   zhrn-plan: 1                                   marker; always line 2
 //   lane: tiny|normal|high-risk
-//   base: <sha40> rc=<0-255>                       optional; written by `new` (Q20)
+//   base: <sha40> rc=<0-255>                       optional; written by `new` or `base`
 //   phase: <name>                                  one or more, in plan order
 //   after: <name> <p1>,<p2>                        optional; directly after its phase line (Q17)
 //   p: <phase> <seq> <classes><TAB><cmd>[<TAB><cmd>...]

@@ -18,6 +18,7 @@
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
+import { baseFromLog } from './baseline'
 import { closeLine, currentProofSet, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
 import { createGitReader } from './gitread'
 import { findRoot } from './select'
@@ -193,6 +194,34 @@ function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: stri
 
 // ── New shape: the block ────────────────────────────────────────────────────
 
+/** The one base change `zhrn plan base` may write: none to the Log derivation, with its decision line present. */
+function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], text: string): boolean {
+  if (oldBase !== null || nextBase === null) return false
+  const derived = baseFromLog(text)
+  if (!derived.ok || derived.sha !== nextBase.sha || derived.rc !== nextBase.rc) return false
+  const line = new RegExp(
+    '^- \\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z — plan — decision — base: none → ' +
+      derived.sha +
+      ' rc=' +
+      derived.rc +
+      ' from ' +
+      derived.lines +
+      ' Log baseline line\\(s\\) \\(zhrn plan base\\)$',
+    'm',
+  )
+  const lines = text.split('\n')
+  const start = lines.findIndex((lineText) => lineText === '## Log')
+  if (start === -1) return false
+  let end = lines.length
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if ((lines[i] as string).startsWith('## ')) {
+      end = i
+      break
+    }
+  }
+  return line.test(lines.slice(start + 1, end).join('\n'))
+}
+
 /** Undoes the plan change: back to HEAD when tracked, out of the index and tree when newly added. */
 function restore(path: string): string {
   return 'git stash push -u -- ' + path
@@ -265,7 +294,7 @@ function closeRefusals(next: Block): Refusal[] {
  * Old lines are compared as serialised bytes; the grammar has one spelling per
  * block, so equal bytes and equal records are the same thing.
  */
-export function checkBlock(old: Block | null, next: Block, env: RuleEnv): Refusal[] {
+export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = ''): Refusal[] {
   const refusals: Refusal[] = []
   const slug = env.path.slice(env.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
   const undo = restore(env.path)
@@ -273,7 +302,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv): Refusa
 
   if (old !== null) {
     if (old.lane !== next.lane) refusals.push({ field: 'lane', rule: 'changed from ' + old.lane + ' to ' + next.lane + '; no verb changes the lane after new', next: undo })
-    if (JSON.stringify(old.base) !== JSON.stringify(next.base)) refusals.push({ field: 'base', rule: 'changed; only new writes base', next: undo })
+    if (JSON.stringify(old.base) !== JSON.stringify(next.base) && !baseWriteFromLog(old.base, next.base, text)) refusals.push({ field: 'base', rule: 'changed; only new writes base', next: undo })
     if (JSON.stringify(old.phases) !== JSON.stringify(next.phases)) refusals.push({ field: 'phases', rule: 'phase or after lines changed; only new declares them', next: undo })
     const nextLines = new Set(next.records.map((r) => serializeRecord(r)))
     for (const record of old.records) {
@@ -315,7 +344,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv): Refusa
     if (record.kind !== 'v' || record.verdict === 'BLOCKED' || record.verdict === 'UNBLOCKED') continue
     const field = recordLabel(record)
     if (next.base === null) {
-      refusals.push({ field: 'base', rule: 'a gate needs base: <sha> rc=<n>, which new writes after running the proofs on HEAD', next: 'zhrn plan new ' + slug })
+      refusals.push({ field: 'base', rule: 'a gate needs base: <sha> rc=<n>, which new or base writes', next: 'zhrn plan base --plan ' + slug })
       continue
     }
     const set = next.records.find((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && proofSetHash(r) === record.proofHash)
@@ -855,7 +884,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     if (plan.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
       env.activeCopy = (await readBlob(deps, head, ACTIVE_PLANS_DIR + '/' + slug + '.md')) !== null
     }
-    refusals.push(...checkBlock(oldParsed !== null && oldParsed.ok ? oldParsed.block : null, parsed.block, env))
+    refusals.push(...checkBlock(oldParsed !== null && oldParsed.ok ? oldParsed.block : null, parsed.block, env, text))
   }
   printRefusals(ctx, refusals)
   return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED

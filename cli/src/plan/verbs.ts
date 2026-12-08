@@ -15,6 +15,7 @@
 
 import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
+import { baseFromLog } from './baseline'
 import {
   appendRecord,
   afterCycle,
@@ -609,6 +610,53 @@ function verbBlock(plan: Loaded, rest: string[], ctx: PlanContext, verdict: 'BLO
   })
 }
 
+/** Byte position after the last non-empty line of the body's ## Log section; null without one. */
+function logInsertion(text: string, end: number): { pos: number; newlineBefore: boolean } | null {
+  let inLog = false
+  let last: { pos: number; newlineBefore: boolean } | null = null
+  let offset = end
+  while (offset < text.length) {
+    const eol = text.indexOf('\n', offset)
+    const lineEnd = eol === -1 ? text.length : eol
+    const line = text.slice(offset, lineEnd)
+    if (line === '## Log') inLog = true
+    else if (inLog && line.startsWith('## ')) break
+    else if (inLog && line !== '') last = { pos: eol === -1 ? lineEnd : lineEnd + 1, newlineBefore: eol === -1 }
+    if (eol === -1) break
+    offset = eol + 1
+  }
+  return last
+}
+
+/** base: write the block's one base line from the Log baselines and record that derivation in ## Log. */
+function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
+  if (rest.length > 0) throw new Usage('zhrn plan base takes no arguments besides --plan')
+  const { block, p } = plan
+  const closed = closeLine(block)
+  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  if (block.base !== null) return refuse(ctx, REFUSALS.baseExists(p))
+  const derived = baseFromLog(plan.text)
+  if (!derived.ok) {
+    if (derived.reason === 'rc-above-255') return refuse(ctx, REFUSALS.baselineRc(derived.rc, p))
+    return refuse(ctx, REFUSALS.noBaseline(p))
+  }
+  const at = logInsertion(plan.text, plan.end)
+  if (at === null) return refuse(ctx, REFUSALS.noBaseline(p))
+  const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const line = `- ${stamp} — plan — decision — base: none → ${derived.sha} rc=${derived.rc} from ${derived.lines} Log baseline line(s) (zhrn plan base)`
+  const insertion = `${at.newlineBefore ? '\n' : ''}${line}\n`
+  const head = serializeBlock({ ...block, base: { sha: derived.sha, rc: derived.rc } })
+  const original = Buffer.from(plan.text, 'latin1')
+  atomicWrite(plan.path, Buffer.concat([
+    Buffer.from(head, 'utf8'),
+    original.subarray(plan.end, at.pos),
+    Buffer.from(insertion, 'utf8'),
+    original.subarray(at.pos),
+  ]))
+  ctx.stdout(`base: ${derived.sha} rc=${derived.rc}\n`)
+  return EXIT.OK
+}
+
 /** runVerb with injected side effects; runVerb uses defaultDeps. */
 export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   try {
@@ -648,6 +696,8 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
           return verbBlock(plan, rest, ctx, 'BLOCKED')
         case 'unblock':
           return verbBlock(plan, rest, ctx, 'UNBLOCKED')
+        case 'base':
+          return verbBase(plan, rest, ctx)
       }
       return usage(ctx, `unknown plan verb ${verb}`)
     }
