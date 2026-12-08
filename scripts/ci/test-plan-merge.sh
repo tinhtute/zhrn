@@ -89,10 +89,13 @@ seed() {
     mkdir -p "$(dirname "$PLAN")"
     printf '%s\n' "$ATTR" >.gitattributes
     {
-      printf '%s\n' '---' 'zhrn-plan: 1' 'lane: normal' "base: $SHA_A rc=0" 'phase: build' 'phase: ship' 'after: ship build'
+      printf '%s\n' '---' 'zhrn-plan: 1' 'lane: normal'
+      [ -n "${SEED_NO_BASE:-}" ] || printf 'base: %s rc=0\n' "$SHA_A"
+      printf '%s\n' 'phase: build' 'phase: ship' 'after: ship build'
       printf 'p: build 1 output,unit\tbun test\n'
       printf 'p: ship 1 output\tgh pr checks\n'
       printf '%s\n' '---' '# Demo plan' '' '## Goal' "$GOAL_OLD" '' '## Notes' '- none yet' '' '## Log' "$LOG_OLD"
+      [ -z "${SEED_NO_BASE:-}" ] || printf -- '- 2026-01-01T00:00:00Z — build — decision — baseline: %s proof rc=1\n' "$SHA_A"
     } >"$PLAN"
     git add -A
     git commit -q -m 'chore: seed the plan'
@@ -171,6 +174,27 @@ grep -qF "refused: build v seq 1: duplicate seq with different bytes; next: reso
   fail "duplicate seq: the refusal line is missing"
 [ "$(unmerged "$WORK/dup/one")" = "$PLAN" ] || fail "duplicate seq: the plan is not the unmerged path"
 echo "PASS duplicate seq: the driver refuses and git reports the conflict"
+
+echo
+echo "-- driver set: a base one side added from none is kept"
+SEED_NO_BASE=1 seed baseadd
+for c in one two; do git -C "$WORK/baseadd/$c" config merge.zhrn-plan.driver "$DRIVER"; done
+(
+  cd "$WORK/baseadd/one"
+  git checkout -q -b one
+  zhrn plan base >/dev/null
+  edit_body "$PLAN" "$GOAL_OLD" "$GOAL_NEW"
+  git add "$PLAN"
+  git commit -q -m "feat: write base"
+  git push -q origin one
+)
+change "$WORK/baseadd/two" two "$V_SHIP" "$LOG_OLD" "$LOG_NEW"
+merge_in "$WORK/baseadd/one" two || fail "base addition: merging two into one did not exit 0"
+merge_in "$WORK/baseadd/two" one || fail "base addition: merging one into two did not exit 0"
+cmp "$WORK/baseadd/one/$PLAN" "$WORK/baseadd/two/$PLAN" || fail "base addition: the plan differs between the two merge orders"
+grep -qxF "base: $SHA_A rc=1" "$WORK/baseadd/one/$PLAN" || fail "base addition: the merged plan lost the base"
+echo "PASS base addition: one side adding base from none merges and keeps it"
+unset SEED_NO_BASE
 
 echo
 echo "== Part 2: block-conflict rate over the replay set =="

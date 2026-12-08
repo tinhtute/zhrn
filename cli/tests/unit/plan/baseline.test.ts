@@ -44,7 +44,7 @@ describe('baseFromLog', () => {
   test('the derived rc above 255 is a reason', () => {
     expect(baseFromLog(plan([
       `- 2026-12-08T05:31:00Z — sync — decision — baseline: ${SHA} first rc=999`,
-    ]))).toEqual({ ok: false, reason: 'rc-above-255' })
+    ]))).toEqual({ ok: false, reason: 'rc-above-255', rc: 999 })
   })
 
   test('baseline lines outside ## Log do not count', () => {

@@ -1,6 +1,7 @@
 export type BaseFromLog =
   | { ok: true; sha: string; rc: number; lines: number }
-  | { ok: false; reason: 'no-log' | 'no-baseline' | 'rc-above-255' }
+  | { ok: false; reason: 'no-log' | 'no-baseline' }
+  | { ok: false; reason: 'rc-above-255'; rc: number }
 
 const BASELINE = /\bbaseline: ([0-9a-f]{40})\b.*\brc=(\d+)\s*$/
 
@@ -22,6 +23,6 @@ export function baseFromLog(text: string): BaseFromLog {
 
   const sameSha = baselines.filter((line) => line.sha === first.sha)
   const rc = sameSha.find((line) => line.rc !== 0)?.rc ?? 0
-  if (rc > 255) return { ok: false, reason: 'rc-above-255' }
+  if (rc > 255) return { ok: false, reason: 'rc-above-255', rc }
   return { ok: true, sha: first.sha, rc, lines: sameSha.length }
 }

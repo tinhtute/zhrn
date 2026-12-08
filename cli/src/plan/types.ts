@@ -142,6 +142,7 @@ export const PLAN_VERBS = [
   'unblock',
   'status',
   'migrate',
+  'base',
 ] as const
 export type VerbName = (typeof PLAN_VERBS)[number]
 
@@ -149,8 +150,8 @@ export type VerbName = (typeof PLAN_VERBS)[number]
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 
-/** Verbs that write the block after `new`, each appending exactly one line (R5). */
-export const WRITING_VERBS = ['gate', 'amend', 'close', 'block', 'unblock'] as const
+/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/block/unblock append one block line, base writes the base line and one Log line. */
+export const WRITING_VERBS = ['gate', 'amend', 'close', 'block', 'unblock', 'base'] as const
 export type WritingVerb = (typeof WRITING_VERBS)[number]
 
 export const FLAG_PLAN = '--plan'
