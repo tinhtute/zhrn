@@ -193,6 +193,8 @@ lane: high-risk
 
 - 2026-12-08T13:13:54Z — teamwork — decision — clarified handoff ownership: the coordinator writes the handoff and cancels its loop, while the owner or controlling session starts and pins the successor because a background session cannot drive the interactive `claude agents` pin UI itself
 
+- 2026-12-08T13:14:34Z — teamwork — decision — completion uses the same loop lifecycle as a handoff: after the final `program done` commit the coordinator cancels its fixed `/loop` and ends with no successor
+
 ## Validation
 
 ## Current State and Next Action
