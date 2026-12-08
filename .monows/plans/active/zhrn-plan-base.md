@@ -47,7 +47,7 @@ lane: high-risk
 - phase_slug: `adopt`
   status: done
   - goal: R1, R2, R3, R4, R5, R6, R7, R8 | depends_on: none
-  - surfaces: `cli/src/plan/baseline.ts` (new), `cli/src/plan/{verbs,guard,refuse,types,index,block}.ts`, `cli/tests/unit/plan/{baseline,base}.test.ts` (new), `cli/tests/unit/plan/{guard,merge,verbs,refusals}.test.ts`, `scripts/ci/test-plan-guard.sh`, `scripts/ci/test-plan-merge.sh`, AGENTS.md, `cli/docs/CONTRACT.md`, `.monows/WORKFLOW.md` and `cli/docs/embedded/WORKFLOW.md` (only if they list plan verbs), `skills/stages/to-plan/references/to-plan.md`, `skills/stages/work/references/work-full.md` | avoided: `cli/src/plan/migrate.ts`, `cli/src/plan/merge.ts` unless R5's test fails on it, `cli/src/installer/**`, `.monows/plans/completed/`
+  - surfaces: `cli/src/plan/baseline.ts` (new), `cli/src/plan/{verbs,guard,refuse,types,index,block}.ts`, `cli/tests/unit/plan/{baseline,base}.test.ts` (new), `cli/tests/unit/plan/{guard,merge,verbs,refusals}.test.ts`, `scripts/ci/test-plan-guard.sh`, `scripts/ci/test-plan-merge.sh`, `scripts/ci/plan-invariants.tsv`, AGENTS.md, `cli/docs/CONTRACT.md`, `.monows/WORKFLOW.md` and `cli/docs/embedded/WORKFLOW.md` (only if they list plan verbs), `skills/stages/to-plan/references/to-plan.md`, `skills/stages/work/references/work-full.md` | avoided: `cli/src/plan/migrate.ts`, `cli/src/plan/merge.ts` unless R5's test fails on it, `cli/src/installer/**`, `.monows/plans/completed/`
   - escalate_when: the guard cannot read the plan body in range or merge mode without a new git read per commit; or the verb cannot append the Log line and keep the original bytes byte-for-byte; or R5 needs a merge.ts change that lets two sides write different bases
   - wave 1:
     - T1 derivation: `baseFromLog(text)` returns `{sha, rc, lines}` from the `## Log` lines matching `baseline: <sha40> … rc=<n>` (first line's SHA, first non-zero rc among that SHA's lines, else 0) or a reason (no Log, no baseline line, rc above 255) (owner: engineer, writes `cli/src/plan/baseline.ts` and `cli/tests/unit/plan/baseline.test.ts` only) — output: the function and its tests, including the swarm plan's Log shape → 19352c5 rc=1 and a later baseline with a new SHA that leaves the result unchanged — check: `cd cli && bun test tests/unit/plan/baseline.test.ts` — stop_if: the swarm Log line format does not match the migrate.ts:136 regex
@@ -92,7 +92,20 @@ lane: high-risk
 - 2026-12-08T10:54:33Z — exercise — start — work full phase exercise begins after adopt gate APPROVED at b8182065c6e6628eedef85ad239eb0cbea658892; scratch clone is /home/ubuntu/scratch/zhrn-plan-base-exercise at 4b4d39ed55536df61f7e274fd48d02dd074ad743 and is never pushed
 - 2026-12-08T10:54:33Z — exercise/T1 — done — dev binary zhrn-dev ran `zhrn plan base --plan swarm-teamwork-upstream-sync` rc=0 with `base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1`; the base commit hook rc=0 (8ba2686c43f4b05aeb7cd181f946685a5397ccf3), `zhrn plan unblock sync` rc=0, the exact sync gate rc=0, and the unblock+gate commit hook rc=0 after re-executing six sync proofs (9f63b0fa9cd603bea8dd1c0a6b8115004280b2e9); stop_if: not matched
 
+- 2026-12-08T11:15:58Z — exercise — decision — independent final review of 046478449bc1eefc742258c0705b937d728e0f26 returned APPROVE_WITH_REQUESTS: finding 1, the guard accepted the exact base audit line outside ## Log; finding 2, plan-invariants.tsv still encoded the pre-base one-block-line/no-Log-state contract. Both were in scope contract defects, so they were fixed rather than deferred
+- 2026-12-08T11:15:58Z — exercise/review-fix — done — the guard now scopes the required `zhrn plan base` audit line to the ## Log section (red probe rc=1 with the line outside ## Log, green rc=0 after the fix), and plan-invariants.tsv plus verbs.test.ts now state the base-aware locked-transition contract; checks rc=0: guard/verbs unit 137 pass, T3 unit 95 pass, guard 75/75, range 9/9, merge OK, plan invariants 55/55; surfaces: cli/src/plan/guard.ts, cli/tests/unit/plan/{guard,verbs}.test.ts, scripts/ci/plan-invariants.tsv
+- 2026-12-08T11:15:58Z — exercise/T1 — done — reran the scratch proof byte-exactly after the review fix with a fresh clone at 4b4d39ed55536df61f7e274fd48d02dd074ad743: base rc=0 with the expected output, standalone `zhrn plan guard --staged` rc=0, exact unblock and gate commands without `--plan` rc=0, both commit hooks rc=0; `git ls-remote https://github.com/tinhtute/zhrn plan/swarm-teamwork-upstream-sync` rc=0 still shows 4b4d39ed55536df61f7e274fd48d02dd074ad743, evidencing no scratch push
+
 ## Validation
+
+- 2026-12-08T11:15:58Z — exercise scratch evidence (exact rerun after review fix; pre-gate, not a verdict entry)
+  - `zhrn plan base --plan swarm-teamwork-upstream-sync` — rc=0, output `base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1`
+  - `zhrn plan guard --staged` — rc=0, no output
+  - `git commit -m "chore(plan): write sync base"` — rc=0, hook `✅ Commit guards passed`, commit d8e1089621f4f1c7b70b947ca8370b97ede0df0d
+  - `zhrn plan unblock sync` — rc=0, no output
+  - `zhrn plan gate sync --verdict APPROVE_WITH_REQUESTS --mode full --judge independent --judge-model claude-opus-5-5 --sha 3e036d6adfc6c2ada3144e4c1a5982ca3c002645` — rc=0, no output
+  - `git commit -m "chore(plan): unblock and gate sync"` — rc=0, hook re-executed six sync proofs and printed `✅ Commit guards passed`, commit c78e51543539106b5a069f3545ae04728beaf195
+  - `git ls-remote https://github.com/tinhtute/zhrn plan/swarm-teamwork-upstream-sync` — rc=0, output `4b4d39ed55536df61f7e274fd48d02dd074ad743 refs/heads/plan/swarm-teamwork-upstream-sync` (remote unchanged; nothing pushed)
 
 - 2026-12-08T10:54:33Z — exercise scratch evidence (pre-gate; not a verdict entry)
   - `zhrn plan base --plan swarm-teamwork-upstream-sync` — rc=0, output `base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1`
