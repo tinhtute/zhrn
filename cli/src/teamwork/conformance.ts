@@ -21,7 +21,7 @@ export interface TeamworkConformanceResult {
  * Runtime-conformance exercise. It proves lifecycle semantics without needing a
  * model response: spawn, steering, inspection, stop, pickup, and the first
  * post-pickup turn. The pickup prompt is that turn, so the exercise does not race
- * a still-running recovery turn with another prompt. Evidence ordering is deterministic. 
+ * a still-running recovery turn with another prompt. Evidence ordering is deterministic.
  */
 export async function runTeamworkConformance(runtime: TeamworkRuntime, options: TeamworkConformanceOptions): Promise<TeamworkConformanceResult> {
   const evidence: TeamworkConformanceEvidence[] = []
@@ -65,7 +65,6 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
     agent = await runtime.pickup(agent, 'conformance pickup: recover from the plan Log')
     record('recovered by pickup', agent.sessionId)
     record('first post-pickup turn', 'pickup prompt accepted')
-    await requireState(agent, ['idle', 'running'], 'post-pickup inspect')
     await requireState(agent, ['idle', 'running'], 'final inspect')
 
     return { ok: true, runtime: runtime.name, sessionId: agent.sessionId, evidence }

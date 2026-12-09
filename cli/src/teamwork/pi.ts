@@ -26,7 +26,7 @@ class PiRpcProcess {
   private exited = false
   private stderrText = ''
 
-  constructor(readonly key: string, args: string[], cwd: string) {
+  constructor(args: string[], cwd: string) {
     this.child = spawn(args[0] as string, args.slice(1), {
       cwd,
       env: process.env,
@@ -249,7 +249,6 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     const live = this.sessions.get(key)
     if (live !== undefined && !live.isExited) throw new Error(`pi agent ${handle.sessionId} is still running`)
     const process = this.start(handle)
-    this.sessions.set(key, process)
     try {
       await this.verifyRestored(process, this.historyProbes.get(key))
       await process.command('prompt', { message: prompt }, this.commandTimeoutMs)
@@ -271,10 +270,10 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     if (!restored) throw new Error('pi pickup did not restore prior session entries')
   }
 
-  private start(handle: TeamworkAgentHandle, model?: string): PiTeamworkProcess {
+  private start(handle: TeamworkAgentHandle, model?: string): PiRpcProcess {
     const args = [this.piBin, '--mode', 'rpc', '--session-id', handle.sessionId, '--name', handle.name]
     if (model !== undefined) args.push('--model', model)
-    const process = new PiRpcProcess(keyOf(handle), args, handle.cwd)
+    const process = new PiRpcProcess(args, handle.cwd)
     this.sessions.set(keyOf(handle), process)
     return process
   }
@@ -283,8 +282,6 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     return process.pid === undefined ? { ...handle } : { ...handle, pid: process.pid }
   }
 }
-
-type PiTeamworkProcess = PiRpcProcess
 
 function keyOf(handle: TeamworkAgentHandle): string {
   return `${handle.cwd}\0${handle.sessionId}`

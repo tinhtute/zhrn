@@ -29,7 +29,6 @@ describe('runTeamworkConformance', () => {
       'stopped send rejected',
       'recovered by pickup',
       'first post-pickup turn',
-      'post-pickup inspect',
       'final inspect',
     ])
   })
