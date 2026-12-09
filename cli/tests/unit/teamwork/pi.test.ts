@@ -37,3 +37,12 @@ describe('PiTeamworkRuntime', () => {
     await runtime.stop(picked)
   })
 })
+
+
+describe('PiTeamworkRuntime launch failures', () => {
+  test('rejects spawn instead of crashing when the pi executable is missing', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-missing-'))
+    const runtime = new PiTeamworkRuntime({ piBin: join(cwd, 'missing-pi'), commandTimeoutMs: 500 })
+    await expect(runtime.spawn({ name: 'missing', cwd, prompt: 'hello' })).rejects.toThrow('pi RPC process failed to launch')
+  })
+})

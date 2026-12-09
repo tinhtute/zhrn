@@ -38,14 +38,16 @@ class PiRpcProcess {
     this.child.stderr.on('data', (chunk: string) => {
       this.stderrText += chunk
     })
+    this.child.on('error', (cause) => {
+      this.exited = true
+      this.rejectPending(new Error(`pi RPC process failed to launch: ${cause.message}`))
+    })
+    this.child.stdin.on('error', () => {
+      // Broken stdin is reported through the child error/exit path.
+    })
     this.child.on('exit', () => {
       this.exited = true
-      const error = new Error(`pi RPC process exited${this.stderrText ? `: ${this.stderrText.trim()}` : ''}`)
-      for (const pending of this.pending.values()) {
-        clearTimeout(pending.timer)
-        pending.reject(error)
-      }
-      this.pending.clear()
+      this.rejectPending(new Error(`pi RPC process exited${this.stderrText ? `: ${this.stderrText.trim()}` : ''}`))
     })
   }
 
@@ -103,6 +105,14 @@ class PiRpcProcess {
         resolve(true)
       })
     })
+  }
+
+  private rejectPending(error: Error): void {
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timer)
+      pending.reject(error)
+    }
+    this.pending.clear()
   }
 
   private accept(chunk: string): void {
