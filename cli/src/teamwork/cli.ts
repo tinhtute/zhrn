@@ -44,6 +44,8 @@ export async function runTeamworkCli(args: string[]): Promise<number> {
     index += 1
   }
 
+  if (/[\\/]/.test(piBin)) piBin = resolve(piBin)
+
   let runtime: TeamworkRuntime
   if (runtimeName === 'mock') runtime = new MockTeamworkRuntime()
   else if (runtimeName === 'pi') runtime = new PiTeamworkRuntime({ piBin })

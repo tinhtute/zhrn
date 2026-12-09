@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { join, resolve, relative } from 'node:path'
 import { routes } from '../../src/routes'
 import { testEnv } from '../helpers'
 
@@ -49,6 +49,24 @@ describe('cli skeleton', () => {
     expect(parsed.evidence.map((entry) => entry.step)).toContain('first post-pickup turn')
   })
 
+
+
+  test('teamwork conformance resolves a relative pi executable before changing cwd', () => {
+    const binDir = mkdtempSync(join(root, '.tmp-pi-bin-'))
+    const worktree = mkdtempSync(join(root, '.tmp-pi-worktree-'))
+    try {
+      const fixture = join(root, 'tests', 'fixtures', 'teamwork', 'fake-pi.ts')
+      writeFileSync(join(binDir, 'pi'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(fixture)} "$@"\n`)
+      chmodSync(join(binDir, 'pi'), 0o755)
+      const relativeBin = `./${relative(root, join(binDir, 'pi'))}`
+      const result = run(['teamwork', 'conformance', '--runtime', 'pi', '--pi-bin', relativeBin, '--cwd', worktree])
+      expect(result.status).toBe(0)
+      expect(JSON.parse(result.stdout)).toMatchObject({ ok: true, runtime: 'pi' })
+    } finally {
+      rmSync(binDir, { recursive: true, force: true })
+      rmSync(worktree, { recursive: true, force: true })
+    }
+  })
   test('teamwork conformance rejects an unknown runtime', () => {
     const result = run(['teamwork', 'conformance', '--runtime', 'unknown'])
     expect(result.status).toBe(2)
