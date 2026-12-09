@@ -93,6 +93,8 @@ lane: high-risk
 
 - 2026-12-09T04:45:37Z — exercise/T6 — done — pushed the review-fix handoff at 7c6790f250132036b79cd6be0cb77cf9c45fe40e; external validation is green: PR #410 CI 13/13 passed and fresh Devin Review at the same head returned 0 findings; the branch remains open and unmerged; surfaces: PR #410, .monows/plans/active/teamwork-runtime-pi.md; tested source: pushed HEAD 7c6790f250132036b79cd6be0cb77cf9c45fe40e
 
+- 2026-12-09T07:46:31Z — exercise/T7 — done — merged the base branch's completed live-exercise evidence and closure into this stacked branch, then applied the teamwork documentation follow-ups that belong to the runtime-neutral contract: Supervisor reports and coordinator tick entries are plan-Log records, coordinator liveness is judged through runtime `inspect` (Claude: `claude agents --json --all`), and crash pickup without a handoff uses the same unpublished-owner create-only lease rule; checks `bash scripts/ci/validate-skills.sh` rc=0 (22 skills valid) and required teamwork proof greps present; surfaces: skills/poteto/playbooks/teamwork.md, .monows/plans/active/swarm-teamwork-upstream-sync.md; tested source: HEAD 3d1a7df886779002d6d89642e32393ae64f7add5 plus the uncommitted teamwork.md and plan diff
+
 ## Validation
 
 ## Current State and Next Action
