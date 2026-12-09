@@ -89,11 +89,13 @@ lane: high-risk
 
 - 2026-12-09T04:31:32Z — exercise/T4 — done — Devin Review findings are fixed without weakening explicit recovery semantics: pickup itself is the first post-pickup turn, missing pi executables become JSON conformance failures, pickup verifies restored session entries before prompting, relative pi executables resolve before cwd changes, missing sessions require explicit pickup, spawn/pickup failures clean up child processes, prompts queue as follow-up while streaming, and judge profiles remain runtime-neutral; checks `cd cli && bun test tests/unit/teamwork/conformance.test.ts tests/unit/teamwork/pi.test.ts tests/unit/cli.test.ts` rc=0 (15 pass) and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (511 Bun tests, 22 skills valid, 62 skill-script tests); surfaces: cli/src/teamwork/*.ts, cli/tests/unit/teamwork/*.ts, cli/tests/fixtures/teamwork/fake-pi.ts, cli/tests/unit/cli.test.ts, models.json, cli/src/plan/guard.ts, scripts/ci/test-agent-models.sh, skills/poteto/playbooks/teamwork.md; tested source: HEAD 6984500f71098ecb51390469d32b41f69b1a57a4; review evidence: 4 automated findings triaged resolved at 3c35565, 36ef0d2, 3036d56, ffee895
 
+- 2026-12-09T04:37:41Z — exercise/T5 — done — the fresh Devin Review finding is fixed: pickup verification now requires a restored user-message entry rather than exact original prompt bytes, so Pi input-hook/template transformation does not falsely reject recovery while a fresh empty session still fails closed; checks `cd cli && bun test tests/unit/teamwork/pi.test.ts tests/unit/teamwork/conformance.test.ts` rc=0 (6 pass) and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (512 Bun tests, 22 skills valid, 62 skill-script tests); surfaces: cli/src/teamwork/pi.ts, cli/tests/unit/teamwork/pi.test.ts, cli/tests/fixtures/teamwork/fake-pi.ts; tested source: HEAD 82b7b814743e91c1f7226c6b05b20c8310a2e221; review evidence: 1 automated finding triaged resolved at 82b7b81
+
 ## Validation
 
 ## Current State and Next Action
 - active_phase: exercise
 - lifecycle_status: in-progress
-- blockers: no formally gated independent judgment yet; runtime and exercise are locally proof-green and automated-review findings are fixed
-- open_items: push the updated stacked PR, settle CI, and collect independent review before any gate decision
-- exact_next_action: push the branch, wait for CI and the fresh Devin Review round, then decide whether an independent capable-profile judgment is truthful
+- blockers: no formally gated independent judgment yet; logical judge profiles cannot gate their own introducing range because the guard reads the range-base models.json, and no credentialed legacy opus/fable judge is available
+- open_items: push the updated stacked PR, settle CI and the fresh Devin Review round, then hand off unmerged and ungated
+- exact_next_action: push the branch, wait for CI and review, then report the proof-green but ungated handoff
