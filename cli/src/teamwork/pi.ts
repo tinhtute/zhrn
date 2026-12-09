@@ -174,7 +174,6 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
   private readonly commandTimeoutMs: number
   private readonly sessions = new Map<string, PiRpcProcess>()
   private readonly stopped = new Set<string>()
-  private readonly historyProbes = new Map<string, string>()
 
   constructor(options: PiTeamworkRuntimeOptions = {}) {
     this.piBin = options.piBin ?? 'pi'
@@ -198,7 +197,6 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
       this.sessions.delete(key)
       throw error
     }
-    this.historyProbes.set(key, spec.prompt)
     return this.withPid(handle, process)
   }
 
@@ -250,7 +248,7 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     if (live !== undefined && !live.isExited) throw new Error(`pi agent ${handle.sessionId} is still running`)
     const process = this.start(handle)
     try {
-      await this.verifyRestored(process, this.historyProbes.get(key))
+      await this.verifyRestored(process)
       await process.command('prompt', { message: prompt }, this.commandTimeoutMs)
     } catch (error) {
       await process.shutdown().catch(() => undefined)
@@ -262,12 +260,11 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     return this.withPid(handle, process)
   }
 
-  private async verifyRestored(process: PiRpcProcess, probe: string | undefined): Promise<void> {
+  private async verifyRestored(process: PiRpcProcess): Promise<void> {
     const response = await process.command('get_entries', {}, this.commandTimeoutMs)
     const data = (response.data ?? {}) as JsonRecord
     const entries = Array.isArray(data.entries) ? data.entries : []
-    const restored = probe === undefined ? entries.length > 0 : entries.some((entry) => containsString(entry, probe))
-    if (!restored) throw new Error('pi pickup did not restore prior session entries')
+    if (!entries.some(isUserMessageEntry)) throw new Error('pi pickup did not restore prior session entries')
   }
 
   private start(handle: TeamworkAgentHandle, model?: string): PiRpcProcess {
@@ -287,9 +284,9 @@ function keyOf(handle: TeamworkAgentHandle): string {
   return `${handle.cwd}\0${handle.sessionId}`
 }
 
-function containsString(value: unknown, needle: string): boolean {
-  if (typeof value === 'string') return value === needle
-  if (Array.isArray(value)) return value.some((item) => containsString(item, needle))
-  if (typeof value === 'object' && value !== null) return Object.values(value).some((item) => containsString(item, needle))
-  return false
+function isUserMessageEntry(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const entry = value as { type?: unknown; message?: unknown }
+  if (entry.type !== 'message' || typeof entry.message !== 'object' || entry.message === null) return false
+  return (entry.message as { role?: unknown }).role === 'user'
 }

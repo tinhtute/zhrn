@@ -34,12 +34,13 @@ function saveEntries(): void {
 
 function appendUserMessage(text: string): void {
   const previous = entries.at(-1)
+  const persistedText = text.startsWith('transform:') ? `transformed ${text.slice('transform:'.length)}` : text
   entries.push({
     type: 'message',
     id: `entry-${entries.length + 1}`,
     parentId: previous?.id ?? null,
     timestamp: new Date(0).toISOString(),
-    message: { role: 'user', content: [{ type: 'text', text }] },
+    message: { role: 'user', content: [{ type: 'text', text: persistedText }] },
   })
   saveEntries()
 }

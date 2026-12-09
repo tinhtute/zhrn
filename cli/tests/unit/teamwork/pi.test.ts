@@ -41,6 +41,15 @@ describe('PiTeamworkRuntime', () => {
 
 
 describe('PiTeamworkRuntime pickup verification', () => {
+  test('accepts pickup when Pi persisted a transformed user prompt', async () => {
+    const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-transformed-pickup-'))
+    const agent = await runtime.spawn({ name: 'coordinator', cwd, prompt: 'transform:start', sessionId: 'transformed-session' })
+    await runtime.stop(agent)
+    const picked = await runtime.pickup(agent, 'recover')
+    expect(picked.sessionId).toBe(agent.sessionId)
+    await runtime.stop(picked)
+  })
   test('rejects pickup when the restarted session has no prior entries', async () => {
     const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
     const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-fresh-pickup-'))
