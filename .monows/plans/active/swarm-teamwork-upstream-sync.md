@@ -40,6 +40,7 @@ v: teamwork 3 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 f08ee37f9d1
 v: exercise 1 BLOCKED - - - - -
 v: exercise 2 UNBLOCKED - - - - -
 v: exercise 3 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 d472b9f75f8776db8593283615199d3cf83b9fb7 0090fe0907ba
+close: b531bd27bd0f5157a8587af084076fd590000c41
 ---
 ---
 status: active
@@ -275,7 +276,7 @@ lane: high-risk
 
 ## Current State and Next Action
 - active_phase: none (sync, teamwork and exercise gated)
-- lifecycle_status: validated
+- lifecycle_status: closed
 - blockers: none
 - open_items: follow-up requests from the teamwork gate (Validation 2026-12-09T05:45:25Z) and the exercise gate (Validation 2026-12-09T07:41:01Z: requests 3–6); the throwaway repo baroitrung/tw-exercise-12090540 is kept until the owner decides
-- exact_next_action: `zhrn plan close --plan swarm-teamwork-upstream-sync`, then owner review of PR #408
+- exact_next_action: owner review of PR #408; the move to `.monows/plans/completed/` (handoff.md step 6 compact and absorb) waits until PR #410, which is based on this branch, no longer needs the active path
