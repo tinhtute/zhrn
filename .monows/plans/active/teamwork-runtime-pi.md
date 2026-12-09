@@ -87,11 +87,13 @@ lane: high-risk
 - 2026-12-09T04:11:35Z — exercise/T2 — done — `zhrn teamwork conformance --runtime mock` prints JSON evidence and exits 0, `--runtime pi --pi-bin <fixture>` passes without credentials in unit coverage, and `zhrn plan` dispatch remains the first fast path in cli.ts; check `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` rc=0; surfaces: cli/src/teamwork/cli.ts, cli/src/cli.ts, cli/src/cli-installer.ts, cli/tests/unit/cli.test.ts; tested source: HEAD 694304b8f4b424baf803e87fd55a477349071dad plus tracked dirty diff and relevant untracked inputs sha256 c3646c63b42d; real Pi 1.8.0 smoke reached the expected no-API-key refusal rather than an argument/protocol error
 - 2026-12-09T04:11:35Z — exercise/T3 — done — final local gates pass; check `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (typecheck, full Bun suite, 22 skills valid, 62 skill-script tests); surfaces: none (read-only validation); tested source: HEAD 694304b8f4b424baf803e87fd55a477349071dad plus tracked dirty diff and relevant untracked inputs sha256 c3646c63b42d
 
+- 2026-12-09T04:31:32Z — exercise/T4 — done — Devin Review findings are fixed without weakening explicit recovery semantics: pickup itself is the first post-pickup turn, missing pi executables become JSON conformance failures, pickup verifies restored session entries before prompting, relative pi executables resolve before cwd changes, missing sessions require explicit pickup, spawn/pickup failures clean up child processes, prompts queue as follow-up while streaming, and judge profiles remain runtime-neutral; checks `cd cli && bun test tests/unit/teamwork/conformance.test.ts tests/unit/teamwork/pi.test.ts tests/unit/cli.test.ts` rc=0 (15 pass) and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (511 Bun tests, 22 skills valid, 62 skill-script tests); surfaces: cli/src/teamwork/*.ts, cli/tests/unit/teamwork/*.ts, cli/tests/fixtures/teamwork/fake-pi.ts, cli/tests/unit/cli.test.ts, models.json, cli/src/plan/guard.ts, scripts/ci/test-agent-models.sh, skills/poteto/playbooks/teamwork.md; tested source: HEAD 6984500f71098ecb51390469d32b41f69b1a57a4; review evidence: 4 automated findings triaged resolved at 3c35565, 36ef0d2, 3036d56, ffee895
+
 ## Validation
 
 ## Current State and Next Action
 - active_phase: exercise
 - lifecycle_status: in-progress
-- blockers: no credentialed independent Claude/opus/fable or pi judge is available; runtime and exercise are locally proof-green but not formally gated
-- open_items: open stacked PR, run independent mechanism review, then gate phases when a valid judge is available
-- exact_next_action: commit and push the stacked branch, open the PR, and request independent review
+- blockers: no formally gated independent judgment yet; runtime and exercise are locally proof-green and automated-review findings are fixed
+- open_items: push the updated stacked PR, settle CI, and collect independent review before any gate decision
+- exact_next_action: push the branch, wait for CI and the fresh Devin Review round, then decide whether an independent capable-profile judgment is truthful
