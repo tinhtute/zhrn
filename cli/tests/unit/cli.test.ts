@@ -39,6 +39,21 @@ describe('cli skeleton', () => {
     expect(result.status).toBe(2)
     expect(result.stderr).toContain("unknown command 'preflight'")
   })
+
+  test('teamwork conformance mock prints JSON evidence', () => {
+    const result = run(['teamwork', 'conformance', '--runtime', 'mock'])
+    expect(result.status).toBe(0)
+    const parsed = JSON.parse(result.stdout) as { ok: boolean; runtime: string; evidence: { step: string }[] }
+    expect(parsed.ok).toBe(true)
+    expect(parsed.runtime).toBe('mock')
+    expect(parsed.evidence.map((entry) => entry.step)).toContain('first post-pickup tick')
+  })
+
+  test('teamwork conformance rejects an unknown runtime', () => {
+    const result = run(['teamwork', 'conformance', '--runtime', 'unknown'])
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('--runtime must be mock or pi')
+  })
 })
 
 describe('route metadata', () => {

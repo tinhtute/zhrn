@@ -87,17 +87,22 @@ class PiRpcProcess {
     } catch {
       // Already closing.
     }
-    const exited = await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => resolve(false), 1500)
+    if (await this.waitForExit(1500)) return
+    this.child.kill('SIGTERM')
+    if (await this.waitForExit(1500)) return
+    this.child.kill('SIGKILL')
+    await this.waitForExit(1500)
+  }
+
+  private async waitForExit(timeoutMs: number): Promise<boolean> {
+    if (this.exited) return true
+    return await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), timeoutMs)
       this.child.once('exit', () => {
         clearTimeout(timer)
         resolve(true)
       })
     })
-    if (!exited && !this.exited) {
-      this.child.kill('SIGTERM')
-      await new Promise<void>((resolve) => this.child.once('exit', () => resolve()))
-    }
   }
 
   private accept(chunk: string): void {

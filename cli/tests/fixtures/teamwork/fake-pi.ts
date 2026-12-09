@@ -1,9 +1,6 @@
 #!/usr/bin/env bun
 // Deterministic pi --mode rpc fixture. It implements only the records the adapter uses.
 let busy = false
-for (const arg of process.argv.slice(2)) {
-  if (arg === '--mode') continue
-}
 const decoder = new TextDecoder()
 let buffered = ''
 for await (const chunk of Bun.stdin.stream()) {

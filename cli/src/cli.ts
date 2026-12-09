@@ -13,6 +13,16 @@ if (process.argv[2] === 'plan') {
         process.exit(3)
       },
     )
+} else if (process.argv[2] === 'teamwork') {
+  import('./teamwork/cli')
+    .then(({ runTeamworkCli }) => runTeamworkCli(process.argv.slice(3)))
+    .then(
+      (code) => process.exit(code),
+      (error) => {
+        process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
+        process.exit(3)
+      },
+    )
 } else {
   import('./cli-installer')
 }

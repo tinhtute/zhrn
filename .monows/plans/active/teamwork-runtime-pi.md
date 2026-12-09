@@ -41,7 +41,7 @@ lane: high-risk
 - recovery: revert this branch's commits; PR #408 remains the Claude-only baseline because this branch is stacked and separate
 - seams: exported TypeScript types/functions under `cli/src/teamwork/`; `runTeamworkConformance`; `zhrn teamwork conformance`; `models.json` decoding in `scripts/ci/test-agent-models.sh` and `cli/src/plan/guard.ts`; docs in `skills/poteto/playbooks/teamwork.md`
 - phase_slug: `runtime`
-  status: in-progress
+  status: checked
   - goal: R1, R2, R4, R5 | depends_on: none
   - surfaces: `cli/src/teamwork/`, `cli/tests/unit/teamwork/`, `cli/src/plan/guard.ts`, `cli/tests/unit/plan/guard.test.ts`, `models.json`, `scripts/ci/test-agent-models.sh`, `skills/poteto/playbooks/teamwork.md` | avoided: `.monows/plans/completed/`, `cli/src/installer/**`, the old throwaway Claude harness
   - escalate_when: Pi RPC framing or session-id behavior documented upstream cannot support the adapter without a persistent daemon; or judge-profile compatibility requires a zhrn block format migration
@@ -53,7 +53,7 @@ lane: high-risk
     - T4 runtime-neutral teamwork docs: describe the adapter operations as the core teamwork contract, keep Claude as one implementation, and add pi-mono semantics and non-sandbox warning (owner: worker, writes `skills/poteto/playbooks/teamwork.md` only) — output: updated playbook — check: `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh` — stop_if: the rewrite removes needed Claude recovery detail instead of moving it under an adapter note
   - phase check: `cd cli && bun test tests/unit/teamwork/runtime.test.ts` `cd cli && bun test tests/unit/teamwork/pi.test.ts` `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh`
 - phase_slug: `exercise`
-  status: planned
+  status: in-progress
   - goal: R3, R6 | depends_on: runtime
   - surfaces: `cli/src/teamwork/conformance.ts`, `cli/src/cli.ts`, `cli/src/cli-installer.ts` or the smallest CLI dispatch surface, `cli/tests/unit/teamwork/conformance.test.ts`, ordinary CI outputs | avoided: credentials, vendor directories, `.monows/plans/completed/`
   - escalate_when: adding `zhrn teamwork conformance` would require loading the installer in hooks or regress plan-command latency; or the conformance cannot run both mock and Pi fixture without external services
@@ -81,11 +81,17 @@ lane: high-risk
 - 2026-12-09T04:05:47Z — runtime/T3 — done — models.json now carries logical exact judge profiles `capable` and `frontier`; the guard accepts profile keys exactly while preserving legacy opus/fable family expansion, and the policy script validates profile runtime/tier shape; check `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` rc=0 (70 guard tests, agent models OK); surfaces: models.json, cli/src/plan/guard.ts, cli/tests/unit/plan/guard.test.ts, scripts/ci/test-agent-models.sh, skills/stages/check/references/check-validation.md; tested source: HEAD 58dfad5eef2c7224a97b47e27da59c49867ceec3 plus tracked dirty diff and relevant untracked inputs sha256 46d5a173329b
 - 2026-12-09T04:05:47Z — runtime/T4 — done — teamwork now names TeamworkRuntime operations as the core control plane, keeps Claude operational detail as one adapter, and documents pi-mono RPC/session-id plus explicit-worktree and non-sandbox constraints; check `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh` rc=0 (22 skills valid); surfaces: skills/poteto/playbooks/teamwork.md; tested source: HEAD 58dfad5eef2c7224a97b47e27da59c49867ceec3 plus tracked dirty diff and relevant untracked inputs sha256 46d5a173329b
 
+- 2026-12-09T04:11:35Z — exercise — decision — owner instruction is to implement now rather than wait for the unavailable Claude/opus gate, so exercise implementation proceeds with runtime locally proof-green but not independently gated; this is a process deviation recorded explicitly, not a gate verdict
+- 2026-12-09T04:11:35Z — exercise — start — work full phase exercise begins on HEAD 694304b8f4b424baf803e87fd55a477349071dad
+- 2026-12-09T04:11:35Z — exercise/T1 — done — reusable runtime-conformance runner deterministically exercises spawn, steering, inspection, explicit stop, rejected send-after-stop, pickup and first post-pickup turn against mock and the Pi RPC protocol fixture; check `cd cli && bun test tests/unit/teamwork/conformance.test.ts` rc=0 (2 pass); surfaces: cli/src/teamwork/conformance.ts, cli/tests/unit/teamwork/conformance.test.ts; tested source: HEAD 694304b8f4b424baf803e87fd55a477349071dad plus tracked dirty diff and relevant untracked inputs sha256 c3646c63b42d; test red first: missing module before implementation
+- 2026-12-09T04:11:35Z — exercise/T2 — done — `zhrn teamwork conformance --runtime mock` prints JSON evidence and exits 0, `--runtime pi --pi-bin <fixture>` passes without credentials in unit coverage, and `zhrn plan` dispatch remains the first fast path in cli.ts; check `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` rc=0; surfaces: cli/src/teamwork/cli.ts, cli/src/cli.ts, cli/src/cli-installer.ts, cli/tests/unit/cli.test.ts; tested source: HEAD 694304b8f4b424baf803e87fd55a477349071dad plus tracked dirty diff and relevant untracked inputs sha256 c3646c63b42d; real Pi 1.8.0 smoke reached the expected no-API-key refusal rather than an argument/protocol error
+- 2026-12-09T04:11:35Z — exercise/T3 — done — final local gates pass; check `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (typecheck, full Bun suite, 22 skills valid, 62 skill-script tests); surfaces: none (read-only validation); tested source: HEAD 694304b8f4b424baf803e87fd55a477349071dad plus tracked dirty diff and relevant untracked inputs sha256 c3646c63b42d
+
 ## Validation
 
 ## Current State and Next Action
-- active_phase: runtime
+- active_phase: exercise
 - lifecycle_status: in-progress
-- blockers: none
-- open_items: runtime implementation is complete locally but high-risk gate still needs a valid independent judge; exercise phase remains unstarted
-- exact_next_action: independently review/gate runtime when a valid judge is available, or proceed with exercise implementation explicitly ungated under owner instruction
+- blockers: no credentialed independent Claude/opus/fable or pi judge is available; runtime and exercise are locally proof-green but not formally gated
+- open_items: open stacked PR, run independent mechanism review, then gate phases when a valid judge is available
+- exact_next_action: commit and push the stacked branch, open the PR, and request independent review
