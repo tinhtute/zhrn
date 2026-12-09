@@ -41,7 +41,7 @@ lane: high-risk
 - recovery: revert this branch's commits; PR #408 remains the Claude-only baseline because this branch is stacked and separate
 - seams: exported TypeScript types/functions under `cli/src/teamwork/`; `runTeamworkConformance`; `zhrn teamwork conformance`; `models.json` decoding in `scripts/ci/test-agent-models.sh` and `cli/src/plan/guard.ts`; docs in `skills/poteto/playbooks/teamwork.md`
 - phase_slug: `runtime`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R4, R5 | depends_on: none
   - surfaces: `cli/src/teamwork/`, `cli/tests/unit/teamwork/`, `cli/src/plan/guard.ts`, `cli/tests/unit/plan/guard.test.ts`, `models.json`, `scripts/ci/test-agent-models.sh`, `skills/poteto/playbooks/teamwork.md` | avoided: `.monows/plans/completed/`, `cli/src/installer/**`, the old throwaway Claude harness
   - escalate_when: Pi RPC framing or session-id behavior documented upstream cannot support the adapter without a persistent daemon; or judge-profile compatibility requires a zhrn block format migration
@@ -66,11 +66,21 @@ lane: high-risk
 
 ## Log
 
+- 2026-12-09T03:57:08Z — runtime — start — work full phase runtime begins on HEAD f7646fd776597b8168d47844cc1c6b2016f9dc25
+
+- 2026-12-09T03:57:25Z — runtime — decision — baseline: f7646fd776597b8168d47844cc1c6b2016f9dc25 cd cli && bun test tests/unit/teamwork/runtime.test.ts rc=1
+
+- 2026-12-09T03:57:25Z — runtime — decision — baseline: f7646fd776597b8168d47844cc1c6b2016f9dc25 cd cli && bun test tests/unit/teamwork/pi.test.ts rc=1
+
+- 2026-12-09T03:57:25Z — runtime — decision — baseline: f7646fd776597b8168d47844cc1c6b2016f9dc25 (cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh rc=0
+
+- 2026-12-09T03:57:25Z — runtime — decision — baseline: f7646fd776597b8168d47844cc1c6b2016f9dc25 grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh rc=1
+
 ## Validation
 
 ## Current State and Next Action
-- active_phase: none
-- lifecycle_status: planned
+- active_phase: runtime
+- lifecycle_status: in-progress
 - blockers: none
-- open_items: none
-- exact_next_action: create the plan block with zhrn plan new, then work full phase runtime
+- open_items: implement runtime contract, Pi adapter, judge profiles, and runtime-neutral teamwork docs
+- exact_next_action: implement runtime wave 1 tasks T1 and T2
