@@ -163,6 +163,7 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
   private readonly commandTimeoutMs: number
   private readonly sessions = new Map<string, PiRpcProcess>()
   private readonly stopped = new Set<string>()
+  private readonly historyProbes = new Map<string, string>()
 
   constructor(options: PiTeamworkRuntimeOptions = {}) {
     this.piBin = options.piBin ?? 'pi'
@@ -180,6 +181,7 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     const process = this.start(handle, spec.model)
     const result = await process.command('prompt', { message: spec.prompt }, this.commandTimeoutMs)
     if (result.success !== true) throw new Error(`pi prompt was not accepted: ${String(result.error ?? 'unknown error')}`)
+    this.historyProbes.set(keyOf(handle), spec.prompt)
     return this.withPid(handle, process)
   }
 
@@ -231,8 +233,24 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     this.stopped.delete(key)
     const process = this.start(handle)
     this.sessions.set(key, process)
+    try {
+      await this.verifyRestored(process, this.historyProbes.get(key))
+    } catch (error) {
+      await process.shutdown().catch(() => undefined)
+      this.sessions.delete(key)
+      this.stopped.add(key)
+      throw error
+    }
     await process.command('prompt', { message: prompt }, this.commandTimeoutMs)
     return this.withPid(handle, process)
+  }
+
+  private async verifyRestored(process: PiRpcProcess, probe: string | undefined): Promise<void> {
+    const response = await process.command('get_entries', {}, this.commandTimeoutMs)
+    const data = (response.data ?? {}) as JsonRecord
+    const entries = Array.isArray(data.entries) ? data.entries : []
+    const restored = probe === undefined ? entries.length > 0 : entries.some((entry) => containsString(entry, probe))
+    if (!restored) throw new Error('pi pickup did not restore prior session entries')
   }
 
   private start(handle: TeamworkAgentHandle, model?: string): PiTeamworkProcess {
@@ -252,4 +270,11 @@ type PiTeamworkProcess = PiRpcProcess
 
 function keyOf(handle: TeamworkAgentHandle): string {
   return `${handle.cwd}\0${handle.sessionId}`
+}
+
+function containsString(value: unknown, needle: string): boolean {
+  if (typeof value === 'string') return value === needle
+  if (Array.isArray(value)) return value.some((item) => containsString(item, needle))
+  if (typeof value === 'object' && value !== null) return Object.values(value).some((item) => containsString(item, needle))
+  return false
 }

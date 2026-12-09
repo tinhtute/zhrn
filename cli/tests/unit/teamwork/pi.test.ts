@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { PiTeamworkRuntime } from '../../../src/teamwork/pi'
@@ -35,6 +35,19 @@ describe('PiTeamworkRuntime', () => {
     expect(picked.sessionId).toBe(agent.sessionId)
     expect((await runtime.inspect(picked)).state).toBe('idle')
     await runtime.stop(picked)
+  })
+})
+
+
+describe('PiTeamworkRuntime pickup verification', () => {
+  test('rejects pickup when the restarted session has no prior entries', async () => {
+    const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-fresh-pickup-'))
+    const agent = await runtime.spawn({ name: 'coordinator', cwd, prompt: 'start', sessionId: 'fresh-session' })
+    await runtime.stop(agent)
+    rmSync(join(cwd, '.fake-pi-state', 'fresh-session.json'), { force: true })
+    await expect(runtime.pickup(agent, 'recover')).rejects.toThrow('did not restore prior session entries')
+    expect((await runtime.inspect(agent)).state).toBe('stopped')
   })
 })
 
