@@ -30,6 +30,7 @@ describe('PiTeamworkRuntime', () => {
     await runtime.stop(agent)
     expect((await runtime.inspect(agent)).state).toBe('stopped')
     await expect(runtime.send(agent, 'do not restart', 'prompt')).rejects.toThrow('stopped')
+    await expect(runtime.send({ runtime: 'pi', name: 'never-spawned', cwd, sessionId: 'never-spawned' }, 'implicit resume', 'prompt')).rejects.toThrow('use pickup')
 
     const picked = await runtime.pickup(agent, 'recover from the plan Log')
     expect(picked.sessionId).toBe(agent.sessionId)

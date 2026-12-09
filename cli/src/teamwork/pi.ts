@@ -188,11 +188,8 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
   async send(handle: TeamworkAgentHandle, message: string, kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
     const key = keyOf(handle)
     if (this.stopped.has(key)) throw new Error(`pi agent ${handle.sessionId} is stopped; use pickup`)
-    let process = this.sessions.get(key)
-    if (process === undefined || process.isExited) {
-      process = this.start(handle)
-      this.sessions.set(key, process)
-    }
+    const process = this.sessions.get(key)
+    if (process === undefined || process.isExited) throw new Error(`pi agent ${handle.sessionId} is missing; use pickup`)
     const response = await process.command(kind, { message }, this.commandTimeoutMs)
     const data = (response.data ?? {}) as JsonRecord
     return { accepted: true, disposition: typeof data.disposition === 'string' ? data.disposition : 'accepted' }
