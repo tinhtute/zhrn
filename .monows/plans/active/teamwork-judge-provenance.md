@@ -34,7 +34,7 @@ lane: high-risk
 - recovery: revert this plan's commits on the branch
 - seams: `judgePolicyOf`, `judgeModelAllowed`, `JudgeRange.profiles` in `cli/src/plan/guard.ts`; `runTeamworkConformance`; `TeamworkSendResult`
 - phase_slug: `followup`
-  status: in_progress
+  status: in-progress
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: `cli/src/plan/guard.ts`, `cli/tests/unit/plan/guard.test.ts`, `skills/stages/check/references/check-validation.md`, `models.json`, `scripts/ci/test-agent-models.sh`, `cli/src/teamwork/conformance.ts`, `cli/src/teamwork/types.ts`, `cli/tests/unit/teamwork/conformance.test.ts` | avoided: `.monows/plans/completed/`, `cli/src/plan/block.ts` (block format)
   - phase check: `cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/teamwork` `bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-plan-guard.sh` `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh`
@@ -47,5 +47,6 @@ lane: high-risk
 
 ## Current State
 - active_phase: followup
+- lifecycle_status: in-progress
 - open_items: independent judge at the final SHA; gate; close
 - exact_next_action: commit, then dispatch an independent opus judge on the f6e9518 delta plus this phase
