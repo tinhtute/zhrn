@@ -1,0 +1,76 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: db54a22853f0fef3bacbd95a6991310d09e9d222 rc=127
+phase: runtime
+phase: exercise
+after: exercise runtime
+p: runtime 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/runtime.test.ts	cd cli && bun test tests/unit/teamwork/pi.test.ts	cd cli && bun test tests/unit/plan/guard.test.ts && bash scripts/ci/test-agent-models.sh	grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh
+p: exercise 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/conformance.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime mock	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
+p: runtime 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/runtime.test.ts	cd cli && bun test tests/unit/teamwork/pi.test.ts	(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh	grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh
+---
+---
+status: active
+lane: high-risk
+---
+# Decouple teamwork runtimes and add a pi-mono adapter
+
+## Goal
+- outcome: teamwork no longer depends on Claude Code as its only control plane: a runtime-neutral adapter contract exists, a pi-mono RPC adapter implements it, the conformance exercise proves the adapter lifecycle without a model credential, and judge identity is decoupled from one provider's raw model ids
+- success_signal: `cd cli && bun test tests/unit/teamwork` passes, `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` exits 0, `bash scripts/ci/test-agent-models.sh` passes with logical judge profiles, and the teamwork playbook names runtime adapter operations rather than Claude-only primitives as its core contract
+- actors: the owner (therealtinhtute); coding agents running teamwork programs; future harness adapters (pi-mono first, Claude compatibility preserved)
+- authority: owner instruction 2026-12-09 in PR #408 follow-up ("Skill issues let do it"), clarified by Mina as skipping an issue and implementing now on a stacked branch; pi-mono RPC documentation (`pi --mode rpc`, `prompt`, `steer`, `follow_up`, `abort`, `get_state`, sessions); zhrn AGENTS.md harness rules
+- requirements:
+  - R1: a `TeamworkRuntime` TypeScript contract isolates spawn, prompt/steer/follow-up, inspect, stop, pickup, and conformance operations from any one coding harness | acceptance: `cd cli && bun test tests/unit/teamwork/runtime.test.ts` | source: owner 2026-12-09
+  - R2: a pi-mono adapter implements the contract against Pi's JSONL RPC process protocol and resumable session ids without requiring a live model credential in tests | acceptance: `cd cli && bun test tests/unit/teamwork/pi.test.ts` | source: owner 2026-12-09, pi-mono RPC docs
+  - R3: a runtime-conformance exercise exercises spawn, steering, inspection, stop, pickup, and first post-pickup turn through a deterministic mock and through the Pi protocol fixture | acceptance: `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` | source: owner 2026-12-09
+  - R4: `models.json` supports logical judge profiles independent of provider-specific raw model ids while keeping existing `opus`/`fable` verdict compatibility | acceptance: `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` | source: owner 2026-12-09
+  - R5: teamwork documentation describes the core coordinator/Supervisor contract in runtime-neutral operations and names Claude and pi-mono as adapters, without removing the existing Claude operational detail | acceptance: `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh` | source: owner 2026-12-09
+  - R6: the ordinary TypeScript and skill gates pass on the final tree | acceptance: `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` | source: AGENTS.md Gate Commands
+- non-goals:
+  - NG1: no merge of this branch or of PR #408
+  - NG2: no deletion of Claude support or of the existing Claude exercise harness
+  - NG3: no live model-backed pi-mono program in this phase; protocol conformance must not depend on credentials
+  - NG4: no rewrite of the zhrn plan state machine beyond judge-profile decoding
+  - NG5: no claim that Pi's project trust is a sandbox
+
+## Phases and Verification
+- approach: two phases on branch `plan/teamwork-runtime-pi`, stacked on `plan/swarm-teamwork-upstream-sync`. `runtime` adds the adapter contract, Pi JSONL RPC client, mock runtime, logical judge profiles, and runtime-neutral documentation. `exercise` adds the reusable conformance runner and CLI surface, then runs the ordinary gates. Rejected: a tmux-scraping adapter, because Pi already exposes structured RPC and terminal scraping would make lifecycle evidence brittle.
+- constraints: never edit `plan/swarm-teamwork-upstream-sync` after branching; never merge; no `--no-verify` or force push; keep `.monows/plans/completed/` immutable; scripts/ci changes are always-review surfaces; do not write credentials; do not vendor pi-mono
+- risks: Pi RPC process lifetime cannot be reattached through stdin/stdout after the parent exits → the adapter treats Pi sessions as resumable and exposes host-runtime semantics explicitly; Pi has no native worktree isolation → the adapter contract requires explicit cwd/worktree setup by the controller; logical judge profiles could weaken provenance → the profile records runtime and tier while the verdict records the logical profile id
+- recovery: revert this branch's commits; PR #408 remains the Claude-only baseline because this branch is stacked and separate
+- seams: exported TypeScript types/functions under `cli/src/teamwork/`; `runTeamworkConformance`; `zhrn teamwork conformance`; `models.json` decoding in `scripts/ci/test-agent-models.sh` and `cli/src/plan/guard.ts`; docs in `skills/poteto/playbooks/teamwork.md`
+- phase_slug: `runtime`
+  status: planned
+  - goal: R1, R2, R4, R5 | depends_on: none
+  - surfaces: `cli/src/teamwork/`, `cli/tests/unit/teamwork/`, `cli/src/plan/guard.ts`, `cli/tests/unit/plan/guard.test.ts`, `models.json`, `scripts/ci/test-agent-models.sh`, `skills/poteto/playbooks/teamwork.md` | avoided: `.monows/plans/completed/`, `cli/src/installer/**`, the old throwaway Claude harness
+  - escalate_when: Pi RPC framing or session-id behavior documented upstream cannot support the adapter without a persistent daemon; or judge-profile compatibility requires a zhrn block format migration
+  - wave 1:
+    - T1 runtime contract and mock: define `TeamworkRuntime`, handles, message kinds, inspection states, and a deterministic mock runtime (owner: engineer, writes `cli/src/teamwork/` and `cli/tests/unit/teamwork/runtime.test.ts` only) — output: the contract and unit tests — check: `cd cli && bun test tests/unit/teamwork/runtime.test.ts` — stop_if: the interface needs hidden global state rather than explicit handles
+    - T2 pi adapter: implement the Pi JSONL RPC process adapter with spawn, prompt/steer/follow-up, inspect, stop, and pickup-by-session-id using a protocol fixture rather than credentials (owner: engineer, writes `cli/src/teamwork/pi.ts`, `cli/tests/unit/teamwork/pi.test.ts`, and test fixtures under `cli/tests/` only) — output: adapter and protocol tests — check: `cd cli && bun test tests/unit/teamwork/pi.test.ts` — stop_if: escalate_when
+  - wave 2:
+    - T3 judge profiles: extend `models.json` with logical judge profiles, teach the guard/test script to accept them while preserving existing family-prefix compatibility, and update validation docs (owner: engineer, writes `models.json`, `cli/src/plan/guard.ts`, `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-agent-models.sh`, `skills/stages/check/references/check-validation.md` only) — output: profile decoding and tests — check: `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` — stop_if: escalate_when
+    - T4 runtime-neutral teamwork docs: describe the adapter operations as the core teamwork contract, keep Claude as one implementation, and add pi-mono semantics and non-sandbox warning (owner: worker, writes `skills/poteto/playbooks/teamwork.md` only) — output: updated playbook — check: `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh` — stop_if: the rewrite removes needed Claude recovery detail instead of moving it under an adapter note
+  - phase check: `cd cli && bun test tests/unit/teamwork/runtime.test.ts` `cd cli && bun test tests/unit/teamwork/pi.test.ts` `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh`
+- phase_slug: `exercise`
+  status: planned
+  - goal: R3, R6 | depends_on: runtime
+  - surfaces: `cli/src/teamwork/conformance.ts`, `cli/src/cli.ts`, `cli/src/cli-installer.ts` or the smallest CLI dispatch surface, `cli/tests/unit/teamwork/conformance.test.ts`, ordinary CI outputs | avoided: credentials, vendor directories, `.monows/plans/completed/`
+  - escalate_when: adding `zhrn teamwork conformance` would require loading the installer in hooks or regress plan-command latency; or the conformance cannot run both mock and Pi fixture without external services
+  - wave 1:
+    - T1 conformance runner: implement reusable evidence steps for spawn, steering, inspection, stop, pickup, and first post-pickup turn, plus unit tests (owner: engineer, writes `cli/src/teamwork/conformance.ts` and `cli/tests/unit/teamwork/conformance.test.ts` only) — output: runner and tests — check: `cd cli && bun test tests/unit/teamwork/conformance.test.ts` — stop_if: evidence ordering depends on wall-clock sleeps rather than deterministic mock/protocol events
+    - T2 CLI surface: add `zhrn teamwork conformance --runtime mock` and `--runtime pi --pi-bin <path>` without slowing `zhrn plan` dispatch (owner: engineer, writes `cli/src/cli.ts`, `cli/src/teamwork/cli.ts`, and CLI tests only) — output: command exits nonzero on failed conformance and prints JSON evidence — check: `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` — stop_if: escalate_when
+  - wave 2:
+    - T3 final gates (owner: test-runner, writes nothing) — output: failures only — check: `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` — stop_if: a pre-existing failure outside this branch's surfaces appears; report it rather than fixing unrelated code
+  - phase check: `cd cli && bun test tests/unit/teamwork/conformance.test.ts` `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh`
+
+## Log
+
+## Validation
+
+## Current State and Next Action
+- active_phase: none
+- lifecycle_status: planned
+- blockers: none
+- open_items: none
+- exact_next_action: create the plan block with zhrn plan new, then work full phase runtime
