@@ -28,6 +28,8 @@ export interface TeamworkInspection {
   sessionId: string
   pid?: number
   detail?: string
+  /** User turns the runtime has persisted for this session; live states must report it so a dropped turn is observable. */
+  turns?: number
 }
 
 export interface TeamworkRuntime {

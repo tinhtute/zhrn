@@ -182,6 +182,7 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
 
   async spawn(spec: TeamworkSpawnSpec): Promise<TeamworkAgentHandle> {
     const sessionId = spec.sessionId ?? `teamwork-${randomUUID()}`
+    if (!PI_SESSION_ID.test(sessionId)) throw new Error(`pi session id ${JSON.stringify(sessionId)} must be letters, digits, '.', '_' or '-', starting and ending with a letter or digit`)
     const handle: TeamworkAgentHandle = {
       runtime: this.name,
       name: spec.name,
@@ -189,6 +190,9 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
       sessionId,
     }
     const key = keyOf(handle)
+    const live = this.sessions.get(key)
+    if (live !== undefined && !live.isExited) throw new Error(`pi agent ${sessionId} is already running`)
+    if (this.stopped.has(key)) throw new Error(`pi agent ${sessionId} is stopped; use pickup`)
     const process = this.start(handle, spec.model)
     try {
       await process.command('prompt', { message: spec.prompt }, this.commandTimeoutMs)
@@ -220,9 +224,11 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     const data = (response.data ?? {}) as JsonRecord
     const pendingMessages = typeof data.pendingMessageCount === 'number' ? data.pendingMessageCount : 0
     const running = process.isBusy || data.isStreaming === true || data.isCompacting === true || pendingMessages > 0
+    const turns = (await this.entries(process)).filter(isUserMessageEntry).length
     return {
       state: running ? 'running' : 'idle',
       sessionId: handle.sessionId,
+      turns,
       ...(process.pid === undefined ? {} : { pid: process.pid }),
     }
   }
@@ -260,11 +266,14 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     return this.withPid(handle, process)
   }
 
-  private async verifyRestored(process: PiRpcProcess): Promise<void> {
+  private async entries(process: PiRpcProcess): Promise<unknown[]> {
     const response = await process.command('get_entries', {}, this.commandTimeoutMs)
     const data = (response.data ?? {}) as JsonRecord
-    const entries = Array.isArray(data.entries) ? data.entries : []
-    if (!entries.some(isUserMessageEntry)) throw new Error('pi pickup did not restore prior session entries')
+    return Array.isArray(data.entries) ? data.entries : []
+  }
+
+  private async verifyRestored(process: PiRpcProcess): Promise<void> {
+    if (!(await this.entries(process)).some(isUserMessageEntry)) throw new Error('pi pickup did not restore prior session entries')
   }
 
   private start(handle: TeamworkAgentHandle, model?: string): PiRpcProcess {
@@ -279,6 +288,9 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     return process.pid === undefined ? { ...handle } : { ...handle, pid: process.pid }
   }
 }
+
+/** Pi's --session-id shape (pi cli.md): letters, digits, '.', '_' or '-', alphanumeric at both ends. */
+const PI_SESSION_ID = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/
 
 function keyOf(handle: TeamworkAgentHandle): string {
   return `${handle.cwd}\0${handle.sessionId}`

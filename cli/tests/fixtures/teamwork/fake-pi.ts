@@ -56,21 +56,33 @@ for await (const chunk of Bun.stdin.stream()) {
     if (!line.trim()) continue
     const command = JSON.parse(line)
     const type = command.type
-    if (type === 'prompt' || type === 'steer' || type === 'follow_up') {
-      appendUserMessage(String(command.message ?? ''))
+    const message = String(command.message ?? '')
+    // Test hooks keyed by message prefix: fail: answers success:false, silent: never answers,
+    // exit: ends the process mid-command, hold: leaves the agent streaming until abort.
+    if (message.startsWith('fail:')) {
+      console.log(JSON.stringify({ id: command.id, type: 'response', command: type, success: false, error: 'fixture refused' }))
+    } else if (message.startsWith('silent:')) {
+      continue
+    } else if (message.startsWith('exit:')) {
+      process.exit(3)
+    } else if (type === 'prompt' || type === 'steer' || type === 'follow_up') {
+      appendUserMessage(message)
       busy = true
       console.log(JSON.stringify({ type: 'agent_start' }))
       console.log(JSON.stringify({ id: command.id, type: 'response', command: type, success: true, data: { disposition: type === 'prompt' ? 'started' : 'queued' } }))
-      busy = false
-      console.log(JSON.stringify({ type: 'agent_settled' }))
+      if (!message.startsWith('hold:')) {
+        busy = false
+        console.log(JSON.stringify({ type: 'agent_settled' }))
+      }
     } else if (type === 'get_state') {
-      console.log(JSON.stringify({ id: command.id, type: 'response', command: type, success: true, data: { busy } }))
+      console.log(JSON.stringify({ id: command.id, type: 'response', command: type, success: true, data: { isStreaming: busy, isCompacting: false, pendingMessageCount: 0 } }))
     } else if (type === 'get_entries') {
       const leafId = entries.at(-1)?.id ?? null
       console.log(JSON.stringify({ id: command.id, type: 'response', command: type, success: true, data: { entries, leafId } }))
     } else if (type === 'abort') {
-      busy = false
       console.log(JSON.stringify({ id: command.id, type: 'response', command: type, success: true, data: {} }))
+      if (busy) console.log(JSON.stringify({ type: 'agent_settled' }))
+      busy = false
     } else {
       console.log(JSON.stringify({ id: command.id, type: 'response', command: type, success: false, error: `unsupported ${type}` }))
     }

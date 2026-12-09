@@ -62,6 +62,60 @@ describe('PiTeamworkRuntime pickup verification', () => {
 })
 
 
+describe('PiTeamworkRuntime lifecycle guards', () => {
+  test('refuses a second spawn of a live session instead of orphaning the first child', async () => {
+    const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-double-'))
+    const agent = await runtime.spawn({ name: 'a', cwd, prompt: 'start', sessionId: 'double' })
+    await expect(runtime.spawn({ name: 'a', cwd, prompt: 'again', sessionId: 'double' })).rejects.toThrow('already running')
+    expect((await runtime.inspect(agent)).turns).toBe(1)
+    await runtime.stop(agent)
+    expect(() => process.kill(agent.pid as number, 0)).toThrow()
+  })
+
+  test('refuses spawn of a stopped session so recovery goes through pickup', async () => {
+    const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-respawn-'))
+    const agent = await runtime.spawn({ name: 'a', cwd, prompt: 'start', sessionId: 'respawn' })
+    await runtime.stop(agent)
+    await expect(runtime.spawn({ name: 'a', cwd, prompt: 'again', sessionId: 'respawn' })).rejects.toThrow('use pickup')
+    const picked = await runtime.pickup(agent, 'recover')
+    expect(await runtime.inspect(picked)).toMatchObject({ state: 'idle', turns: 2 })
+    await runtime.stop(picked)
+  })
+
+  test('rejects a session id Pi would refuse before launching anything', async () => {
+    const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-badid-'))
+    await expect(runtime.spawn({ name: 'a', cwd, prompt: 'start', sessionId: '../escape' })).rejects.toThrow('pi session id')
+  })
+
+  test('reports running while Pi streams and idle after abort', async () => {
+    const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-running-'))
+    const agent = await runtime.spawn({ name: 'a', cwd, prompt: 'hold: keep streaming', sessionId: 'running' })
+    expect((await runtime.inspect(agent)).state).toBe('running')
+    await runtime.stop(agent)
+    expect((await runtime.inspect(agent)).state).toBe('stopped')
+  })
+})
+
+describe('PiTeamworkRuntime command failures', () => {
+  test('surfaces success:false, a timeout and a child exit as errors', async () => {
+    const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 300 })
+    const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-failures-'))
+    const agent = await runtime.spawn({ name: 'a', cwd, prompt: 'start', sessionId: 'failures' })
+    await expect(runtime.send(agent, 'fail: refuse', 'steer')).rejects.toThrow('failed: fixture refused')
+    await expect(runtime.send(agent, 'silent: no answer', 'steer')).rejects.toThrow('timed out')
+    await expect(runtime.send(agent, 'exit: crash', 'steer')).rejects.toThrow('pi RPC process exited')
+    expect((await runtime.inspect(agent)).state).toBe('missing')
+    await expect(runtime.send(agent, 'after crash', 'prompt')).rejects.toThrow('use pickup')
+    const picked = await runtime.pickup(agent, 'recover')
+    expect((await runtime.inspect(picked)).state).toBe('idle')
+    await runtime.stop(picked)
+  })
+})
+
 describe('PiTeamworkRuntime launch failures', () => {
   test('rejects spawn instead of crashing when the pi executable is missing', async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-missing-'))

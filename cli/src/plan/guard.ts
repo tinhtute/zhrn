@@ -701,7 +701,8 @@ export function judgePolicyOf(models: string | null): JudgePolicy {
     const exact: string[] = []
     if (parsed.judgeProfiles !== null && typeof parsed.judgeProfiles === 'object' && !Array.isArray(parsed.judgeProfiles)) {
       for (const [id, value] of Object.entries(parsed.judgeProfiles)) {
-        if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || value === null || typeof value !== 'object' || Array.isArray(value)) continue
+        // A profile id that repeats a legacy family name would turn that family's version matching off; the family wins.
+        if (legacy.includes(id) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || value === null || typeof value !== 'object' || Array.isArray(value)) continue
         const profile = value as { tier?: unknown }
         if (typeof profile.tier === 'string' && profile.tier.length > 0) exact.push(id)
       }

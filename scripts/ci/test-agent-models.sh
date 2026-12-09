@@ -99,6 +99,7 @@ if jq -e 'has("judgeProfiles")' "$policy" >/dev/null; then
   jq -e '.judgeProfiles | type == "object"' "$policy" >/dev/null || { echo "models.json: judgeProfiles is not an object"; fail=1; }
   for j in $(jq -r '.judgeProfiles | keys[]?' "$policy"); do
     printf '%s' "$j" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]*$' || { echo "judge profile '$j' has an invalid id"; fail=1; }
+    jq -e --arg j "$j" '(.judges // []) | index($j) | not' "$policy" >/dev/null || { echo "judge profile '$j' repeats a judges family name"; fail=1; }
     jq -e --arg j "$j" '.judgeProfiles[$j] | type == "object" and (.tier | type == "string" and length > 0)' "$policy" >/dev/null ||
       { echo "judge profile '$j' needs a nonempty tier string"; fail=1; }
     tier=$(jq -r --arg j "$j" '.judgeProfiles[$j].tier // empty' "$policy")

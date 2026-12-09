@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { join, resolve, relative } from 'node:path'
 import { routes } from '../../src/routes'
 import { testEnv } from '../helpers'
@@ -52,8 +53,8 @@ describe('cli skeleton', () => {
 
 
   test('teamwork conformance resolves a relative pi executable before changing cwd', () => {
-    const binDir = mkdtempSync(join(root, '.tmp-pi-bin-'))
-    const worktree = mkdtempSync(join(root, '.tmp-pi-worktree-'))
+    const binDir = mkdtempSync(join(tmpdir(), 'zhrn-pi-bin-'))
+    const worktree = mkdtempSync(join(tmpdir(), 'zhrn-pi-worktree-'))
     try {
       const fixture = join(root, 'tests', 'fixtures', 'teamwork', 'fake-pi.ts')
       writeFileSync(join(binDir, 'pi'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(fixture)} "$@"\n`)
@@ -64,6 +65,18 @@ describe('cli skeleton', () => {
       expect(JSON.parse(result.stdout)).toMatchObject({ ok: true, runtime: 'pi' })
     } finally {
       rmSync(binDir, { recursive: true, force: true })
+      rmSync(worktree, { recursive: true, force: true })
+    }
+  })
+  test('teamwork conformance exits 1 with JSON evidence when the runtime fails', () => {
+    const worktree = mkdtempSync(join(tmpdir(), 'zhrn-pi-fail-'))
+    try {
+      const result = run(['teamwork', 'conformance', '--runtime', 'pi', '--pi-bin', join(worktree, 'missing-pi'), '--cwd', worktree])
+      expect(result.status).toBe(1)
+      const parsed = JSON.parse(result.stdout) as { ok: boolean; evidence: { step: string }[] }
+      expect(parsed.ok).toBe(false)
+      expect(parsed.evidence.at(-1)?.step).toBe('failure')
+    } finally {
       rmSync(worktree, { recursive: true, force: true })
     }
   })

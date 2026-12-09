@@ -30,11 +30,12 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
   const record = (step: string, detail: string): void => {
     evidence.push({ step, detail })
   }
-  const requireState = async (handle: TeamworkAgentHandle, expected: string[], step: string): Promise<string> => {
+  const requireLive = async (handle: TeamworkAgentHandle, step: string): Promise<number> => {
     const inspected = await runtime.inspect(handle)
-    if (!expected.includes(inspected.state)) throw new Error(`${step}: expected state ${expected.join('|')}, got ${inspected.state}`)
-    record(step, inspected.state)
-    return inspected.state
+    if (inspected.state !== 'idle' && inspected.state !== 'running') throw new Error(`${step}: expected state idle|running, got ${inspected.state}`)
+    if (typeof inspected.turns !== 'number') throw new Error(`${step}: runtime did not report persisted turns`)
+    record(step, `${inspected.state} turns=${inspected.turns}`)
+    return inspected.turns
   }
 
   try {
@@ -44,19 +45,23 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
       prompt: 'conformance: start the coordinator standing loop',
     })
     record('spawn', agent.sessionId)
-    await requireState(agent, ['idle', 'running'], 'initial inspect')
+    const initialTurns = await requireLive(agent, 'initial inspect')
 
     const steering = await runtime.send(agent, 'conformance steering: include steering-ack', 'steer')
     if (!steering.accepted) throw new Error('steering was not accepted')
     record('steering', steering.disposition)
 
     await runtime.stop(agent)
-    await requireState(agent, ['stopped'], 'stopped inspect')
+    const stopped = await runtime.inspect(agent)
+    if (stopped.state !== 'stopped') throw new Error(`stopped inspect: expected state stopped, got ${stopped.state}`)
+    record('stopped inspect', stopped.state)
 
     let restartRejected = false
     try {
       await runtime.send(agent, 'this must not restart a stopped session', 'prompt')
-    } catch {
+    } catch (error) {
+      // Only the explicit refusal counts; a timeout or crash is not proof that pickup is required.
+      if (!(error instanceof Error && /use pickup/.test(error.message))) throw error
       restartRejected = true
     }
     if (!restartRejected) throw new Error('send after stop did not reject; pickup must be explicit')
@@ -64,8 +69,10 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
 
     agent = await runtime.pickup(agent, 'conformance pickup: recover from the plan Log')
     record('recovered by pickup', agent.sessionId)
-    record('first post-pickup turn', 'pickup prompt accepted')
-    await requireState(agent, ['idle', 'running'], 'final inspect')
+    // spawn prompt + steering + pickup prompt: a pickup that drops its prompt leaves the count short.
+    const finalTurns = await requireLive(agent, 'final inspect')
+    if (finalTurns < initialTurns + 2) throw new Error(`first post-pickup turn: expected at least ${initialTurns + 2} persisted turns, got ${finalTurns}`)
+    record('first post-pickup turn', `persisted turns ${initialTurns} -> ${finalTurns}`)
 
     return { ok: true, runtime: runtime.name, sessionId: agent.sessionId, evidence }
   } catch (error) {

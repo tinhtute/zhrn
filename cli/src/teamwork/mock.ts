@@ -21,6 +21,7 @@ export class MockTeamworkRuntime implements TeamworkRuntime {
 
   async spawn(spec: TeamworkSpawnSpec): Promise<TeamworkAgentHandle> {
     const sessionId = spec.sessionId ?? `mock-${++this.sequence}`
+    if (this.records.has(sessionId)) throw new Error(`mock agent ${sessionId} already exists; use pickup`)
     this.records.set(sessionId, { state: 'idle', transcript: [spec.prompt], pickups: 0 })
     return { runtime: this.name, name: spec.name, cwd: spec.cwd, sessionId }
   }
@@ -35,7 +36,7 @@ export class MockTeamworkRuntime implements TeamworkRuntime {
   async inspect(handle: TeamworkAgentHandle): Promise<TeamworkInspection> {
     const record = this.records.get(handle.sessionId)
     if (record === undefined) return { state: 'missing', sessionId: handle.sessionId }
-    return { state: record.state, sessionId: handle.sessionId, detail: `transcripts=${record.transcript.length} pickups=${record.pickups}` }
+    return { state: record.state, sessionId: handle.sessionId, turns: record.transcript.length, detail: `transcripts=${record.transcript.length} pickups=${record.pickups}` }
   }
 
   async stop(handle: TeamworkAgentHandle): Promise<void> {

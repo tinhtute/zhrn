@@ -260,6 +260,9 @@ describe('checkBlock: lane and judge rules', () => {
     expect(judgeModelAllowed('capable', ['opus', 'capable'], ['capable'])).toBe(true)
     expect(judgeModelAllowed('claude-capable', ['opus', 'capable'], ['capable'])).toBe(false)
     expect(judgeModelAllowed('capable-5', ['opus', 'capable'], ['capable'])).toBe(false)
+    const clash = judgePolicyOf('{"judges":["opus"],"judgeProfiles":{"opus":{"tier":"default"}}}')
+    expect(clash).toEqual({ legacy: ['opus'], exact: [], all: ['opus'] })
+    expect(judgeModelAllowed('claude-opus-5-5', clash.all, clash.exact)).toBe(true)
 
     const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus', 'capable'], exact: ['capable'], inRange: (sha) => sha === SHA }
     const p = probe({ judgeRange: () => range })
