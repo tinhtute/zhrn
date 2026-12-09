@@ -28,8 +28,8 @@ describe('runTeamworkConformance', () => {
       'stopped inspect',
       'stopped send rejected',
       'recovered by pickup',
+      'first post-pickup turn',
       'post-pickup inspect',
-      'first post-pickup tick',
       'final inspect',
     ])
   })
@@ -38,7 +38,7 @@ describe('runTeamworkConformance', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'zhrn-pi-conformance-cwd-'))
     const runtime = new PiTeamworkRuntime({ piBin, commandTimeoutMs: 2000 })
     const result = await runTeamworkConformance(runtime, { cwd })
-    expect(result.evidence.map((entry) => entry.step)).toContain('first post-pickup tick')
+    expect(result.evidence.map((entry) => entry.step)).toContain('first post-pickup turn')
     expect(result.ok).toBe(true)
   })
 })

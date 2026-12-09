@@ -46,7 +46,7 @@ describe('cli skeleton', () => {
     const parsed = JSON.parse(result.stdout) as { ok: boolean; runtime: string; evidence: { step: string }[] }
     expect(parsed.ok).toBe(true)
     expect(parsed.runtime).toBe('mock')
-    expect(parsed.evidence.map((entry) => entry.step)).toContain('first post-pickup tick')
+    expect(parsed.evidence.map((entry) => entry.step)).toContain('first post-pickup turn')
   })
 
   test('teamwork conformance rejects an unknown runtime', () => {
