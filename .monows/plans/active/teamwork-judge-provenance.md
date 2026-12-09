@@ -43,10 +43,12 @@ lane: high-risk
 - 2026-12-09T08:37:27Z — followup — decision — owner answers: a follow-up plan on `plan/teamwork-runtime-pi` gates the post-close delta f6e9518; provenance follows check-risk.md § Judge, with an optional `judge_profile:` checked against `judgeProfiles`
 - 2026-12-09T08:37:27Z — followup — progress — red check: the 6 new tests (4 guard, 2 conformance) fail on e9dd49ac07e486b8a628dc3642414f02561b9711 and pass on the working tree
 
+- 2026-12-09T08:46:05Z — followup — progress — Devin Review fixes are locally green: staged old-shape high-risk/full entries with `judge_profile:` now prepare the judge range before validation, and the plan phase/Current State use the exact `in-progress` preflight spelling; checks `cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/teamwork` rc=0 (92 pass), `bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-plan-guard.sh` rc=0 (75 pass), and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (528 Bun tests, 22 skills, 62 skill-script tests)
+
 ## Validation
 
 ## Current State
 - active_phase: followup
 - lifecycle_status: in-progress
 - open_items: independent judge at the final SHA; gate; close
-- exact_next_action: commit, then dispatch an independent opus judge on the f6e9518 delta plus this phase
+- exact_next_action: push the review fixes, then dispatch an independent opus judge on the f6e9518 delta plus this phase at the final SHA
