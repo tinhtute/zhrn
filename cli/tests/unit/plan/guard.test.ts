@@ -9,6 +9,7 @@ import {
   checkOldShape,
   defaultGuardDeps,
   judgeModelAllowed,
+  judgePolicyOf,
   proofIsTrivial,
   raiseLane,
   reviewGlobs,
@@ -251,6 +252,18 @@ describe('checkBlock: lane and judge rules', () => {
     expect(judgeModelAllowed('claude-opus-5-5', ['opus'])).toBe(true)
     expect(judgeModelAllowed('claude-opus-x', ['opus'])).toBe(false)
     expect(judgeModelAllowed('opusx', ['opus'])).toBe(false)
+  })
+
+  test('R8: logical judge profiles are exact runtime-neutral ids', () => {
+    const models = '{"judges":["opus"],"judgeProfiles":{"capable":{"runtime":"pi","tier":"default"},"broken":{"tier":"default"}}}'
+    expect(judgePolicyOf(models)).toEqual({ legacy: ['opus'], exact: ['capable'], all: ['opus', 'capable'] })
+    expect(judgeModelAllowed('capable', ['opus', 'capable'], ['capable'])).toBe(true)
+    expect(judgeModelAllowed('claude-capable', ['opus', 'capable'], ['capable'])).toBe(false)
+    expect(judgeModelAllowed('capable-5', ['opus', 'capable'], ['capable'])).toBe(false)
+
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus', 'capable'], exact: ['capable'], inRange: (sha) => sha === SHA }
+    const p = probe({ judgeRange: () => range })
+    expect(rules(hr, block(...HR, ...P3, v('APPROVED full independent capable ' + SHA + ' ' + H3)), p)).toEqual([])
   })
 
   test('R8: a judged sha outside the range is refused', () => {

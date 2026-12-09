@@ -58,5 +58,17 @@
       "role": "sub-coordinator for one program slice; the only agent that may spawn agents",
       "effort": "medium"
     }
-  ]
+  ],
+  "judgeProfiles": {
+    "capable": {
+      "runtime": "pi",
+      "tier": "default",
+      "description": "runtime-neutral judge profile resolved by the active teamwork runtime; exact logical id, not a provider model id"
+    },
+    "frontier": {
+      "runtime": "pi",
+      "tier": "strongest",
+      "description": "highest-assurance runtime-neutral judge profile resolved by the active teamwork runtime; exact logical id, not a provider model id"
+    }
+  }
 }

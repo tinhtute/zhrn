@@ -75,8 +75,10 @@ export interface JudgeRange {
   /** Null when the range has no lower commit (no default branch, or an empty-tree base). */
   lower: string | null
   upper: string
-  /** judges names from models.json at the lower bound. */
+  /** judges names from models.json at the lower bound, including logical judge profiles. */
   allow: string[]
+  /** Logical judge profile ids: exact matches only, never provider-prefixed/versioned expansions. */
+  exact?: string[]
   inRange(sha: string): boolean
 }
 
@@ -138,9 +140,11 @@ export function raiseLane(declared: Lane, paths: string[] | null, globs: string[
   return paths.some((p) => globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
 }
 
-/** R8: "opus" allows opus, claude-opus and claude-opus-5-5; never claude-opus-x. */
-export function judgeModelAllowed(model: string, allow: string[]): boolean {
-  return allow.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
+/** R8: legacy family names such as "opus" admit provider-prefixed versions; logical profiles are exact. */
+export function judgeModelAllowed(model: string, allow: string[], exact: string[] = []): boolean {
+  if (exact.includes(model)) return true
+  const legacy = allow.filter((name) => !exact.includes(name))
+  return legacy.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
 }
 
 /** R7: every &&, || or ; segment is true, :, exit 0, echo or printf. A pipe makes a segment real. */
@@ -259,7 +263,7 @@ function judgeRefusal(line: VLine, lane: Lane, env: RuleEnv, declared: Lane = la
   if (range.allow.length === 0) {
     return { field, rule: 'R8: models.json at ' + (range.lower ?? range.upper).slice(0, 12) + ' lists no judges (failed closed)', next: 'git fetch origin' }
   }
-  if (!judgeModelAllowed(line.judgeModel ?? '', range.allow)) {
+  if (!judgeModelAllowed(line.judgeModel ?? '', range.allow, range.exact ?? [])) {
     return { field, rule: 'R8: judge model ' + line.judgeModel + ' is not a judge in models.json: ' + range.allow.join(' '), next }
   }
   if (!range.inRange(line.judgedSha ?? '')) {
@@ -680,13 +684,31 @@ function judgedShaInRange(deps: GuardDeps, given: string, lower: string | null, 
   return patchId(deps.git(['log', '-p', '--no-merges', '--no-color', '--no-ext-diff', lower + '..' + upper]).stdout).includes(own)
 }
 
-function judgesOf(models: string | null): string[] {
-  if (models === null) return []
+export interface JudgePolicy {
+  /** Legacy model-family names, kept for existing opus/fable verdicts. */
+  legacy: string[]
+  /** Runtime-neutral logical judge profile ids. */
+  exact: string[]
+  /** Every accepted logical or legacy judge id, for empty-list checks and error messages. */
+  all: string[]
+}
+
+export function judgePolicyOf(models: string | null): JudgePolicy {
+  if (models === null) return { legacy: [], exact: [], all: [] }
   try {
-    const judges: unknown = (JSON.parse(models) as { judges?: unknown }).judges
-    return Array.isArray(judges) ? judges.filter((j): j is string => typeof j === 'string' && /^[A-Za-z0-9._-]+$/.test(j)) : []
+    const parsed = JSON.parse(models) as { judges?: unknown; judgeProfiles?: unknown }
+    const legacy = Array.isArray(parsed.judges) ? parsed.judges.filter((j): j is string => typeof j === 'string' && /^[A-Za-z0-9._-]+$/.test(j)) : []
+    const exact: string[] = []
+    if (parsed.judgeProfiles !== null && typeof parsed.judgeProfiles === 'object' && !Array.isArray(parsed.judgeProfiles)) {
+      for (const [id, value] of Object.entries(parsed.judgeProfiles)) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || value === null || typeof value !== 'object' || Array.isArray(value)) continue
+        const profile = value as { runtime?: unknown; tier?: unknown }
+        if (typeof profile.runtime === 'string' && typeof profile.tier === 'string') exact.push(id)
+      }
+    }
+    return { legacy, exact, all: [...new Set([...legacy, ...exact])] }
   } catch {
-    return []
+    return { legacy: [], exact: [], all: [] }
   }
 }
 
@@ -738,7 +760,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         if (upper === null) return none
         const lower = resolves(deps, base + '^{commit}')
         if (lower === null && resolves(deps, base + '^{tree}') === null) return none
-        return { lower, upper, allow: judgesOf(models), inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
+        const policy = judgePolicyOf(models)
+        return { lower, upper, allow: policy.all, exact: policy.exact, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
       return { lanePaths: () => changed.paths, noDefault: false, globs, prepare: async () => {}, judgeRange }
     }
@@ -768,8 +791,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         lower = fork.code === 0 ? fork.stdout.trim() : null
       }
       if (upper === null || lower === null) return
-      const allow = judgesOf(await readBlob(deps, lower, 'models.json'))
-      range = { lower, upper, allow, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
+      const policy = judgePolicyOf(await readBlob(deps, lower, 'models.json'))
+      range = { lower, upper, allow: policy.all, exact: policy.exact, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
     })
     return { lanePaths, noDefault: from === null, globs, prepare, judgeRange: () => range }
   }

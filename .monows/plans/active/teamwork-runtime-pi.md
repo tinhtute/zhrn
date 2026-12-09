@@ -76,11 +76,16 @@ lane: high-risk
 
 - 2026-12-09T03:57:25Z — runtime — decision — baseline: f7646fd776597b8168d47844cc1c6b2016f9dc25 grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh rc=1
 
+- 2026-12-09T04:05:47Z — runtime/T1 — done — TeamworkRuntime contract and deterministic mock cover spawn, send/steer, inspect, stop and pickup; check `cd cli && bun test tests/unit/teamwork/runtime.test.ts` rc=0 (1 pass); surfaces: cli/src/teamwork/types.ts, cli/src/teamwork/mock.ts, cli/tests/unit/teamwork/runtime.test.ts; tested source: HEAD 58dfad5eef2c7224a97b47e27da59c49867ceec3 plus tracked dirty diff and relevant untracked inputs sha256 46d5a173329b; test red first: missing module before implementation
+- 2026-12-09T04:05:47Z — runtime/T2 — done — pi-mono JSONL RPC adapter covers spawn, prompt/steer/follow-up, inspect, stop and pickup by stable session id using a deterministic protocol fixture with no model credential; check `cd cli && bun test tests/unit/teamwork/pi.test.ts` rc=0 (1 pass); surfaces: cli/src/teamwork/pi.ts, cli/tests/unit/teamwork/pi.test.ts, cli/tests/fixtures/teamwork/fake-pi.ts; tested source: HEAD 58dfad5eef2c7224a97b47e27da59c49867ceec3 plus tracked dirty diff and relevant untracked inputs sha256 46d5a173329b; test red first: missing module before implementation
+- 2026-12-09T04:05:47Z — runtime/T3 — done — models.json now carries logical exact judge profiles `capable` and `frontier`; the guard accepts profile keys exactly while preserving legacy opus/fable family expansion, and the policy script validates profile runtime/tier shape; check `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` rc=0 (70 guard tests, agent models OK); surfaces: models.json, cli/src/plan/guard.ts, cli/tests/unit/plan/guard.test.ts, scripts/ci/test-agent-models.sh, skills/stages/check/references/check-validation.md; tested source: HEAD 58dfad5eef2c7224a97b47e27da59c49867ceec3 plus tracked dirty diff and relevant untracked inputs sha256 46d5a173329b
+- 2026-12-09T04:05:47Z — runtime/T4 — done — teamwork now names TeamworkRuntime operations as the core control plane, keeps Claude operational detail as one adapter, and documents pi-mono RPC/session-id plus explicit-worktree and non-sandbox constraints; check `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh` rc=0 (22 skills valid); surfaces: skills/poteto/playbooks/teamwork.md; tested source: HEAD 58dfad5eef2c7224a97b47e27da59c49867ceec3 plus tracked dirty diff and relevant untracked inputs sha256 46d5a173329b
+
 ## Validation
 
 ## Current State and Next Action
 - active_phase: runtime
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: implement runtime contract, Pi adapter, judge profiles, and runtime-neutral teamwork docs
-- exact_next_action: implement runtime wave 1 tasks T1 and T2
+- open_items: runtime implementation is complete locally but high-risk gate still needs a valid independent judge; exercise phase remains unstarted
+- exact_next_action: independently review/gate runtime when a valid judge is available, or proceed with exercise implementation explicitly ungated under owner instruction
