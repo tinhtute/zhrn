@@ -36,7 +36,7 @@ class PiRpcProcess {
     this.child.stderr.setEncoding('utf8')
     this.child.stdout.on('data', (chunk: string) => this.accept(chunk))
     this.child.stderr.on('data', (chunk: string) => {
-      this.stderrText += chunk
+      this.stderrText = (this.stderrText + chunk).slice(-4096)
     })
     this.child.on('error', (cause) => {
       this.exited = true
@@ -74,7 +74,14 @@ class PiRpcProcess {
       }, timeoutMs)
       this.pending.set(id, { resolve, reject, timer })
     })
-    this.child.stdin.write(`${JSON.stringify(command)}\n`)
+    try {
+      this.child.stdin.write(`${JSON.stringify(command)}\n`)
+    } catch (error) {
+      const pending = this.pending.get(id)
+      if (pending !== undefined) clearTimeout(pending.timer)
+      this.pending.delete(id)
+      throw error
+    }
     const record = await response
     if (record.success !== true) {
       throw new Error(`pi RPC command ${type} failed: ${String(record.error ?? 'unknown error')}`)
@@ -99,11 +106,15 @@ class PiRpcProcess {
   private async waitForExit(timeoutMs: number): Promise<boolean> {
     if (this.exited) return true
     return await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => resolve(false), timeoutMs)
-      this.child.once('exit', () => {
+      const onExit = (): void => {
         clearTimeout(timer)
         resolve(true)
-      })
+      }
+      const timer = setTimeout(() => {
+        this.child.off('exit', onExit)
+        resolve(false)
+      }, timeoutMs)
+      this.child.once('exit', onExit)
     })
   }
 
@@ -178,10 +189,16 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
       cwd: spec.cwd,
       sessionId,
     }
+    const key = keyOf(handle)
     const process = this.start(handle, spec.model)
-    const result = await process.command('prompt', { message: spec.prompt }, this.commandTimeoutMs)
-    if (result.success !== true) throw new Error(`pi prompt was not accepted: ${String(result.error ?? 'unknown error')}`)
-    this.historyProbes.set(keyOf(handle), spec.prompt)
+    try {
+      await process.command('prompt', { message: spec.prompt }, this.commandTimeoutMs)
+    } catch (error) {
+      await process.shutdown().catch(() => undefined)
+      this.sessions.delete(key)
+      throw error
+    }
+    this.historyProbes.set(key, spec.prompt)
     return this.withPid(handle, process)
   }
 
@@ -190,7 +207,8 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     if (this.stopped.has(key)) throw new Error(`pi agent ${handle.sessionId} is stopped; use pickup`)
     const process = this.sessions.get(key)
     if (process === undefined || process.isExited) throw new Error(`pi agent ${handle.sessionId} is missing; use pickup`)
-    const response = await process.command(kind, { message }, this.commandTimeoutMs)
+    const fields: JsonRecord = kind === 'prompt' ? { message, streamingBehavior: 'followUp' } : { message }
+    const response = await process.command(kind, fields, this.commandTimeoutMs)
     const data = (response.data ?? {}) as JsonRecord
     return { accepted: true, disposition: typeof data.disposition === 'string' ? data.disposition : 'accepted' }
   }
@@ -200,9 +218,12 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     if (this.stopped.has(key)) return { state: 'stopped', sessionId: handle.sessionId }
     const process = this.sessions.get(key)
     if (process === undefined || process.isExited) return { state: 'missing', sessionId: handle.sessionId }
-    await process.command('get_state', {}, this.commandTimeoutMs)
+    const response = await process.command('get_state', {}, this.commandTimeoutMs)
+    const data = (response.data ?? {}) as JsonRecord
+    const pendingMessages = typeof data.pendingMessageCount === 'number' ? data.pendingMessageCount : 0
+    const running = process.isBusy || data.isStreaming === true || data.isCompacting === true || pendingMessages > 0
     return {
-      state: process.isBusy ? 'running' : 'idle',
+      state: running ? 'running' : 'idle',
       sessionId: handle.sessionId,
       ...(process.pid === undefined ? {} : { pid: process.pid }),
     }
@@ -227,18 +248,18 @@ export class PiTeamworkRuntime implements TeamworkRuntime {
     const key = keyOf(handle)
     const live = this.sessions.get(key)
     if (live !== undefined && !live.isExited) throw new Error(`pi agent ${handle.sessionId} is still running`)
-    this.stopped.delete(key)
     const process = this.start(handle)
     this.sessions.set(key, process)
     try {
       await this.verifyRestored(process, this.historyProbes.get(key))
+      await process.command('prompt', { message: prompt }, this.commandTimeoutMs)
     } catch (error) {
       await process.shutdown().catch(() => undefined)
       this.sessions.delete(key)
       this.stopped.add(key)
       throw error
     }
-    await process.command('prompt', { message: prompt }, this.commandTimeoutMs)
+    this.stopped.delete(key)
     return this.withPid(handle, process)
   }
 
