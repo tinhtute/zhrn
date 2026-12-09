@@ -508,7 +508,7 @@ function oldShapeNeedsJudgeRange(oldText: string, newText: string, known: Set<st
     if (seen.has(entry) || known.has(entry) || entryVerdict(entry) === '') return false
     const plain = entry.replace(/`/g, '')
     const full = /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(plain))
-    return entryField(plain, 'judge_profile') !== '' && (lane === 'high-risk' || full)
+    return lane === 'high-risk' || full
   })
 }
 
@@ -556,15 +556,22 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
     if (verdict !== '' && (lane === 'high-risk' || full)) {
       const problems: string[] = []
       if (!/^\s{2,}- judge:[ \t]*independent(\s|$)/m.test(plain)) problems.push('no judge: independent sub-bullet')
-      if (entryField(plain, 'judge_model') === '') problems.push('no judge_model: sub-bullet')
+      const model = entryField(plain, 'judge_model')
+      if (model === '') problems.push('no judge_model: sub-bullet')
       const sha = entryField(plain, 'judged_sha')
       if (sha === '') problems.push('no judged_sha: sub-bullet')
       else if (!/^[0-9a-f]{7,40}$/.test(sha)) problems.push('judged_sha ' + sha + ' is not a commit SHA')
       const profile = entryField(plain, 'judge_profile')
-      if (profile !== '') {
-        const range = env.judgeRange()
-        if (typeof range === 'string') problems.push(range + ' (failed closed)')
-        else if (!(range.profiles ?? []).includes(profile)) problems.push(profileProblem(profile, range))
+      const range = env.judgeRange()
+      if (typeof range === 'string') {
+        problems.push(range + ' (failed closed)')
+      } else {
+        if (model !== '' && !judgeModelAllowed(model, range.allow)) {
+          if ((range.profiles ?? []).includes(model)) problems.push('judge model ' + model + ' is a judgeProfiles id; judge_model names the model the judge ran on (' + range.allow.join(' ') + '), and the profile goes in the Validation judge_profile: sub-bullet')
+          else problems.push('judge model ' + model + ' is not a judge in models.json: ' + range.allow.join(' '))
+        }
+        if (/^[0-9a-f]{7,40}$/.test(sha) && !range.inRange(sha)) problems.push('judged sha ' + sha.slice(0, 12) + ' is not in the range ' + (range.lower ?? '').slice(0, 12) + '..' + range.upper.slice(0, 12))
+        if (profile !== '' && !(range.profiles ?? []).includes(profile)) problems.push(profileProblem(profile, range))
       }
       if (problems.length > 0) {
         refusals.push({ field, rule: 'R8: ' + problems.join('; '), next: migrate })

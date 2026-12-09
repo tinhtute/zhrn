@@ -460,6 +460,15 @@ describe('checkOldShape: an unmigrated five-section plan is still guarded', () =
     const out = oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent + '\n  - judge_profile: frontier']), probe({ judgeRange: () => range }))
     expect(out[0]).toContain('R8: judge_profile frontier is not in judgeProfiles of models.json: capable')
   })
+
+  test('R8: an old-shape high-risk entry checks the model family and judged_sha range', () => {
+    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA + '\n  - judge_profile: capable'
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    const badModel = independent.replace('judge_model: claude-opus-5-5', 'judge_model: claude-sonnet-5-5')
+    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [badModel]), probe({ judgeRange: () => range }))[0]).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
+    const stale = independent.replace('judged_sha: ' + SHA, 'judged_sha: ' + SHA2)
+    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [stale]), probe({ judgeRange: () => range }))[0]).toContain('R8: judged sha ' + SHA2.slice(0, 12) + ' is not in the range')
+  })
 })
 
 // ── runGuard against real throwaway repositories ────────────────────────────
@@ -689,6 +698,21 @@ describe('runGuard', () => {
     const out = await r.guard('--staged')
     expect(out.err).toBe('')
     expect(out.code).toBe(0)
+  })
+
+  test('R8 staged: an old-shape high-risk entry rejects a disallowed model and an out-of-range sha', async () => {
+    const r = repo()
+    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
+    r.git('add', 'models.json')
+    r.plan(oldPlan('high-risk', []))
+    r.git('commit', '-q', '-m', 'docs(plan): old shape')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    const head = r.git('rev-parse', 'HEAD')
+    const entry = (model: string, sha: string): string => '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: ' + model + '\n  - judged_sha: ' + sha + '\n  - judge_profile: capable'
+    r.plan(oldPlan('high-risk', [entry('claude-sonnet-5-5', head)]))
+    expect((await r.guard('--staged')).err).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
+    r.plan(oldPlan('high-risk', [entry('claude-opus-5-5', r.git('rev-parse', 'HEAD~1'))]))
+    expect((await r.guard('--staged')).err).toContain('R8: judged sha ' + r.git('rev-parse', 'HEAD~1').slice(0, 12) + ' is not in the range')
   })
 
   test('an unmigrated five-section plan is still guarded through the staged path (R12)', async () => {
