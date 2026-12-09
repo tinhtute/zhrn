@@ -3,6 +3,7 @@ import type { TeamworkAgentHandle, TeamworkRuntime } from './types'
 export interface TeamworkConformanceOptions {
   cwd: string
   name?: string
+  turnTimeoutMs?: number
 }
 
 export interface TeamworkConformanceEvidence {
@@ -30,12 +31,27 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
   const record = (step: string, detail: string): void => {
     evidence.push({ step, detail })
   }
-  const requireLive = async (handle: TeamworkAgentHandle, step: string): Promise<number> => {
+  const inspectLive = async (handle: TeamworkAgentHandle, step: string) => {
     const inspected = await runtime.inspect(handle)
     if (inspected.state !== 'idle' && inspected.state !== 'running') throw new Error(`${step}: expected state idle|running, got ${inspected.state}`)
     if (typeof inspected.turns !== 'number') throw new Error(`${step}: runtime did not report persisted turns`)
+    return inspected
+  }
+  const requireLive = async (handle: TeamworkAgentHandle, step: string): Promise<number> => {
+    const inspected = await inspectLive(handle, step)
     record(step, `${inspected.state} turns=${inspected.turns}`)
-    return inspected.turns
+    return inspected.turns as number
+  }
+  const waitForTurns = async (handle: TeamworkAgentHandle, minimum: number, step: string): Promise<number> => {
+    const deadline = Date.now() + (options.turnTimeoutMs ?? 10_000)
+    let last = 0
+    for (;;) {
+      const inspected = await inspectLive(handle, step)
+      last = inspected.turns as number
+      if (last >= minimum) return last
+      if (Date.now() >= deadline) throw new Error(`${step}: expected at least ${minimum} persisted turns, got ${last}`)
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
   }
 
   try {
@@ -49,7 +65,9 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
 
     const steering = await runtime.send(agent, 'conformance steering: include steering-ack', 'steer')
     if (!steering.accepted) throw new Error('steering was not accepted')
-    record('steering', steering.disposition)
+    let turnsBeforePickup = initialTurns
+    if (steering.disposition !== 'handled') turnsBeforePickup = await waitForTurns(agent, initialTurns + 1, 'steering')
+    record('steering', `${steering.disposition} turns=${turnsBeforePickup}`)
 
     await runtime.stop(agent)
     const stopped = await runtime.inspect(agent)
@@ -69,9 +87,9 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
 
     agent = await runtime.pickup(agent, 'conformance pickup: recover from the plan Log')
     record('recovered by pickup', agent.sessionId)
-    // spawn prompt + steering + pickup prompt: a pickup that drops its prompt leaves the count short.
+    // Persisted pre-pickup turns + the pickup prompt: a pickup that drops its prompt leaves the count short.
     const finalTurns = await requireLive(agent, 'final inspect')
-    if (finalTurns < initialTurns + 2) throw new Error(`first post-pickup turn: expected at least ${initialTurns + 2} persisted turns, got ${finalTurns}`)
+    if (finalTurns < turnsBeforePickup + 1) throw new Error(`first post-pickup turn: expected at least ${turnsBeforePickup + 1} persisted turns, got ${finalTurns}`)
     record('first post-pickup turn', `persisted turns ${initialTurns} -> ${finalTurns}`)
 
     return { ok: true, runtime: runtime.name, sessionId: agent.sessionId, evidence }
