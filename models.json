@@ -61,14 +61,12 @@
   ],
   "judgeProfiles": {
     "capable": {
-      "runtime": "pi",
       "tier": "default",
-      "description": "runtime-neutral judge profile resolved by the active teamwork runtime; exact logical id, not a provider model id"
+      "description": "runtime-neutral logical judge profile for a harness default-tier judge; exact logical id, not a provider model id"
     },
     "frontier": {
-      "runtime": "pi",
       "tier": "strongest",
-      "description": "highest-assurance runtime-neutral judge profile resolved by the active teamwork runtime; exact logical id, not a provider model id"
+      "description": "runtime-neutral logical judge profile for a harness strongest-tier judge; exact logical id, not a provider model id"
     }
   }
 }

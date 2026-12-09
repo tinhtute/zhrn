@@ -255,7 +255,7 @@ describe('checkBlock: lane and judge rules', () => {
   })
 
   test('R8: logical judge profiles are exact runtime-neutral ids', () => {
-    const models = '{"judges":["opus"],"judgeProfiles":{"capable":{"runtime":"pi","tier":"default"},"broken":{"tier":"default"}}}'
+    const models = '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"},"broken":{"runtime":"pi"}}}'
     expect(judgePolicyOf(models)).toEqual({ legacy: ['opus'], exact: ['capable'], all: ['opus', 'capable'] })
     expect(judgeModelAllowed('capable', ['opus', 'capable'], ['capable'])).toBe(true)
     expect(judgeModelAllowed('claude-capable', ['opus', 'capable'], ['capable'])).toBe(false)
