@@ -8,6 +8,8 @@ after: exercise runtime
 p: runtime 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/runtime.test.ts	cd cli && bun test tests/unit/teamwork/pi.test.ts	cd cli && bun test tests/unit/plan/guard.test.ts && bash scripts/ci/test-agent-models.sh	grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh
 p: exercise 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/conformance.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime mock	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
 p: runtime 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/runtime.test.ts	cd cli && bun test tests/unit/teamwork/pi.test.ts	(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh	grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh
+v: runtime 1 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 8f4f63a6454adf4b90fd6e1162acc77a141cebc4 b0521ee46cd4
+v: exercise 1 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 8f4f63a6454adf4b90fd6e1162acc77a141cebc4 e4b9c312fd3e
 ---
 ---
 status: active
@@ -53,7 +55,7 @@ lane: high-risk
     - T4 runtime-neutral teamwork docs: describe the adapter operations as the core teamwork contract, keep Claude as one implementation, and add pi-mono semantics and non-sandbox warning (owner: worker, writes `skills/poteto/playbooks/teamwork.md` only) — output: updated playbook — check: `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh` — stop_if: the rewrite removes needed Claude recovery detail instead of moving it under an adapter note
   - phase check: `cd cli && bun test tests/unit/teamwork/runtime.test.ts` `cd cli && bun test tests/unit/teamwork/pi.test.ts` `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh`
 - phase_slug: `exercise`
-  status: in-progress
+  status: checked
   - goal: R3, R6 | depends_on: runtime
   - surfaces: `cli/src/teamwork/conformance.ts`, `cli/src/cli.ts`, `cli/src/cli-installer.ts` or the smallest CLI dispatch surface, `cli/tests/unit/teamwork/conformance.test.ts`, ordinary CI outputs | avoided: credentials, vendor directories, `.monows/plans/completed/`
   - escalate_when: adding `zhrn teamwork conformance` would require loading the installer in hooks or regress plan-command latency; or the conformance cannot run both mock and Pi fixture without external services
@@ -100,9 +102,36 @@ lane: high-risk
 
 ## Validation
 
+- 2026-12-09T08:02:41Z — phase `runtime` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `cd cli && bun test tests/unit/teamwork/runtime.test.ts` — rc=0 — 1 pass
+  - `cd cli && bun test tests/unit/teamwork/pi.test.ts` — rc=0 — 9 pass (spawn/steer/inspect/stop/pickup, live and stopped respawn refused, bad session id, running state, success:false, timeout, child exit, missing executable)
+  - `(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh` — rc=0 — 70 pass; agent models OK (6 agents)
+  - `grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh` — rc=0 — 22 skills valid
+  - scope: on target for R1/R2/R4/R5; check-validation.md is in T3's write set but not the phase surfaces line, and runtime files also changed during exercise (446a96e, the Devin review fixes, 8c227ef) — all judged here at the same head
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (explicit handles, no hidden global state, mock refuses a second spawn) | R2 met (Pi JSONL RPC framing, id matching, launch/timeout/exit errors, session-id pickup with restored-entry check, spawn refuses live or stopped sessions, session ids validated; checked against the bundled Pi 1.8.0 rpc docs; no credential) | R4 met for compatibility (legacy opus/fable expansion unchanged, profile ids exact, a profile repeating a judges family is dropped and rejected by test-agent-models.sh); provenance open, request (1) | R5 met (TeamworkRuntime operations are the core contract, Claude detail kept term-for-term, pi-mono session/worktree semantics and the not-a-sandbox line kept)
+  - rollback_point: d82145075d05243120f26f00985d05c6820aad8c
+  - requests: first pass at ccc3f55 was REQUEST_CHANGES — (a) blocking, fixed at 8c227ef — a second spawn of a live Pi session orphaned the first child; (b) blocking, fixed at 8c227ef — spawn after stop wedged the session; (c) major, fixed at 8c227ef — success:false, timeout, child exit and running-state tests; remaining: (1) major, open for the owner before merge — `judge_model: capable` names no concrete model and check-risk.md § Judge still says judge_model names the model the judge ran on; the owner picks a policy or judgeProfiles comes out of models.json; (2) minor, open — `turns` is optional in TeamworkInspection but required by conformance; (3) minor, open — a fresh PiTeamworkRuntime can resume an on-disk session through spawn; (4) minor, open — the turn check assumes Pi persists a steer sent to an idle agent (unconfirmed upstream); (5) minor, open — stdout framing tests (split chunk, CRLF, U+2028) and a range-base judgeProfiles plan-guard test; (6) minor, open — inspect reads the whole get_entries history; (7) minor, follow-up — Pi extension_ui_request dialogs, stdin backpressure and the unbounded stdout buffer, the ~3 s shutdown grace; (8) minor, open — check-validation.md missing from the phase surfaces line
+  - judge: independent
+  - judge_model: claude-opus-5-5
+  - judged_sha: 8f4f63a6454adf4b90fd6e1162acc77a141cebc4
+
+- 2026-12-09T08:02:41Z — phase `exercise` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `cd cli && bun test tests/unit/teamwork/conformance.test.ts` — rc=0 — 4 pass (mock, Pi fixture, a pickup that drops its prompt fails, a non-refusal send error fails)
+  - `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` — rc=0 — ok:true; 8 steps; first post-pickup turn: persisted turns 1 -> 3
+  - `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` — rc=0 — typecheck, 519 pass 1 skip 0 fail, package deterministic; 22 skills valid; 62 passed 0 failed
+  - scope: on target for R3/R6; the exercise phase also touched runtime surfaces, covered by the runtime verdict at the same head; no live model-backed Pi program (NG3) — the conformance runs against the mock and the Pi protocol fixture, and the judge ran the fixture through the CLI 20 times per runtime with identical evidence
+  - proof_classes: output, unit, integration
+  - requirements: R3 met (spawn, steering, inspection, stop, explicit-refusal send-after-stop, pickup and an observed first post-pickup turn, deterministic for mock and the Pi fixture, rc=1 with JSON evidence on failure, no sleeps or credentials; zhrn plan dispatch keeps its fast path) | R6 met (proof 3)
+  - rollback_point: d82145075d05243120f26f00985d05c6820aad8c
+  - requests: first pass at ccc3f55 was APPROVE_WITH_REQUESTS — (a) major, fixed at 8c227ef — the first post-pickup turn was fixed text, now observed through persisted turns; (b) major, fixed at 8c227ef — cli.test.ts wrote temp dirs into cli/; (c) minor, fixed at 8c227ef — send-after-stop counts only the pickup refusal, the fixture reports isStreaming, CLI failure-path test, temp-dir cleanup; remaining: (1) minor, open — the turn check counts steering and the pickup turn together; baseline after steering and require +1 after pickup; (2) minor, open — the "use pickup" refusal text and `turns` are runner assumptions the contract does not state; (3) minor, open — the fixture persists an idle steer, unverified against real Pi; (4) minor, closed by the runtime verdict — the exercise phase changed runtime files; (5) minor — the zhrn-plan `base:` line still ends in rc=127 (block line, not hand-edited)
+  - judge: independent
+  - judge_model: claude-opus-5-5
+  - judged_sha: 8f4f63a6454adf4b90fd6e1162acc77a141cebc4
+
 ## Current State and Next Action
-- active_phase: exercise
-- lifecycle_status: in-progress
-- blockers: none for gating — an independent opus judge is available through Claude Code sub-agents and the range-base judges list admits claude-opus-5-5
-- open_items: owner review/merge decision; judge-profile provenance policy (see the decision above); Pi extension UI, backpressure and shutdown-grace follow-ups
-- exact_next_action: re-judge runtime and exercise at the fixed head, gate runtime then exercise, push, update the PR #410 proof comment; do not merge
+- active_phase: none
+- lifecycle_status: closed
+- blockers: none
+- open_items: owner decision on judge-profile provenance before merge (runtime request 1, major); the minor runtime and exercise requests listed in Validation; owner review/merge of PR #408 then PR #410
+- exact_next_action: owner reviews PR #410 and picks the judge-profile provenance policy (or drops judgeProfiles from models.json) before merging; moving this plan to completed/ waits for that decision
