@@ -4,6 +4,8 @@ lane: high-risk
 base: e9dd49ac07e486b8a628dc3642414f02561b9711 rc=0
 phase: followup
 p: followup 1 output,unit,integration	cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/teamwork	bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-plan-guard.sh	cd cli && bun run src/cli.ts teamwork conformance --runtime mock	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
+v: followup 1 APPROVED full independent claude-opus-5-5 06c718ced98d4dc7c28863a55bf6e35ed5bcd144 f7fad87cb89e
+close: 06c718ced98d4dc7c28863a55bf6e35ed5bcd144
 ---
 ---
 status: active
@@ -51,8 +53,23 @@ lane: high-risk
 
 ## Validation
 
+- 2026-12-09T09:11:49Z — phase `followup` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/teamwork` — rc=0 — 95 pass 0 fail
+  - `bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-plan-guard.sh` — rc=0 — agent models OK (6 agents); 75 passed 0 failed
+  - `cd cli && bun run src/cli.ts teamwork conformance --runtime mock` — rc=0 — ok:true; initial inspect idle turns=1; steering queued turns=2; first post-pickup turn: persisted turns 2 -> 3
+  - `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` — rc=0 — typecheck, 530 pass 0 fail, package deterministic; 22 skills valid; 62 passed 0 failed
+  - scope: on target for R1-R4 over e9dd49a..06c718c, which gates the post-close delta f6e9518/3110359 of teamwork-runtime-pi; includes commits by another actor (3aa8476, ba1715e, 492192e, 942923c, fd1122c), judged at the same head; the 4 new tests fail on 0edcd7c; `zhrn plan guard --range 04351d8..06c718c` rc=0 (29 proofs re-executed)
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (judge_model is a judges family on v lines and old-shape entries; a judgeProfiles id there is refused with the judge_profile: pointer) | R2 met (judge_profile: checked against judgeProfiles at the range base for block and old-shape plans, staged and range; docs agree: check-validation.md, models.json, test-agent-models.sh, check-risk.md § Judge) | R3 met (initial inspect waits for the spawn turn, a queued steer must persist before stop, re-baseline after the refused send, a handled steer is marked persistence not observed) | R4 met (proof 4)
+  - rollback_point: e9dd49ac07e486b8a628dc3642414f02561b9711
+  - requests: first pass at 0edcd7c was APPROVE_WITH_REQUESTS — (1) major, fixed at 3aa8476 — the staged hook never prepared the judge range for an old-shape plan; (5) minor, fixed at 942923c — old-shape judge_model checked for presence only; (3) minor, fixed at 06c718c — a late spawn prompt could stand in for a dropped steer; (6) minor, fixed at 06c718c — displaced checkBlock doc comment; (2) minor, closed as a named gap at 06c718c — block-plan judge_profile scope; remaining: (a) minor, open — conformance.ts:~90 skips the re-baseline when a stopped inspect reports no turns (Pi); (b) minor, open — guard.ts:~566/577 an old-shape high-risk entry with no default branch is refused with next: zhrn plan migrate instead of the push/ZHRN_DEFAULT_BRANCH hint
+  - judge: independent
+  - judge_model: claude-opus-5-5
+  - judged_sha: 06c718ced98d4dc7c28863a55bf6e35ed5bcd144
+  - proof_gaps: judge: independent is testimony; block-plan judge_profile: is read only on the entry matching a v line the commit adds; conformance ran against the mock only, real Pi idle-steer persistence unconfirmed (NG3); the range run used local master, not a CI plan-guard-range job
+
 ## Current State
 - active_phase: followup
-- lifecycle_status: in-progress
-- open_items: independent judge at the final SHA; gate; close
-- exact_next_action: push the review fixes, then dispatch an independent opus judge on the f6e9518 delta plus this phase at the final SHA
+- lifecycle_status: closed
+- open_items: none for this plan; minors (a) conformance re-baseline without turns and (b) old-shape no-default-branch hint stay follow-ups
+- exact_next_action: none — closed; the owner merges PR #410
