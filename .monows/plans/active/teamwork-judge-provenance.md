@@ -45,6 +45,8 @@ lane: high-risk
 
 - 2026-12-09T08:46:05Z — followup — progress — Devin Review fixes are locally green: staged old-shape high-risk/full entries with `judge_profile:` now prepare the judge range before validation, and the plan phase/Current State use the exact `in-progress` preflight spelling; checks `cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/teamwork` rc=0 (92 pass), `bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-plan-guard.sh` rc=0 (75 pass), and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (528 Bun tests, 22 skills, 62 skill-script tests)
 
+- 2026-12-09T08:52:10Z — followup — progress — the follow-up Devin Review provenance finding is fixed: old-shape high-risk/full Validation entries now check `judge_model` against range-base `judges`, reject a `judgeProfiles` id there with the `judge_profile:` pointer, and check `judged_sha` range membership whether or not a profile is present; regression coverage includes a real staged old-shape repo for valid profile, disallowed model and out-of-range sha; checks `cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/teamwork` rc=0 (94 pass), `bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-plan-guard.sh` rc=0 (75 pass), and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (530 Bun tests, 22 skills, 62 skill-script tests)
+
 ## Validation
 
 ## Current State
