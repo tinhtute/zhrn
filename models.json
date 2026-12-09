@@ -51,6 +51,22 @@
       "tier": "default",
       "role": "read-only challenge of an adr-candidate trade-off: alternatives, strongest counterargument, reversal conditions",
       "effort": "high"
+    },
+    {
+      "agent": "sub-lead",
+      "tier": "default",
+      "role": "sub-coordinator for one program slice; the only agent that may spawn agents",
+      "effort": "medium"
     }
-  ]
+  ],
+  "judgeProfiles": {
+    "capable": {
+      "tier": "default",
+      "description": "runtime-neutral logical judge profile for a harness default-tier judge; exact logical id recorded in a Validation judge_profile:, never a judge_model"
+    },
+    "frontier": {
+      "tier": "strongest",
+      "description": "runtime-neutral logical judge profile for a harness strongest-tier judge; exact logical id recorded in a Validation judge_profile:, never a judge_model"
+    }
+  }
 }

@@ -9,6 +9,7 @@ import {
   checkOldShape,
   defaultGuardDeps,
   judgeModelAllowed,
+  judgePolicyOf,
   proofIsTrivial,
   raiseLane,
   reviewGlobs,
@@ -253,6 +254,32 @@ describe('checkBlock: lane and judge rules', () => {
     expect(judgeModelAllowed('opusx', ['opus'])).toBe(false)
   })
 
+  test('R8: judgeProfiles decode as profile ids, never as judge models', () => {
+    const models = '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"},"broken":{"runtime":"pi"}}}'
+    expect(judgePolicyOf(models)).toEqual({ judges: ['opus'], profiles: ['capable'] })
+    expect(judgePolicyOf('{"judges":["opus"],"judgeProfiles":{"opus":{"tier":"default"}}}')).toEqual({ judges: ['opus'], profiles: [] })
+    expect(judgeModelAllowed('capable', ['opus'])).toBe(false)
+    expect(judgeModelAllowed('claude-opus-5-5', ['opus'])).toBe(true)
+  })
+
+  test('R8: a judgeProfiles id as judge_model is refused: judge_model names the model the judge ran on', () => {
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    const out = rules(hr, block(...HR, ...P3, v('APPROVED full independent capable ' + SHA + ' ' + H3)), probe({ judgeRange: () => range }))
+    expect(out[0]).toContain('R8: judge model capable is a judgeProfiles id; judge_model names the model the judge ran on (opus)')
+  })
+
+  test('R8: a judge_profile: on the Validation entry behind the line must be a judgeProfiles id', () => {
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    const p = probe({ judgeRange: () => range })
+    const next = block(...HR, ...P3, v('APPROVED full independent claude-opus-5-5 ' + SHA + ' ' + H3))
+    const entry = (profile: string, sha = SHA): string =>
+      ['# demo', '', '## Validation', '- 2026-12-09T00:00:00Z — phase `build` — verdict: APPROVED — mode: full', '  - judge: independent', '  - judge_model: claude-opus-5-5', '  - judge_profile: ' + profile, '  - judged_sha: ' + sha, ''].join('\n')
+    expect(rules(hr, next, p, entry('capable'))).toEqual([])
+    expect(rules(hr, next, probe({ judgeRange: () => range }), entry('frontier'))[0]).toContain('R8: judge_profile frontier is not in judgeProfiles of models.json: capable')
+    // An entry for another judged sha is not the evidence behind this line.
+    expect(rules(hr, next, probe({ judgeRange: () => range }), entry('frontier', SHA2))).toEqual([])
+  })
+
   test('R8: a judged sha outside the range is refused', () => {
     const out = rules(hr, block(...HR, ...P3, v('APPROVED full independent opus ' + SHA2 + ' ' + H3)))
     expect(out[0]).toContain('R8: judged sha bbbbbbbbbbbb is not in the range')
@@ -424,6 +451,23 @@ describe('checkOldShape: an unmigrated five-section plan is still guarded', () =
     expect(out[0]).toContain('R8: no judge_model: sub-bullet; no judged_sha: sub-bullet')
     const named = independent + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
     expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [named]))).toEqual([])
+  })
+
+  test('R8: a judge_profile: sub-bullet must be a judgeProfiles id at the range base', () => {
+    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent + '\n  - judge_profile: capable']), probe({ judgeRange: () => range }))).toEqual([])
+    const out = oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent + '\n  - judge_profile: frontier']), probe({ judgeRange: () => range }))
+    expect(out[0]).toContain('R8: judge_profile frontier is not in judgeProfiles of models.json: capable')
+  })
+
+  test('R8: an old-shape high-risk entry checks the model family and judged_sha range', () => {
+    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA + '\n  - judge_profile: capable'
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    const badModel = independent.replace('judge_model: claude-opus-5-5', 'judge_model: claude-sonnet-5-5')
+    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [badModel]), probe({ judgeRange: () => range }))[0]).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
+    const stale = independent.replace('judged_sha: ' + SHA, 'judged_sha: ' + SHA2)
+    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [stale]), probe({ judgeRange: () => range }))[0]).toContain('R8: judged sha ' + SHA2.slice(0, 12) + ' is not in the range')
   })
 })
 
@@ -639,6 +683,36 @@ describe('runGuard', () => {
     expect((await r.guard()).err).toContain('refused: demo v: line 10: needs <phase> <seq>')
     r.plan('# demo\n')
     expect((await r.guard()).err).toContain('refused: demo block: the zhrn-plan block was removed')
+  })
+
+  test('R8 staged: an old-shape high-risk entry with a valid judge_profile resolves the judge range', async () => {
+    const r = repo()
+    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
+    r.git('add', 'models.json')
+    r.plan(oldPlan('high-risk', []))
+    r.git('commit', '-q', '-m', 'docs(plan): old shape')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    const head = r.git('rev-parse', 'HEAD')
+    const entry = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + head + '\n  - judge_profile: capable'
+    r.plan(oldPlan('high-risk', [entry]))
+    const out = await r.guard('--staged')
+    expect(out.err).toBe('')
+    expect(out.code).toBe(0)
+  })
+
+  test('R8 staged: an old-shape high-risk entry rejects a disallowed model and an out-of-range sha', async () => {
+    const r = repo()
+    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
+    r.git('add', 'models.json')
+    r.plan(oldPlan('high-risk', []))
+    r.git('commit', '-q', '-m', 'docs(plan): old shape')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    const head = r.git('rev-parse', 'HEAD')
+    const entry = (model: string, sha: string): string => '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: ' + model + '\n  - judged_sha: ' + sha + '\n  - judge_profile: capable'
+    r.plan(oldPlan('high-risk', [entry('claude-sonnet-5-5', head)]))
+    expect((await r.guard('--staged')).err).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
+    r.plan(oldPlan('high-risk', [entry('claude-opus-5-5', r.git('rev-parse', 'HEAD~1'))]))
+    expect((await r.guard('--staged')).err).toContain('R8: judged sha ' + r.git('rev-parse', 'HEAD~1').slice(0, 12) + ' is not in the range')
   })
 
   test('an unmigrated five-section plan is still guarded through the staged path (R12)', async () => {

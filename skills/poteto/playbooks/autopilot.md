@@ -1,5 +1,5 @@
 # Playbook: autopilot
-A queue of PRs handed to one coordinator (the main agent) and carried to verified or through merge. The coordinator owns the verdicts, never the PRs. A multi-day program of many units runs [orchestrate.md](orchestrate.md); one in-session wave runs [swarm.md](swarm.md). The brief template, retry by cause, and the PR-owner force-push and respawn lease rules live in the `work` skill's `work-swarm.md` reference; follow them there.
+A queue of PRs handed to one coordinator (the main agent) and carried to verified or through merge. The coordinator owns the verdicts, never the PRs. A multi-day program of many units runs [teamwork.md](teamwork.md); one in-session wave runs [swarm.md](swarm.md). The brief template, retry by cause, and the PR-owner force-push and respawn lease rules live in the `work` skill's `work-swarm.md` reference; follow them there.
 
 Declare the mode before spawning. The grant covers only the PRs the owner named; a PR outside the queue, or one the owner keeps, stops at verified, and a request to state the plan is not a go. The queue request is the go for each PR owner to push its own branch and open its PR.
 
@@ -12,7 +12,7 @@ Rules for the whole run:
 - **Override labels are the owner's:** no agent applies `owner-reviewed` or `allow-test-weakening`. A change that loosens a gate (a raised budget, an allowlist entry) needs a verifier's proof and the coordinator's countersign in the Log; a disabled or soft-failed check comes out.
 - **A verdict covers one patch at one head SHA:** this is the verifier's `check full` verdict, not Land's head-bound `## Risk` verdict. After a rebase, the verdict holds only when `git patch-id` is the same at the verdict SHA and the new head and the base brought no change to a file the patch touches or calls into; otherwise a new verdict. Green CI covers only its own head and never stands in for a verdict.
 - **Off the base, not stacked:** each PR branches from the base and lands on its own. Stack only when a PR builds on another ([ship.md § Stacked or not](ship.md#stacked-or-not)): it rebases onto its parent's branch, the stack root onto the base, and a restack keeps only the verdicts the rule above lets hold.
-- **State:** the plan `## Log` and live `gh` only; every spawn, reported head, verdict with its SHA, retry, `done` and `blocked` is a Log entry.
+- **State:** the plan `## Log` and live `gh` only; every spawn and retry is a Log entry naming the branch and its `published` or `unpublished` state (`published` with the exact remote head SHA for an already-open PR), every first publication is an entry naming branch and pushed head SHA, and every reported head, verdict with its PR branch and verified head SHA, `done` and `blocked` is a Log entry.
 - **Stop:** on the owner's stop, every agent gets a zero-writes order, reports where it stands, and keeps its brief; log `decision: hold` in the plan `## Log`. Nothing resumes until the owner releases the hold.
 
 1. `brainstorm` — frame the queue in the plan: each PR's goal and done evidence, the mode, the PRs the owner keeps, and which PR builds on which.

@@ -75,8 +75,10 @@ export interface JudgeRange {
   /** Null when the range has no lower commit (no default branch, or an empty-tree base). */
   lower: string | null
   upper: string
-  /** judges names from models.json at the lower bound. */
+  /** judges names from models.json at the lower bound: the model families a judge_model may name. */
   allow: string[]
+  /** judgeProfiles ids from models.json at the lower bound: exact logical ids a Validation judge_profile: may name, never a judge_model. */
+  profiles?: string[]
   inRange(sha: string): boolean
 }
 
@@ -138,7 +140,7 @@ export function raiseLane(declared: Lane, paths: string[] | null, globs: string[
   return paths.some((p) => globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
 }
 
-/** R8: "opus" allows opus, claude-opus and claude-opus-5-5; never claude-opus-x. */
+/** R8: judge_model names the model the judge ran on: a judges family such as "opus" admits its provider-prefixed versions. */
 export function judgeModelAllowed(model: string, allow: string[]): boolean {
   return allow.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
 }
@@ -260,6 +262,9 @@ function judgeRefusal(line: VLine, lane: Lane, env: RuleEnv, declared: Lane = la
     return { field, rule: 'R8: models.json at ' + (range.lower ?? range.upper).slice(0, 12) + ' lists no judges (failed closed)', next: 'git fetch origin' }
   }
   if (!judgeModelAllowed(line.judgeModel ?? '', range.allow)) {
+    if ((range.profiles ?? []).includes(line.judgeModel ?? '')) {
+      return { field, rule: 'R8: judge model ' + line.judgeModel + ' is a judgeProfiles id; judge_model names the model the judge ran on (' + range.allow.join(' ') + '), and the profile goes in the Validation judge_profile: sub-bullet', next }
+    }
     return { field, rule: 'R8: judge model ' + line.judgeModel + ' is not a judge in models.json: ' + range.allow.join(' '), next }
   }
   if (!range.inRange(line.judgedSha ?? '')) {
@@ -287,6 +292,27 @@ function closeRefusals(next: Block): Refusal[] {
     }
   }
   return refusals
+}
+
+function profileProblem(profile: string, range: JudgeRange): string {
+  const known = range.profiles ?? []
+  return 'judge_profile ' + profile + ' is not in judgeProfiles of models.json' + (known.length > 0 ? ': ' + known.join(' ') : ' (none listed)')
+}
+
+/** R8: a judge_profile: on the Validation entry behind a v line must be a judgeProfiles id at the range base. */
+function profileRefusal(text: string, line: VLine, env: RuleEnv): Refusal | null {
+  for (const entry of oldShapeEntries(text, '## Validation')) {
+    if (entryPhase(entry) !== line.phase) continue
+    const plain = entry.replace(/`/g, '')
+    const sha = entryField(plain, 'judged_sha')
+    if (sha.length < 7 || !(line.judgedSha ?? '').startsWith(sha)) continue
+    const profile = entryField(plain, 'judge_profile')
+    if (profile === '') continue
+    const range = env.judgeRange()
+    if (typeof range === 'string') return { field: recordLabel(line), rule: 'R8: ' + range + ' (failed closed)', next: 'git fetch origin' }
+    if (!(range.profiles ?? []).includes(profile)) return { field: recordLabel(line), rule: 'R8: ' + profileProblem(profile, range), next: 'name a judgeProfiles id in judge_profile:, or drop the sub-bullet' }
+  }
+  return null
 }
 
 /**
@@ -363,7 +389,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       continue
     }
     const lane = env.effectiveLane(next.lane)
-    const judged = judgeRefusal(record, lane, env, next.lane)
+    const judged = judgeRefusal(record, lane, env, next.lane) ?? (lane === 'high-risk' || record.mode === 'full' ? profileRefusal(text, record, env) : null)
     if (judged !== null) {
       refusals.push(judged)
       continue
@@ -473,6 +499,19 @@ function isKeptLogEntry(entry: string): boolean {
   return /(^- \S+ | — )(blocked|decision)([\s:(]|$)/.test(firstLine(entry))
 }
 
+/** Whether an added old-shape verdict can reach the judge_profile range check. */
+function oldShapeNeedsJudgeRange(oldText: string, newText: string, known: Set<string>, laneOf: (declared: Lane) => Lane): boolean {
+  const seen = new Set(oldShapeEntries(oldText, '## Validation'))
+  const declared = oldShapeLane(newText)
+  const lane = declared === null ? null : laneOf(declared)
+  return oldShapeEntries(newText, '## Validation').some((entry) => {
+    if (seen.has(entry) || known.has(entry) || entryVerdict(entry) === '') return false
+    const plain = entry.replace(/`/g, '')
+    const full = /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(plain))
+    return lane === 'high-risk' || full
+  })
+}
+
 /** Refusals for an unmigrated five-section plan against its old text ("" when new). */
 export function checkOldShape(oldText: string, newText: string, env: RuleEnv): Refusal[] {
   const refusals: Refusal[] = []
@@ -517,10 +556,23 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
     if (verdict !== '' && (lane === 'high-risk' || full)) {
       const problems: string[] = []
       if (!/^\s{2,}- judge:[ \t]*independent(\s|$)/m.test(plain)) problems.push('no judge: independent sub-bullet')
-      if (entryField(plain, 'judge_model') === '') problems.push('no judge_model: sub-bullet')
+      const model = entryField(plain, 'judge_model')
+      if (model === '') problems.push('no judge_model: sub-bullet')
       const sha = entryField(plain, 'judged_sha')
       if (sha === '') problems.push('no judged_sha: sub-bullet')
       else if (!/^[0-9a-f]{7,40}$/.test(sha)) problems.push('judged_sha ' + sha + ' is not a commit SHA')
+      const profile = entryField(plain, 'judge_profile')
+      const range = env.judgeRange()
+      if (typeof range === 'string') {
+        problems.push(range + ' (failed closed)')
+      } else {
+        if (model !== '' && !judgeModelAllowed(model, range.allow)) {
+          if ((range.profiles ?? []).includes(model)) problems.push('judge model ' + model + ' is a judgeProfiles id; judge_model names the model the judge ran on (' + range.allow.join(' ') + '), and the profile goes in the Validation judge_profile: sub-bullet')
+          else problems.push('judge model ' + model + ' is not a judge in models.json: ' + range.allow.join(' '))
+        }
+        if (/^[0-9a-f]{7,40}$/.test(sha) && !range.inRange(sha)) problems.push('judged sha ' + sha.slice(0, 12) + ' is not in the range ' + (range.lower ?? '').slice(0, 12) + '..' + range.upper.slice(0, 12))
+        if (profile !== '' && !(range.profiles ?? []).includes(profile)) problems.push(profileProblem(profile, range))
+      }
       if (problems.length > 0) {
         refusals.push({ field, rule: 'R8: ' + problems.join('; '), next: migrate })
         continue
@@ -680,13 +732,30 @@ function judgedShaInRange(deps: GuardDeps, given: string, lower: string | null, 
   return patchId(deps.git(['log', '-p', '--no-merges', '--no-color', '--no-ext-diff', lower + '..' + upper]).stdout).includes(own)
 }
 
-function judgesOf(models: string | null): string[] {
-  if (models === null) return []
+export interface JudgePolicy {
+  /** Model families a judge_model may name (models.json judges). */
+  judges: string[]
+  /** Runtime-neutral logical judge profile ids a Validation judge_profile: may name (models.json judgeProfiles). */
+  profiles: string[]
+}
+
+export function judgePolicyOf(models: string | null): JudgePolicy {
+  if (models === null) return { judges: [], profiles: [] }
   try {
-    const judges: unknown = (JSON.parse(models) as { judges?: unknown }).judges
-    return Array.isArray(judges) ? judges.filter((j): j is string => typeof j === 'string' && /^[A-Za-z0-9._-]+$/.test(j)) : []
+    const parsed = JSON.parse(models) as { judges?: unknown; judgeProfiles?: unknown }
+    const legacy = Array.isArray(parsed.judges) ? parsed.judges.filter((j): j is string => typeof j === 'string' && /^[A-Za-z0-9._-]+$/.test(j)) : []
+    const profiles: string[] = []
+    if (parsed.judgeProfiles !== null && typeof parsed.judgeProfiles === 'object' && !Array.isArray(parsed.judgeProfiles)) {
+      for (const [id, value] of Object.entries(parsed.judgeProfiles)) {
+        // A profile id that repeats a judges family name would make one word mean both a model and a profile; the family wins.
+        if (legacy.includes(id) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || value === null || typeof value !== 'object' || Array.isArray(value)) continue
+        const profile = value as { tier?: unknown }
+        if (typeof profile.tier === 'string' && profile.tier.length > 0) profiles.push(id)
+      }
+    }
+    return { judges: legacy, profiles }
   } catch {
-    return []
+    return { judges: [], profiles: [] }
   }
 }
 
@@ -738,7 +807,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         if (upper === null) return none
         const lower = resolves(deps, base + '^{commit}')
         if (lower === null && resolves(deps, base + '^{tree}') === null) return none
-        return { lower, upper, allow: judgesOf(models), inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
+        const policy = judgePolicyOf(models)
+        return { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
       return { lanePaths: () => changed.paths, noDefault: false, globs, prepare: async () => {}, judgeRange }
     }
@@ -768,8 +838,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         lower = fork.code === 0 ? fork.stdout.trim() : null
       }
       if (upper === null || lower === null) return
-      const allow = judgesOf(await readBlob(deps, lower, 'models.json'))
-      range = { lower, upper, allow, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
+      const policy = judgePolicyOf(await readBlob(deps, lower, 'models.json'))
+      range = { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
     })
     return { lanePaths, noDefault: from === null, globs, prepare, judgeRange: () => range }
   }
@@ -857,7 +927,10 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     const built = gate
     // R8 reads the judge range for a high-risk lane or a mode-full line only.
     const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs))
-    if (built !== null && parsed.ok && (laneOf(parsed.block.lane) === 'high-risk' || parsed.block.records.some((r) => r.kind === 'v' && r.mode === 'full'))) {
+    const needsJudgeRange = parsed.ok
+      ? laneOf(parsed.block.lane) === 'high-risk' || parsed.block.records.some((r) => r.kind === 'v' && r.mode === 'full')
+      : oldShapeNeedsJudgeRange(oldText ?? '', text, known, laneOf)
+    if (built !== null && needsJudgeRange) {
       await built.prepare()
     }
     const env: RuleEnv = {

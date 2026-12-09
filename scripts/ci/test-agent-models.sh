@@ -89,10 +89,22 @@ for s in grill brainstorm; do
   grep -qF 'dispatch the read-only `architect` agent' "$root/skills/stages/$s/references/$s.md" ||
     { echo "skills/stages/$s/references/$s.md no longer dispatches the read-only architect agent"; fail=1; }
 done
-# judges: models allowed to sign a low-risk verdict (check-risk.md § Judge).
+# judges: the model families a judge_model may name (check-risk.md § Judge: the model the judge ran on).
 jq -e '.judges | length > 0' "$policy" >/dev/null || { echo "models.json: judges is empty"; fail=1; }
 for m in $(jq -r '.judges[]?' "$policy"); do
   jq -e --arg m "$m" '.available|index($m)' "$policy" >/dev/null || { echo "judge model '$m' not in available"; fail=1; }
 done
+# judgeProfiles: logical exact ids a Validation judge_profile: may name; never a judge_model (check-validation.md).
+if jq -e 'has("judgeProfiles")' "$policy" >/dev/null; then
+  jq -e '.judgeProfiles | type == "object"' "$policy" >/dev/null || { echo "models.json: judgeProfiles is not an object"; fail=1; }
+  for j in $(jq -r '.judgeProfiles | keys[]?' "$policy"); do
+    printf '%s' "$j" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]*$' || { echo "judge profile '$j' has an invalid id"; fail=1; }
+    jq -e --arg j "$j" '(.judges // []) | index($j) | not' "$policy" >/dev/null || { echo "judge profile '$j' repeats a judges family name"; fail=1; }
+    jq -e --arg j "$j" '.judgeProfiles[$j] | type == "object" and (.tier | type == "string" and length > 0)' "$policy" >/dev/null ||
+      { echo "judge profile '$j' needs a nonempty tier string"; fail=1; }
+    tier=$(jq -r --arg j "$j" '.judgeProfiles[$j].tier // empty' "$policy")
+    [ -z "$tier" ] || jq -e --arg t "$tier" '.tiers | has($t)' "$policy" >/dev/null || { echo "judge profile '$j' names unknown tier '$tier'"; fail=1; }
+  done
+fi
 [ "$fail" -eq 0 ] && echo "agent models OK ($(echo "$listed" | wc -l | tr -d ' ') agents)"
 exit "$fail"

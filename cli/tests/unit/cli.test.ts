@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve, relative } from 'node:path'
 import { routes } from '../../src/routes'
 import { testEnv } from '../helpers'
 
@@ -38,6 +39,51 @@ describe('cli skeleton', () => {
     const result = run(['preflight'])
     expect(result.status).toBe(2)
     expect(result.stderr).toContain("unknown command 'preflight'")
+  })
+
+  test('teamwork conformance mock prints JSON evidence', () => {
+    const result = run(['teamwork', 'conformance', '--runtime', 'mock'])
+    expect(result.status).toBe(0)
+    const parsed = JSON.parse(result.stdout) as { ok: boolean; runtime: string; evidence: { step: string }[] }
+    expect(parsed.ok).toBe(true)
+    expect(parsed.runtime).toBe('mock')
+    expect(parsed.evidence.map((entry) => entry.step)).toContain('first post-pickup turn')
+  })
+
+
+
+  test('teamwork conformance resolves a relative pi executable before changing cwd', () => {
+    const binDir = mkdtempSync(join(tmpdir(), 'zhrn-pi-bin-'))
+    const worktree = mkdtempSync(join(tmpdir(), 'zhrn-pi-worktree-'))
+    try {
+      const fixture = join(root, 'tests', 'fixtures', 'teamwork', 'fake-pi.ts')
+      writeFileSync(join(binDir, 'pi'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(fixture)} "$@"\n`)
+      chmodSync(join(binDir, 'pi'), 0o755)
+      const relativeBin = `./${relative(root, join(binDir, 'pi'))}`
+      const result = run(['teamwork', 'conformance', '--runtime', 'pi', '--pi-bin', relativeBin, '--cwd', worktree])
+      expect(result.status).toBe(0)
+      expect(JSON.parse(result.stdout)).toMatchObject({ ok: true, runtime: 'pi' })
+    } finally {
+      rmSync(binDir, { recursive: true, force: true })
+      rmSync(worktree, { recursive: true, force: true })
+    }
+  })
+  test('teamwork conformance exits 1 with JSON evidence when the runtime fails', () => {
+    const worktree = mkdtempSync(join(tmpdir(), 'zhrn-pi-fail-'))
+    try {
+      const result = run(['teamwork', 'conformance', '--runtime', 'pi', '--pi-bin', join(worktree, 'missing-pi'), '--cwd', worktree])
+      expect(result.status).toBe(1)
+      const parsed = JSON.parse(result.stdout) as { ok: boolean; evidence: { step: string }[] }
+      expect(parsed.ok).toBe(false)
+      expect(parsed.evidence.at(-1)?.step).toBe('failure')
+    } finally {
+      rmSync(worktree, { recursive: true, force: true })
+    }
+  })
+  test('teamwork conformance rejects an unknown runtime', () => {
+    const result = run(['teamwork', 'conformance', '--runtime', 'unknown'])
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('--runtime must be mock or pi')
   })
 })
 

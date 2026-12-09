@@ -1,0 +1,69 @@
+import { existsSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { runTeamworkConformance } from './conformance'
+import { MockTeamworkRuntime } from './mock'
+import { PiTeamworkRuntime } from './pi'
+import type { TeamworkRuntime } from './types'
+
+function usage(): string {
+  return `usage: zhrn teamwork conformance --runtime mock|pi [--pi-bin <path>] [--cwd <dir>]
+
+Runs the runtime-conformance exercise and prints JSON evidence.
+exit: 0 ok, 1 conformance failure, 2 usage, 3 internal error
+`
+}
+
+export async function runTeamworkCli(args: string[]): Promise<number> {
+  const command = args[0]
+  if (command === undefined || command === '--help' || command === '-h') {
+    process.stdout.write(usage())
+    return command === undefined ? 2 : 0
+  }
+  if (command !== 'conformance') {
+    process.stderr.write(`error: unknown teamwork command '${command}'\n${usage()}`)
+    return 2
+  }
+
+  let runtimeName = ''
+  let piBin = 'pi'
+  let cwd = process.cwd()
+  for (let index = 1; index < args.length; index += 1) {
+    const arg = args[index]
+    const value = args[index + 1]
+    if ((arg === '--runtime' || arg === '--pi-bin' || arg === '--cwd') && (value === undefined || value.startsWith('--'))) {
+      process.stderr.write(`error: ${arg} requires a value\n`)
+      return 2
+    }
+    if (arg === '--runtime') runtimeName = value as string
+    else if (arg === '--pi-bin') piBin = value as string
+    else if (arg === '--cwd') cwd = resolve(value as string)
+    else {
+      process.stderr.write(`error: unknown teamwork conformance argument '${arg}'\n`)
+      return 2
+    }
+    index += 1
+  }
+
+  if (/[\\/]/.test(piBin)) piBin = resolve(piBin)
+
+  let runtime: TeamworkRuntime
+  if (runtimeName === 'mock') runtime = new MockTeamworkRuntime()
+  else if (runtimeName === 'pi') runtime = new PiTeamworkRuntime({ piBin })
+  else {
+    process.stderr.write(`error: --runtime must be mock or pi\n`)
+    return 2
+  }
+  if (!existsSync(cwd) || !statSync(cwd).isDirectory()) {
+    process.stderr.write(`error: --cwd is not a directory: ${cwd}\n`)
+    return 2
+  }
+
+  try {
+    const result = await runTeamworkConformance(runtime, { cwd })
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    return result.ok ? 0 : 1
+  } catch (error) {
+    process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
+    return 3
+  }
+}
