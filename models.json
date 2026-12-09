@@ -62,11 +62,11 @@
   "judgeProfiles": {
     "capable": {
       "tier": "default",
-      "description": "runtime-neutral logical judge profile for a harness default-tier judge; exact logical id, not a provider model id"
+      "description": "runtime-neutral logical judge profile for a harness default-tier judge; exact logical id recorded in a Validation judge_profile:, never a judge_model"
     },
     "frontier": {
       "tier": "strongest",
-      "description": "runtime-neutral logical judge profile for a harness strongest-tier judge; exact logical id, not a provider model id"
+      "description": "runtime-neutral logical judge profile for a harness strongest-tier judge; exact logical id recorded in a Validation judge_profile:, never a judge_model"
     }
   }
 }

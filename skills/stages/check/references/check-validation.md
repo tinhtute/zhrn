@@ -12,6 +12,7 @@ Loaded by [check-durable.md](check-durable.md) step 8.
   - not_independently_verified: <aspect> (same-session only)
   - judge: independent | same-session
   - judge_model: <model identifier>
+  - judge_profile: <judgeProfiles id> (optional)
   - judged_sha: <full SHA of the commit the judge reviewed>
 ```
 
@@ -20,7 +21,7 @@ Every Validation entry must include timestamp, stable phase slug, exact command/
 - The first line carries the anchored token `verdict: <VERDICT>`. Anywhere else it is silently skipped.
 - An approvable entry on a plan with a `lane:` lists every class that lane requires in `proof_classes:`; a missing class is rejected by name.
 - Each proof is a sub-bullet indented two or more spaces that starts with the bare command in single backticks: no label before it, no double backticks, no backtick inside the command.
-- A verdict entry at the effective `high-risk` lane or in mode `full` carries `judge: independent`, a `judge_model:` from `judges` or `judgeProfiles` in the range base's `models.json` (a legacy family name admits its versions: `fable` admits a versioned id such as `claude-fable-5-2`; a `judgeProfiles` key is a runtime-neutral logical id and matches exactly), and a `judged_sha:` inside the range: the base itself, a commit HEAD contains that the base does not, or a commit with the same `git patch-id` as one of those (a rebase keeps the verdict). At commit time the base is the default branch's merge-base.
+- A verdict entry at the effective `high-risk` lane or in mode `full` carries `judge: independent`, a `judge_model:` naming the model the judge ran on, from `judges` in the range base's `models.json` (a family name admits its versions: `fable` admits a versioned id such as `claude-fable-5-2`), an optional `judge_profile:` naming the runtime-neutral `judgeProfiles` id the judge filled, matched exactly (a profile id is never a `judge_model`), and a `judged_sha:` inside the range: the base itself, a commit HEAD contains that the base does not, or a commit with the same `git patch-id` as one of those (a rebase keeps the verdict). At commit time the base is the default branch's merge-base.
 
 Validation is append-only from an entry's first commit; never replace committed evidence. The one exception is closing compaction (`handoff.md` step 6), which keeps the last entry per phase byte-identical. The pre-commit APPEND-ONLY guard enforces both, and holds `## Log` `blocked`/`decision` entries to the same rule. An uncommitted entry may still be reshaped.
 

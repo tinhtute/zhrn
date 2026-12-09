@@ -67,7 +67,7 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
     if (!steering.accepted) throw new Error('steering was not accepted')
     let turnsBeforePickup = initialTurns
     if (steering.disposition !== 'handled') turnsBeforePickup = await waitForTurns(agent, initialTurns + 1, 'steering')
-    record('steering', `${steering.disposition} turns=${turnsBeforePickup}`)
+    record('steering', `${steering.disposition} turns=${turnsBeforePickup}${steering.disposition === 'handled' ? ' (persistence not observed)' : ''}`)
 
     await runtime.stop(agent)
     const stopped = await runtime.inspect(agent)
@@ -84,13 +84,16 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
     }
     if (!restartRejected) throw new Error('send after stop did not reject; pickup must be explicit')
     record('stopped send rejected', 'explicit pickup required')
+    // A runtime that persisted the refused send would otherwise let it stand in for the pickup prompt.
+    const afterRefusal = await runtime.inspect(agent)
+    if (typeof afterRefusal.turns === 'number' && afterRefusal.turns > turnsBeforePickup) turnsBeforePickup = afterRefusal.turns
 
     agent = await runtime.pickup(agent, 'conformance pickup: recover from the plan Log')
     record('recovered by pickup', agent.sessionId)
     // Persisted pre-pickup turns + the pickup prompt: a pickup that drops its prompt leaves the count short.
     const finalTurns = await requireLive(agent, 'final inspect')
     if (finalTurns < turnsBeforePickup + 1) throw new Error(`first post-pickup turn: expected at least ${turnsBeforePickup + 1} persisted turns, got ${finalTurns}`)
-    record('first post-pickup turn', `persisted turns ${initialTurns} -> ${finalTurns}`)
+    record('first post-pickup turn', `persisted turns ${turnsBeforePickup} -> ${finalTurns}`)
 
     return { ok: true, runtime: runtime.name, sessionId: agent.sessionId, evidence }
   } catch (error) {

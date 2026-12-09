@@ -89,12 +89,12 @@ for s in grill brainstorm; do
   grep -qF 'dispatch the read-only `architect` agent' "$root/skills/stages/$s/references/$s.md" ||
     { echo "skills/stages/$s/references/$s.md no longer dispatches the read-only architect agent"; fail=1; }
 done
-# judges: legacy model families allowed to sign a verdict; judgeProfiles below are logical exact ids (check-risk.md § Judge).
+# judges: the model families a judge_model may name (check-risk.md § Judge: the model the judge ran on).
 jq -e '.judges | length > 0' "$policy" >/dev/null || { echo "models.json: judges is empty"; fail=1; }
 for m in $(jq -r '.judges[]?' "$policy"); do
   jq -e --arg m "$m" '.available|index($m)' "$policy" >/dev/null || { echo "judge model '$m' not in available"; fail=1; }
 done
-# judgeProfiles: logical exact judge ids decoupled from provider raw model ids.
+# judgeProfiles: logical exact ids a Validation judge_profile: may name; never a judge_model (check-validation.md).
 if jq -e 'has("judgeProfiles")' "$policy" >/dev/null; then
   jq -e '.judgeProfiles | type == "object"' "$policy" >/dev/null || { echo "models.json: judgeProfiles is not an object"; fail=1; }
   for j in $(jq -r '.judgeProfiles | keys[]?' "$policy"); do

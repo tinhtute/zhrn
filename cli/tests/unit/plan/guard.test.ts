@@ -254,19 +254,30 @@ describe('checkBlock: lane and judge rules', () => {
     expect(judgeModelAllowed('opusx', ['opus'])).toBe(false)
   })
 
-  test('R8: logical judge profiles are exact runtime-neutral ids', () => {
+  test('R8: judgeProfiles decode as profile ids, never as judge models', () => {
     const models = '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"},"broken":{"runtime":"pi"}}}'
-    expect(judgePolicyOf(models)).toEqual({ legacy: ['opus'], exact: ['capable'], all: ['opus', 'capable'] })
-    expect(judgeModelAllowed('capable', ['opus', 'capable'], ['capable'])).toBe(true)
-    expect(judgeModelAllowed('claude-capable', ['opus', 'capable'], ['capable'])).toBe(false)
-    expect(judgeModelAllowed('capable-5', ['opus', 'capable'], ['capable'])).toBe(false)
-    const clash = judgePolicyOf('{"judges":["opus"],"judgeProfiles":{"opus":{"tier":"default"}}}')
-    expect(clash).toEqual({ legacy: ['opus'], exact: [], all: ['opus'] })
-    expect(judgeModelAllowed('claude-opus-5-5', clash.all, clash.exact)).toBe(true)
+    expect(judgePolicyOf(models)).toEqual({ judges: ['opus'], profiles: ['capable'] })
+    expect(judgePolicyOf('{"judges":["opus"],"judgeProfiles":{"opus":{"tier":"default"}}}')).toEqual({ judges: ['opus'], profiles: [] })
+    expect(judgeModelAllowed('capable', ['opus'])).toBe(false)
+    expect(judgeModelAllowed('claude-opus-5-5', ['opus'])).toBe(true)
+  })
 
-    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus', 'capable'], exact: ['capable'], inRange: (sha) => sha === SHA }
+  test('R8: a judgeProfiles id as judge_model is refused: judge_model names the model the judge ran on', () => {
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    const out = rules(hr, block(...HR, ...P3, v('APPROVED full independent capable ' + SHA + ' ' + H3)), probe({ judgeRange: () => range }))
+    expect(out[0]).toContain('R8: judge model capable is a judgeProfiles id; judge_model names the model the judge ran on (opus)')
+  })
+
+  test('R8: a judge_profile: on the Validation entry behind the line must be a judgeProfiles id', () => {
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
     const p = probe({ judgeRange: () => range })
-    expect(rules(hr, block(...HR, ...P3, v('APPROVED full independent capable ' + SHA + ' ' + H3)), p)).toEqual([])
+    const next = block(...HR, ...P3, v('APPROVED full independent claude-opus-5-5 ' + SHA + ' ' + H3))
+    const entry = (profile: string, sha = SHA): string =>
+      ['# demo', '', '## Validation', '- 2026-12-09T00:00:00Z — phase `build` — verdict: APPROVED — mode: full', '  - judge: independent', '  - judge_model: claude-opus-5-5', '  - judge_profile: ' + profile, '  - judged_sha: ' + sha, ''].join('\n')
+    expect(rules(hr, next, p, entry('capable'))).toEqual([])
+    expect(rules(hr, next, probe({ judgeRange: () => range }), entry('frontier'))[0]).toContain('R8: judge_profile frontier is not in judgeProfiles of models.json: capable')
+    // An entry for another judged sha is not the evidence behind this line.
+    expect(rules(hr, next, probe({ judgeRange: () => range }), entry('frontier', SHA2))).toEqual([])
   })
 
   test('R8: a judged sha outside the range is refused', () => {
@@ -440,6 +451,14 @@ describe('checkOldShape: an unmigrated five-section plan is still guarded', () =
     expect(out[0]).toContain('R8: no judge_model: sub-bullet; no judged_sha: sub-bullet')
     const named = independent + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
     expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [named]))).toEqual([])
+  })
+
+  test('R8: a judge_profile: sub-bullet must be a judgeProfiles id at the range base', () => {
+    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent + '\n  - judge_profile: capable']), probe({ judgeRange: () => range }))).toEqual([])
+    const out = oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent + '\n  - judge_profile: frontier']), probe({ judgeRange: () => range }))
+    expect(out[0]).toContain('R8: judge_profile frontier is not in judgeProfiles of models.json: capable')
   })
 })
 

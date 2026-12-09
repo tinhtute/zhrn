@@ -75,10 +75,10 @@ export interface JudgeRange {
   /** Null when the range has no lower commit (no default branch, or an empty-tree base). */
   lower: string | null
   upper: string
-  /** judges names from models.json at the lower bound, including logical judge profiles. */
+  /** judges names from models.json at the lower bound: the model families a judge_model may name. */
   allow: string[]
-  /** Logical judge profile ids: exact matches only, never provider-prefixed/versioned expansions. */
-  exact?: string[]
+  /** judgeProfiles ids from models.json at the lower bound: exact logical ids a Validation judge_profile: may name, never a judge_model. */
+  profiles?: string[]
   inRange(sha: string): boolean
 }
 
@@ -140,11 +140,9 @@ export function raiseLane(declared: Lane, paths: string[] | null, globs: string[
   return paths.some((p) => globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
 }
 
-/** R8: legacy family names such as "opus" admit provider-prefixed versions; logical profiles are exact. */
-export function judgeModelAllowed(model: string, allow: string[], exact: string[] = []): boolean {
-  if (exact.includes(model)) return true
-  const legacy = allow.filter((name) => !exact.includes(name))
-  return legacy.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
+/** R8: judge_model names the model the judge ran on: a judges family such as "opus" admits its provider-prefixed versions. */
+export function judgeModelAllowed(model: string, allow: string[]): boolean {
+  return allow.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
 }
 
 /** R7: every &&, || or ; segment is true, :, exit 0, echo or printf. A pipe makes a segment real. */
@@ -263,7 +261,10 @@ function judgeRefusal(line: VLine, lane: Lane, env: RuleEnv, declared: Lane = la
   if (range.allow.length === 0) {
     return { field, rule: 'R8: models.json at ' + (range.lower ?? range.upper).slice(0, 12) + ' lists no judges (failed closed)', next: 'git fetch origin' }
   }
-  if (!judgeModelAllowed(line.judgeModel ?? '', range.allow, range.exact ?? [])) {
+  if (!judgeModelAllowed(line.judgeModel ?? '', range.allow)) {
+    if ((range.profiles ?? []).includes(line.judgeModel ?? '')) {
+      return { field, rule: 'R8: judge model ' + line.judgeModel + ' is a judgeProfiles id; judge_model names the model the judge ran on (' + range.allow.join(' ') + '), and the profile goes in the Validation judge_profile: sub-bullet', next }
+    }
     return { field, rule: 'R8: judge model ' + line.judgeModel + ' is not a judge in models.json: ' + range.allow.join(' '), next }
   }
   if (!range.inRange(line.judgedSha ?? '')) {
@@ -298,6 +299,27 @@ function closeRefusals(next: Block): Refusal[] {
  * Old lines are compared as serialised bytes; the grammar has one spelling per
  * block, so equal bytes and equal records are the same thing.
  */
+function profileProblem(profile: string, range: JudgeRange): string {
+  const known = range.profiles ?? []
+  return 'judge_profile ' + profile + ' is not in judgeProfiles of models.json' + (known.length > 0 ? ': ' + known.join(' ') : ' (none listed)')
+}
+
+/** R8: a judge_profile: on the Validation entry behind a v line must be a judgeProfiles id at the range base. */
+function profileRefusal(text: string, line: VLine, env: RuleEnv): Refusal | null {
+  for (const entry of oldShapeEntries(text, '## Validation')) {
+    if (entryPhase(entry) !== line.phase) continue
+    const plain = entry.replace(/`/g, '')
+    const sha = entryField(plain, 'judged_sha')
+    if (sha.length < 7 || !(line.judgedSha ?? '').startsWith(sha)) continue
+    const profile = entryField(plain, 'judge_profile')
+    if (profile === '') continue
+    const range = env.judgeRange()
+    if (typeof range === 'string') return { field: recordLabel(line), rule: 'R8: ' + range + ' (failed closed)', next: 'git fetch origin' }
+    if (!(range.profiles ?? []).includes(profile)) return { field: recordLabel(line), rule: 'R8: ' + profileProblem(profile, range), next: 'name a judgeProfiles id in judge_profile:, or drop the sub-bullet' }
+  }
+  return null
+}
+
 export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = ''): Refusal[] {
   const refusals: Refusal[] = []
   const slug = env.path.slice(env.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
@@ -367,7 +389,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       continue
     }
     const lane = env.effectiveLane(next.lane)
-    const judged = judgeRefusal(record, lane, env, next.lane)
+    const judged = judgeRefusal(record, lane, env, next.lane) ?? (lane === 'high-risk' || record.mode === 'full' ? profileRefusal(text, record, env) : null)
     if (judged !== null) {
       refusals.push(judged)
       continue
@@ -525,6 +547,12 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
       const sha = entryField(plain, 'judged_sha')
       if (sha === '') problems.push('no judged_sha: sub-bullet')
       else if (!/^[0-9a-f]{7,40}$/.test(sha)) problems.push('judged_sha ' + sha + ' is not a commit SHA')
+      const profile = entryField(plain, 'judge_profile')
+      if (profile !== '') {
+        const range = env.judgeRange()
+        if (typeof range === 'string') problems.push(range + ' (failed closed)')
+        else if (!(range.profiles ?? []).includes(profile)) problems.push(profileProblem(profile, range))
+      }
       if (problems.length > 0) {
         refusals.push({ field, rule: 'R8: ' + problems.join('; '), next: migrate })
         continue
@@ -685,31 +713,29 @@ function judgedShaInRange(deps: GuardDeps, given: string, lower: string | null, 
 }
 
 export interface JudgePolicy {
-  /** Legacy model-family names, kept for existing opus/fable verdicts. */
-  legacy: string[]
-  /** Runtime-neutral logical judge profile ids. */
-  exact: string[]
-  /** Every accepted logical or legacy judge id, for empty-list checks and error messages. */
-  all: string[]
+  /** Model families a judge_model may name (models.json judges). */
+  judges: string[]
+  /** Runtime-neutral logical judge profile ids a Validation judge_profile: may name (models.json judgeProfiles). */
+  profiles: string[]
 }
 
 export function judgePolicyOf(models: string | null): JudgePolicy {
-  if (models === null) return { legacy: [], exact: [], all: [] }
+  if (models === null) return { judges: [], profiles: [] }
   try {
     const parsed = JSON.parse(models) as { judges?: unknown; judgeProfiles?: unknown }
     const legacy = Array.isArray(parsed.judges) ? parsed.judges.filter((j): j is string => typeof j === 'string' && /^[A-Za-z0-9._-]+$/.test(j)) : []
-    const exact: string[] = []
+    const profiles: string[] = []
     if (parsed.judgeProfiles !== null && typeof parsed.judgeProfiles === 'object' && !Array.isArray(parsed.judgeProfiles)) {
       for (const [id, value] of Object.entries(parsed.judgeProfiles)) {
-        // A profile id that repeats a legacy family name would turn that family's version matching off; the family wins.
+        // A profile id that repeats a judges family name would make one word mean both a model and a profile; the family wins.
         if (legacy.includes(id) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || value === null || typeof value !== 'object' || Array.isArray(value)) continue
         const profile = value as { tier?: unknown }
-        if (typeof profile.tier === 'string' && profile.tier.length > 0) exact.push(id)
+        if (typeof profile.tier === 'string' && profile.tier.length > 0) profiles.push(id)
       }
     }
-    return { legacy, exact, all: [...new Set([...legacy, ...exact])] }
+    return { judges: legacy, profiles }
   } catch {
-    return { legacy: [], exact: [], all: [] }
+    return { judges: [], profiles: [] }
   }
 }
 
@@ -762,7 +788,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         const lower = resolves(deps, base + '^{commit}')
         if (lower === null && resolves(deps, base + '^{tree}') === null) return none
         const policy = judgePolicyOf(models)
-        return { lower, upper, allow: policy.all, exact: policy.exact, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
+        return { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
       return { lanePaths: () => changed.paths, noDefault: false, globs, prepare: async () => {}, judgeRange }
     }
@@ -793,7 +819,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       }
       if (upper === null || lower === null) return
       const policy = judgePolicyOf(await readBlob(deps, lower, 'models.json'))
-      range = { lower, upper, allow: policy.all, exact: policy.exact, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
+      range = { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
     })
     return { lanePaths, noDefault: from === null, globs, prepare, judgeRange: () => range }
   }

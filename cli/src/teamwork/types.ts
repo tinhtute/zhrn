@@ -20,6 +20,11 @@ export interface TeamworkAgentHandle {
 
 export interface TeamworkSendResult {
   accepted: boolean
+  /**
+   * The runtime's own word for what happened to the message, such as 'started' or 'queued'.
+   * 'handled' means the runtime consumed it without persisting a user turn (Pi: an input handler took the steer),
+   * so conformance cannot observe its persistence and says so in the evidence.
+   */
   disposition: string
 }
 

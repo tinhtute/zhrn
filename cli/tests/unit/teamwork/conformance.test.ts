@@ -87,6 +87,39 @@ describe('runTeamworkConformance', () => {
     expect(result.evidence.at(-1)?.detail).toContain('first post-pickup turn')
   })
 
+  test('fails when a refused send after stop is persisted and pickup drops its prompt', async () => {
+    class LeakyStop extends MockTeamworkRuntime {
+      override async send(handle: TeamworkAgentHandle, message: string, kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
+        const record = (this as unknown as { records: Map<string, { state: string; transcript: string[] }> }).records.get(handle.sessionId)!
+        if (record.state === 'stopped') {
+          record.transcript.push(`${kind}: ${message}`)
+          throw new Error(`mock agent ${handle.sessionId} is stopped; use pickup`)
+        }
+        return await super.send(handle, message, kind)
+      }
+      override async pickup(handle: TeamworkAgentHandle): Promise<TeamworkAgentHandle> {
+        ;(this as unknown as { records: Map<string, { state: string }> }).records.get(handle.sessionId)!.state = 'idle'
+        return { ...handle }
+      }
+    }
+    const result = await runTeamworkConformance(new LeakyStop(), { cwd: '/tmp/program' })
+    expect(result.ok).toBe(false)
+    expect(result.evidence.at(-1)?.detail).toBe('first post-pickup turn: expected at least 4 persisted turns, got 3')
+  })
+
+  test('reports the post-steering count it checks and marks handled steering as unobserved', async () => {
+    const result = await runTeamworkConformance(new MockTeamworkRuntime(), { cwd: '/tmp/program' })
+    expect(result.evidence.find((entry) => entry.step === 'first post-pickup turn')?.detail).toBe('persisted turns 2 -> 3')
+    class HandledSteering extends MockTeamworkRuntime {
+      override async send(handle: TeamworkAgentHandle, message: string, kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
+        if (kind !== 'steer') return await super.send(handle, message, kind)
+        return { accepted: true, disposition: 'handled' }
+      }
+    }
+    const handled = await runTeamworkConformance(new HandledSteering(), { cwd: '/tmp/program' })
+    expect(handled.evidence.find((entry) => entry.step === 'steering')?.detail).toBe('handled turns=1 (persistence not observed)')
+  })
+
   test('fails when a send after stop errors for a reason other than the pickup refusal', async () => {
     class CrashingSend extends MockTeamworkRuntime {
       private stoppedOnce = false
