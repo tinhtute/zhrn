@@ -499,6 +499,19 @@ function isKeptLogEntry(entry: string): boolean {
   return /(^- \S+ | — )(blocked|decision)([\s:(]|$)/.test(firstLine(entry))
 }
 
+/** Whether an added old-shape verdict can reach the judge_profile range check. */
+function oldShapeNeedsJudgeRange(oldText: string, newText: string, known: Set<string>, laneOf: (declared: Lane) => Lane): boolean {
+  const seen = new Set(oldShapeEntries(oldText, '## Validation'))
+  const declared = oldShapeLane(newText)
+  const lane = declared === null ? null : laneOf(declared)
+  return oldShapeEntries(newText, '## Validation').some((entry) => {
+    if (seen.has(entry) || known.has(entry) || entryVerdict(entry) === '') return false
+    const plain = entry.replace(/`/g, '')
+    const full = /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(plain))
+    return entryField(plain, 'judge_profile') !== '' && (lane === 'high-risk' || full)
+  })
+}
+
 /** Refusals for an unmigrated five-section plan against its old text ("" when new). */
 export function checkOldShape(oldText: string, newText: string, env: RuleEnv): Refusal[] {
   const refusals: Refusal[] = []
@@ -907,7 +920,10 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     const built = gate
     // R8 reads the judge range for a high-risk lane or a mode-full line only.
     const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs))
-    if (built !== null && parsed.ok && (laneOf(parsed.block.lane) === 'high-risk' || parsed.block.records.some((r) => r.kind === 'v' && r.mode === 'full'))) {
+    const needsJudgeRange = parsed.ok
+      ? laneOf(parsed.block.lane) === 'high-risk' || parsed.block.records.some((r) => r.kind === 'v' && r.mode === 'full')
+      : oldShapeNeedsJudgeRange(oldText ?? '', text, known, laneOf)
+    if (built !== null && needsJudgeRange) {
       await built.prepare()
     }
     const env: RuleEnv = {

@@ -676,6 +676,21 @@ describe('runGuard', () => {
     expect((await r.guard()).err).toContain('refused: demo block: the zhrn-plan block was removed')
   })
 
+  test('R8 staged: an old-shape high-risk entry with a valid judge_profile resolves the judge range', async () => {
+    const r = repo()
+    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
+    r.git('add', 'models.json')
+    r.plan(oldPlan('high-risk', []))
+    r.git('commit', '-q', '-m', 'docs(plan): old shape')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    const head = r.git('rev-parse', 'HEAD')
+    const entry = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + head + '\n  - judge_profile: capable'
+    r.plan(oldPlan('high-risk', [entry]))
+    const out = await r.guard('--staged')
+    expect(out.err).toBe('')
+    expect(out.code).toBe(0)
+  })
+
   test('an unmigrated five-section plan is still guarded through the staged path (R12)', async () => {
     const r = repo()
     r.plan(oldPlan('normal', [ENTRY.replace('bun test', 'test -f README.md')]))
