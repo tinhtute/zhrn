@@ -61,6 +61,8 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
       prompt: 'conformance: start the coordinator standing loop',
     })
     record('spawn', agent.sessionId)
+    // The spawn prompt must be persisted first, or a late one could stand in for a dropped steer.
+    await waitForTurns(agent, 1, 'initial inspect')
     const initialTurns = await requireLive(agent, 'initial inspect')
 
     const steering = await runtime.send(agent, 'conformance steering: include steering-ack', 'steer')

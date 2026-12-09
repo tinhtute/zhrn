@@ -294,11 +294,6 @@ function closeRefusals(next: Block): Refusal[] {
   return refusals
 }
 
-/**
- * Refusals for a block against the block it replaces (null: the plan is new).
- * Old lines are compared as serialised bytes; the grammar has one spelling per
- * block, so equal bytes and equal records are the same thing.
- */
 function profileProblem(profile: string, range: JudgeRange): string {
   const known = range.profiles ?? []
   return 'judge_profile ' + profile + ' is not in judgeProfiles of models.json' + (known.length > 0 ? ': ' + known.join(' ') : ' (none listed)')
@@ -320,6 +315,11 @@ function profileRefusal(text: string, line: VLine, env: RuleEnv): Refusal | null
   return null
 }
 
+/**
+ * Refusals for a block against the block it replaces (null: the plan is new).
+ * Old lines are compared as serialised bytes; the grammar has one spelling per
+ * block, so equal bytes and equal records are the same thing.
+ */
 export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = ''): Refusal[] {
   const refusals: Refusal[] = []
   const slug = env.path.slice(env.path.lastIndexOf('/') + 1).replace(/\.md$/, '')

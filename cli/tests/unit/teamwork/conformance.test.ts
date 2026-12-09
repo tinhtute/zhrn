@@ -120,6 +120,25 @@ describe('runTeamworkConformance', () => {
     expect(handled.evidence.find((entry) => entry.step === 'steering')?.detail).toBe('handled turns=1 (persistence not observed)')
   })
 
+  test('fails when a late spawn prompt would stand in for a dropped steer', async () => {
+    class LateSpawnDroppedSteer extends MockTeamworkRuntime {
+      override async spawn(spec: Parameters<MockTeamworkRuntime['spawn']>[0]): Promise<TeamworkAgentHandle> {
+        const handle = await super.spawn(spec)
+        const record = (this as unknown as { records: Map<string, { transcript: string[] }> }).records.get(handle.sessionId)!
+        const prompt = record.transcript.pop() as string
+        setTimeout(() => record.transcript.push(prompt), 5)
+        return handle
+      }
+      override async send(handle: TeamworkAgentHandle, message: string, kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
+        if (kind === 'steer') return { accepted: true, disposition: 'queued' }
+        return await super.send(handle, message, kind)
+      }
+    }
+    const result = await runTeamworkConformance(new LateSpawnDroppedSteer(), { cwd: '/tmp/program', turnTimeoutMs: 200 })
+    expect(result.ok).toBe(false)
+    expect(result.evidence.at(-1)?.detail).toBe('steering: expected at least 2 persisted turns, got 1')
+  })
+
   test('fails when a send after stop errors for a reason other than the pickup refusal', async () => {
     class CrashingSend extends MockTeamworkRuntime {
       private stoppedOnce = false
