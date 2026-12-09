@@ -91,11 +91,13 @@ lane: high-risk
 
 - 2026-12-09T04:37:41Z — exercise/T5 — done — the fresh Devin Review finding is fixed: pickup verification now requires a restored user-message entry rather than exact original prompt bytes, so Pi input-hook/template transformation does not falsely reject recovery while a fresh empty session still fails closed; checks `cd cli && bun test tests/unit/teamwork/pi.test.ts tests/unit/teamwork/conformance.test.ts` rc=0 (6 pass) and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (512 Bun tests, 22 skills valid, 62 skill-script tests); surfaces: cli/src/teamwork/pi.ts, cli/tests/unit/teamwork/pi.test.ts, cli/tests/fixtures/teamwork/fake-pi.ts; tested source: HEAD 82b7b814743e91c1f7226c6b05b20c8310a2e221; review evidence: 1 automated finding triaged resolved at 82b7b81
 
+- 2026-12-09T04:45:37Z — exercise/T6 — done — pushed the review-fix handoff at 7c6790f250132036b79cd6be0cb77cf9c45fe40e; external validation is green: PR #410 CI 13/13 passed and fresh Devin Review at the same head returned 0 findings; the branch remains open and unmerged; surfaces: PR #410, .monows/plans/active/teamwork-runtime-pi.md; tested source: pushed HEAD 7c6790f250132036b79cd6be0cb77cf9c45fe40e
+
 ## Validation
 
 ## Current State and Next Action
 - active_phase: exercise
 - lifecycle_status: in-progress
 - blockers: no formally gated independent judgment yet; logical judge profiles cannot gate their own introducing range because the guard reads the range-base models.json, and no credentialed legacy opus/fable judge is available
-- open_items: push the updated stacked PR, settle CI and the fresh Devin Review round, then hand off unmerged and ungated
-- exact_next_action: push the branch, wait for CI and review, then report the proof-green but ungated handoff
+- open_items: owner review/merge decision; formal runtime and exercise gates after a valid independent judge is available under the then-current range-base policy
+- exact_next_action: hand off unmerged and ungated; do not merge from this session
