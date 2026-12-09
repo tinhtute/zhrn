@@ -10,6 +10,7 @@ p: exercise 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/con
 p: runtime 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/runtime.test.ts	cd cli && bun test tests/unit/teamwork/pi.test.ts	(cd cli && bun test tests/unit/plan/guard.test.ts) && bash scripts/ci/test-agent-models.sh	grep -q "TeamworkRuntime" skills/poteto/playbooks/teamwork.md && grep -q "pi-mono" skills/poteto/playbooks/teamwork.md && bash scripts/ci/validate-skills.sh
 v: runtime 1 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 8f4f63a6454adf4b90fd6e1162acc77a141cebc4 b0521ee46cd4
 v: exercise 1 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 8f4f63a6454adf4b90fd6e1162acc77a141cebc4 e4b9c312fd3e
+close: 22d4fe37d8314b5dbc4ba9ad6777ca65813c7a58
 ---
 ---
 status: active
