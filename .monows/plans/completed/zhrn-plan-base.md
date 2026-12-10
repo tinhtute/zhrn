@@ -12,7 +12,7 @@ v: exercise 1 APPROVED full independent claude-opus-5-5 7b62ecb875b9a711dc7519d2
 close: 0f15cfe396ed8a5dcd114723c33eedc724cadb1c
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Let zhrn plan write base for a base-less plan from its Log baselines
@@ -79,24 +79,15 @@ lane: high-risk
 - 2026-12-08T09:52:58Z — adopt — decision — baseline: be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b bash scripts/ci/test-plan-merge.sh rc=0
 - 2026-12-08T09:52:58Z — adopt — decision — baseline: be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test) rc=1
 - 2026-12-08T09:52:58Z — adopt — decision — baseline: be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test) rc=1
-- 2026-12-08T10:33:07Z — adopt — start — work full phase adopt begins on HEAD 880657224eb01c0e7559bba4ff294c4fdadaf5f4; baselines at be78e52 are already recorded above
-- 2026-12-08T10:35:10Z — adopt/T1 — done — `baseFromLog(text)` derives the first `## Log` baseline SHA, the first non-zero rc for that SHA, and the matching line count, with reasons for no Log, no baseline and rc above 255; check `cd cli && bun test tests/unit/plan/baseline.test.ts` rc=0 (7 pass, after the red run failed on the missing module); surfaces: cli/src/plan/baseline.ts, cli/tests/unit/plan/baseline.test.ts; tested source: HEAD 880657224eb01c0e7559bba4ff294c4fdadaf5f4 plus tracked dirty diff and relevant untracked inputs sha256 17046de3c8e5; stop_if: not matched (the swarm Log shape matches the migrate regex)
-- 2026-12-08T10:35:10Z — adopt/T5 — done — work-full.md Start now runs `zhrn plan migrate` after baseline lines on a block-less plan and commits the block alone; to-plan.md Write maps `phase check:` spans to proof sets, keeps `zhrn plan new` for an uncommitted plan and says never write the block by hand; check `grep -q "zhrn plan migrate" skills/stages/work/references/work-full.md && grep -qi "never write the block by hand" skills/stages/to-plan/references/to-plan.md && (cd cli && bun test)` rc=0 (489 pass, 1 skip); surfaces: skills/stages/work/references/work-full.md, skills/stages/to-plan/references/to-plan.md; tested source: HEAD 880657224eb01c0e7559bba4ff294c4fdadaf5f4 plus tracked dirty diff and relevant untracked inputs sha256 17046de3c8e5; stop_if: not matched (the embedded projection test passed)
 - 2026-12-08T10:35:10Z — adopt — decision — wave 1 independent review pass: the diff was reread against T1/T5 acceptance after implementation; no findings (base derivation and later-SHA stability are tested; both docs carry exactly the planned lock-flow sentences)
 
-- 2026-12-08T10:46:34Z — adopt/T2 — done — `zhrn plan base` is a locked writing verb in PLAN_VERBS/WRITING_VERBS and usage; it writes the derived base and one R3 Log decision in one atomic write, preserves body bytes (including UTF-8 and continuation lines), and refuses existing base, missing baseline, rc above 255 and closed plans with `next:`; `gate`'s no-base refusal names `zhrn plan base`; check `cd cli && bun test tests/unit/plan/base.test.ts tests/unit/plan/verbs.test.ts tests/unit/plan/refusals.test.ts` rc=0 (118 pass; red worktree rc=1 before implementation); surfaces: cli/src/plan/{verbs,refuse,types,index}.ts, cli/tests/unit/plan/base.test.ts, cli/tests/unit/plan/{verbs,refusals}.test.ts; stop_if: not matched (no verb needs the body outside the lock)
-- 2026-12-08T10:46:34Z — adopt/T3 — done — checkBlock now accepts only base none → the exact `baseFromLog` derivation when the matching R3 Log line is present and refuses other base changes as before; missing-base gate refusals name `zhrn plan base`; merge keeps a base added from none; check `(cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/plan/merge.test.ts) && bash scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range && bash scripts/ci/test-plan-merge.sh` rc=0 (95 unit pass; guard 75/75, range 9/9, merge OK; red worktree rc=1); surfaces: cli/src/plan/guard.ts, cli/tests/unit/plan/{guard,merge}.test.ts, scripts/ci/test-plan-guard.sh, scripts/ci/test-plan-merge.sh; stop_if: not matched (guardDiff already reads the checked plan text, so no new per-commit git read was needed)
 - 2026-12-08T10:46:34Z — adopt — decision — wave 2 independent review pass: the diff was reread against T2/T3 acceptance after implementation; one review finding (a multi-line final Log entry could be split by the insertion point) was fixed and covered in base.test.ts; no remaining findings (verb lock/atomic write/refusals, guard none→derived-only acceptance, and one-side base merge retention are all tested)
 
-- 2026-12-08T10:48:19Z — adopt/T4 — done — the contract now names the new writer: AGENTS.md says `zhrn plan base` writes a missing `base:` line and appends one Log decision line, CONTRACT.md lists `base` among plan verbs, block.ts says base is written by `new` or `base`, usage already lists `base`, and both WORKFLOW mirrors name it byte-identically; check `grep -q "zhrn plan base" AGENTS.md && grep -q "base" cli/docs/CONTRACT.md && (cd cli && bun run src/cli.ts plan 2>&1 | grep -q "^  base") && (cd cli && bun test)` rc=0 (500 pass, 1 skip; red rc=1 on the missing AGENTS contract); surfaces: AGENTS.md, cli/docs/CONTRACT.md, cli/src/plan/block.ts, cli/docs/embedded/WORKFLOW.md, .monows/WORKFLOW.md; stop_if: none
 - 2026-12-08T10:48:19Z — adopt — decision — wave 3 independent review pass: the diff was reread against T4 acceptance after implementation; no findings (exactly the planned contract surfaces changed, the WORKFLOW mirror is byte-identical, and the usage proof comes from the CLI itself)
 
-- 2026-12-08T10:54:33Z — exercise — start — work full phase exercise begins after adopt gate APPROVED at b8182065c6e6628eedef85ad239eb0cbea658892; scratch clone is /home/ubuntu/scratch/zhrn-plan-base-exercise at 4b4d39ed55536df61f7e274fd48d02dd074ad743 and is never pushed
-- 2026-12-08T10:54:33Z — exercise/T1 — done — dev binary zhrn-dev ran `zhrn plan base --plan swarm-teamwork-upstream-sync` rc=0 with `base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1`; the base commit hook rc=0 (8ba2686c43f4b05aeb7cd181f946685a5397ccf3), `zhrn plan unblock sync` rc=0, the exact sync gate rc=0, and the unblock+gate commit hook rc=0 after re-executing six sync proofs (9f63b0fa9cd603bea8dd1c0a6b8115004280b2e9); stop_if: not matched
 
 - 2026-12-08T11:15:58Z — exercise — decision — independent final review of 046478449bc1eefc742258c0705b937d728e0f26 returned APPROVE_WITH_REQUESTS: finding 1, the guard accepted the exact base audit line outside ## Log; finding 2, plan-invariants.tsv still encoded the pre-base one-block-line/no-Log-state contract. Both were in scope contract defects, so they were fixed rather than deferred
-- 2026-12-08T11:15:58Z — exercise/review-fix — done — the guard now scopes the required `zhrn plan base` audit line to the ## Log section (red probe rc=1 with the line outside ## Log, green rc=0 after the fix), and plan-invariants.tsv plus verbs.test.ts now state the base-aware locked-transition contract; checks rc=0: guard/verbs unit 137 pass, T3 unit 95 pass, guard 75/75, range 9/9, merge OK, plan invariants 55/55; surfaces: cli/src/plan/guard.ts, cli/tests/unit/plan/{guard,verbs}.test.ts, scripts/ci/plan-invariants.tsv
-- 2026-12-08T11:15:58Z — exercise/T1 — done — reran the scratch proof byte-exactly after the review fix with a fresh clone at 4b4d39ed55536df61f7e274fd48d02dd074ad743: base rc=0 with the expected output, standalone `zhrn plan guard --staged` rc=0, exact unblock and gate commands without `--plan` rc=0, both commit hooks rc=0; `git ls-remote https://github.com/tinhtute/zhrn plan/swarm-teamwork-upstream-sync` rc=0 still shows 4b4d39ed55536df61f7e274fd48d02dd074ad743, evidencing no scratch push
+- 2026-12-10T14:54:11Z — exercise — decision — absorb: guard cli/src/plan/guard.ts
 
 ## Validation
 
@@ -132,8 +123,8 @@ lane: high-risk
 
 
 ## Current State and Next Action
-- active_phase: none (adopt and exercise gated)
-- lifecycle_status: closed
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
 - open_items: none
-- exact_next_action: handoff step 6: absorb, compact, move to completed/
+- exact_next_action: none
