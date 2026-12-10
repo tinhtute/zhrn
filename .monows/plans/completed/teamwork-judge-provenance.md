@@ -8,7 +8,7 @@ v: followup 1 APPROVED full independent claude-opus-5-5 06c718ced98d4dc7c28863a5
 close: 06c718ced98d4dc7c28863a55bf6e35ed5bcd144
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Judge provenance and the post-close conformance delta
@@ -50,6 +50,7 @@ lane: high-risk
 - 2026-12-09T08:52:10Z — followup — progress — the follow-up Devin Review provenance finding is fixed: old-shape high-risk/full Validation entries now check `judge_model` against range-base `judges`, reject a `judgeProfiles` id there with the `judge_profile:` pointer, and check `judged_sha` range membership whether or not a profile is present; regression coverage includes a real staged old-shape repo for valid profile, disallowed model and out-of-range sha; checks `cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/teamwork` rc=0 (94 pass), `bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-plan-guard.sh` rc=0 (75 pass), and `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` rc=0 (530 Bun tests, 22 skills, 62 skill-script tests)
 - 2026-12-09T09:02:26Z — followup — decision — first independent pass at 0edcd7cd8a960d5ad0c1ac4efd0cfa21b3f296a4 (opus verifier, claude-opus-5-5): APPROVE_WITH_REQUESTS; (1) major staged old-shape judge range and (5) old-shape judge_model family are fixed by 3aa8476 and 942923c; fixed now: (3) a late-persisted spawn prompt could stand in for a dropped steer (the initial inspect waits for the spawn turn), (6) the checkBlock doc comment moved back, (2) the block-plan profile scope named as a gap in the risk line and check-validation.md; left open: (4) the post-refusal re-baseline is skipped when a stopped inspect reports no turns (Pi refuses before sending)
 - 2026-12-09T09:02:26Z — followup — progress — red check: the new late-spawn-prompt conformance test fails on 0edcd7c and passes on the working tree
+- 2026-12-10T14:16:19Z — followup — decision — absorb: guard cli/src/plan/guard.ts
 
 ## Validation
 
@@ -69,7 +70,8 @@ lane: high-risk
   - proof_gaps: judge: independent is testimony; block-plan judge_profile: is read only on the entry matching a v line the commit adds; conformance ran against the mock only, real Pi idle-steer persistence unconfirmed (NG3); the range run used local master, not a CI plan-guard-range job
 
 ## Current State
-- active_phase: followup
-- lifecycle_status: closed
-- open_items: none for this plan; minors (a) conformance re-baseline without turns and (b) old-shape no-default-branch hint stay follow-ups
-- exact_next_action: none — closed; the owner merges PR #410
+- active_phase: none
+- lifecycle_status: completed
+- blockers: none
+- open_items: none
+- exact_next_action: none
