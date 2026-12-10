@@ -9,6 +9,7 @@ p: adopt 1 output,unit,integration	cd cli && bun test tests/unit/plan/base.test.
 p: exercise 1 output,unit,integration	awk '/^## Validation/{f=1} /^## Current State/{f=0} f' .monows/plans/active/zhrn-plan-base.md | grep -q "base: 19352c5879245dffe905b540e2a97f63cd5f22b8 rc=1"	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-guards.sh && bash scripts/ci/test-plan-invariants.sh
 v: adopt 1 APPROVED full independent opus b66f715e02c2f7e11cfb2eb0b3c27fe03312a0ac 8c73b32e5754
 v: exercise 1 APPROVED full independent claude-opus-5-5 7b62ecb875b9a711dc7519d22b5a90758077700b 52e2968c0f81
+close: 0f15cfe396ed8a5dcd114723c33eedc724cadb1c
 ---
 ---
 status: active
@@ -131,8 +132,8 @@ lane: high-risk
 
 
 ## Current State and Next Action
-- active_phase: exercise
-- lifecycle_status: in-progress
+- active_phase: none (adopt and exercise gated)
+- lifecycle_status: closed
 - blockers: none
 - open_items: none
-- exact_next_action: comment the final proof summary on PR #409; leave the plan active for the owner close decision
+- exact_next_action: handoff step 6: absorb, compact, move to completed/
