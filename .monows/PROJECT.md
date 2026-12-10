@@ -41,5 +41,7 @@
   CI fixture gates live in `scripts/ci/`.
 
 ## What are we working on right now?
-- plan: none active; zhrn-plan-state shipped as zhrn v0.43.0 on 2026-12-05
-  (.monows/plans/completed/zhrn-plan-state.md).
+- plan: zhrn-plan-base active, in its exercise phase
+  (.monows/plans/active/zhrn-plan-base.md); the swarm-teamwork-upstream-sync,
+  teamwork-runtime-pi and teamwork-judge-provenance work shipped as zhrn v0.44.0
+  on 2026-12-10 (.monows/plans/completed/).
