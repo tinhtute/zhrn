@@ -322,7 +322,7 @@ mode_default() {
   expect "verb: base derives the first Log baseline" 0 "^base: $BASE rc=1$" zhrn plan base
   add_plans
   expect "verb-made base accepted on the staged diff" 0 "" guard
-  sed -i "s/^base: .*/base: $SHA_C rc=1/" "$PLAN"
+  sed "s/^base: .*/base: $SHA_C rc=1/" "$PLAN" >"$PLAN.new" && mv "$PLAN.new" "$PLAN"
   git add "$PLAN"
   expect "base changed past the Log derivation refused" 1 "^refused: demo base: " guard
 }
