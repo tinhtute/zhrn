@@ -114,7 +114,7 @@ Both diagrams are drawn in tldraw offline; their sources are
 
 ## Versions
 
-Current release: v0.43.0. Since v0.15 the binary has no SQLite and no
+Current release: v0.44.0. Since v0.15 the binary has no SQLite and no
 task database; `zhrn plan` keeps plan state in the plan's own frontmatter block. Pin `v0.14.x` for the old binary. The CLI contract is
 [`cli/docs/CONTRACT.md`](cli/docs/CONTRACT.md).
 
