@@ -61,6 +61,8 @@ Why check is slow but finds little:
 
 ## Proposals (not implemented)
 
+Follow-up research on reaching 10x: [`research/README.md`](research/README.md).
+
 | Change | Expected effect |
 |---|---|
 | A. When `risk-facts.sh` has a hit, return needs-review without an LLM judge | removes most risk-judge runs; a script run instead of about 3 min |
