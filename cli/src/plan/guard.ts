@@ -18,6 +18,7 @@
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
+import { globMatches, pathLists } from '../paths'
 import { baseFromLog } from './baseline'
 import { closeLine, currentProofSet, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
 import { createGitReader } from './gitread'
@@ -116,22 +117,9 @@ function approvable(verdict: string): boolean {
   return verdict === 'APPROVED' || verdict === 'APPROVE_WITH_REQUESTS'
 }
 
-/** A shell case pattern: "*" also crosses "/", so dir/** covers the subtree. */
-function globMatches(glob: string, path: string): boolean {
-  const source = glob.replace(/[.+^$(){}|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')
-  return new RegExp('^' + source + '$').test(path)
-}
-
-/** R6: globs from every "- Always-review paths:" line of the given AGENTS.md texts. */
+/** R6: globs from every "- Always-review paths:" line of the given AGENTS.md texts (parsed by cli/src/paths). */
 export function reviewGlobs(policies: string[]): string[] {
-  const globs = [...RISKY_GLOBS]
-  for (const text of policies) {
-    for (const line of text.split('\n')) {
-      const match = /^- Always-review paths:\s*(.*)$/.exec(line)
-      if (match?.[1] !== undefined) globs.push(...match[1].split(/[,\s]+/).filter((g) => g !== ''))
-    }
-  }
-  return globs
+  return [...RISKY_GLOBS, ...policies.flatMap((text) => pathLists(text)['Always-review'])]
 }
 
 /** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. */
