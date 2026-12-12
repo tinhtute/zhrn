@@ -159,7 +159,7 @@ describe('zhrn check dispatch stays out of the plan path (R9)', () => {
   test('cli.ts imports ./check/index only in the argv[2] === "check" branch', () => {
     const cli = readFileSync(join(src, 'cli.ts'), 'utf8')
     expect(cli.match(/import\('\.\/check\/index'\)/g)?.length).toBe(1)
-    expect(cli).toMatch(/process\.argv\[2\] === 'check'\) \{\n {2}import\('\.\/check\/index'\)/)
+    expect(cli).toMatch(/process\.argv\[2\] === 'check'\) \{\n {2}quietOnClosedStdout\(\)\n {2}import\('\.\/check\/index'\)/)
     expect(cli).not.toMatch(/^import .*check/m)
   })
 
