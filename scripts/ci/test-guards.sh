@@ -64,7 +64,8 @@ shift 2
 printf 'plan guard %s\n' "$*" >> "$ZLOG"
 case "$1" in
   --staged) exit "${ZRC_staged:-0}" ;;
-  --range) [ -n "${ZSTUB_NOFLAG:-}" ] && [ "$3" = --no-proofs ] && exit 2; exit "${ZRC_range:-0}" ;;
+  --range) [ -n "${ZSTUB_NOFLAG:-}" ] && [ "$3" = --no-proofs ] && { echo 'usage: zhrn plan guard --range <base>..<head>' >&2; exit 2; }
+    exit "${ZRC_range:-0}" ;;
   --trailer) [ "$2" = prepare ] && exit "${ZRC_prepare:-0}"; exit "${ZRC_check:-0}" ;;
 esac
 exit 2
@@ -289,6 +290,8 @@ rt_run env PATH="$ZSTUB:$PATH" git push -q origin master:refs/heads/rootside; rc
 [ "$rc" = 0 ] && [ "$(cat "$tmp/rtlog")" = "plan guard --range 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$rt_sha" ] &&
 	ok "ROOT a non-default branch to an empty remote keeps the full call (no --no-proofs)" ||
 	bad "ROOT non-default first push: rc=$rc argv=$(cat "$tmp/rtlog") $(tail -3 "$tmp/rt.out")"
+git -C "$tmp/rt/remote.git" update-ref -d refs/heads/rootside
+git -C "$rt" update-ref -d refs/remotes/origin/rootside
 : > "$tmp/rtlog"
 rt_run env PATH="$ZSTUB:$PATH" git push -q origin master; rc=$?
 [ "$rc" = 0 ] && [ "$(cat "$tmp/rtlog")" = "plan guard --range 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$rt_sha" ] &&
