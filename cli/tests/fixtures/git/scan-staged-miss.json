@@ -1,0 +1,17 @@
+{
+  "name": "scan-staged-miss",
+  "script": "skills/tools/git/scripts/scan-staged.sh",
+  "recipe": "scan-miss.sh",
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [],
+  "stdout": "ok\n",
+  "stderr": "",
+  "rc": 0
+}

@@ -1,0 +1,17 @@
+{
+  "name": "pr-state-usage",
+  "script": "skills/poteto/scripts/pr-state.sh",
+  "recipe": null,
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [],
+  "stdout": "",
+  "stderr": "usage: pr-state.sh PR [PR...]\n",
+  "rc": 2
+}

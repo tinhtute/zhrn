@@ -1,0 +1,60 @@
+{
+  "name": "conflicting-severity-keeps-higher",
+  "script": "skills/stages/check/scripts/panel-merge.py",
+  "interpreter": [
+    "python3",
+    "-I"
+  ],
+  "note": "reports[i] is written to <DIR>/r<i>.json as JSON; null means the file is left absent",
+  "reports": [
+    {
+      "reviewer": "r1",
+      "model": "m",
+      "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tokens": 100,
+      "status": "ok",
+      "findings": [
+        {
+          "axis": "Standards",
+          "file": "src/a.rs",
+          "line_start": 10,
+          "line_end": 10,
+          "severity": "minor",
+          "evidence": "e"
+        }
+      ]
+    },
+    {
+      "reviewer": "r2",
+      "model": "m",
+      "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tokens": 100,
+      "status": "ok",
+      "findings": [
+        {
+          "axis": "Standards",
+          "file": "src/a.rs",
+          "line_start": 13,
+          "line_end": 14,
+          "severity": "critical",
+          "evidence": "e"
+        }
+      ]
+    }
+  ],
+  "argv": [
+    "--base",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--head",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "--budget",
+    "1000",
+    "<DIR>/r0.json",
+    "<DIR>/r1.json"
+  ],
+  "stdout": "{\n  \"panel\": \"ok\",\n  \"valid\": [\n    \"r1\",\n    \"r2\"\n  ],\n  \"rejected\": [],\n  \"tokens\": 200,\n  \"findings\": [\n    {\n      \"axis\": \"Standards\",\n      \"file\": \"src/a.rs\",\n      \"line_start\": 13,\n      \"line_end\": 14,\n      \"severity\": \"critical\",\n      \"evidence\": \"e\",\n      \"reviewer\": \"r2\",\n      \"agreed\": \"2/2\"\n    }\n  ]\n}\n",
+  "stderr": "panel: ok\n",
+  "rc": 0
+}

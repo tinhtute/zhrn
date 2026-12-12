@@ -10,7 +10,7 @@ This is the personal zhrn repository (formerly mono-harness) for `therealtinhtut
 
 Skills live in `skills/poteto/` and `skills/{stages,reason,tools}/<name>/`; the TypeScript/Bun `zhrn` CLI in `cli/`; the harness agents (`scout`, `worker`, `engineer`, `sub-lead`, `verifier`, `architect`) in `agents/`, their model policy in `models.json`, installed by `bash scripts/install-agents.sh`; pull and reinstall everything on this machine (skills, agents, hooks, `zhrn`) with `bash scripts/reinstall-all.sh`, which ends in a ✓/✗ table (`--verify` prints only the table); machine setup (global CLAUDE.md, rules, settings, mods, installer, statusline) lives in the separate repo https://github.com/tinhtute/monoclaudian; plans in `.monows/plans/`; workflow procedures in each owning skill's `references/`. The workflow chain and its stage contracts: `skills/stages/README.md`.
 
-Plans are committed markdown (`.monows/plans/active/{slug}.md`); pre-commit guards (`scripts/install-git-hooks.sh`) enforce proof re-execution and an independent judge on high-risk and `full` checks; several plans may be active, and `zhrn plan` needs `--plan <slug>` only when more than one is. A stage reads its reference once per session and calls `zhrn plan next` before each plan transition. Edit procedures in `skills/stages/<stage>/references/`. For the managed router, change `cli/docs/embedded/WORKFLOW.md` and copy the same bytes to `.monows/WORKFLOW.md`; `cd cli && bun test` checks this mirror. Editing a file under `skills/stages/*/references/` → run `cd cli && bun test`: the TypeScript test suite covers embedded document projection and companion files, which `validate-skill.sh` does not check. Repo-wide find/replace or rename sweeps exclude `.monows/plans/completed/`: the APPEND-ONLY guard keeps their Validation entries and Log blocked/decision entries immutable, so they stay as history.
+Plans are committed markdown (`.monows/plans/active/{slug}.md`); pre-commit guards (`scripts/install-git-hooks.sh`) re-execute proofs and require a declared `judge: independent` label, with a `judge_model` from the `models.json` `judges` allowlist, on high-risk and `full` checks (the label is declared, not proven); several plans may be active, and `zhrn plan` needs `--plan <slug>` only when more than one is. A stage reads its reference once per session and calls `zhrn plan next` before each plan transition. Edit procedures in `skills/stages/<stage>/references/`. For the managed router, change `cli/docs/embedded/WORKFLOW.md` and copy the same bytes to `.monows/WORKFLOW.md`; `cd cli && bun test` checks this mirror. Editing a file under `skills/stages/*/references/` → run `cd cli && bun test`: the TypeScript test suite covers embedded document projection and companion files, which `validate-skill.sh` does not check. Repo-wide find/replace or rename sweeps exclude `.monows/plans/completed/`: the APPEND-ONLY guard keeps their Validation entries and Log blocked/decision entries immutable, so they stay as history.
 
 ## Gate Commands
 
@@ -38,8 +38,11 @@ bash scripts/ci/test-guards.sh
 # [CI] Skill frontmatter (every tracked SKILL.md; warnings never fail) — .github/workflows/skills-ci.yml, job `validate-skills`, on every PR and on master pushes that touch a SKILL.md or skill script.
 bash scripts/ci/validate-skills.sh
 
-# [CI] Skill script and check-panel tests — .github/workflows/skills-ci.yml, jobs `skill-scripts`, `risk-facts`, `panel-merge`
-bash scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-risk-facts.sh && python3 -I scripts/ci/test-panel-merge.py
+# [CI] Skill script tests — .github/workflows/skills-ci.yml, job `skill-scripts` (`zhrn check|git|pr` are covered by `bun test` in cli-ci.yml's `build-test`)
+bash scripts/ci/test-skill-scripts.sh
+
+# [local] Risk-history replay: `zhrn check risk` against the 30 real-history goldens; needs full history, so no CI job runs it (CI checks out shallow)
+(cd cli && bun tests/replay/risk-history.ts)
 
 # zhrn plan state machine: the unit tests run in [CI] through `build-test` (test-zhrn-ts.sh runs `bun test`); the scripts below are [local] (no workflow runs them yet; promote to [CI] when cli-ci.yml invokes them)
 (cd cli && bun test tests/unit/plan)
@@ -95,7 +98,8 @@ Read by the land step of `skills/poteto/playbooks/ship.md` and the rubric in `sk
 
 - Auto-merge: low-risk
 - Auto-merge is advisory: the landing session judges the risk in-session per `skills/stages/check/references/check-risk.md`; no CI check enforces the verdict
-- Always-review paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock
+- Always-review paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock, skills/stages/check/**, models.json, agents/**
+- High-risk paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock
 - Review-exempt paths: cli/package.json, cli/bun.lock, .github/dependabot.yml
 - Why exempt: the owner rates version bumps and Dependabot config as low risk (decided in #221; its risk-judge eval was later deleted); every other CI path still needs review
 - Merge method: merge (the repo disables GitHub auto-merge, so wait for green with `gh pr checks --watch`, never `gh pr merge --auto`)

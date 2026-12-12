@@ -8,6 +8,7 @@ import {
   checkBlock,
   checkOldShape,
   defaultGuardDeps,
+  exemptGlobs,
   judgeModelAllowed,
   judgePolicyOf,
   proofIsTrivial,
@@ -17,6 +18,7 @@ import {
   type JudgeRange,
   type RuleEnv,
 } from '../../../src/plan/guard'
+import { GlobError } from '../../../src/paths'
 import type { Block, Lane, PlanContext, ProofClass } from '../../../src/plan/types'
 
 const SHA = 'a'.repeat(40)
@@ -238,6 +240,56 @@ describe('checkBlock: lane and judge rules', () => {
     const base = block(...HEAD, ...P)
     const out = rules(base, block(...HEAD, ...P, V_OK), probe({ raise: 'high-risk' }))
     expect(out[0]).toContain('R3: the lane is high-risk')
+  })
+
+  // This repo's AGENTS.md lists (8d3ae1d2): High-risk holds the old Always-review list.
+  const REPO_AGENTS = [
+    '- Always-review paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock, skills/stages/check/**, models.json, agents/**',
+    '- High-risk paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock',
+    '- Review-exempt paths: cli/package.json, cli/bun.lock, .github/dependabot.yml',
+  ].join('\n')
+  const lane = (paths: string[], base: string, head = base): Lane =>
+    raiseLane('normal', paths, reviewGlobs([base, head]), exemptGlobs([base, head]))
+
+  test('R6: with a High-risk line, only High-risk paths raise the lane; Always-review alone does not', () => {
+    expect(lane(['skills/stages/check/references/check-risk.md'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['models.json'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['agents/worker.md'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['scripts/ci/x.sh'], REPO_AGENTS)).toBe('high-risk')
+  })
+
+  test('R6: a libc-dependent lane glob throws GlobError (runGuard maps a throw to exit 3; test-guards.sh pins that rc 3 blocks the commit)', () => {
+    const globs = reviewGlobs(['- High-risk paths: scripts/[=a=]/**'])
+    expect(() => raiseLane('normal', ['docs/a.md'], globs)).toThrow(GlobError)
+    expect(() => raiseLane('normal', ['docs/a.md'], globs)).toThrow(/looks like an \[=c=\] equivalence class/)
+  })
+
+  test('R6: with no High-risk line, Always-review raises the lane (fallback)', () => {
+    const agents = '- Always-review paths: models.json, skills/stages/check/**'
+    expect(lane(['models.json'], agents)).toBe('high-risk')
+    expect(lane(['skills/stages/check/references/check-risk.md'], agents)).toBe('high-risk')
+    expect(lane(['docs/a.md'], agents)).toBe('normal')
+    // The fallback is per text: base without High-risk, head with it, unions both.
+    expect(lane(['models.json'], agents, REPO_AGENTS)).toBe('high-risk')
+  })
+
+  test('R6: a Review-exempt path never raises the lane, even over a built-in glob', () => {
+    expect(lane(['cli/package.json'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['cli/bun.lock'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['cli/package.json', 'cli/bun.lock'], REPO_AGENTS)).toBe('normal')
+    expect(raiseLane('tiny', ['cli/package.json'], reviewGlobs([REPO_AGENTS]), exemptGlobs([REPO_AGENTS]))).toBe('tiny')
+    expect(lane(['cli/package.json', 'scripts/ci/x.sh'], REPO_AGENTS)).toBe('high-risk')
+    // Exemption does not reach an unlisted manifest the built-ins catch.
+    expect(lane(['web/package.json'], REPO_AGENTS)).toBe('high-risk')
+    // Fail closed stays: no resolved range is high-risk whatever is exempt.
+    expect(raiseLane('normal', null, reviewGlobs([REPO_AGENTS]), exemptGlobs([REPO_AGENTS]))).toBe('high-risk')
+  })
+
+  test('R6: AGENTS.md is never exempt, so a head that adds a Review-exempt line still goes high-risk', () => {
+    const head = REPO_AGENTS + '\n- Review-exempt paths: scripts/ci/**, AGENTS.md'
+    expect(lane(['AGENTS.md'], REPO_AGENTS, head)).toBe('high-risk')
+    expect(lane(['AGENTS.md', 'scripts/ci/x.sh'], REPO_AGENTS, head)).toBe('high-risk')
+    expect(lane(['AGENTS.md'], '- Review-exempt paths: *')).toBe('high-risk')
   })
 
   test('R8: an allowlisted independent judge on a sha in range is accepted', () => {
@@ -579,6 +631,84 @@ describe('runGuard', () => {
     const gated = await r.guard('--staged')
     expect(gated.code).toBe(0)
     expect(gated.out).toContain('re-executing proof [v build 2]: test -f README.md')
+  })
+
+  test('--range --no-proofs passes a failing proof that plain --range refuses, and says it was not re-executed', async () => {
+    const r = repo()
+    const bad = ['p: build 1 output,unit\ttest -f nope', 'p: ship 1 output,unit\ttest -f nope']
+    r.plan(planText(...HEAD, ...bad))
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const head = r.git('rev-parse', 'HEAD')
+    r.plan(planText(...HEAD, ...bad, 'v: build 1 APPROVED gate same-session m ' + head + ' ' + hash('output,unit', 'test -f nope')))
+    r.git('commit', '-q', '-m', 'docs(plan): gate')
+    const range = r.git('rev-parse', 'origin/master') + '..HEAD'
+    const full = await r.guard('--range', range)
+    expect(full.code).toBe(1)
+    expect(full.err).toContain('proof exited 1: test -f nope')
+    const skipped = await r.guard('--range', range, '--no-proofs')
+    expect(skipped.code).toBe(0)
+    expect(skipped.out).toContain('proof not re-executed (--no-proofs) [v build 1]: test -f nope')
+    expect(skipped.out).not.toContain('re-executing proof')
+    expect((await r.guard('--range', range, '--bogus')).code).toBe(2)
+    expect((await r.guard('--staged', '--no-proofs')).code).toBe(2)
+  })
+
+  test('--range --no-proofs still refuses a cannot-fail proof and a hand edit of a committed line', async () => {
+    const r = repo()
+    const triv = ['p: build 1 output,unit\ttrue', 'p: ship 1 output,unit\ttrue']
+    r.plan(planText(...HEAD, ...triv))
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const head = r.git('rev-parse', 'HEAD')
+    r.plan(planText(...HEAD, ...triv, 'v: build 1 APPROVED gate same-session m ' + head + ' ' + hash('output,unit', 'true')))
+    r.git('commit', '-q', '-m', 'docs(plan): gate')
+    const trivial = await r.guard('--range', r.git('rev-parse', 'origin/master') + '..HEAD', '--no-proofs')
+    expect(trivial.code).toBe(1)
+    expect(trivial.err).toContain('proof cannot fail (only true, :, exit 0, echo or printf): true')
+
+    const e = repo()
+    e.plan(planText(...HEAD, ...OKP))
+    e.git('commit', '-q', '-m', 'docs(plan): new')
+    const eh = e.git('rev-parse', 'HEAD')
+    const line = 'v: build 1 REQUEST_CHANGES gate same-session m ' + eh + ' ' + HOK
+    e.plan(planText(...HEAD, ...OKP, line))
+    e.git('commit', '-q', '-m', 'docs(plan): gate')
+    const gated = e.git('rev-parse', 'HEAD')
+    e.plan(planText(...HEAD, ...OKP, line.replace('REQUEST_CHANGES', 'APPROVED')))
+    e.git('commit', '-q', '-m', 'docs(plan): edit')
+    const edited = await e.guard('--range', gated + '..HEAD', '--no-proofs')
+    expect(edited.code).toBe(1)
+    expect(edited.err).toContain('line changed or removed; committed lines are append-only')
+  })
+
+  test('R6 at the gate: cli/package.json alone keeps a normal plan normal; scripts/ci/x.sh raises it', async () => {
+    const agents = [
+      '- Always-review paths: scripts/ci/**, cli/package.json, cli/bun.lock, models.json',
+      '- High-risk paths: scripts/ci/**, cli/package.json, cli/bun.lock',
+      '- Review-exempt paths: cli/package.json, cli/bun.lock',
+      '',
+    ].join('\n')
+    const gateWith = async (paths: string[]): Promise<{ code: number; err: string }> => {
+      const r = repo()
+      writeFileSync(join(r.dir, 'AGENTS.md'), agents)
+      r.git('add', 'AGENTS.md')
+      r.git('commit', '-q', '-m', 'docs: agents')
+      r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+      r.plan(planText(...HEAD, ...OKP))
+      r.git('commit', '-q', '-m', 'docs(plan): new')
+      const judged = r.git('rev-parse', 'HEAD')
+      for (const path of paths) {
+        mkdirSync(join(r.dir, path, '..'), { recursive: true })
+        writeFileSync(join(r.dir, path), '{}\n')
+        r.git('add', path)
+      }
+      r.plan(planText(...HEAD, ...OKP, 'v: build 1 APPROVED gate same-session m ' + judged + ' ' + HOK))
+      return r.guard('--staged')
+    }
+    expect((await gateWith(['cli/package.json', 'cli/bun.lock'])).code).toBe(0)
+    expect((await gateWith(['models.json'])).code).toBe(0)
+    const raised = await gateWith(['cli/package.json', 'scripts/ci/x.sh'])
+    expect(raised.code).toBe(1)
+    expect(raised.err).toContain('high-risk')
   })
 
   test('R4 latency: one git spawn when no v line is added, at most two on the gate path', async () => {

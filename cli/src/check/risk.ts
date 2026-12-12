@@ -1,0 +1,271 @@
+// `zhrn check risk <base> <head>`: a port of the retired risk-facts script.
+// Same facts, same JSON bytes, plus `hits` (R3): the check-risk.md § Checks rows
+// that fire, so the size threshold lives in code. Path lists come from the shared
+// AGENTS.md parser (R9).
+
+import { globMatches, pathLists } from '../paths/index'
+
+export const RISK_HELP = `Print the mechanical facts behind check-risk.md § Checks as one JSON object.
+
+Usage: zhrn check risk <base> <head>     (run inside the repository)
+
+Diffs "<base>...<head>" (merge base to <head>) and prints:
+  {"counted_lines": N, "excluded_lines": N, "excluded_paths": [...],
+   "always_review_hits": [...], "hits": [...],
+   "test_changes": {"removed_files": [...], "skip_markers_added": [...],
+                    "assertions_removed": [...], "assertions_changed": [...]},
+   "ci_config_touched": bool, "manifest_or_lockfile_touched": bool}
+
+Lines are added plus deleted from --numstat; a binary file counts 0. Renames
+are split into delete plus add, so a moved file counts in full.
+Excluded from counted_lines:
+  docs        *.md, docs/** at any depth
+  tests       tests/**, test/**, spec/**, __tests__/** at any depth; basename
+              *_test.*, test_*.*, *.test.*, *_spec.*, *.spec.*, *Test.java
+  generated   linguist-generated in <base>'s .gitattributes (never the PR's
+              own copy); basename *.generated.*
+  lockfiles   *.lock, package-lock.json, pnpm-lock.yaml, go.sum
+always_review_hits: changed paths matching AGENTS.md itself or a glob on a
+  "- Always-review paths:" line of <base>:AGENTS.md (missing file or line: none).
+Review-exempt paths: changed paths matching a glob on a "- Review-exempt
+  paths:" line of <base>:AGENTS.md are left out of always_review_hits,
+  ci_config_touched and manifest_or_lockfile_touched. Read from <base>, so a
+  PR cannot exempt itself; AGENTS.md itself is never exempt.
+hits: the check-risk.md § Checks rows the facts trigger, in this order:
+  "size" when counted_lines > 400; "always_review" when always_review_hits is
+  non-empty or ci_config_touched or manifest_or_lockfile_touched is true;
+  "tests" when any test_changes list is non-empty.
+removed_files: test-pattern paths deleted outright (a rename is not a removal).
+skip_markers_added: "path:line: text" for each added line outside docs that
+  matches #[ignore, @skip, .skip(, pytest.mark.skip, t.Skip(, xit(, xdescribe(,
+  or test/it/describe with .todo( .todoIf( .skipIf( .if( .failing( .failingIf(,
+  plus trivial assertions on a literal true.
+assertions_removed: "path: -N" for each file outside docs whose diff removes
+  N more assertion or test-case lines than it adds; listed only when the whole
+  diff removes more than it adds.
+assertions_changed: "path: N" for each file outside docs whose diff both
+  removes and adds assertion or test-case lines, N the smaller count.
+ci_config_touched: .github/**, .gitlab-ci.yml, .circleci/**.
+manifest_or_lockfile_touched: a lockfile above or a manifest basename.
+
+These are facts, not a verdict. Exit codes: 0 facts printed; 2 usage error,
+unknown ref, no merge base, or git missing.
+`
+
+const PREFIX = 'zhrn check risk'
+const SIZE_LIMIT = 400
+
+class RiskError extends Error {}
+
+type Git = (args: string[], stdin?: Uint8Array) => { ok: boolean; out: string }
+
+function git(args: string[], stdin?: Uint8Array): { ok: boolean; out: string } {
+  let result
+  try {
+    result = Bun.spawnSync(['git', ...args], {
+      stdin: stdin ?? 'ignore',
+      stdout: 'pipe',
+      stderr: 'ignore',
+    })
+  } catch {
+    throw new RiskError(`${PREFIX}: git not found`)
+  }
+  return { ok: result.exitCode === 0, out: result.stdout ? result.stdout.toString() : '' }
+}
+
+const gitq: Git = (args, stdin) => git(['-c', 'core.quotepath=off', ...args], stdin)
+
+const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1)
+const anyGlob = (globs: string[], s: string): boolean => globs.some((g) => globMatches(g, s))
+
+const isDoc = (p: string): boolean => anyGlob(['*.md', 'docs/*', '*/docs/*'], p)
+const isTest = (p: string): boolean =>
+  anyGlob(['tests/*', '*/tests/*', 'test/*', '*/test/*', 'spec/*', '*/spec/*', '__tests__/*', '*/__tests__/*'], p) ||
+  anyGlob(['*_test.*', 'test_*.*', '*.test.*', '*_spec.*', '*.spec.*', '*Test.java'], base(p))
+const isLockfile = (p: string): boolean => anyGlob(['*.lock', 'package-lock.json', 'pnpm-lock.yaml', 'go.sum'], base(p))
+const isManifest = (p: string): boolean =>
+  anyGlob(
+    ['Cargo.toml', 'package.json', 'go.mod', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements*.txt', 'Pipfile',
+      'Gemfile', '*.gemspec', 'pom.xml', 'build.gradle*', 'composer.json'],
+    base(p),
+  )
+const isCi = (p: string): boolean => anyGlob(['.github/*', '.gitlab-ci.yml', '.circleci/*'], p)
+
+// The script's ERE patterns; [[:space:]] is spelled out so \s's Unicode spaces stay out.
+const SP = '[ \\t\\n\\v\\f\\r]'
+const MARKER = new RegExp(
+  '#\\[ignore|@skip|\\.skip\\(|pytest\\.mark\\.skip|t\\.Skip\\(|(^|[^A-Za-z0-9_])xit\\(|(^|[^A-Za-z0-9_])xdescribe\\(' +
+    '|(^|[^A-Za-z0-9_])(test|it|describe)\\.(todo|todoIf|skipIf|if|failing|failingIf)\\(',
+)
+const TRIVIAL = new RegExp(
+  `(^|[^A-Za-z0-9_])assert!\\(true\\)|(^|[^A-Za-z0-9_.])assert${SP}+True([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])expect\\(true\\)`,
+)
+const ASSERT = new RegExp(
+  '(^|[^A-Za-z0-9_])assert(_[a-z]+)?!\\(|#\\[(tokio::)?test|(^|[^A-Za-z0-9_.])assert[ (]|self\\.assert[A-Z]|def test_' +
+    '|(^|[^A-Za-z0-9_.])(expect|it|test)\\(|t\\.(Error|Errorf|Fatal|Fatalf)\\(|func Test' +
+    `|^${SP}*(ok|bad|check|check_rc)${SP}+["']`,
+)
+
+/** The script's json_str: escape \ " TAB CR LF, then drop the other C0 controls. */
+function jsonStr(s: string): string {
+  const escaped = s
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\t/g, '\\t')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
+  return `"${escaped}"`
+}
+const jsonArr = (items: string[]): string => `[${items.map(jsonStr).join(', ')}]`
+
+/** NUL-separated fields, dropping the empty tail after the last NUL. */
+function zfields(out: string): string[] {
+  const fields = out.split('\0')
+  if (fields[fields.length - 1] === '') fields.pop()
+  return fields
+}
+
+/** The facts as the script prints them, with `hits` on its own line after always_review_hits. */
+export function riskFacts(baseRef: string, sha: string): string {
+  if (!git(['rev-parse', '--git-dir']).ok) throw new RiskError(`${PREFIX}: not a git repository`)
+  for (const ref of [baseRef, sha]) {
+    if (!git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).ok) throw new RiskError(`${PREFIX}: unknown commit: ${ref}`)
+  }
+  if (!git(['merge-base', baseRef, sha]).ok) throw new RiskError(`${PREFIX}: no merge base for ${baseRef} and ${sha}`)
+
+  const agents = git(['show', `${baseRef}:AGENTS.md`])
+  const lists = pathLists(agents.ok ? agents.out : '')
+  const globs = ['AGENTS.md', ...lists['Always-review']]
+  const exempt = lists['Review-exempt']
+  const isExempt = (p: string): boolean => p !== 'AGENTS.md' && anyGlob(exempt, p)
+
+  const range = `${baseRef}...${sha}`
+  const paths: string[] = []
+  const counts: number[] = []
+  for (const record of zfields(gitq(['diff', '--numstat', '-z', '--no-renames', range]).out)) {
+    const first = record.indexOf('\t')
+    const second = record.indexOf('\t', first + 1)
+    if (first < 0 || second < 0) continue
+    const add = record.slice(0, first)
+    const del = record.slice(first + 1, second)
+    paths.push(record.slice(second + 1))
+    counts.push((add === '-' ? 0 : Number(add)) + (del === '-' ? 0 : Number(del)))
+  }
+
+  const generated = new Set<string>()
+  if (paths.length > 0) {
+    const input = new TextEncoder().encode(paths.map((p) => p + '\0').join(''))
+    const attr = gitq(['check-attr', '-z', '--stdin', `--source=${baseRef}`, 'linguist-generated'], input)
+    const f = zfields(attr.out)
+    for (let i = 0; i + 2 < f.length; i += 3) {
+      if (f[i + 2] === 'set' || f[i + 2] === 'true') generated.add(f[i] as string)
+    }
+  }
+  const isGenerated = (p: string): boolean => globMatches('*.generated.*', base(p)) || generated.has(p)
+
+  let counted = 0
+  let excluded = 0
+  const excludedPaths: string[] = []
+  const reviewHits: string[] = []
+  let ci = false
+  let manifest = false
+  paths.forEach((p, i) => {
+    const n = counts[i] as number
+    if (isDoc(p) || isTest(p) || isLockfile(p) || isGenerated(p)) {
+      excluded += n
+      excludedPaths.push(p)
+    } else counted += n
+    if (isExempt(p)) return
+    if (globs.some((g) => globMatches(g, p))) reviewHits.push(p)
+    if (isCi(p)) ci = true
+    if (isLockfile(p) || isManifest(p)) manifest = true
+  })
+
+  // Test files deleted outright; this diff keeps rename detection, so a rename stays R.
+  const removed: string[] = []
+  const del = zfields(gitq(['diff', '--name-status', '-z', '--diff-filter=D', range]).out)
+  for (let i = 0; i + 1 < del.length; i += 2) {
+    const p = del[i + 1] as string
+    if (del[i] === 'D' && isTest(p)) removed.push(p)
+  }
+
+  const markers: string[] = []
+  let asserts: string[] = []
+  const changed: string[] = []
+  let allAdd = 0
+  let allDel = 0
+  for (const file of paths) {
+    if (isDoc(file)) continue
+    let line = 0
+    let hunk = false
+    let aAdd = 0
+    let aDel = 0
+    const out = gitq(['diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', range, '--', `:(literal)${file}`]).out
+    const lines = out.split('\n')
+    lines.pop() // `read` drops a final line with no newline; git ends with one
+    for (const l of lines) {
+      if (l.startsWith('@@ ')) {
+        hunk = true
+        const after = l.slice(l.indexOf('+') + 1)
+        line = Number.parseInt(after.split(/[, ]/)[0] ?? '', 10) || 0
+      } else if (l.startsWith('+')) {
+        if (!hunk) continue
+        const text = l.slice(1)
+        if (MARKER.test(text) || TRIVIAL.test(text)) markers.push(`${file}:${line}: ${text}`)
+        if (ASSERT.test(text)) aAdd++
+        line++
+      } else if (l.startsWith('-')) {
+        if (!hunk) continue
+        if (ASSERT.test(l.slice(1))) aDel++
+      }
+    }
+    if (aDel > aAdd) asserts.push(`${file}: -${aDel - aAdd}`)
+    const changedN = Math.min(aDel, aAdd)
+    if (changedN > 0) changed.push(`${file}: ${changedN}`)
+    allAdd += aAdd
+    allDel += aDel
+  }
+  // Assertions moved between files are a refactor: report only a net loss.
+  if (!(allDel > allAdd)) asserts = []
+
+  const hits: string[] = []
+  if (counted > SIZE_LIMIT) hits.push('size')
+  if (reviewHits.length > 0 || ci || manifest) hits.push('always_review')
+  if (removed.length + markers.length + asserts.length + changed.length > 0) hits.push('tests')
+
+  return (
+    '{\n' +
+    `  "counted_lines": ${counted},\n` +
+    `  "excluded_lines": ${excluded},\n` +
+    `  "excluded_paths": ${jsonArr(excludedPaths)},\n` +
+    `  "always_review_hits": ${jsonArr(reviewHits)},\n` +
+    `  "hits": ${jsonArr(hits)},\n` +
+    `  "test_changes": {"removed_files": ${jsonArr(removed)}, "skip_markers_added": ${jsonArr(markers)}, ` +
+    `"assertions_removed": ${jsonArr(asserts)}, "assertions_changed": ${jsonArr(changed)}},\n` +
+    `  "ci_config_touched": ${ci},\n` +
+    `  "manifest_or_lockfile_touched": ${manifest}\n` +
+    '}\n'
+  )
+}
+
+/** `zhrn check risk <argv>`; resolves the exit code: 0 facts printed, 2 usage or git error. */
+export function runRisk(argv: string[]): number {
+  if (argv[0] === '-h' || argv[0] === '--help') {
+    process.stdout.write(RISK_HELP)
+    return 0
+  }
+  if (argv.length !== 2) {
+    process.stderr.write(`usage: ${PREFIX} <base> <head>\n`)
+    return 2
+  }
+  try {
+    process.stdout.write(riskFacts(argv[0] as string, argv[1] as string))
+    return 0
+  } catch (error) {
+    if (!(error instanceof RiskError)) throw error
+    process.stderr.write(error.message + '\n')
+    return 2
+  }
+}

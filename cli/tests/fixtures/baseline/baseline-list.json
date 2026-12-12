@@ -1,0 +1,19 @@
+{
+  "name": "baseline-list",
+  "script": "scripts/workflow/baseline.sh",
+  "recipe": "repo.sh",
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [
+    "--list"
+  ],
+  "stdout": "bash scripts/ci/test-zhrn-ts.sh\nbash scripts/ci/test-zhrn-ts.sh --release\nbash scripts/ci/test-agent-models.sh\nbash scripts/ci/test-install-zhrn.sh && bash scripts/ci/test-reinstall-all.sh\nbash scripts/ci/test-guards.sh\nbash scripts/ci/validate-skills.sh\nbash scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-risk-facts.sh && python3 -I scripts/ci/test-panel-merge.py\n(cd cli && bun test tests/unit/plan)\nbash scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --trailer && bash scripts/ci/test-plan-guard.sh --range\nbash scripts/ci/test-plan-consumer.sh && bash scripts/ci/test-plan-merge.sh && bash scripts/ci/test-plan-invariants.sh\nbash scripts/ci/bench-plan.sh --check && bash scripts/ci/bench-plan.sh --check effort && bash scripts/ci/bench-plan.sh --check tokens\nbash scripts/ci/bench-plan-latency.sh --gate\n",
+  "stderr": "",
+  "rc": 0
+}

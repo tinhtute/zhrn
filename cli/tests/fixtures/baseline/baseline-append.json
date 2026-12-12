@@ -1,0 +1,30 @@
+{
+  "name": "baseline-append",
+  "script": "scripts/workflow/baseline.sh",
+  "recipe": "repo.sh",
+  "cwd": "repo",
+  "argv": [
+    "--plan",
+    "<TMP>/plan.md",
+    "--",
+    "echo hi",
+    "exit 3"
+  ],
+  "plan_before": "plan-before.md",
+  "note": "after the recipe, copy plan-before.md to <TMP>/plan.md (the --plan target); compare stdout, stderr, rc and the plan file afterwards (plan_after) once <UTC> and <SHA> normalise the run timestamp and the temp repo HEAD",
+  "placeholders": {
+    "<UTC>": "UTC timestamp of an appended Log line",
+    "<SHA>": "git rev-parse HEAD of the temp repo",
+    "<TMP>": "sandbox root"
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "stdout": "- <UTC> — demo — decision — baseline: <SHA> echo hi rc=0\n- <UTC> — demo — decision — baseline: <SHA> exit 3 rc=3\n",
+  "stderr": "🧪 baseline: echo hi\nhi\n   rc=0\n🧪 baseline: exit 3\n   rc=3\n",
+  "rc": 0,
+  "plan_after": "# Demo plan\n\n- active_phase: `demo`\n\n## Tasks\n\n- T1 nothing\n\n## Log\n\n- 2026-01-01T00:00:00Z — plan — decision — seed entry\n- <UTC> — demo — decision — baseline: <SHA> echo hi rc=0\n- <UTC> — demo — decision — baseline: <SHA> exit 3 rc=3\n\n## Notes\n\n- trailing section\n"
+}

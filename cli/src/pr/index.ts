@@ -1,0 +1,31 @@
+// `zhrn pr <subcommand>`: the ship stage's pull-request reads. Loaded only when
+// argv[2] is 'pr', so the latency-gated `zhrn plan` path never pays for it.
+
+export const PR_HELP = `usage: zhrn pr <command> [args]
+
+  state PR [PR...]   one tab-separated row per PR: NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT
+                     (or ARG ERROR MESSAGE); each check counts once, by its latest run
+
+exit: 0 every row printed, 1 any ERROR row, 2 usage
+`
+
+/** `zhrn pr <argv>`; resolves the exit code. */
+export async function runPr(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv
+  switch (command) {
+    case 'state': {
+      const { runPrState } = await import('./state')
+      return runPrState(rest)
+    }
+    case '-h':
+    case '--help':
+      process.stdout.write(PR_HELP)
+      return 0
+    case undefined:
+      process.stderr.write(PR_HELP)
+      return 2
+    default:
+      process.stderr.write(`zhrn pr: unknown command '${command}'\n${PR_HELP}`)
+      return 2
+  }
+}

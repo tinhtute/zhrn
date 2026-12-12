@@ -143,6 +143,7 @@ export const PLAN_VERBS = [
   'status',
   'migrate',
   'base',
+  'baseline',
 ] as const
 export type VerbName = (typeof PLAN_VERBS)[number]
 
@@ -150,13 +151,15 @@ export type VerbName = (typeof PLAN_VERBS)[number]
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 
-/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/block/unblock append one block line, base writes the base line and one Log line. */
+/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/block/unblock append one block line, base writes the base line and one Log line. `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
 export const WRITING_VERBS = ['gate', 'amend', 'close', 'block', 'unblock', 'base'] as const
 export type WritingVerb = (typeof WRITING_VERBS)[number]
 
 export const FLAG_PLAN = '--plan'
 export const FLAG_STAGED = '--staged'
 export const FLAG_RANGE = '--range'
+/** pre-push only: judge the range's structure, leave proof re-execution to CI (plan-guard-range). */
+export const FLAG_NO_PROOFS = '--no-proofs'
 export const FLAG_TRAILER = '--trailer'
 export type TrailerMode = 'prepare' | 'check'
 

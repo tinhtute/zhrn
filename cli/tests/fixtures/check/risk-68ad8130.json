@@ -1,0 +1,12 @@
+{
+  "base": "99a82429f7b48fa7c546d7e692c986fd546cae23",
+  "head": "68ad813011ad58caf927066063685b121d5ac905",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "68ad813011ad58caf927066063685b121d5ac905^1",
+    "68ad813011ad58caf927066063685b121d5ac905"
+  ],
+  "stdout": "{\n  \"counted_lines\": 0,\n  \"excluded_lines\": 545,\n  \"excluded_paths\": [\".monows/plans/active/swarm-teamwork-upstream-sync.md\", \".monows/plans/completed/swarm-teamwork-upstream-sync.md\"],\n  \"always_review_hits\": [],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}
