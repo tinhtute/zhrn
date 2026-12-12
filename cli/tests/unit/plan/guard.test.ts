@@ -258,7 +258,7 @@ describe('checkBlock: lane and judge rules', () => {
     expect(lane(['scripts/ci/x.sh'], REPO_AGENTS)).toBe('high-risk')
   })
 
-  test('R6: a libc-dependent lane glob throws GlobError, which the guard reports as exit 3 (fail closed)', () => {
+  test('R6: a libc-dependent lane glob throws GlobError (runGuard maps a throw to exit 3; test-guards.sh pins that rc 3 blocks the commit)', () => {
     const globs = reviewGlobs(['- High-risk paths: scripts/[=a=]/**'])
     expect(() => raiseLane('normal', ['docs/a.md'], globs)).toThrow(GlobError)
     expect(() => raiseLane('normal', ['docs/a.md'], globs)).toThrow(/looks like an \[=c=\] equivalence class/)

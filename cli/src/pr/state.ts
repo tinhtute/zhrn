@@ -25,7 +25,10 @@
 //     where the original printed jq's error (which held a temp-file path);
 //   - a gh that cannot start gives `gh: command not found` (rc 127) or the spawn error;
 //   - numbers print as JavaScript formats them, where jq 1.7 kept the JSON literal
-//     text (`1.0`, `1E+3`); integer PR numbers up to 2^53 print the same.
+//     text (`1.0`, `1E+3`); integer PR numbers up to 2^53 print the same;
+//   - a gh killed by a signal gives `gh exited <128+signo>`, with no shell job notice;
+//   - each gh call returns at its stdout's EOF, so a gh that leaves a child holding
+//     stdout delays the row until that child exits (the original returned at once).
 
 import { spawn } from 'node:child_process'
 import { constants } from 'node:os'

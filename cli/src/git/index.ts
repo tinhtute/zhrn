@@ -6,7 +6,8 @@ export const GIT_HELP = `usage: zhrn git <command>
   scan    scan the staged files for secrets and risky filenames; prints file:line, never the value
   group   group the staged files into commit kinds (deps, config, test, docs, code)
 
-exit: scan 0 clean, 1 hit; group 0; 2 usage or not a git repository
+exit: scan 0 clean, 1 hit; group 0; 2 usage or not a git repository; 3 the scan could not run;
+      141 the reader closed stdout early
 `
 
 /** `zhrn git <argv>`; resolves the exit code. */

@@ -14,6 +14,18 @@ function exitWhenDrained(code: number): void {
   process.exitCode = code
 }
 
+/**
+ * A reader that closes early (`zhrn git group | head -1`) makes the next stdout write
+ * fail with EPIPE. Exit quietly with 141 (128+SIGPIPE), as the shell originals did when
+ * the same signal killed them, instead of Bun's error dump and rc 1.
+ */
+function quietOnClosedStdout(): void {
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE' || error.code === 'EBADF') process.exit(141)
+    throw error
+  })
+}
+
 if (process.argv[2] === 'plan') {
   import('./plan/index')
     .then(({ runPlan }) => runPlan(process.argv.slice(3)))
@@ -35,6 +47,7 @@ if (process.argv[2] === 'plan') {
       },
     )
 } else if (process.argv[2] === 'git') {
+  quietOnClosedStdout()
   import('./git/index')
     .then(({ runGit }) => runGit(process.argv.slice(3)))
     .then(
@@ -45,6 +58,7 @@ if (process.argv[2] === 'plan') {
       },
     )
 } else if (process.argv[2] === 'pr') {
+  quietOnClosedStdout()
   import('./pr/index')
     .then(({ runPr }) => runPr(process.argv.slice(3)))
     .then(

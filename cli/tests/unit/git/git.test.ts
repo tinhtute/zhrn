@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { groupLines, hasSource, kindOf } from '../../../src/git/group'
 import { CLI, replayEnv } from '../check/replay'
@@ -14,9 +14,13 @@ import { git, goldens, replay, withSandbox, zhrn } from './golden'
 //   2. group: a top-level path starting with "-" is grouped, where the shell's
 //      `basename` took it for an option and the script exited 1;
 //   3. group: lines sort in C byte order whatever the locale (the script's `sort`
-//      followed LC_ALL; the contract env sets C, so the goldens are unchanged).
+//      followed LC_ALL; the contract env sets C, so the goldens are unchanged);
+//   4. scan: a non-ASCII risky name is caught and printed as its bytes (the shell
+//      matched git's quoted form and missed it);
+//   5. scan: a secret grep that cannot run exits 3 (the shell printed ok).
 // Paths are bytes on both sides: a name that is not valid UTF-8 is scanned and printed
-// unchanged, and output larger than a pipe buffer arrives whole.
+// unchanged, and output larger than a pipe buffer arrives whole; a reader that closes
+// early ends zhrn with 141 and no error text.
 // The extra cases' expected strings were checked against the shell originals once.
 
 const cases = goldens('git')
@@ -130,6 +134,16 @@ function rawRun(repo: string, quote: boolean, ...args: string[]): { stdout: Buff
   return { stdout: r.stdout, rc: r.status }
 }
 
+/** git init plus 4000 staged code paths, over 200 KB of `zhrn git group` output; returns the names. */
+function stageMany(repo: string): string[] {
+  git(repo, 'init', '-q')
+  const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, env: replayEnv(), input: 'x\n', encoding: 'utf8' }).stdout.trim()
+  const names = Array.from({ length: 4000 }, (_, i) => `src/${String(i).padStart(5, '0')}-${'n'.repeat(40)}.ts`)
+  const info = names.map((n) => `100644 ${blob}\t${n}\n`).join('')
+  expect(spawnSync('git', ['update-index', '--add', '--index-info'], { cwd: repo, env: replayEnv(), input: info }).status).toBe(0)
+  return names
+}
+
 const BAD = Buffer.from([0x62, 0x61, 0x64, 0xff, 0x6e, 0x2e, 0x74, 0x78, 0x74]) // "bad\xffn.txt", not UTF-8
 
 describe('zhrn git: paths are bytes', () => {
@@ -165,18 +179,50 @@ describe('zhrn git: paths are bytes', () => {
     })
   })
 
-  test('output larger than a pipe buffer arrives whole through a pipe', () => {
+  test('named difference: a non-ASCII risky name is caught and printed as its bytes (the shell missed the quoted form)', () => {
     withSandbox((_tmp, repo) => {
       git(repo, 'init', '-q')
-      const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, env: replayEnv(), input: 'x\n', encoding: 'utf8' }).stdout.trim()
-      const names = Array.from({ length: 4000 }, (_, i) => `src/${String(i).padStart(5, '0')}-${'n'.repeat(40)}.ts`)
-      const info = names.map((n) => `100644 ${blob}\t${n}\n`).join('')
-      expect(spawnSync('git', ['update-index', '--add', '--index-info'], { cwd: repo, env: replayEnv(), input: info }).status).toBe(0)
+      const name = Buffer.from('clé.pem')
+      stageBytes(repo, name, 'x\n')
+      const quoted = rawRun(repo, true, 'git', 'scan')
+      expect(quoted.rc).toBe(1)
+      expect(quoted.stdout.equals(Buffer.concat([Buffer.from('file: '), name, Buffer.from('\n')]))).toBe(true)
+    })
+  })
+
+  test('named difference: a secret grep that cannot run fails closed with 3 (the shell printed ok)', () => {
+    withSandbox((tmp, repo) => {
+      git(repo, 'init', '-q')
+      writeFileSync(join(repo, 'c.txt'), `key = ${KEY}\n`)
+      git(repo, 'add', '-A')
+      // A PATH with git but no xargs.
+      const bin = join(tmp, 'bin')
+      mkdirSync(bin)
+      const gitPath = spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()
+      symlinkSync(gitPath, join(bin, 'git'))
+      const r = spawnSync(process.execPath, [CLI, 'git', 'scan'], { cwd: repo, env: { ...replayEnv(), PATH: bin }, encoding: 'utf8' })
+      expect(r.status).toBe(3)
+      expect(r.stdout).toBe('')
+      expect(r.stderr).toContain('the secret grep did not run')
+    })
+  })
+
+  test('output larger than a pipe buffer arrives whole through a pipe', () => {
+    withSandbox((_tmp, repo) => {
+      const names = stageMany(repo)
       const want = names.map((n) => `code: ${n}\n`).join('')
       expect(want.length).toBeGreaterThan(200_000)
       // A slow reader: the pipe fills while zhrn is about to exit.
       const r = spawnSync('bash', ['-c', `"${process.execPath}" "${CLI}" git group | (sleep 1; cat); echo "rc=\${PIPESTATUS[0]}"`], { cwd: repo, env: replayEnv(), encoding: 'utf8', maxBuffer: 1 << 26 })
       expect(r.stdout).toBe(`${want}rc=0\n`)
+    })
+  }, 30000)
+
+  test('a reader that closes early ends zhrn quietly with 141, as SIGPIPE ended the shell', () => {
+    withSandbox((_tmp, repo) => {
+      stageMany(repo)
+      const r = spawnSync('bash', ['-c', `"${process.execPath}" "${CLI}" git group | head -1 >/dev/null; echo "rc=\${PIPESTATUS[0]}"`], { cwd: repo, env: replayEnv(), encoding: 'utf8' })
+      expect({ stdout: r.stdout, stderr: r.stderr }).toEqual({ stdout: 'rc=141\n', stderr: '' })
     })
   }, 30000)
 })

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { activePhase, appendToLog, baseFromLog, gateCommands } from '../../../src/plan/baseline'
 import { PLAN_HELP } from '../../../src/plan/index'
@@ -277,6 +277,37 @@ describe('zhrn plan baseline: cases', () => {
     expect(r.stderr).toMatch(/^refused: /)
     expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(1)
     expect(readFileSync(path, 'utf8')).toBe(PLAN_BEFORE())
+  })
+
+  test('a read-only active/ directory refuses with 1 before any command runs', () => {
+    const { repo } = recipeRepo()
+    const path = activePlan(repo, 'plan', PLAN_BEFORE())
+    chmodSync(join(repo, ACTIVE), 0o555)
+    try {
+      const r = baseline(repo, ['--', 'touch ran'])
+      expect(r.rc).toBe(1)
+      expect(r.stderr).toMatch(/^refused: /)
+      expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(1)
+      expect(readFileSync(path, 'utf8')).toBe(PLAN_BEFORE())
+    } finally {
+      chmodSync(join(repo, ACTIVE), 0o755)
+    }
+  })
+
+  test('named difference: the atomic rename resets the mode and replaces a symlinked plan (the script wrote in place)', () => {
+    const { repo } = recipeRepo()
+    const path = activePlan(repo, 'plan', PLAN_BEFORE())
+    chmodSync(path, 0o600)
+    expect(baseline(repo, ['--', 'true']).rc).toBe(0)
+    expect(statSync(path).mode & 0o777).toBe(0o644 & ~process.umask())
+    const target = join(repo, 'real.md')
+    writeFileSync(target, PLAN_BEFORE())
+    unlinkSync(path)
+    symlinkSync(target, path)
+    expect(baseline(repo, ['--', 'true']).rc).toBe(0)
+    expect(lstatSync(path).isSymbolicLink()).toBe(false)
+    expect(readFileSync(target, 'utf8')).toBe(PLAN_BEFORE())
+    expect(readFileSync(path, 'utf8')).toContain(' — decision — baseline: ')
   })
 
   test('an unknown flag is a usage error', () => {
