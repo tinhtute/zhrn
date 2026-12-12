@@ -4,6 +4,7 @@
 
 ### Added
 - `zhrn check risk|panel|proof|worktree`, `zhrn git scan|group`, `zhrn pr state` and `zhrn plan baseline`. They replace eight scripts: `risk-facts.sh`, `panel-merge.py`, `record-check.sh`, `readonly-worktree.sh`, `baseline.sh`, `pr-state.sh`, `scan-staged.sh` and `group-staged.sh`.
+- `zhrn plan guard --range <base>..<head> --no-proofs`: every structural rule, no proof re-execution. This repository's pre-push hook uses it for a branch other than the default one; pre-commit, a default-branch push and CI still re-execute. An older zhrn falls back to the full call.
 
 ### Removed
 - The eight scripts above, deleted with no shim. Stages now call the `zhrn` subcommands.

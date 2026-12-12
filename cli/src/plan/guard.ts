@@ -10,6 +10,7 @@
 //
 // Rule names, as the hook had them:
 //   R2  a new approvable line re-runs its proofs      R3  high-risk forbids a same-session judge
+//       (not under --range --no-proofs, the pre-push form; CI and --staged always re-run)
 //   R4  the lane's proof classes are all declared     R6  an always-review path raises the lane
 //   R7  a proof that cannot fail is refused           R8  high-risk or mode full names its judge
 //   H3  mode full forbids a same-session judge
@@ -191,7 +192,7 @@ function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: stri
       continue
     }
     if (env.skipProofs === true) {
-      env.say('proof not re-executed (--no-proofs; CI plan-guard-range re-executes it) [' + label + ']: ' + command + '\n')
+      env.say('proof not re-executed (--no-proofs) [' + label + ']: ' + command + '\n')
       continue
     }
     env.say('re-executing proof [' + label + ']: ' + command + '\n')

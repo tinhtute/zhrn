@@ -647,7 +647,7 @@ describe('runGuard', () => {
     expect(full.err).toContain('proof exited 1: test -f nope')
     const skipped = await r.guard('--range', range, '--no-proofs')
     expect(skipped.code).toBe(0)
-    expect(skipped.out).toContain('proof not re-executed (--no-proofs; CI plan-guard-range re-executes it) [v build 1]: test -f nope')
+    expect(skipped.out).toContain('proof not re-executed (--no-proofs) [v build 1]: test -f nope')
     expect(skipped.out).not.toContain('re-executing proof')
     expect((await r.guard('--range', range, '--bogus')).code).toBe(2)
     expect((await r.guard('--staged', '--no-proofs')).code).toBe(2)

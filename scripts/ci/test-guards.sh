@@ -227,6 +227,16 @@ zs env ZRC_range=1 git push -q origin feat:refs/heads/feat-ref; rc=$?
 [ "$rc" != 0 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|" ] &&
 	ok "NOPROOFS a refusal under --no-proofs refuses the push without a second call" ||
 	bad "NOPROOFS refusal: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZHRN_DEFAULT_BRANCH=origin/nope git push -q origin feat:refs/heads/feat-env; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a default branch with no remote-tracking ref keeps the full call" ||
+	bad "NOPROOFS unresolved default: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old2; rc=$?
+! grep -q '^usage' "$tmp/dg.out" && grep -q 'predates --no-proofs' "$tmp/dg.out" &&
+	ok "NOPROOFS the fallback hides the old zhrn's usage text and says why proofs run" ||
+	bad "NOPROOFS fallback output: $(tail -3 "$tmp/dg.out")"
 if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	nz git push -q origin feat:refs/heads/feat2; rc=$?
 	[ "$rc" != 0 ] && grep -q '^refused: zhrn: ' "$tmp/dg.out" &&
@@ -240,7 +250,7 @@ fi
 # Last of the PUSH fixtures: it moves the remote default branch.
 rm -f "$tmp/zlog"
 zs git push -q origin feat:refs/heads/master; rc=$?
-grep -qx "plan guard --range [0-9a-f]*\\.\\.$dg_sha" "$tmp/zlog" 2>/dev/null && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+[ "$rc" = 0 ] && grep -qx "plan guard --range [0-9a-f]*\\.\\.$dg_sha" "$tmp/zlog" 2>/dev/null && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
 	ok "NOPROOFS a push to the default branch re-executes proofs (no --no-proofs)" ||
 	bad "NOPROOFS default branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 
@@ -274,6 +284,11 @@ rt_run() { ( cd "$rt" && HOME="$tmp/home" ZLOG="$tmp/rtlog" "$@" ) > "$tmp/rt.ou
 printf 'seed\n' > "$rt/seed.txt"
 rt_run env PATH="$ZSTUB:$PATH" sh -c 'git add -A && git commit -qm "chore: seed"'
 rt_sha=$(git -C "$rt" rev-parse HEAD)
+: > "$tmp/rtlog"
+rt_run env PATH="$ZSTUB:$PATH" git push -q origin master:refs/heads/rootside; rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$tmp/rtlog")" = "plan guard --range 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$rt_sha" ] &&
+	ok "ROOT a non-default branch to an empty remote keeps the full call (no --no-proofs)" ||
+	bad "ROOT non-default first push: rc=$rc argv=$(cat "$tmp/rtlog") $(tail -3 "$tmp/rt.out")"
 : > "$tmp/rtlog"
 rt_run env PATH="$ZSTUB:$PATH" git push -q origin master; rc=$?
 [ "$rc" = 0 ] && [ "$(cat "$tmp/rtlog")" = "plan guard --range 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$rt_sha" ] &&

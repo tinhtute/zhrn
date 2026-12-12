@@ -62,8 +62,11 @@ without an `absorb:` line. Missing absorb is not a commit rejection.
 
 The plan guards are implemented once in `zhrn plan guard`; the hooks are thin
 wrappers around it and the CI job calls it with `--range <base>..<head>`, so
-neither can drift from the other. `.github/workflows/cli-ci.yml` re-runs it
-against pushed commits, covering anyone who bypasses local hooks.
+neither can drift from the other. One difference is deliberate: pre-push adds
+`--no-proofs` for a branch proven not to be the default one, so it runs every
+structural rule but leaves proof re-execution to pre-commit and CI.
+`.github/workflows/cli-ci.yml` re-runs the full guard against pushed commits,
+covering anyone who bypasses local hooks.
 
 Tool allow/deny is the **host** agent runtime (Claude/Pi/Codex), not this
 binary. Default shape the host should own: READ files allowed; RUN TESTS
