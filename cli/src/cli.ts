@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 // Entry point. `zhrn plan` is dispatched before the installer modules load, so
 // a hook's guard call pays only for the plan code (R4 latency budget). `zhrn check`
-// loads its own module the same way, so the plan path imports nothing from check/.
+// loads its own module the same way (as do `zhrn git` and `zhrn pr`), so the plan
+// path imports nothing from check/, git/ or pr/.
 // No top-level await: the compiled --bytecode build does not support it.
 
 if (process.argv[2] === 'plan') {
@@ -17,6 +18,26 @@ if (process.argv[2] === 'plan') {
 } else if (process.argv[2] === 'check') {
   import('./check/index')
     .then(({ runCheck }) => runCheck(process.argv.slice(3)))
+    .then(
+      (code) => process.exit(code),
+      (error) => {
+        process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
+        process.exit(3)
+      },
+    )
+} else if (process.argv[2] === 'git') {
+  import('./git/index')
+    .then(({ runGit }) => runGit(process.argv.slice(3)))
+    .then(
+      (code) => process.exit(code),
+      (error) => {
+        process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
+        process.exit(3)
+      },
+    )
+} else if (process.argv[2] === 'pr') {
+  import('./pr/index')
+    .then(({ runPr }) => runPr(process.argv.slice(3)))
     .then(
       (code) => process.exit(code),
       (error) => {
