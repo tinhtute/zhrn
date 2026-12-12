@@ -20,6 +20,8 @@ p: cutover 1 output,integration	! git ls-files | grep -E '(risk-facts\.sh|panel-
 p: verify-zhrn 1 output,integration	test -f .claude/skills/verify-zhrn/SKILL.md && bash scripts/ci/validate-skills.sh && grep -q 'create-verification-skill' skills/poteto/NOTICE.md	bash .claude/skills/verify-zhrn/scripts/e2e.sh
 p: prose 2 output,unit,integration	grep -q 'findings:' skills/stages/check/references/check.md && grep -q 'critical' skills/stages/check/references/check.md	grep -q 'judged_sha' agents/verifier.md && grep -qi 'maxTurns' agents/verifier.md && bash scripts/ci/test-agent-models.sh	grep -rqi 'patch-id' skills/stages/check/references && grep -q 'high-risk' skills/poteto/playbooks/swarm.md	! grep -rn 'CI rejects' skills/stages/check/references && ! grep -rn 'different model family' skills agents AGENTS.md	cd cli && bun test	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-guards.sh
 v: prose 1 APPROVED full independent opus cffaa3bd756b93feef7df5913f4bb09d21c4a930 80ca10564b2d
+p: parser 2 output,unit,integration	(cd cli && bun test tests/unit/plan tests/unit/paths)	bash scripts/ci/bench-plan-latency.sh --gate	test -s cli/tests/fixtures/check/MANIFEST.md && ls cli/tests/fixtures/check/risk-*.json >/dev/null
+v: parser 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e82385661299820dfdf501ade577399e6a2f0b4a 02378373eb45
 ---
 ---
 status: active
@@ -111,7 +113,7 @@ lane: high-risk
     - T2 `verifier.md` ends with the Output Format block plus `judged_sha:`, bounds its reads and re-runs, and writes by maxTurns minus 8 (owner: worker/sonnet, writes `agents/verifier.md` only) — output: R5 — check: `grep -q 'judged_sha' agents/verifier.md && grep -qi 'maxTurns' agents/verifier.md && bash scripts/ci/test-agent-models.sh` — stop_if: `test-agent-models.sh` pins verifier text the change must break
   - phase check: `grep -q 'findings:' skills/stages/check/references/check.md && grep -q 'critical' skills/stages/check/references/check.md` `grep -q 'judged_sha' agents/verifier.md && grep -qi 'maxTurns' agents/verifier.md && bash scripts/ci/test-agent-models.sh` `grep -rqi 'patch-id' skills/stages/check/references && grep -q 'high-risk' skills/poteto/playbooks/swarm.md` `! grep -rn 'CI rejects' skills/stages/check/references && ! grep -rn 'different model family' skills agents AGENTS.md` `cd cli && bun test`
 - phase_slug: `parser`
-  status: planned
+  status: checked
   - goal: R8 (fixtures), R9 (parser) | depends_on: none
   - surfaces: `cli/src/paths/**`, `cli/src/plan/guard.ts`, `cli/tests/unit/paths/**`, `cli/tests/fixtures/{check,git,pr,baseline}/**` | avoided: every script, `cli/src/cli.ts`, skills, `.github/**`
   - escalate_when: unifying tokenising changes an R6 lane result on an existing `guard.test.ts` case
@@ -192,6 +194,19 @@ lane: high-risk
 - 2026-12-11T16:36:11Z — prose — decision — gate round 3: fresh verifier/opus (a22a592a50a376c74) APPROVED the delta 12ad64efa9bc → a3dde6a4beb1 (reconstructed and hash-checked) and the whole tree, bun test included; no edits after this verdict, its minors F1–F3 are requests
 - 2026-12-11T16:36:11Z — prose — decision — `--mode full` on this per-phase gate is what zhrn's laneGate requires for every high-risk phase (verbs.ts:154); the review behind it was a phase gate over R4–R7 (Spec and Standards), not a four-area `check full`
 - 2026-12-11T16:36:11Z — prose — decision — disclosure: the Lead hand-edited the frontmatter block (removed the uncommitted `v: prose 1`, renumbered the p2 verdict to seq 1) although check-durable.md says never to; the Lead also chose the p2 integration proof after round 2
+- 2026-12-12T01:01:19Z — parser — start — wave 1 (T1 golden fixtures, worker/sonnet; T2 shared path-list parser, engineer/opus); proofs amended to p2 output,unit,integration (same commands, the output proof also lists risk-*.json, per the T1 check)
+- 2026-12-12T01:01:29Z — parser — decision — baseline: 34563976f8b6ce563c5172715a5dd4e7bec9fbbf (cd cli && bun test tests/unit/plan tests/unit/paths) rc=0
+- 2026-12-12T01:02:01Z — parser — decision — baseline: 34563976f8b6ce563c5172715a5dd4e7bec9fbbf bash scripts/ci/bench-plan-latency.sh --gate rc=0
+- 2026-12-12T01:02:01Z — parser — decision — baseline: 34563976f8b6ce563c5172715a5dd4e7bec9fbbf test -s cli/tests/fixtures/check/MANIFEST.md && ls cli/tests/fixtures/check/risk-*.json >/dev/null rc=1
+- 2026-12-12T01:03:26Z — parser — decision — escalate_when (tokenising changes an R6 lane on an existing guard.test.ts case): not matched at phase start; the only `Always-review` case in cli/tests is guard.test.ts:235, comma-separated with no backticks; T2 re-checks it before its done
+- 2026-12-12T01:03:26Z — parser — decision — T1 fixture rules: the 30 merges are `git rev-list --first-parent --merges -n 30 cffaa3bd` run as `risk-facts.sh m^1 m` (Audit-A's sample: any_hit=12, always_review=12, size=4, ci=3, tests=4, manifest=0, counted_lines=0 on 16), cross-checked against those counts; baseline.sh output stores the timestamp and HEAD SHA as `<UTC>` and `<SHA>` placeholders, named in MANIFEST.md, and always runs with `--plan <temp file>`; scan-staged inputs keep the test's generator (AKIA plus 16 generated chars), never a literal key
+- 2026-12-12T01:03:26Z — parser — decision — wave 1 dispatched in one message, background, own worktree each: T1 worker/sonnet (bounded capture with a stated check; stuck after 45 min), T2 engineer/opus (a parser that two callers share needs judgment; stuck after 45 min); write sets disjoint (fixtures vs cli/src/paths, guard.ts, tests/unit/paths); the plan file stays with the Lead
+- 2026-12-12T01:13:31Z — parser/T1 — done — golden fixtures for the eight scripts (worker/sonnet, branch parser-t1, commit daf2416d, fast-forwarded): 117 files under cli/tests/fixtures/{check,git,pr,baseline}, MANIFEST.md in check/; check `test -s cli/tests/fixtures/check/MANIFEST.md && ls cli/tests/fixtures/check/risk-*.json` rc=0 (30 merge fixtures); Lead re-ran the out-of-repo capture script → byte-identical in all 4 dirs; no AKIA literal; 30-merge aggregate equals Audit-A's (12/12/4/3/4/0, 16 zero-count); no behavior change, so no red test; stop_if (wall clock or network the fixture cannot pin): not matched; tested source e82385661299820dfdf501ade577399e6a2f0b4a plus plan-only dirty diff d1f34728d983
+- 2026-12-12T01:13:31Z — parser/T2 — done — shared path-list parser cli/src/paths/index.ts (tokenize, globMatches, pathLists over Always-review, High-risk, Review-exempt); guard reviewGlobs reads Always-review through it, no second tokeniser (engineer/opus, branch parser-t2, commits a01dbd35 and 163c4058, merged as e8238566); red first: paths.test.ts `guard strips backticks around Always-review globs` failed on 34563976's guard, then green; on the combined tree `(cd cli && bun test tests/unit/plan tests/unit/paths)` 385 pass 0 fail, `bash scripts/ci/bench-plan-latency.sh --gate` PASS, `bash scripts/ci/test-zhrn-ts.sh` rc=0 (547 pass 0 fail), `bash scripts/ci/test-guards.sh` 88/0; escalate_when: not matched (every guard.test.ts case unchanged); stop_if (latency gate fails after the import): not matched; tested source e82385661299820dfdf501ade577399e6a2f0b4a plus plan-only dirty diff d1f34728d983
+- 2026-12-12T01:13:31Z — parser — decision — open for check-cli: guard and the parser ignore an `AGENTS.md` path-list line ending in \r (the `(.*)$` anchor never matched one), while risk-facts.sh strips \r and reads it; paths.test.ts pins guard's behaviour, so `zhrn check risk` parity must name this difference or change both. T1 note: the skip-case goldens hold literal markers such as `xit(`, which risk-facts' `tests` fact may flag on this branch's own diff at Land
+- 2026-12-12T01:13:31Z — parser — decision — wave digest `session-digest.py --signals --since <wave start>` rc=0, no output: clean
+- 2026-12-12T01:23:58Z — parser — decision — gate: fresh verifier on fable (claude-fable-5-2, a model neither worker ran) returned APPROVE_WITH_REQUESTS at e82385661299820dfdf501ade577399e6a2f0b4a; it re-ran the 3 proofs and the full bun test (547 pass, 1 skip, 0 fail), replayed every fixture (79/79), and found no lane change between the old and new tokenisers over 89 AGENTS.md texts; recorded with one round, no fix-and-re-gate; `--mode full` is what laneGate requires for a high-risk phase (verbs.ts:154), and the review depth was a phase gate
+- 2026-12-12T01:23:58Z — parser — decision — carried to check-cli (gate F1): the parser and risk-facts.sh differ in three ways and no golden exercises any of them: (1) a path-list line ending in \r is ignored by the parser, read by the script; (2) `[..]` is literal in the parser, a bash class in the script (risk-facts.sh:179, :221); (3) the parser splits on whitespace as well as commas, the script splits on commas only and trims (risk-facts.sh:152-157). Probe `- Always-review paths: src/[ab].txt, my dir/**` → script hits src/a.txt and my dir/x.txt, parser only dir/y.txt. Before risk-facts.sh is deleted, check-cli captures a golden for each and decides per difference: name it in the parity test, or change the parser
 
 ## Validation
 - 2026-12-11T16:36:11Z — phase `prose` — verdict: APPROVED — mode: full
@@ -210,10 +225,22 @@ lane: high-risk
   - judge_model: opus
   - judged_sha: cffaa3bd756b93feef7df5913f4bb09d21c4a930
   - proof_gaps: the judged tree was uncommitted (dirty diff sha256 a3dde6a4beb1 on cffaa3bd), so judged_sha names the base; judge: independent is testimony (verifier agents a18986db7b2317648, ad25cb2b989138755, a22a592a50a376c74)
+- 2026-12-12T01:23:58Z — phase `parser` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `(cd cli && bun test tests/unit/plan tests/unit/paths)` — rc=0, 385 pass, 1 skip, 0 fail
+  - `bash scripts/ci/bench-plan-latency.sh --gate` — rc=0, Gate (R4): PASS
+  - `test -s cli/tests/fixtures/check/MANIFEST.md && ls cli/tests/fixtures/check/risk-*.json >/dev/null` — rc=0, 30 merge fixtures
+  - scope: on target
+  - proof_classes: output, unit, integration
+  - requirements: R8 partially met (the goldens are captured; the `zhrn check` replay comes in check-cli) | R9 partially met (one parser and guard reads through it; `zhrn check risk` imports it in check-cli)
+  - rollback_point: 34563976f8b6ce563c5172715a5dd4e7bec9fbbf
+  - requests: 1. carry the three parser vs risk-facts.sh differences into check-cli (major, see the Log) 2. MANIFEST.md:1 says eight scripts, but the goldens cover six; record-check.sh and readonly-worktree.sh have none (minor) 3. the real-history fixtures need full history, and cli-ci.yml build-test sets no fetch-depth: 0 (minor, → check-cli) 4. the \r in the tokenize strip class is unreachable; paths/index.ts:10 and paths.test.ts:18 overclaim (minor) 5. the capture script is not committed (minor) 6. MANIFEST.md replay contract: state the recipe base dir, the panel interpreter key and the <UTC> seed rule (minor) 7. risk-a0745d0b.json trips risk-facts skip_markers_added at Land (minor, known false positive)
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: e82385661299820dfdf501ade577399e6a2f0b4a
 
 ## Current State and Next Action
 - active_phase: none
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
-- exact_next_action: work full phase parser (prose is checked and uncommitted; commit when the owner asks)
+- open_items: check-cli carries the parser Validation requests 1 and 3 (the three tokeniser differences, fetch-depth for real-history goldens) and requests 2, 4, 5, 6 as minors; owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
+- exact_next_action: work full phase check-cli (parser is checked; commit the plan when the owner asks)
