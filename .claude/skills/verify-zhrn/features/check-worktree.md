@@ -1,0 +1,22 @@
+# check worktree
+
+## Sub-features
+- `zhrn check worktree <sha>`: creates `$TMPDIR/verify-ro.XXXXXX/{tree,target,tmp}`, checks `<sha>` out detached in `tree`, makes it read-only and prints the tree path.
+- `zhrn check worktree --remove <path>`: restores write access, removes the linked worktree and its `verify-ro.*` dir. It refuses any path that does not fit that layout.
+
+## How to get to it (user POV)
+A verifier or the pre-commit proof runner gets a read-only tree at the commit under review, so a proof cannot edit the tree it is checking.
+
+## Driving it with zhrn
+```bash
+P=$(TMPDIR=$work/tmp zhrn check worktree "$(git rev-parse HEAD)")   # rc 0; prints …/verify-ro.XXXXXX/tree
+touch "$P/probe"                         # rc 1; "Permission denied"
+git -C "$P" rev-parse HEAD               # the sha passed in
+zhrn check worktree --remove "$P"        # rc 0; the verify-ro.* dir is gone; `git worktree list` no longer shows it
+zhrn check worktree --remove "$PWD"      # rc 2; "not a zhrn check worktree path: …"
+```
+
+## Gotchas
+- Point `TMPDIR` into the run's own work dir, so a crashed run leaves no `verify-ro.*` in the shared temp dir.
+- `rm -rf` cannot delete the tree while it is read-only. Always `--remove` it, or `chmod -R u+w` first.
+- Root can still write in the tree. The enforcement is filesystem permissions only.

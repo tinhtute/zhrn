@@ -22,6 +22,7 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 | `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | we ship no `comment-sicko` or `no-comments`; our `how` already explains with the main agent, so nothing carries over |
 | `e58dd04` | Gemini 4 Neon panel seat | reject | no cross-vendor panel seat (NG5); `arena` keeps our panel |
 | `dd24b67` | Gemini panel seat at `neon-xhigh` | reject | same as `e58dd04`: no cross-vendor seat (NG5) |
+| `aa9d1df` | `create-verification-skill` skill | adapt | `.claude/skills/verify-zhrn` takes its Launch, Doctor, Drive, Evidence and Cleanup sections, the `features/` map with four H2s per feature, and the rule that evidence survives cleanup; we write one project-local skill for `zhrn` on top of the `AGENTS.md` § Exercise recipe instead of a skill that generates others, and ship `scripts/e2e.sh` as the plan proof; `metadata.internal: "true"` keeps `npx skills add` from shipping it |
 | `aa9d1df` | `/no-prose` skill and eval playbook controls (paired and negative controls, blinded pairs, cross-vendor judging) | reject | neither touches multi-agent work; we ship no eval playbook, and cross-vendor judging needs the seat rejected above |
 
 ## Names that differ from pstack
