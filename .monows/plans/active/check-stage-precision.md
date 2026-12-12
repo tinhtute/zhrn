@@ -34,6 +34,7 @@ p: cutover 2 output,unit,integration	! git ls-files | grep -E '(risk-facts\.sh|p
 v: cutover 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e91c2e85d5689289defe9bdc00cb1a7f1532e6c2 f9944afe376e
 v: cutover 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 451a9fc4cadf563dbb9c16f2f3f3931085ab2aa0 f9944afe376e
 p: verify-zhrn 2 output,unit,integration	test -f .claude/skills/verify-zhrn/SKILL.md && bash scripts/ci/validate-skills.sh && grep -q 'create-verification-skill' skills/poteto/NOTICE.md	bash .claude/skills/verify-zhrn/scripts/e2e.sh	bash scripts/ci/validate-skill.sh .claude/skills/verify-zhrn/SKILL.md && grep -q 'internal: "true"' .claude/skills/verify-zhrn/SKILL.md && bash -n .claude/skills/verify-zhrn/scripts/e2e.sh
+v: verify-zhrn 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e96923ff7af188da09b0d7c9c4c7d9d28e37fcad ddc841cf8cc3
 ---
 ---
 status: active
@@ -417,6 +418,20 @@ lane: high-risk
   - judge_model: claude-fable-5-2
   - judged_sha: 451a9fc4cadf563dbb9c16f2f3f3931085ab2aa0
   - proof_gaps: verifier ran the four named bun directories without cli/node_modules, not the full suite or test-zhrn-ts.sh (the Lead ran both); local bun 1.4.1 vs CI 1.4.5; Linux and GNU timeout unchecked; requests 9–11 not judged
+- 2026-12-12T08:33:49Z — phase `verify-zhrn` — verdict: APPROVE_WITH_REQUESTS — mode: full (gate 1 over 451a9fc4..e96923ff, so the 5af957c7 cutover gate-2 minors are judged too; fresh-context verifier on claude-fable-5-2, own read-only tree)
+  - `test -f .claude/skills/verify-zhrn/SKILL.md && bash scripts/ci/validate-skills.sh && grep -q 'create-verification-skill' skills/poteto/NOTICE.md` — rc=0, 23 valid (verifier; Lead)
+  - `bash .claude/skills/verify-zhrn/scripts/e2e.sh` — rc=0, 74 ok 0 FAIL; recorded run evidence /var/folders/00/1jsbl9d94hl8k0bh1qnlyb5h0000gn/T/verify-zhrn-evidence.kWPD7p (Lead, ends rc=0 fails=0, re-read by the verifier); real registry, refs, git config and worktree list unchanged; decoy GIT_DIR/GIT_INDEX_FILE/GIT_WORK_TREE left byte-identical; one mutation gave rc=1 with a FAIL line (verifier)
+  - `bash scripts/ci/validate-skill.sh .claude/skills/verify-zhrn/SKILL.md && grep -q 'internal: "true"' .claude/skills/verify-zhrn/SKILL.md && bash -n .claude/skills/verify-zhrn/scripts/e2e.sh` — rc=0 (verifier; Lead)
+  - success_signal chain at e96923ff tree content: test-zhrn-ts, test-guards, validate-skills, test-agent-models, bench-plan-latency --gate — rc=0; plus test-skill-scripts, bench-plan --check tokens, git diff --check 451a9fc4..HEAD — rc=0 (Lead); full bun test 791 pass 1 skip 0 fail (verifier)
+  - scope: on target — .claude/skills/verify-zhrn/**, skills/poteto/NOTICE.md, the plan, and 5af957c7's check-review.md, check-risk.md, git SKILL.md
+  - proof_classes: output, unit, integration
+  - requirements: R13 met | cutover N1–N6 closed
+  - rollback_point: 451a9fc4
+  - requests: 1. e2e.sh:24-26 and SKILL.md § Evidence write evidence under $TMPDIR, which verifier.md sets inside verify-ro.*, so `check worktree --remove` deletes it (minor) 2. features/plan-lifecycle.md:25 says a cannot-fail proof is refused at commit; the refusal comes only once the gate's v: line is staged (minor) 3. e2e.sh:6-8,43 and SKILL.md:77 claim writes only under its own mktemp dirs, but cleanup moves the sandbox to ~/.Trash while summary.txt says removed (minor) 4. open_items lacks the metadata.internal owner confirmation, and exact_next_action is stale (minor)
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: e96923ff7af188da09b0d7c9c4c7d9d28e37fcad
+  - proof_gaps: `npx skills add` not re-run on the real SKILL.md (no network; the Lead's stub probe 22/23/23 is corroboration); verifier did not re-run the CI scripts other than bun test (the Lead ran them); hook safety checked with a decoy GIT_* env, not a real pre-commit run; Linux unchecked; install-uninstall.md:20,22 unverified; upstream compared via a scratchpad summary
 
 ## Current State and Next Action
 - active_phase: `verify-zhrn`
