@@ -23,8 +23,9 @@ Exit codes: 0 all proofs pass; 1 at least one failed; 2 usage error.
 `
 
 const USAGE = 'usage: zhrn check proof [-t seconds] -- cmd...\n'
-const DEFAULT_TIMEOUT = 300
+export const DEFAULT_TIMEOUT = 300
 const TIMEOUT_RC = 124
+const MAX_DELAY = 2 ** 31 - 1
 
 type Parsed = { help: true } | { help: false; timeout: number; commands: string[] } | null
 
@@ -67,20 +68,35 @@ function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out:
     })
     const chunks: Buffer[] = []
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
+    const killGroup = (signal: NodeJS.Signals) => {
+      try {
+        process.kill(-(child.pid as number), signal)
+      } catch {
+        // the group is already gone
+      }
+    }
+    // The proof runs in its own process group so a timeout kills all of it; an
+    // interrupt of zhrn itself is forwarded, or the group would outlive it.
+    const forwarded = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal) => {
+      const handler = () => {
+        killGroup(signal)
+        process.exit(128 + (constants.signals[signal] ?? 0))
+      }
+      process.on(signal, handler)
+      return () => process.off(signal, handler)
+    })
     let timedOut = false
+    // setTimeout overflows past 2^31-1 ms; a longer -t is unbounded in practice.
     const timer =
-      timeoutSec > 0
+      timeoutSec > 0 && timeoutSec * 1000 <= MAX_DELAY
         ? setTimeout(() => {
             timedOut = true
-            try {
-              process.kill(-(child.pid as number), 'SIGTERM')
-            } catch {
-              // the group is already gone
-            }
+            killGroup('SIGTERM')
           }, timeoutSec * 1000)
         : undefined
     const finish = (rc: number) => {
       if (timer) clearTimeout(timer)
+      for (const off of forwarded) off()
       resolve({ rc, out: Buffer.concat(chunks).toString() })
     }
     child.on('error', () => finish(127))

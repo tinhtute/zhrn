@@ -12,7 +12,7 @@ import { CLI_ROOT, replayEnv } from './replay'
 //   1. usage and refusal lines name `zhrn check worktree` where the script said $0 /
 //      `readonly-worktree.sh`;
 //   2. -h/--help prints help (rc 0);
-//   3. a failed `git worktree add` removes the empty verify-ro.* directory it made.
+//   3. the mkdtemp failure line is zhrn's own wording (same rc 1).
 // Every fixture is a throwaway repo under a temp dir; GIT_* is stripped from every env.
 
 const WORKTREE = join(CLI_ROOT, 'src', 'check', 'worktree.ts')
@@ -186,6 +186,31 @@ describe('zhrn check worktree --remove <path>', () => {
     expect(r.rc).toBe(1)
     expect(r.stderr).toBe(`no worktree directory at: ${join(link, 'tree')}\n`)
     expect(worktrees(repo)).toContain(`worktree ${tree}`)
+  })
+  test('an unusable TMPDIR exits 1 like mktemp -d, with no stack trace', () => {
+    const { fx, repo } = fixture()
+    const missing = join(fx, 'missing')
+    const want = script(['HEAD'], repo, missing)
+    const got = zhrn(['HEAD'], repo, missing)
+    expect(want.rc).toBe(1)
+    expect(got.rc).toBe(1)
+    expect(got.stdout).toBe('')
+    expect(got.stderr).toStartWith(`zhrn check worktree: mkdtemp failed on ${missing}/verify-ro.XXXXXX: `)
+    expect(got.stderr.split('\n').length).toBe(2)
+  })
+
+  test('TMPDIR with a trailing slash: the same unnormalised path bytes, and --remove takes them', () => {
+    const { fx, repo } = fixture()
+    const tmp = `${fx}/t/`
+    mkdirSync(tmp)
+    const a = script(['HEAD'], repo, tmp)
+    const b = zhrn(['HEAD'], repo, tmp)
+    expect(a.stdout).toStartWith(`${fx}/t//verify-ro.`)
+    const shape = (s: string) => s.replace(/verify-ro\.[A-Za-z0-9]{6}\//, 'verify-ro.XXXXXX/')
+    expect(shape(b.stdout)).toBe(shape(a.stdout))
+    expect(zhrn(['--remove', a.stdout.trim()], repo, fx).rc).toBe(0)
+    expect(script(['--remove', b.stdout.trim()], repo, fx).rc).toBe(0)
+    expect(verifyDirs(join(fx, 't'))).toEqual([])
   })
 })
 

@@ -92,17 +92,26 @@ function create(ref: string): number {
     return 1
   }
   // The script's mktemp -d "${TMPDIR:-/tmp}/verify-ro.XXXXXX": the same bytes, no path normalising.
-  const dir = mkdtempSync(`${process.env.TMPDIR || '/tmp'}/verify-ro.`)
-  const add = run('git', ['worktree', 'add', '--detach', '-q', `${dir}/tree`, sha.out], 'stderr')
-  if (add.rc !== 0) {
-    rmSync(dir, { recursive: true, force: true })
-    return add.rc
+  const template = `${process.env.TMPDIR || '/tmp'}/verify-ro.`
+  let dir: string
+  try {
+    dir = mkdtempSync(template)
+  } catch (error) {
+    process.stderr.write(`${PREFIX}: mkdtemp failed on ${template}XXXXXX: ${(error as Error).message}\n`)
+    return 1
   }
+  const add = run('git', ['worktree', 'add', '--detach', '-q', `${dir}/tree`, sha.out], 'stderr')
+  if (add.rc !== 0) return add.rc
   // chmod -R, as the script does: it never follows a symlink inside the tree.
   const chmod = run('chmod', ['-R', 'a-w', `${dir}/tree`])
   if (chmod.rc !== 0) return chmod.rc
-  mkdirSync(`${dir}/target`)
-  mkdirSync(`${dir}/tmp`)
+  try {
+    mkdirSync(`${dir}/target`)
+    mkdirSync(`${dir}/tmp`)
+  } catch (error) {
+    process.stderr.write(`${PREFIX}: ${(error as Error).message}\n`)
+    return 1
+  }
   process.stdout.write(`${dir}/tree\n`)
   return 0
 }

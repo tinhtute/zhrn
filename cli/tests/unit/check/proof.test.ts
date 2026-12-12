@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DEFAULT_TIMEOUT } from '../../../src/check/proof'
 import { CLI_ROOT, replayEnv } from './replay'
 
 // `zhrn check proof` against scripts/workflow/record-check.sh (no goldens: parity is
@@ -86,6 +87,7 @@ describe('zhrn check proof: record-check.sh semantics', () => {
   })
 
   test('the default timeout is 300 s: a command past 1 s is not killed', () => {
+    expect(DEFAULT_TIMEOUT).toBe(300)
     const r = zhrn(['--', 'sleep 2; echo done'])
     expect(r.rc).toBe(0)
     expect(r.stdout).toContain('    done\n')
@@ -105,6 +107,33 @@ describe('zhrn check proof: record-check.sh semantics', () => {
     const r = zhrn(['-h'])
     expect(r.rc).toBe(0)
     expect(r.stdout).toContain('Usage: zhrn check proof [-t SECONDS] -- "cmd1" "cmd2" ...')
+  })
+
+  test('-t 0 disables the timeout, and a -t past the timer range does not fire early', () => {
+    expect(zhrn(['-t', '0', '--', 'sleep 2; echo done']).stdout).toContain('✅ PASS\n    done\n')
+    expect(zhrn(['-t', '9999999999', '--', 'sleep 1; echo done']).stdout).toContain('✅ PASS\n    done\n')
+  })
+
+  test('a signal to zhrn is forwarded to the running proof group', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zhrn-proof-'))
+    try {
+      const pidFile = join(dir, 'pid')
+      const code = `import { runProof } from ${JSON.stringify(PROOF)}; process.exitCode = await runProof(['--', 'sleep 30 & echo $! > ${pidFile}; wait'])`
+      const child = spawn(process.execPath, ['-e', code], { env: replayEnv(), stdio: 'ignore' })
+      const until = Date.now() + 5000
+      while (!existsSync(pidFile) || readFileSync(pidFile, 'utf8').trim() === '') {
+        if (Date.now() > until) throw new Error('proof never started')
+        await Bun.sleep(20)
+      }
+      const sleeper = Number(readFileSync(pidFile, 'utf8').trim())
+      const exited = new Promise<number | null>((resolve) => child.on('exit', (c) => resolve(c)))
+      child.kill('SIGTERM')
+      expect(await exited).toBe(143)
+      await Bun.sleep(100)
+      expect(() => process.kill(sleeper, 0)).toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   test('isolated PATH (only sh): passes with no warning, and the timeout still holds', () => {
