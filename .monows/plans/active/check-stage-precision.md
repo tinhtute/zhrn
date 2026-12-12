@@ -153,7 +153,7 @@ lane: high-risk
     - T4 `zhrn check proof [-t S] -- <cmd>...`, with `sh -c`, 300 s and exit 0/1/2. `zhrn check worktree <sha>` and `--remove <path>`, with the same `verify-ro.*` layout and cleanup. (owner: engineer/opus, writes `cli/src/check/{proof,worktree}.ts`, their tests, one route in `cli/src/check/index.ts`) — output: R10 code — check: `cd cli && bun test tests/unit/check/proof.test.ts tests/unit/check/worktree.test.ts` — stop_if: a read-only worktree cannot be created without root on macOS or Linux CI
   - phase check: `(cd cli && bun test tests/unit/check tests/unit/plan)` `bash scripts/ci/bench-plan-latency.sh --gate` `grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'`
 - phase_slug: `stage-cli`
-  status: in-progress
+  status: checked
   - goal: R14, R15 | depends_on: parser, check-cli
   - surfaces: `cli/src/cli.ts`, `cli/src/{git,pr}/**`, `cli/src/plan/{baseline,verbs,index}.ts`, `cli/tests/unit/{git,pr}/**`, `cli/tests/unit/plan/baseline.test.ts` | avoided: script deletion, callers, `.github/**`
   - escalate_when: the `zhrn plan baseline` Log lines differ from what the BASELINE guard accepts
@@ -162,7 +162,7 @@ lane: high-risk
     - T2 `zhrn plan baseline [--list] [-- <cmd>...]`, built on `cli/src/plan/baseline.ts`. It reads `## Gate Commands` and appends `decision — baseline: <sha> <cmd> rc=<n>` lines. (owner: engineer/opus, writes `cli/src/plan/{baseline,verbs,index}.ts`, `cli/tests/unit/plan/baseline.test.ts` only) — output: R15 — check: `(cd cli && bun test tests/unit/plan/baseline.test.ts) && bash scripts/ci/test-guards.sh` — stop_if: the append must bypass the plan lock
   - phase check: `(cd cli && bun test tests/unit/git tests/unit/pr tests/unit/plan/baseline.test.ts)` `bash scripts/ci/test-guards.sh` `bash scripts/ci/bench-plan-latency.sh --gate`
 - phase_slug: `cutover`
-  status: planned
+  status: checked
   - goal: R3 (prose), R10 (callers), R11, R12 | depends_on: prose, check-cli, stage-cli
   - surfaces: the check references, `ship.md`, `teamwork.md`, `work-full.md`, `skills/tools/git/SKILL.md`, `agents/verifier.md`, `cli/docs/CONTRACT.md`, `AGENTS.md` gate commands, the authorized CI files, `skills/stages/README.md`, `README.md`, `.monows/PROJECT.md`, `CHANGELOG.md`, and the eight scripts (deleted) | avoided: `scripts/install-git-hooks.sh`, `scripts/workflow/bun-hollow-tests.ts`, `.monows/plans/completed/**`
   - escalate_when: a CI or hook file outside the authorized list must change
@@ -172,7 +172,7 @@ lane: high-risk
     - T3 Contract text: `skills/stages/README.md` § No Version Gate, `README.md:20` and `.monows/PROJECT.md:9` name `zhrn check|git|pr` and the binary need. `CHANGELOG.md` gets an Unreleased entry for `zhrn check|git|pr` and `plan baseline`. (owner: worker/sonnet, writes those four files only) — output: R12 — check: `grep -q 'zhrn check' skills/stages/README.md && grep -q 'zhrn check' README.md && grep -q 'zhrn check' CHANGELOG.md` — stop_if: `PROJECT.md` non-goals contradict the amendment
   - phase check: `! git ls-files | grep -E '(risk-facts\.sh|panel-merge\.py|record-check\.sh|readonly-worktree\.sh|baseline\.sh|pr-state\.sh|scan-staged\.sh|group-staged\.sh)$'` `! git grep -n -E 'risk-facts\.sh|panel-merge\.py|record-check\.sh|readonly-worktree\.sh|baseline\.sh|pr-state\.sh|scan-staged\.sh|group-staged\.sh' -- ':!.monows/plans' ':!cli/tests/fixtures' ':!CHANGELOG.md'` `grep -qi 'fail closed' skills/stages/check/references/check-risk.md && grep -qi 'fail closed' skills/tools/git/SKILL.md && grep -q 'hits' skills/stages/check/references/check-risk.md && grep -q 'zhrn check worktree' agents/verifier.md` `grep -q 'zhrn check' skills/stages/README.md && grep -q 'zhrn check' README.md && grep -q 'zhrn check' CHANGELOG.md` `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/test-guards.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-skill-scripts.sh`
 - phase_slug: `verify-zhrn`
-  status: planned
+  status: checked
   - goal: R13 | depends_on: cutover
   - surfaces: `.claude/skills/verify-zhrn/**`, `skills/poteto/NOTICE.md` | avoided: `cli/**`, every other skill
   - escalate_when: `npx skills add` would ship `.claude/skills/verify-zhrn/` to consumers
@@ -296,6 +296,7 @@ lane: high-risk
 - 2026-12-12T08:03:42Z — verify-zhrn — start — work full phase verify-zhrn: wave 1 T1 (engineer/opus, own branch verify-zhrn-t1 from the Lead head)
 - 2026-12-12T08:20:27Z — verify-zhrn — done — wave 1: T1 (engineer/opus) wrote .claude/skills/verify-zhrn/ (SKILL.md internal, features/ map of 10, scripts/e2e.sh) and the NOTICE.md adapt row, ff-merged at 7e06ab15; T2 run by the Lead: e2e.sh rc=0, evidence kept at /var/folders/00/1jsbl9d94hl8k0bh1qnlyb5h0000gn/T/verify-zhrn-evidence.kWPD7p, no verify-ro.* or throwaway repo left. At 7e06ab15 P1–P3, test-zhrn-ts, test-guards, test-agent-models, test-skill-scripts, validate-skills, bench-plan-latency --gate, bench-plan --check tokens and git diff --check 451a9fc4..HEAD all rc=0.
 - 2026-12-12T08:34:53Z — verify-zhrn — done — gate 1 minors closed: 1. e2e.sh takes VERIFY_ZHRN_EVIDENCE_BASE (default $TMPDIR), named in SKILL.md § Evidence and the check-worktree.md Gotchas; 2. plan-lifecycle.md says a cannot-fail proof is refused once the gate's v: line is staged, with the exact refusal; 3. e2e.sh header, SKILL.md § Helpers and summary.txt say cleanup moves the work dir to the Trash where `trash` exists (kept: the owner's trash-not-rm rule); 4. open_items carries the two owner confirmations, exact_next_action refreshed. e2e.sh with the override rc=0, evidence outside, `cleanup: moved to Trash`.
+- 2026-12-12T08:36:11Z — verify-zhrn — done — SKILL.md § Evidence: the override sentence moved below the list it had split; phase status lines for stage-cli, cutover and verify-zhrn set to checked (gated earlier, never flipped; `zhrn plan next` already reports all phases done).
 
 ## Validation
 - 2026-12-11T16:36:11Z — phase `prose` — verdict: APPROVED — mode: full

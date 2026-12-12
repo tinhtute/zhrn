@@ -49,10 +49,12 @@ Rules:
 
 ## Evidence
 
-Keep these for every drive, in a directory outside the sandbox (`${VERIFY_ZHRN_EVIDENCE_BASE:-${TMPDIR:-/tmp}}/verify-zhrn-evidence.*`). Inside a `verify-ro.*` tree, `TMPDIR` points into the tree and `zhrn check worktree --remove` deletes it, so set `VERIFY_ZHRN_EVIDENCE_BASE` to a dir outside the tree first:
+Keep these for every drive, in a directory outside the sandbox (`${VERIFY_ZHRN_EVIDENCE_BASE:-${TMPDIR:-/tmp}}/verify-zhrn-evidence.*`):
 - the command;
 - its stdout, stderr and exit code;
 - a listing of the side effects: `git log --oneline`, `git status --porcelain`, `git worktree list`, the files present, the plan file.
+
+Inside a `verify-ro.*` tree, `TMPDIR` points into the tree and `zhrn check worktree --remove` deletes it. Set `VERIFY_ZHRN_EVIDENCE_BASE` to a dir outside the tree before the run.
 
 Never record a real secret. Build test keys from fragments at run time, as `e2e.sh` does.
 
