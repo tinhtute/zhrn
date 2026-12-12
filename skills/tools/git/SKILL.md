@@ -36,7 +36,7 @@ A repo with this harness's pre-commit hook blocks staged secrets itself. Elsewhe
 
 **Commit only when it exits 0.** Exit 1: STOP, report its lines as-is, suggest env vars or `.gitignore`, offer `git restore --staged <file>`. Do not commit. Fail closed: any other exit (2 unknown command or not a git repository, 3 the scan could not run, 127 `zhrn` missing, 141 the reader closed early) means the files are unscanned; stop, report the exit code, and never commit unscanned files.
 ### Step 3: Split decision
-Run `zhrn git group`; it prints `kind: file` per staged file (`deps`, `config`, `test`, `docs`, `code`). It already keeps a manifest with its lockfile (`deps`) and a co-located test with its source (`code`), because splitting either yields a commit that was never built or tested. Treat its grouping as final unless a file is plainly misfiled. Any non-zero exit (127 `zhrn` missing, 2 unknown command) → report the missing dependency and stop.
+Run `zhrn git group`; it prints `kind: file` per staged file (`deps`, `config`, `test`, `docs`, `code`). It already keeps a manifest with its lockfile (`deps`) and a co-located test with its source (`code`), because splitting either yields a commit that was never built or tested. Treat its grouping as final unless a file is plainly misfiled. Any non-zero exit (127 `zhrn` missing, 2 unknown command or not a git repository) → report the error and stop.
 
 **Single commit:** same type/scope, files ≤ 3, lines ≤ 50.
 **Multiple commits:** mixed types/scopes — one commit per group (`chore(config)`, `chore(deps)`, `test`, `feat`/`fix` for `code:`, `docs`). Reset and re-stage per group: `git reset && git add file1 file2 && git commit -m "type(scope): desc"`.
