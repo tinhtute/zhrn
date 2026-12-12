@@ -248,10 +248,13 @@ if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	[ "$rc" = 0 ] && ok "ABSENT a pushed range with no plan change passes without zhrn" ||
 		bad "ABSENT a push without plan changes must pass: rc=$rc $(tail -3 "$tmp/dg.out")"
 fi
-# An indirect default (a symref, a revision expression) is not proof: a
-# dry-run push to master keeps the full call; a set, exact default still skips.
+# An indirect default (a symref, a revision expression, a case-folded name, a
+# remote whose name has a slash) is not proof: a dry-run push to master keeps
+# the full call; a set, exact default still skips.
 git -C "$dg" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
-for d in origin/HEAD 'origin/master~0'; do
+git -C "$dg" remote add up/stream "$tmp/dg/remote.git"
+git -C "$dg" update-ref refs/remotes/up/stream/master "$(git -C "$dg" rev-parse master)"
+for d in origin/HEAD 'origin/master~0' origin/MASTER up/stream/master; do
 	rm -f "$tmp/zlog"
 	zs env ZHRN_DEFAULT_BRANCH="$d" git push -q --dry-run origin feat:refs/heads/master; rc=$?
 	[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
@@ -259,6 +262,7 @@ for d in origin/HEAD 'origin/master~0'; do
 		bad "NOPROOFS indirect default $d: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 done
 git -C "$dg" symbolic-ref -d refs/remotes/origin/HEAD
+git -C "$dg" remote remove up/stream
 # dflt: a branch behind feat on the remote, so a push to it carries a range.
 git -C "$tmp/dg/remote.git" update-ref refs/heads/dflt "$(git -C "$dg" rev-parse master)"
 git -C "$dg" update-ref refs/remotes/origin/dflt "$(git -C "$dg" rev-parse master)"

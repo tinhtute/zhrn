@@ -57,19 +57,22 @@ zhrn_plan_touched() {                  # <base> <head>; ":" = index -> 0 = touch
 
 zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push may add --no-proofs
   # Reads the pre-push wrapper's ZHRN_HOOK_FN and its loop variable remote_ref.
-  # Only a --range push of a refs/heads/ branch whose default branch names an
-  # existing, non-symbolic remote-tracking ref (no revision syntax such as ~0,
-  # no origin/HEAD) and differs from it; anything unproven (no remote_ref, an
-  # empty remote, an unresolved or indirect default) returns 1, so the proofs
-  # are re-executed.
+  # Only a --range push of a refs/heads/ branch whose default branch is
+  # <remote>/<branch>: a configured remote whose name has no slash, and an
+  # existing, non-symbolic remote-tracking ref spelled exactly as stored (no
+  # revision syntax such as ~0, no HEAD, no case-folded match); the branch
+  # must differ from it. Anything unproven (no remote_ref, an empty remote,
+  # an unresolved or indirect default) returns 1, so proofs are re-executed.
   local db="${ZHRN_DEFAULT_BRANCH:-origin/master}"
   db="${db#refs/remotes/}"
   [ "${ZHRN_HOOK_FN:-}" = create_pre_push_hook ] && [ "$1" != : ] && [ "$2" = --range ] || return 1
   case "${remote_ref:-}" in refs/heads/?*) ;; *) return 1 ;; esac
   case "$db" in ?*/?*) ;; *) return 1 ;; esac
   git check-ref-format "refs/remotes/$db" || return 1
-  git show-ref --verify --quiet "refs/remotes/$db" || return 1
+  [ "$(git for-each-ref --format='%(refname)' "refs/remotes/$db" 2>/dev/null)" = "refs/remotes/$db" ] || return 1
   ! git symbolic-ref -q "refs/remotes/$db" >/dev/null 2>&1 || return 1
+  git config --get "remote.${db%%/*}.url" >/dev/null 2>&1 || return 1
+  [ "${db#*/}" != HEAD ] || return 1
   [ "$remote_ref" != "refs/heads/${db#*/}" ]
 }
 
