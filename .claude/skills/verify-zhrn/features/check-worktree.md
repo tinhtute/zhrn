@@ -18,6 +18,6 @@ zhrn check worktree --remove "$PWD"      # rc 2; "not a zhrn check worktree path
 
 ## Gotchas
 - Point `TMPDIR` into the run's own work dir, so a crashed run leaves no `verify-ro.*` in the shared temp dir.
-- `agents/verifier.md` sets `TMPDIR` inside the tree, so `--remove` deletes anything written there, evidence included. Run `e2e.sh` with `VERIFY_ZHRN_EVIDENCE_BASE` outside the tree, or copy the evidence out before `--remove`.
+- `agents/verifier.md` sets `TMPDIR` to a sibling of the tree inside `verify-ro.*`, and `--remove` deletes that whole directory, evidence included. Run `e2e.sh` with `VERIFY_ZHRN_EVIDENCE_BASE` outside the `verify-ro.*` directory, or copy the evidence out before `--remove`.
 - `rm -rf` cannot delete the tree while it is read-only. Always `--remove` it, or `chmod -R u+w` first.
 - Root can still write in the tree. The enforcement is filesystem permissions only.
