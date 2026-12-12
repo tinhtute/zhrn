@@ -143,6 +143,7 @@ export const PLAN_VERBS = [
   'status',
   'migrate',
   'base',
+  'baseline',
 ] as const
 export type VerbName = (typeof PLAN_VERBS)[number]
 
