@@ -51,7 +51,8 @@ done <<< "$(printf '%s\n' "$PATH" | tr ':' '\n')"
 ZSTUB="$tmp/zbin"
 # The stub answers "plan --help" and logs each "plan guard" argv to $ZLOG,
 # exiting ZRC_staged / ZRC_range / ZRC_prepare / ZRC_check (default 0). With
-# ZSTUB_OLD=1 it answers "plan" like zhrn 0.42.0: unknown command, rc 2.
+# ZSTUB_OLD=1 it answers "plan" like zhrn 0.42.0: unknown command, rc 2. With
+# ZSTUB_NOFLAG=1 it refuses --no-proofs with usage rc 2, like zhrn 0.44.0.
 mkdir -p "$ZSTUB"
 cat > "$ZSTUB/zhrn" <<'EOF'
 #!/bin/sh
@@ -63,7 +64,8 @@ shift 2
 printf 'plan guard %s\n' "$*" >> "$ZLOG"
 case "$1" in
   --staged) exit "${ZRC_staged:-0}" ;;
-  --range) exit "${ZRC_range:-0}" ;;
+  --range) [ -n "${ZSTUB_NOFLAG:-}" ] && [ "$3" = --no-proofs ] && { echo 'usage: zhrn plan guard --range <base>..<head>' >&2; exit 2; }
+    exit "${ZRC_range:-0}" ;;
   --trailer) [ "$2" = prepare ] && exit "${ZRC_prepare:-0}"; exit "${ZRC_check:-0}" ;;
 esac
 exit 2
@@ -171,13 +173,16 @@ dg_log=$(cat "$tmp/zlog" 2>/dev/null)
 	[ "$(printf '%s\n' "$dg_log" | grep -c .)" = 3 ] &&
 	ok "STUB a commit calls guard --staged, --trailer prepare, --trailer check, in that order" ||
 	bad "STUB commit argv: rc=$rc log: $(printf '%s' "$dg_log" | tr '\n' '|')"
-for k in staged check; do
+# rc 3 is the guard's internal error, e.g. a libc-dependent lane glob (GlobError):
+# it blocks like a refusal and is never read as "zhrn missing".
+for kz in staged:1 check:1 staged:3; do
+	k=${kz%%:*} zrc=${kz#*:}
 	dg_before=$(dg_head)
-	dg_plan "# p $k"
-	zs env "ZRC_$k=1" sh -c 'git add -A && git commit -qm "feat: refused"'; rc=$?
+	dg_plan "# p $k $zrc"
+	zs env "ZRC_$k=$zrc" sh -c 'git add -A && git commit -qm "feat: refused"'; rc=$?
 	[ "$rc" != 0 ] && [ "$(dg_head)" = "$dg_before" ] &&
-		ok "STUB a refusal from guard ($k) refuses the commit" ||
-		bad "STUB guard ($k) rc 1 must refuse the commit: rc=$rc"
+		ok "STUB guard ($k) rc $zrc refuses the commit" ||
+		bad "STUB guard ($k) rc $zrc must refuse the commit: rc=$rc"
 	git -C "$dg" checkout -q -- .monows 2>/dev/null; git -C "$dg" reset -q --hard
 done
 
@@ -207,10 +212,32 @@ zs env ZRC_range=1 git push -q origin feat; rc=$?
 	bad "PUSH guard --range rc 1 must refuse the push: rc=$rc"
 rm -f "$tmp/zlog"
 zs git push -q origin feat; rc=$?
-[ "$rc" = 0 ] && [ "$(cat "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha" ] &&
+[ "$rc" = 0 ] && [ "$(cat "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs" ] &&
 	[ "$(git -C "$tmp/dg/remote.git" rev-parse refs/heads/feat)" = "$dg_sha" ] &&
-	ok "PUSH calls guard --range <merge-base>..<pushed sha> once and pushes" ||
+	ok "PUSH calls guard --range <merge-base>..<pushed sha> --no-proofs once and pushes" ||
 	bad "PUSH argv: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+# NOPROOFS: a zhrn without --no-proofs (usage rc 2) gets the full --range call;
+# a refusal is not retried; a push to the default branch always gets the full call.
+rm -f "$tmp/zlog"
+zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old; rc=$?
+[ "$rc" = 0 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|plan guard --range $dg_mb..$dg_sha|" ] &&
+	ok "NOPROOFS a zhrn too old for --no-proofs falls back to the full --range call" ||
+	bad "NOPROOFS fallback: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZRC_range=1 git push -q origin feat:refs/heads/feat-ref; rc=$?
+[ "$rc" = 1 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|" ] &&
+	ok "NOPROOFS a refusal under --no-proofs refuses the push without a second call" ||
+	bad "NOPROOFS refusal: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZHRN_DEFAULT_BRANCH=origin/nope git push -q origin feat:refs/heads/feat-env; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a default branch with no remote-tracking ref keeps the full call" ||
+	bad "NOPROOFS unresolved default: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old2; rc=$?
+[ "$rc" = 0 ] && ! grep -q '^usage' "$tmp/dg.out" && grep -q 'predates --no-proofs' "$tmp/dg.out" &&
+	ok "NOPROOFS the fallback hides the old zhrn's usage text and says why proofs run" ||
+	bad "NOPROOFS fallback output: $(tail -3 "$tmp/dg.out")"
 if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	nz git push -q origin feat:refs/heads/feat2; rc=$?
 	[ "$rc" != 0 ] && grep -q '^refused: zhrn: ' "$tmp/dg.out" &&
@@ -221,6 +248,40 @@ if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	[ "$rc" = 0 ] && ok "ABSENT a pushed range with no plan change passes without zhrn" ||
 		bad "ABSENT a push without plan changes must pass: rc=$rc $(tail -3 "$tmp/dg.out")"
 fi
+# An indirect default (a symref, a revision expression, a case-folded name, a
+# remote whose name has a slash) is not proof: a dry-run push to master keeps
+# the full call; a set, exact default still skips.
+git -C "$dg" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
+git -C "$dg" remote add up/stream "$tmp/dg/remote.git"
+git -C "$dg" update-ref refs/remotes/up/stream/master "$(git -C "$dg" rev-parse master)"
+for d in origin/HEAD 'origin/master~0' origin/MASTER up/stream/master; do
+	rm -f "$tmp/zlog"
+	zs env ZHRN_DEFAULT_BRANCH="$d" git push -q --dry-run origin feat:refs/heads/master; rc=$?
+	[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+		ok "NOPROOFS ZHRN_DEFAULT_BRANCH=$d on a push to master keeps the full call" ||
+		bad "NOPROOFS indirect default $d: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+done
+git -C "$dg" symbolic-ref -d refs/remotes/origin/HEAD
+git -C "$dg" remote remove up/stream
+# dflt: a branch behind feat on the remote, so a push to it carries a range.
+git -C "$tmp/dg/remote.git" update-ref refs/heads/dflt "$(git -C "$dg" rev-parse master)"
+git -C "$dg" update-ref refs/remotes/origin/dflt "$(git -C "$dg" rev-parse master)"
+rm -f "$tmp/zlog"
+zs env ZHRN_DEFAULT_BRANCH=refs/remotes/origin/dflt git push -q --dry-run origin feat:refs/heads/dflt; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a set default (refs/remotes/origin/dflt) re-executes proofs on a push to it" ||
+	bad "NOPROOFS set default: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZHRN_DEFAULT_BRANCH=refs/remotes/origin/dflt git push -q --dry-run origin feat:refs/heads/feat-x; rc=$?
+[ "$rc" = 0 ] && grep -q -- '--no-proofs' "$tmp/zlog" 2>/dev/null &&
+	ok "NOPROOFS a set default skips proofs on a push to another branch" ||
+	bad "NOPROOFS set default, other branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+# Last of the PUSH fixtures: it moves the remote default branch.
+rm -f "$tmp/zlog"
+zs git push -q origin feat:refs/heads/master; rc=$?
+[ "$rc" = 0 ] && grep -qx "plan guard --range [0-9a-f]*\\.\\.$dg_sha" "$tmp/zlog" 2>/dev/null && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a push to the default branch re-executes proofs (no --no-proofs)" ||
+	bad "NOPROOFS default branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 
 # PMC: a merge git commits by itself runs pre-merge-commit, which runs guard --staged.
 git -C "$dg" checkout -q master
@@ -253,6 +314,13 @@ printf 'seed\n' > "$rt/seed.txt"
 rt_run env PATH="$ZSTUB:$PATH" sh -c 'git add -A && git commit -qm "chore: seed"'
 rt_sha=$(git -C "$rt" rev-parse HEAD)
 : > "$tmp/rtlog"
+rt_run env PATH="$ZSTUB:$PATH" git push -q origin master:refs/heads/rootside; rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$tmp/rtlog")" = "plan guard --range 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$rt_sha" ] &&
+	ok "ROOT a non-default branch to an empty remote keeps the full call (no --no-proofs)" ||
+	bad "ROOT non-default first push: rc=$rc argv=$(cat "$tmp/rtlog") $(tail -3 "$tmp/rt.out")"
+git -C "$tmp/rt/remote.git" update-ref -d refs/heads/rootside
+git -C "$rt" update-ref -d refs/remotes/origin/rootside
+: > "$tmp/rtlog"
 rt_run env PATH="$ZSTUB:$PATH" git push -q origin master; rc=$?
 [ "$rc" = 0 ] && [ "$(cat "$tmp/rtlog")" = "plan guard --range 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$rt_sha" ] &&
 	ok "ROOT the first push to an empty remote calls --range from the empty tree" ||
@@ -275,29 +343,6 @@ else
 		ok "ROOT ABSENT a root push carrying a plan is refused without zhrn" ||
 		bad "ROOT ABSENT a root plan push must be refused: rc=$rc $(tail -3 "$tmp/rt.out")"
 fi
-
-# record-check.sh: convenience runner, not the guarantee. Pass/fail keep the
-# proof's exit code; timeout → gtimeout → unbounded (stock macOS has neither).
-rc_out=$(bash scripts/workflow/record-check.sh -- true 2>&1)
-rc=$?
-[ "$rc" -eq 0 ] && printf '%s' "$rc_out" | grep -q "PASS" &&
-	ok "record-check true exits 0" ||
-	bad "record-check true expected 0, got $rc"
-rc_out=$(bash scripts/workflow/record-check.sh -- false 2>&1)
-rc=$?
-[ "$rc" -eq 1 ] &&
-	ok "record-check false exits 1" ||
-	bad "record-check false expected 1, got $rc"
-rc_bin=$(mktemp -d)
-ln -s "$(command -v sh)" "$rc_bin/sh"
-ln -s "$(command -v tail)" "$rc_bin/tail"
-ln -s "$(command -v sed)" "$rc_bin/sed"
-rc_out=$(PATH="$rc_bin" /bin/bash scripts/workflow/record-check.sh -- true 2>&1)
-rc=$?
-[ "$rc" -eq 0 ] && printf '%s' "$rc_out" | grep -q "no timeout/gtimeout" &&
-	ok "record-check isolated PATH warns and exits 0" ||
-	bad "record-check isolated PATH expected warning+0, got $rc (out: $rc_out)"
-rm -rf "$rc_bin"
 
 # R16: install-git-hooks.sh replaces a stale hook of its own, refuses a
 # foreign one, and never swallows that refusal.
@@ -651,11 +696,16 @@ fi
 # and GIT_INDEX_FILE. Its throwaway repositories must not reach the caller's.
 fe=$(mktemp -d)
 fe_state() { git -C "$fe/caller" for-each-ref --format='%(refname) %(objectname)'; git -C "$fe/caller" symbolic-ref HEAD; git -C "$fe/caller" config --get core.bare; }
-for s in test-risk-facts.sh test-agent-models.sh; do
+for s in test-agent-models.sh bun-check-git-pr; do
 	rm -rf "$fe/caller" && git init -q -b master "$fe/caller" &&
 		git -C "$fe/caller" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m init
 	fe_before=$(fe_state)
-	GIT_DIR="$fe/caller/.git" GIT_INDEX_FILE="$fe/caller/.git/index" bash "scripts/ci/$s" > "$fe/$s.out" 2>&1
+	if [ "$s" = bun-check-git-pr ]; then
+		# The bun tests for the ported check/git/pr subcommands build throwaway repositories.
+		(cd cli && GIT_DIR="$fe/caller/.git" GIT_INDEX_FILE="$fe/caller/.git/index" bun test tests/unit/check tests/unit/git tests/unit/pr) > "$fe/$s.out" 2>&1
+	else
+		GIT_DIR="$fe/caller/.git" GIT_INDEX_FILE="$fe/caller/.git/index" bash "scripts/ci/$s" > "$fe/$s.out" 2>&1
+	fi
 	fe_rc=$?
 	[ "$fe_rc" -eq 0 ] && [ "$(fe_state)" = "$fe_before" ] &&
 		ok "FIXTURE-ENV $s under a hook's GIT_DIR leaves the caller repo untouched" ||

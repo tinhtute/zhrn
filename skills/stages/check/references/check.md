@@ -1,7 +1,7 @@
 # Playbook: check
 Durable `gate` runs automated checks and records the verdict in `## Validation`; `work` runs it after every phase. `full` includes the gate and adds the complete Security, Performance, Architecture, and Code Quality review, once, on the final phase of a plan whose lane requires it.
 ## Lane Matrix
-This table is the single source of truth for lane → proof, review depth, and judge. The commit-time guard (`scripts/install-git-hooks.sh`, R3/R4) and `scripts/ci/test-guards.sh` read the same rows; change all three together. The guard applies the rows at the effective lane: a diff that touches an always-review path from [check-risk.md](check-risk.md) raises the declared lane to `high-risk` (R6).
+This table is the reference for lane → proof, review depth, and judge. The commit-time guard (`scripts/install-git-hooks.sh`) applies its own coded checks at the effective lane: a diff that touches an always-review path from [check-risk.md](check-risk.md) raises the declared lane to `high-risk` (R6); the guard does not read these rows, so a change here needs the same change in the guard.
 
 | Lane | Required proof | Final check mode | Review depth | Judge |
 |---|---|---|---|---|
@@ -23,11 +23,11 @@ Whether a green PR needs a person is a separate, commit-bound verdict: [check-ri
 ## Steps
 1. **Load scope** — the diff and verification commands; gate/full also the phase and the `## Log`/`## Validation` tails.
 2. **Classify** — depth by blast radius; scope on target, drift, or incomplete (a surface violation blocks a clean verdict).
-3. **Run the automated gate** — tests, types, lint, build, in repository order. IF `scripts/workflow/record-check.sh` exists → `bash scripts/workflow/record-check.sh -- "cmd1" "cmd2"`; else keep each exit code (never let a pipe hide it). Cite the raw commands.
+3. **Run the automated gate** — tests, types, lint, build, in repository order. Run the proof commands with `zhrn check proof -- "cmd1" "cmd2"`, which runs each via `sh -c` and keeps each exit code (never let a pipe hide it). Fail closed: `zhrn` missing (exit 127) or a release without the subcommand (exit 2, `error: unknown command` on stderr) → report the missing dependency and stop; no verdict is written. Cite the raw commands.
 4. **Plan alignment** (gate/full) — `check-durable.md` step 4.
 5. **Manual review** — `gate` does not perform manual review; the gate, plan alignment, and proof classes are its whole check. `full`, or `bounded` on a diff: read [check-review.md](check-review.md) now.
 6. **Proof classes** — the lane's required proof from the Lane Matrix; record the classes you proved in the entry's `proof_classes:` line. A missing class blocks an approvable verdict: name it in `proof_gaps:`. A runtime change's `output` proof is its exercise: read [check-exercise.md](check-exercise.md).
-7. **Verdict** — critical issue or plan contradiction → `REQUEST_CHANGES`; major findings → at least `APPROVE_WITH_REQUESTS`; else `APPROVED`. Declare the judge (`same-session` IF you authored the diff, else `independent`) and the model. A `same-session` approval names one aspect not independently verified. `full` and `high-risk` require `judge: independent` (Lane Matrix), a `judge_model:` from `models.json` `judges`, and the `judged_sha:` the judge reviewed ([check-validation.md](check-validation.md)).
+7. **Verdict** — a `critical` finding or plan contradiction → `REQUEST_CHANGES`; `major` findings → at least `APPROVE_WITH_REQUESTS`; else `APPROVED` (severity scale: § Output Format). Declare the judge (`same-session` IF you authored the diff, else `independent`) and the model; `independent` is a declared label, obtained by dispatching the `verifier` agent, and nothing in this file proves it. A `same-session` approval names one aspect not independently verified. `full` and `high-risk` require `judge: independent` (Lane Matrix), a `judge_model:` from `models.json` `judges`, and the `judged_sha:` the judge reviewed ([check-validation.md](check-validation.md)).
 8. **Evidence and plan state** (gate/full) — `check-durable.md` steps 8–11.
 
 ## Output Format
@@ -41,4 +41,10 @@ judge: independent | same-session (judge_model: {model identifier})
 enforcement: hook | ci | local-only
 verification: exact command -> pass | fail | not-run
 proof_gaps: none | exact missing classes
+findings: none | one line per finding (below)
 ```
+
+One severity scale for every check reference: `critical` (a failing run, a bug a user would hit, a plan contradiction; a finding called a "blocker" is `critical`, unlike a plan-state blocker in Current State), `major` (a defect or gap that should be fixed before merge but does not break the intent), `minor` (a nit or follow-up). Each finding is one line: `findings: F1 | major | path/file.ts:42 | <evidence> | <repro command>`. Fields: id, severity, `file:line`, evidence, repro; a finding with no command to run (a Spec gap, a judgement flag) writes `none` as its repro.
+
+## Verdict Reuse
+A `full` verdict recorded at a head SHA satisfies any later check on that change, and a `gate` or `bounded` verdict satisfies only a later check of the same mode: at the same head, or at a new head the `git patch-id` and base-change rule in the `poteto` skill's `autopilot.md` playbook carries it to. Any other new patch-id needs a new verdict. The Land risk judge ([check-risk.md](check-risk.md) § Judge) is briefed with that verdict and its `findings:` lines and does not redo that review: it re-runs no gate the verdict already ran. When `zhrn check risk` reports any `hits`, the verdict is needs-review and no judge runs; when `hits` is empty, the judge decides every row of check-risk.md § Checks and the Judgment Test, and its `## Risk` verdict stays bound to one head SHA.

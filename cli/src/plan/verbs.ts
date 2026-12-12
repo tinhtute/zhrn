@@ -5,6 +5,7 @@
 //   gate <phase> --verdict V --mode M --judge J --judge-model ID [--sha SHA]
 //   amend <phase> --classes C --proof CMD...
 //   close | block <phase> | unblock <phase>
+//   baseline [--list] [-- <cmd>...]
 //   every verb but new takes --plan <slug>, needed only when >1 plan is active
 //
 // After `new`, each writing verb appends exactly one block line through one
@@ -14,8 +15,9 @@
 // runVerb through the deps seam (VerbDeps.migrate).
 
 import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import { constants as osConstants } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
-import { baseFromLog } from './baseline'
+import { activePhase, appendToLog, baseFromLog, baselineEntry, gateCommands, hasLog } from './baseline'
 import {
   appendRecord,
   afterCycle,
@@ -31,7 +33,7 @@ import {
 } from './block'
 import { createGitReader } from './gitread'
 import { MigrateError, planMigration } from './migrate'
-import { planFlag, REFUSALS, refuse } from './refuse'
+import { formatRefusal, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
 import {
   EXIT,
@@ -65,6 +67,8 @@ export interface VerbDeps {
   migrate?: (text: string) => { text: string; issues: string[] }
   /** How long a writer waits for the plan lock before refusing (default LOCK_WAIT_MS). */
   lockWaitMs?: number
+  /** Runs one baseline command in root, its output passed to out; resolves its exit code (default runBaselineCommand). */
+  runBaseline?: (cmd: string, root: string, env: Record<string, string | undefined>, out: (text: string) => void) => Promise<number>
 }
 
 export const defaultDeps: VerbDeps = {
@@ -657,11 +661,127 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
   return EXIT.OK
 }
 
+// ── baseline ────────────────────────────────────────────────────────────────
+//
+// The retired baseline script as a verb (R15). Same order and exit codes as the
+// script: 0 once the lines are appended, whatever the commands returned; 2 on
+// usage, no repository, no commands, no single plan, no ## Log or no HEAD.
+// Intended differences:
+// - --plan takes a slug, not a file; an empty active plan counts as active, and
+//   README.md in active/ is not a plan (select.ts).
+// - Exit 1, before any command runs, when the plan cannot be written (a read-only
+//   plan or directory); exit 1, after the commands ran, when the plan lock is still
+//   held after LOCK_WAIT_MS. Either way nothing is recorded. The commands run
+//   unlocked; only the append holds the lock.
+// - Command output comes through one pipe, so the verb returns at that pipe's EOF:
+//   a command that leaves a background process holding its stdout keeps the verb
+//   waiting until that process exits or closes it (the script returns at once).
+//   Output that is not UTF-8 is echoed with U+FFFD; the Log line is unchanged.
+// - The append is an atomic rename (atomicWrite), as for every writing verb: the
+//   plan file comes back with the default mode, and a symlinked plan is replaced
+//   by a regular file instead of writing through the link.
+
+const BASELINE_USAGE = 'zhrn plan baseline [--plan <slug>] [--list] [-- <cmd>...]'
+
+/**
+ * `bash -c <cmd>` in root, as the script runs it, inside a bash that sends its
+ * stderr to its stdout: one pipe keeps the command's two streams in order, and
+ * out gets them as they arrive.
+ */
+export async function runBaselineCommand(cmd: string, root: string, env: Record<string, string | undefined>, out: (text: string) => void): Promise<number> {
+  const child = Bun.spawn(['bash', '-c', 'bash -c "$1" 2>&1', 'bash', cmd], { cwd: root, env, stdin: 'inherit', stdout: 'pipe', stderr: 'inherit' })
+  const decoder = new TextDecoder()
+  for await (const chunk of child.stdout) {
+    const text = decoder.decode(chunk, { stream: true })
+    if (text !== '') out(text)
+  }
+  const tail = decoder.decode()
+  if (tail !== '') out(tail)
+  const code = await child.exited
+  const signal = child.signalCode === null ? undefined : osConstants.signals[child.signalCode as keyof typeof osConstants.signals]
+  return signal === undefined ? code : 128 + signal
+}
+
+function baselineRefused(ctx: PlanContext, message: string): number {
+  ctx.stderr(`baseline: ${message}\n`)
+  return EXIT.USAGE
+}
+
+async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
+  // Words after `--` are commands, never flags: a command may itself hold --plan.
+  const dash = args.indexOf('--')
+  const flag = takePlanFlag(dash === -1 ? args : args.slice(0, dash))
+  if (!flag.ok) return usage(ctx, flag.usage)
+  let list = false
+  for (const a of flag.rest) {
+    if (a === '--list') list = true
+    else if (a === '-h' || a === '--help') {
+      ctx.stdout(`usage: ${BASELINE_USAGE}\n`)
+      return EXIT.OK
+    } else return usage(ctx, BASELINE_USAGE)
+  }
+  const root = findRoot(ctx.cwd)
+  if (root === null) return baselineRefused(ctx, 'not inside a git repository')
+
+  let cmds = dash === -1 ? [] : args.slice(dash + 1)
+  if (cmds.length === 0) {
+    const agents = join(root, 'AGENTS.md')
+    if (!existsSync(agents) || !statSync(agents).isFile()) return baselineRefused(ctx, 'no AGENTS.md and no -- cmd given')
+    cmds = gateCommands(readFileSync(agents, 'utf8'))
+  }
+  if (cmds.length === 0) return baselineRefused(ctx, 'no gate commands found')
+  if (list) {
+    ctx.stdout(cmds.map((c) => `${c}\n`).join(''))
+    return EXIT.OK
+  }
+
+  const sel = selectPlan(listActive(root), flag.plan)
+  if (!sel.ok) {
+    ctx.stderr(formatRefusal(sel.refusal))
+    return EXIT.USAGE
+  }
+  const path = planPath(root, sel.slug)
+  const target: Selected = { root, slug: sel.slug, path, p: planFlag(sel.flagNeeded || flag.plan !== null ? sel.slug : null) }
+  const raw = readFileSync(path)
+  if (!hasLog(raw.toString('latin1'))) return baselineRefused(ctx, `${fromCwd(ctx, path)} has no ## Log section`)
+  const sha = await deps.resolveHead(root)
+  if (sha === null) return baselineRefused(ctx, 'no HEAD commit to baseline')
+  const phase = activePhase(raw.toString('utf8'))
+  // A plan that cannot take the append refuses before the commands run, not after.
+  try {
+    checkWritable(path)
+  } catch (error) {
+    const r = unwritable(target, ctx, error)
+    if (r === null) throw error
+    return refuse(ctx, r)
+  }
+
+  const run = deps.runBaseline ?? runBaselineCommand
+  let entries = ''
+  for (const cmd of cmds) {
+    ctx.stderr(`🧪 baseline: ${cmd}\n`)
+    const rc = await run(cmd, root, ctx.env, (text) => ctx.stderr(text))
+    ctx.stderr(`   rc=${rc}\n`)
+    entries += baselineEntry(new Date(), phase, sha, cmd, rc)
+  }
+  // The commands may have run for minutes: read the plan again under the lock.
+  return locked(target, ctx, deps, ['baseline', args], () => {
+    const text = readFileSync(path, 'latin1')
+    if (!hasLog(text)) return baselineRefused(ctx, `${fromCwd(ctx, path)} has no ## Log section`)
+    // Plans are written as latin1 (atomicWrite); the entries go in as their UTF-8 bytes.
+    atomicWrite(path, appendToLog(text, Buffer.from(entries, 'utf8').toString('latin1')))
+    ctx.stdout(entries)
+    return EXIT.OK
+  })
+}
+
 /** runVerb with injected side effects; runVerb uses defaultDeps. */
 export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   try {
     if (!(PLAN_VERBS as readonly string[]).includes(verb)) return usage(ctx, `unknown plan verb ${verb}`)
     if (verb === 'new') return await verbNew(args, ctx, deps)
+    // baseline works on any plan with a ## Log, block or not, and selects its own plan (exit 2, as the script).
+    if (verb === 'baseline') return await verbBaseline(args, ctx, deps)
     if (verb === 'migrate' && deps.migrate === undefined) {
       ctx.stderr('error: zhrn plan migrate is not available in this build\n')
       return EXIT.INTERNAL

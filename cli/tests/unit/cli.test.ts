@@ -29,6 +29,15 @@ describe('cli skeleton', () => {
     expect(result.stdout).not.toContain('orchestrate')
   })
 
+  test('help names the check, git and pr subcommands', () => {
+    const result = run(['--help'])
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('\n  zhrn check risk|panel|proof|worktree [args]\n')
+    expect(result.stdout).toContain('\n  zhrn git scan|group\n')
+    expect(result.stdout).toContain('\n  zhrn pr state PR [PR...]\n')
+    expect(result.stdout).toContain('see `zhrn check --help`')
+  })
+
   test('uninstall rejects unknown arguments before resolving a repository', () => {
     const result = run(['uninstall', '--bogus'])
     expect(result.status).toBe(2)

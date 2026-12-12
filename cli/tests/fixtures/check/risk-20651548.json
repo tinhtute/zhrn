@@ -1,0 +1,12 @@
+{
+  "base": "09b4bb77980d70fae1edc8648b1144fe3ebc9ea1",
+  "head": "20651548e220860d3c034bc54cac713407bbe6d7",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "20651548e220860d3c034bc54cac713407bbe6d7^1",
+    "20651548e220860d3c034bc54cac713407bbe6d7"
+  ],
+  "stdout": "{\n  \"counted_lines\": 2,\n  \"excluded_lines\": 0,\n  \"excluded_paths\": [],\n  \"always_review_hits\": [\"scripts/ci/test-plan-guard.sh\"],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

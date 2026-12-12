@@ -1,0 +1,12 @@
+{
+  "base": "0543112ace5a162e91e886af9b81b6eda7eb195d",
+  "head": "6d030ce55cbd4fdad9cbd99605a8f25756078e03",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "6d030ce55cbd4fdad9cbd99605a8f25756078e03^1",
+    "6d030ce55cbd4fdad9cbd99605a8f25756078e03"
+  ],
+  "stdout": "{\n  \"counted_lines\": 2,\n  \"excluded_lines\": 2,\n  \"excluded_paths\": [\"README.md\"],\n  \"always_review_hits\": [],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

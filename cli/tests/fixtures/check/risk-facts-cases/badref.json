@@ -1,0 +1,20 @@
+{
+  "name": "risk-facts-cases/badref",
+  "script": "skills/stages/check/scripts/risk-facts.sh",
+  "recipe": "risk-facts-cases/badref.sh",
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [
+    "main",
+    "no-such-ref"
+  ],
+  "stdout": "",
+  "stderr": "risk-facts.sh: unknown commit: no-such-ref\n",
+  "rc": 2
+}

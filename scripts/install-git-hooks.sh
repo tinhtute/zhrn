@@ -19,9 +19,15 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && git rev-parse --path-format=absolute --git-path 
 #       baseline, phase-done, trailer) lives in `zhrn plan guard`. The hooks
 #       only call it: --staged at pre-commit and pre-merge-commit, --trailer at
 #       prepare-commit-msg and commit-msg, --range <base>..<head> per pushed
-#       ref at pre-push. Without a usable zhrn (not on PATH, or `zhrn plan
-#       --help` exits non-zero) a change that touches .monows/plans/ is refused
-#       with the install command on one line; any other change passes.
+#       ref at pre-push. A pre-push of a branch proven not to be the default
+#       one adds --no-proofs: every structural rule still runs, the cited
+#       proofs are re-executed at pre-commit and by CI plan-guard-range, not
+#       again here (an 11-gate range re-ran ~40 suites, over 30 minutes, per
+#       push). Anything unproven keeps the full call, as does a zhrn too old
+#       for the flag (usage exit 2). Without a usable zhrn (not on PATH, or
+#       `zhrn plan --help` exits non-zero) a change that touches
+#       .monows/plans/ is refused with the install command on one line; any
+#       other change passes.
 #   SECRETS: staged value-shaped secrets and secret-bearing filenames.
 #   R7 Bun HOLLOW-TEST (Q4/Q5/Q18): every range that adds a `test()`/`it()`
 #       (.only/.skip/.if/.each forms too, never .todo) whose callback holds no
@@ -49,10 +55,40 @@ zhrn_plan_touched() {                  # <base> <head>; ":" = index -> 0 = touch
   [ -n "$out" ]
 }
 
+zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push may add --no-proofs
+  # Reads the pre-push wrapper's ZHRN_HOOK_FN and its loop variable remote_ref.
+  # Only a --range push of a refs/heads/ branch whose default branch is
+  # <remote>/<branch>: a configured remote whose name has no slash, and an
+  # existing, non-symbolic remote-tracking ref spelled exactly as stored (no
+  # revision syntax such as ~0, no HEAD, no case-folded match); the branch
+  # must differ from it. Anything unproven (no remote_ref, an empty remote,
+  # an unresolved or indirect default) returns 1, so proofs are re-executed.
+  local db="${ZHRN_DEFAULT_BRANCH:-origin/master}"
+  db="${db#refs/remotes/}"
+  [ "${ZHRN_HOOK_FN:-}" = create_pre_push_hook ] && [ "$1" != : ] && [ "$2" = --range ] || return 1
+  case "${remote_ref:-}" in refs/heads/?*) ;; *) return 1 ;; esac
+  case "$db" in ?*/?*) ;; *) return 1 ;; esac
+  git check-ref-format "refs/remotes/$db" || return 1
+  [ "$(git for-each-ref --format='%(refname)' "refs/remotes/$db" 2>/dev/null)" = "refs/remotes/$db" ] || return 1
+  ! git symbolic-ref -q "refs/remotes/$db" >/dev/null 2>&1 || return 1
+  git config --get "remote.${db%%/*}.url" >/dev/null 2>&1 || return 1
+  [ "${db#*/}" != HEAD ] || return 1
+  [ "$remote_ref" != "refs/heads/${db#*/}" ]
+}
+
 zhrn_guard_plan() {                    # <base> <head> <zhrn plan guard args...>
-  local base="$1" head="$2"
+  local base="$1" head="$2" rc err
   shift 2
   if zhrn_plan_usable; then
+    if zhrn_push_skips_proofs "$head" "${1:-}"; then
+      # stdout passes through; stderr is held so an old zhrn's usage text is not shown.
+      { err=$(zhrn plan guard "$@" --no-proofs 2>&1 1>&3); rc=$?; } 3>&1
+      if [ "$rc" -ne 2 ]; then
+        [ -z "$err" ] || printf '%s\n' "$err" >&2
+        return "$rc"
+      fi
+      echo "note: the zhrn on PATH predates --no-proofs, so the cited proofs are re-executed; a newer zhrn skips them at pre-push" >&2
+    fi
     zhrn plan guard "$@"
     return
   fi

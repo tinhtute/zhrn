@@ -27,54 +27,10 @@ expect() { # <name> <want-rc>
 	if [ "$rc" -eq "$2" ]; then ok "$1 (rc=$rc)"; else bad "$1: want rc=$2, got rc=$rc: $out"; fi
 }
 
-newrepo() { rm -rf "${tmp:?}/r"; mkdir "$tmp/r"; git -C "$tmp/r" init -q; }
-
-scan="$root/skills/tools/git/scripts/scan-staged.sh"
-group="$root/skills/tools/git/scripts/group-staged.sh"
 lint="$root/skills/reason/ambition/scripts/lint-prompt.sh"
 ghs="$root/skills/tools/librarian/scripts/gh-search.sh"
 fetch="$root/skills/tools/read/scripts/fetch.sh"
 digest="$root/skills/stages/retro/scripts/session-digest.py"
-prs="$root/skills/poteto/scripts/pr-state.sh"
-
-# scan-staged.sh
-secret="AKIA$(printf 'A%.0s' $(seq 16))"
-newrepo
-printf 'key = %s\n' "$secret" > "$tmp/r/cfg.txt"
-git -C "$tmp/r" add cfg.txt
-run bash -c "cd '$tmp/r' && bash '$scan'"
-expect "scan-staged hit: staged AKIA key" 1
-case "$out" in *cfg.txt:1*) ok "scan-staged hit prints file:line" ;; *) bad "scan-staged hit missing file:line: $out" ;; esac
-case "$out" in *"$secret"*) bad "scan-staged leaked the key value" ;; *) ok "scan-staged hides the key value" ;; esac
-newrepo
-echo "hello world" > "$tmp/r/a.txt"
-git -C "$tmp/r" add a.txt
-run bash -c "cd '$tmp/r' && bash '$scan'"
-expect "scan-staged miss: clean stage" 0
-run bash -c "cd '$tmp' && GIT_CEILING_DIRECTORIES='$tmp' bash '$scan'"
-expect "scan-staged usage: outside a repo" 2
-
-# group-staged.sh
-newrepo
-mkdir "$tmp/r/src"
-echo '{}' > "$tmp/r/package.json"
-echo '# d' > "$tmp/r/README.md"
-echo 'x' > "$tmp/r/src/app.js"
-git -C "$tmp/r" add -A
-run bash -c "cd '$tmp/r' && bash '$group'"
-expect "group-staged hit: mixed stage" 0
-want=$'code: src/app.js\ndeps: package.json\ndocs: README.md'
-if [ "$(printf '%s\n' "$out" | sort)" = "$(printf '%s\n' "$want" | sort)" ]; then
-	ok "group-staged classifies deps/docs/code"
-else
-	bad "group-staged output: $out"
-fi
-newrepo
-run bash -c "cd '$tmp/r' && bash '$group'"
-expect "group-staged miss: empty stage" 0
-if [ -z "$out" ]; then ok "group-staged empty stage prints nothing"; else bad "group-staged empty output: $out"; fi
-run bash -c "cd '$tmp' && GIT_CEILING_DIRECTORIES='$tmp' bash '$group'"
-expect "group-staged usage: outside a repo" 2
 
 # lint-prompt.sh
 run bash "$lint" "$fx/bad-prompt.txt"
@@ -209,19 +165,6 @@ run python3 -I "$digest" --signals "$tmp/merge.jsonl"
 for want in "pr=? command=gh pr merge --merge && gh pr view 280" "pr=? command=gh pr merge --merge; gh pr view 281" "pr=11 command=(gh pr merge 11)" "pr=5 command=cd x && gh pr merge 5"; do
 	case "$out" in *"signal: merge $want"*) ok "session-digest --signals merge $want" ;; *) bad "session-digest --signals merge $want: $out" ;; esac
 done
-
-# pr-state.sh, against the fake gh on PATH (no network)
-prbin="$fx/pr-state-bin"
-run env PATH="$prbin:$PATH" bash "$prs" 1 2
-expect "pr-state hit: PRs 1 2" 0
-want=$'1\tOPEN\t1111111111111111111111111111111111111111\t4\t1\t1\t2026-11-19T16:07:50Z\n2\tMERGED\t2222222222222222222222222222222222222222\t4\t2\t2\t2026-11-20T09:05:00Z'
-if [ "$out" = "$want" ]; then ok "pr-state rows: latest run per check, in argument order"; else bad "pr-state rows: $out"; fi
-run env PATH="$prbin:$PATH" bash "$prs" 1 3
-expect "pr-state error row: PR 3 fails" 1
-case "$out" in "1	OPEN	"*) ok "pr-state keeps PR 1's row before the error" ;; *) bad "pr-state lost PR 1's row: $out" ;; esac
-case "$out" in *$'\n3\tERROR\t'*"Could not resolve"*) ok "pr-state prints an error row for PR 3" ;; *) bad "pr-state error row: $out" ;; esac
-run bash "$prs"
-expect "pr-state usage: no argument" 2
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

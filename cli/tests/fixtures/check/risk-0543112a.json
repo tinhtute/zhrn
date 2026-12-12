@@ -1,0 +1,12 @@
+{
+  "base": "68ad813011ad58caf927066063685b121d5ac905",
+  "head": "0543112ace5a162e91e886af9b81b6eda7eb195d",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "0543112ace5a162e91e886af9b81b6eda7eb195d^1",
+    "0543112ace5a162e91e886af9b81b6eda7eb195d"
+  ],
+  "stdout": "{\n  \"counted_lines\": 0,\n  \"excluded_lines\": 419,\n  \"excluded_paths\": [\".monows/plans/active/teamwork-judge-provenance.md\", \".monows/plans/active/teamwork-runtime-pi.md\", \".monows/plans/completed/teamwork-judge-provenance.md\", \".monows/plans/completed/teamwork-runtime-pi.md\"],\n  \"always_review_hits\": [],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

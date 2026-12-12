@@ -1,0 +1,12 @@
+{
+  "base": "20651548e220860d3c034bc54cac713407bbe6d7",
+  "head": "0f15cfe396ed8a5dcd114723c33eedc724cadb1c",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "0f15cfe396ed8a5dcd114723c33eedc724cadb1c^1",
+    "0f15cfe396ed8a5dcd114723c33eedc724cadb1c"
+  ],
+  "stdout": "{\n  \"counted_lines\": 26,\n  \"excluded_lines\": 0,\n  \"excluded_paths\": [],\n  \"always_review_hits\": [\".github/workflows/cli-ci.yml\", \".github/workflows/cli-release.yml\", \".github/workflows/skills-ci.yml\"],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": true,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

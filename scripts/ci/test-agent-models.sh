@@ -44,41 +44,10 @@ for a in $listed; do
     if [ -n "$tools" ] && [ "$edits" -eq 0 ]; then echo "$a: tools allow no edit, but models.json readOnly omits it: $tools"; fail=1; fi
   fi
 done
-# read-only worktree fixture: a write into it must fail (root bypasses chmod).
-if [ "$(id -u)" -eq 0 ]; then
-  echo "skip read-only worktree fixture: running as root"
-else
-  fx=$(mktemp -d)
-  trap 'chmod -R u+w "$fx" 2>/dev/null; rm -rf "$fx"' EXIT
-  g() { git -C "$fx/r" -c user.name=t -c user.email=t@t "$@"; }
-  git init -q "$fx/r"; echo a > "$fx/r/f"; g add f; g commit -q -m f
-  ro=$(cd "$fx/r" && TMPDIR="$fx" bash "$root/scripts/workflow/readonly-worktree.sh" HEAD)
-  if ( echo x > "$ro/f" ) 2>/dev/null || ( : > "$ro/new" ) 2>/dev/null; then
-    echo "read-only worktree is writable"; fail=1
-  fi
-  # A gate still runs inside it: build output and temp files go to the
-  # writable siblings the verifier uses for build output and TMPDIR.
-  if ! ( cd "$ro" && export BUILD_OUTPUT_DIR="$ro/../target" TMPDIR="$ro/../tmp" &&
-    t=$(mktemp) && echo ok > "$t" && : > "$BUILD_OUTPUT_DIR/build" && git status --porcelain >/dev/null ) 2>/dev/null; then
-    echo "a gate cannot write its scratch next to the read-only worktree"; fail=1
-  fi
-  # The removal step the verifier names leaves no verify-ro.* directory or worktree entry.
-  grep -q 'readonly-worktree.sh --remove' "$root/agents/verifier.md" || { echo "verifier.md does not name the worktree removal step"; fail=1; }
-  ro_real=$(cd "$ro" && pwd -P) # git lists a worktree by its real path
-  ( cd "$fx/r" && bash "$root/scripts/workflow/readonly-worktree.sh" --remove "$ro" ) || { echo "read-only worktree removal failed"; fail=1; }
-  if compgen -G "$fx/verify-ro.*" >/dev/null || git -C "$fx/r" worktree list --porcelain | grep -qxF "worktree $ro_real"; then
-    echo "read-only worktree removal left state behind"; fail=1
-  fi
-  mkdir -p "$fx/verify-ro.fake/tree" && chmod a-w "$fx/verify-ro.fake/tree"
-  if bash "$root/scripts/workflow/readonly-worktree.sh" --remove "$fx/verify-ro.fake/tree" 2>/dev/null ||
-    [ ! -d "$fx/verify-ro.fake/tree" ] || [ -w "$fx/verify-ro.fake/tree" ]; then
-    echo "removal touched a verify-ro.*/tree directory that is not a linked git worktree"; fail=1
-  fi
-  chmod -R u+w "$fx/verify-ro.fake"
-  if bash "$root/scripts/workflow/readonly-worktree.sh" --remove "$fx/r" 2>/dev/null; then
-    echo "removal accepted a path readonly-worktree.sh did not create"; fail=1
-  fi
-fi
+# The verifier judges in a read-only worktree and removes it afterwards; the
+# behaviour is tested by `bun test` (cli/tests/unit/check/worktree.test.ts), so
+# this job (no bun) pins only that the agent names the removal step.
+grep -q 'zhrn check worktree --remove' "$root/agents/verifier.md" || { echo "verifier.md does not name the worktree removal step"; fail=1; }
 for a in $(jq -r '.readOnly[]' "$policy"); do
   grep -qxF -- "$a" <<<"$listed" || { echo "models.json readOnly names '$a', which has no agents row"; fail=1; }
 done

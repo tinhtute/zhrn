@@ -18,7 +18,7 @@ In the steps below, "bottom of the stack" and "contiguous run" collapse to the s
 2. `security-review` (Claude Code built-in) — the diff since that tag; a high-severity finding blocks the release until fixed or explicitly waived by the owner.
 3. `check full` — per PR, bottom of the stack first: record its verdict with the head SHA it covers. Also check every shipped surface: CLI `--help` and version output, install path, migrations, config defaults.
 4. Land only the contiguous verified run from the bottom: stop at the first PR without a pass; a verified PR above it waits.
-5. Re-check each verdict still describes the code: `git patch-id` at the verdict SHA equals the current head's, otherwise re-run step 3 for that PR.
+5. Re-check each verdict still describes the code: verdict reuse per the `check` skill's `check.md` § Verdict Reuse, otherwise re-run step 3 for that PR.
 6. `git` — merge bottom-up, one PR at a time, guarded by the verified head: `gh pr merge <n> --<method> --match-head-commit <sha>`, `<method>` from `AGENTS.md` § Unattended Shipping `Merge method` (default `squash`); confirm the base right before. Touch no branch or base while the run lands.
 7. `technical-writing` — CHANGELOG entry and release notes from the commit list; breaking changes first, each with its migration step.
 8. `git` — bump the version, commit, tag and push; never force-push a published tag.
@@ -29,7 +29,7 @@ In the steps below, "bottom of the stack" and "contiguous run" collapse to the s
 Run on any green PR, or when asked to land one; it replaces steps 3–6 for a single PR outside a release.
 
 1. Preconditions: `gh pr view <n> --json mergeable,headRefOid,baseRefName` is `MERGEABLE`; `gh pr checks <n> --watch --interval 30` passes (cap 60 min) apart from a `risk-verdict` check, which passes only after step 3; no unresolved review thread. Any fails → stop, report the blocker.
-2. Judge the risk on the head SHA per the `check` skill's `check-risk.md` reference: one independent fresh-context judge returns the `## Risk` section. Replace its `<judge sub-agent id>` with the judge's id as the host reported it to you (check-risk.md § Judge); without a sub-agent the verdict is same-session and the id is `none`.
+2. Judge the risk on the head SHA per the `check` skill's `check-risk.md` reference, starting from `zhrn check risk`: any `hits` entry means needs-review with no judge; fail closed, so a missing `zhrn`, an unknown subcommand, or any non-zero exit is needs-review and Land never auto-merges. In both cases the Lead writes the `## Risk` section per check-risk.md's No-judge verdict. With empty `hits`, one independent fresh-context judge returns the `## Risk` section, briefed with the `check` verdict that covers this head if one exists, per the `check` skill's `check.md` § Verdict Reuse, so it does not redo that review. Replace its `<judge sub-agent id>` with the judge's id as the host reported it to you (check-risk.md § Judge); without a sub-agent the verdict is same-session and the id is `none`.
 3. Write it into the PR body through a file: `gh pr view <n> --json body --template '{{.body}}' > "$f"` (exact bytes; `--jq` adds a newline), replace or append `## Risk`, `gh api -X PATCH 'repos/{owner}/{repo}/pulls/<n>' -F body=@"$f"`. Use the REST call: `gh pr edit` fails with `Projects (classic) is being deprecated` (seen on gh 2.46.0).
 4. Head moved since step 1 → the verdict is stale; start over once, moved again → stop.
 5. Act:

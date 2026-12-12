@@ -10,14 +10,17 @@
 //
 // Rule names, as the hook had them:
 //   R2  a new approvable line re-runs its proofs      R3  high-risk forbids a same-session judge
+//       (not under --range --no-proofs, the pre-push form; CI and --staged always re-run)
 //   R4  the lane's proof classes are all declared     R6  an always-review path raises the lane
 //   R7  a proof that cannot fail is refused           R8  high-risk or mode full names its judge
 //   H3  mode full forbids a same-session judge
-// Nothing read from the environment relaxes a rule. ZHRN_DEFAULT_BRANCH only
-// names the branch a range forks from, as it did in the hook.
+// Nothing read from the environment relaxes a rule here. ZHRN_DEFAULT_BRANCH
+// only names the branch a range forks from; the pre-push hook also reads it to
+// pass --no-proofs, and only for a ref proven not to be the default.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
+import { globMatches, pathLists } from '../paths'
 import { baseFromLog } from './baseline'
 import { closeLine, currentProofSet, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
 import { createGitReader } from './gitread'
@@ -27,6 +30,7 @@ import {
   ACTIVE_PLANS_DIR,
   COMPLETED_PLANS_DIR,
   EXIT,
+  FLAG_NO_PROOFS,
   FLAG_RANGE,
   FLAG_STAGED,
   FLAG_TRAILER,
@@ -96,6 +100,8 @@ export interface RuleEnv {
   say(text: string): void
   /** True when no default branch resolved, so a lane below high-risk was judged high-risk (fail closed). */
   noDefaultBranch?: boolean
+  /** --no-proofs (pre-push): a cannot-fail proof is still refused; the others are not re-executed. */
+  skipProofs?: boolean
 }
 
 // ── Shared rules ────────────────────────────────────────────────────────────
@@ -116,28 +122,32 @@ function approvable(verdict: string): boolean {
   return verdict === 'APPROVED' || verdict === 'APPROVE_WITH_REQUESTS'
 }
 
-/** A shell case pattern: "*" also crosses "/", so dir/** covers the subtree. */
-function globMatches(glob: string, path: string): boolean {
-  const source = glob.replace(/[.+^$(){}|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')
-  return new RegExp('^' + source + '$').test(path)
-}
-
-/** R6: globs from every "- Always-review paths:" line of the given AGENTS.md texts. */
+/**
+ * R6: the lane globs of the given AGENTS.md texts (parsed by cli/src/paths), after the built-ins.
+ * Per text: its "- High-risk paths:" globs; a text with none falls back to its "- Always-review paths:" globs.
+ * An empty "- High-risk paths:" line counts as none and falls back too (fail closed): it cannot
+ * mean "no AGENTS.md path raises the lane"; list a path that matches nothing for that.
+ */
 export function reviewGlobs(policies: string[]): string[] {
-  const globs = [...RISKY_GLOBS]
-  for (const text of policies) {
-    for (const line of text.split('\n')) {
-      const match = /^- Always-review paths:\s*(.*)$/.exec(line)
-      if (match?.[1] !== undefined) globs.push(...match[1].split(/[,\s]+/).filter((g) => g !== ''))
-    }
-  }
-  return globs
+  return [
+    ...RISKY_GLOBS,
+    ...policies.flatMap((text) => {
+      const lists = pathLists(text)
+      return lists['High-risk'].length > 0 ? lists['High-risk'] : lists['Always-review']
+    }),
+  ]
 }
 
-/** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. */
-export function raiseLane(declared: Lane, paths: string[] | null, globs: string[]): Lane {
+/** R6: the "- Review-exempt paths:" globs of the given AGENTS.md texts; a match never raises the lane. */
+export function exemptGlobs(policies: string[]): string[] {
+  return policies.flatMap((text) => pathLists(text)['Review-exempt'])
+}
+
+/** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. AGENTS.md is never exempt (as the retired risk-facts script's is_exempt). */
+export function raiseLane(declared: Lane, paths: string[] | null, globs: string[], exempt: string[] = []): Lane {
   if (declared === 'high-risk' || paths === null) return 'high-risk'
-  return paths.some((p) => globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
+  const exempted = (p: string): boolean => p !== 'AGENTS.md' && exempt.some((g) => globMatches(g, p))
+  return paths.some((p) => !exempted(p) && globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
 }
 
 /** R8: judge_model names the model the judge ran on: a judges family such as "opus" admits its provider-prefixed versions. */
@@ -180,6 +190,10 @@ function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: stri
   for (const command of proofs) {
     if (proofIsTrivial(command)) {
       refusals.push({ field: label, rule: 'proof cannot fail (only true, :, exit 0, echo or printf): ' + command, next })
+      continue
+    }
+    if (env.skipProofs === true) {
+      env.say('proof not re-executed (--no-proofs) [' + label + ']: ' + command + '\n')
       continue
     }
     env.say('re-executing proof [' + label + ']: ' + command + '\n')
@@ -786,11 +800,13 @@ interface Gate {
   /** No default branch resolved (staged only): the lane is raised for that, not for a path. */
   noDefault: boolean
   globs: string[]
+  /** R6: Review-exempt globs, unioned over base and head AGENTS.md. */
+  exempt: string[]
   prepare(): Promise<void>
   judgeRange(): JudgeRange | string
 }
 
-async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps): Promise<number> {
+async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
   const changed = changes(deps, base, head)
   const plans = changed.plans
   if (plans.length === 0 && changed.deleted.length === 0) return EXIT.OK
@@ -799,7 +815,9 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
   const noFork = 'no default branch resolves (origin/HEAD, origin/master, origin/main; or name one in ZHRN_DEFAULT_BRANCH), so no judge range for HEAD..index'
 
   const buildGate = async (): Promise<Gate> => {
-    const globs = reviewGlobs([(await readBlob(deps, base, 'AGENTS.md')) ?? '', (await readBlob(deps, head, 'AGENTS.md')) ?? ''])
+    const policies = [(await readBlob(deps, base, 'AGENTS.md')) ?? '', (await readBlob(deps, head, 'AGENTS.md')) ?? '']
+    const globs = reviewGlobs(policies)
+    const exempt = exemptGlobs(policies)
     if (!staged) {
       const models = await readBlob(deps, base, 'models.json')
       const judgeRange = lazy((): JudgeRange | string => {
@@ -810,7 +828,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         const policy = judgePolicyOf(models)
         return { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
-      return { lanePaths: () => changed.paths, noDefault: false, globs, prepare: async () => {}, judgeRange }
+      return { lanePaths: () => changed.paths, noDefault: false, globs, exempt, prepare: async () => {}, judgeRange }
     }
     // As in the hook (merge-base || return 1): no default branch or no fork point means
     // no range, so the lane is high-risk and the judge range is unresolved.
@@ -841,7 +859,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       const policy = judgePolicyOf(await readBlob(deps, lower, 'models.json'))
       range = { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
     })
-    return { lanePaths, noDefault: from === null, globs, prepare, judgeRange: () => range }
+    return { lanePaths, noDefault: from === null, globs, exempt, prepare, judgeRange: () => range }
   }
   let gate: Gate | null = null
 
@@ -926,7 +944,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     if (judged && gate === null) gate = await buildGate()
     const built = gate
     // R8 reads the judge range for a high-risk lane or a mode-full line only.
-    const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs))
+    const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs, built.exempt))
     const needsJudgeRange = parsed.ok
       ? laneOf(parsed.block.lane) === 'high-risk' || parsed.block.records.some((r) => r.kind === 'v' && r.mode === 'full')
       : oldShapeNeedsJudgeRange(oldText ?? '', text, known, laneOf)
@@ -940,6 +958,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       noDefaultBranch: built !== null && built.noDefault,
       judgeRange: () => (built === null ? none : built.judgeRange()),
       runProof: deps.runProof,
+      skipProofs,
       known,
       activeCopy: false,
       say: ctx.stdout,
@@ -1049,7 +1068,7 @@ export function defaultGuardDeps(ctx: PlanContext): GuardDeps {
   }
 }
 
-const USAGE = 'usage: zhrn plan guard [--staged [<merge-parent>...]] | --range <base>..<head> | --trailer prepare|check <msgfile>\n'
+const USAGE = 'usage: zhrn plan guard [--staged [<merge-parent>...]] | --range <base>..<head> [--no-proofs] | --trailer prepare|check <msgfile>\n'
 
 /** args is what follows "zhrn plan guard". Resolves the exit code: 0 ok, 1 refused, 2 usage, 3 git or internal error. */
 export async function runGuard(args: string[], ctx: PlanContext, deps: GuardDeps = defaultGuardDeps(ctx)): Promise<number> {
@@ -1063,12 +1082,13 @@ export async function runGuard(args: string[], ctx: PlanContext, deps: GuardDeps
       return await guardDiff('HEAD', INDEX, rest, ctx, deps)
     }
     if (flag === FLAG_RANGE) {
-      const match = rest.length === 1 ? /^([^.\s][^\s]*?)\.\.([^.\s][^\s]*)$/.exec(rest[0] ?? '') : null
+      const skipProofs = rest.length === 2 && rest[1] === FLAG_NO_PROOFS
+      const match = rest.length === 1 || skipProofs ? /^([^.\s][^\s]*?)\.\.([^.\s][^\s]*)$/.exec(rest[0] ?? '') : null
       if (match?.[1] === undefined || match[2] === undefined) {
         ctx.stderr(USAGE)
         return EXIT.USAGE
       }
-      return await guardDiff(match[1], match[2], [], ctx, deps)
+      return await guardDiff(match[1], match[2], [], ctx, deps, skipProofs)
     }
     if (flag === FLAG_TRAILER && rest.length === 2 && (rest[0] === 'prepare' || rest[0] === 'check') && rest[1] !== undefined) {
       return await guardTrailer(rest[0], rest[1], ctx, deps)

@@ -1,0 +1,62 @@
+{
+  "name": "reviewer-limit",
+  "script": "skills/stages/check/scripts/panel-merge.py",
+  "interpreter": [
+    "python3",
+    "-I"
+  ],
+  "note": "reports[i] is written to <DIR>/r<i>.json as JSON; null means the file is left absent",
+  "reports": [
+    {
+      "reviewer": "r0",
+      "model": "m",
+      "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tokens": 100,
+      "status": "ok",
+      "findings": []
+    },
+    {
+      "reviewer": "r1",
+      "model": "m",
+      "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tokens": 100,
+      "status": "ok",
+      "findings": []
+    },
+    {
+      "reviewer": "r2",
+      "model": "m",
+      "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tokens": 100,
+      "status": "ok",
+      "findings": []
+    },
+    {
+      "reviewer": "r3",
+      "model": "m",
+      "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tokens": 100,
+      "status": "ok",
+      "findings": []
+    }
+  ],
+  "argv": [
+    "--base",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--head",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "--budget",
+    "1000",
+    "<DIR>/r0.json",
+    "<DIR>/r1.json",
+    "<DIR>/r2.json",
+    "<DIR>/r3.json"
+  ],
+  "stdout": "{\n  \"panel\": \"ok\",\n  \"valid\": [\n    \"r0\",\n    \"r1\",\n    \"r2\"\n  ],\n  \"rejected\": [\n    {\n      \"reviewer\": \"<DIR>/r3.json\",\n      \"reason\": \"over reviewer limit\"\n    }\n  ],\n  \"tokens\": 300,\n  \"findings\": []\n}\n",
+  "stderr": "panel: ok\n",
+  "rc": 0
+}

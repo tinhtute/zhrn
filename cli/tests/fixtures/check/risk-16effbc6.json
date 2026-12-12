@@ -1,0 +1,12 @@
+{
+  "base": "c75fcbb5b4844c647a94a0557eb6a1ba051d5aa7",
+  "head": "16effbc6000f8158e4adfd6495073b65f3601220",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "16effbc6000f8158e4adfd6495073b65f3601220^1",
+    "16effbc6000f8158e4adfd6495073b65f3601220"
+  ],
+  "stdout": "{\n  \"counted_lines\": 1353,\n  \"excluded_lines\": 71,\n  \"excluded_paths\": [\"skills/stages/check/references/check-durable.md\", \"skills/stages/handoff/references/handoff.md\", \"skills/stages/work/references/work-full.md\", \"tools/skill-mirror/README.md\"],\n  \"always_review_hits\": [\"scripts/ci/test-skill-mirror.sh\", \"scripts/ci/test-skill-scripts.sh\"],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [\"scripts/ci/test-skill-mirror.sh: -22\"], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

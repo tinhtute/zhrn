@@ -2,7 +2,8 @@
 
 ## What the binary is
 
-`zhrn` is an installer/updater binary with one lifecycle surface, `zhrn plan`.
+`zhrn` is an installer/updater binary whose lifecycle surface is `zhrn plan`, plus
+the `check`, `git` and `pr` subcommands the stages call.
 v0.15 deleted the earlier lifecycle command surface and the derived-database
 layer from source; `zhrn plan` keeps its state in the plan's frontmatter block only. v0.24 rewrote
 the implementation from Go to Rust; ADR 0023 then moved the implementation
@@ -61,8 +62,11 @@ without an `absorb:` line. Missing absorb is not a commit rejection.
 
 The plan guards are implemented once in `zhrn plan guard`; the hooks are thin
 wrappers around it and the CI job calls it with `--range <base>..<head>`, so
-neither can drift from the other. `.github/workflows/cli-ci.yml` re-runs it
-against pushed commits, covering anyone who bypasses local hooks.
+neither can drift from the other. One difference is deliberate: pre-push adds
+`--no-proofs` for a branch proven not to be the default one, so it runs every
+structural rule but leaves proof re-execution to pre-commit and CI.
+`.github/workflows/cli-ci.yml` re-runs the full guard against pushed commits,
+covering anyone who bypasses local hooks.
 
 Tool allow/deny is the **host** agent runtime (Claude/Pi/Codex), not this
 binary. Default shape the host should own: READ files allowed; RUN TESTS
@@ -74,8 +78,8 @@ clean Validation entries.
 Repository scripts:
 
 - `scripts/install-git-hooks.sh` — installs the hooks (also embeds the guard core)
-- `scripts/workflow/record-check.sh` — optional convenience runner for proof commands;
-  it holds no guarantee
+
+Stages call `zhrn plan`, `zhrn check`, `zhrn git` and `zhrn pr`; `check` and Land need the `zhrn` binary and fail closed without it. `zhrn check proof` runs proof commands and keeps each exit code; the check stage stops without it.
 
 ## What carries the state
 

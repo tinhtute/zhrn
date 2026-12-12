@@ -1,0 +1,17 @@
+{
+  "name": "group-staged-hit",
+  "script": "skills/tools/git/scripts/group-staged.sh",
+  "recipe": "group-mixed.sh",
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [],
+  "stdout": "code: src/app.js\ndeps: package.json\ndocs: README.md\n",
+  "stderr": "",
+  "rc": 0
+}

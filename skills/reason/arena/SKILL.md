@@ -15,7 +15,7 @@ metadata:
 ## Process
 1. **Frame.** Name the artifact, a 3–6 point rubric, the runners (2–4) and each runner's model, and one output location per runner. Mixing model families widens the spread.
 2. **Fan out.** Spawn every runner in one message, in the background, on an identical brief built per the `work` skill's `work-swarm.md` reference; only the output path differs.
-3. **Cross-judge.** Score each candidate yourself, then ask a judge for its pick and reasons; a judge on a different model family from the runners is recommended.
+3. **Cross-judge.** Score each candidate yourself, then ask a judge for its pick and reasons; a fresh-context judge, model from `models.json` `judges`, is recommended.
 4. **Pick a base.** The highest rubric total wins; on a tie, the simpler candidate.
 5. **Graft by hand.** Copy the best part of each loser into the base, one rubric point at a time; never merge whole candidates. Candidates that converge on one shape are strong agreement: note it and ship that shape with no graft.
 6. **Verify.** Run the artifact's check on the merged result. A problem the check finds that every candidate missed means the frame was wrong: reframe and re-run. One a candidate caught means a missed graft: return to step 5. Never patch over it.
