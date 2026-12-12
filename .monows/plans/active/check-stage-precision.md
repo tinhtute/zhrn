@@ -27,6 +27,7 @@ v: check-cli 1 REQUEST_CHANGES full independent claude-fable-5-2 e6e0f2e1e8ae553
 p: check-cli 3 output,unit,integration	(cd cli && bun test tests/unit/check tests/unit/plan tests/unit/paths)	bash scripts/ci/bench-plan-latency.sh --gate	grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'
 v: check-cli 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 7c5e838cbda40b7230ad01bc52f0197c78d6ee60 32f66c071abe
 p: stage-cli 2 output,unit,integration	(cd cli && bun test tests/unit/git tests/unit/pr tests/unit/plan/baseline.test.ts)	bash scripts/ci/test-guards.sh	bash scripts/ci/bench-plan-latency.sh --gate
+v: check-cli 3 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 91419b78a98c5f7a9f10ffa2e48bc4772eed8cfc 32f66c071abe
 ---
 ---
 status: active
@@ -297,6 +298,21 @@ lane: high-risk
   - judge_model: claude-fable-5-2
   - judged_sha: 7c5e838cbda40b7230ad01bc52f0197c78d6ee60
   - proof_gaps: tsc, test-zhrn-ts.sh and test-risk-facts were run by the Lead, not the judge (the read-only tree has no node_modules); the verdict merges two slice verifiers; judge: independent is testimony
+- 2026-12-12T06:00:32Z — phase `check-cli` — verdict: APPROVE_WITH_REQUESTS — mode: full (delta re-gate of 7c5e838c..91419b78)
+  - `(cd cli && bun test tests/unit/check tests/unit/plan tests/unit/paths)` — covered by the judge's full `bun test` under TMPDIR …/verify-ro.nRCgYs/tmp: rc=0, 723 pass, 2 skip, 0 fail
+  - `bash scripts/ci/bench-plan-latency.sh --gate` — rc=0, Gate (R4): PASS (Lead, at 0acbae0f, cli/ unchanged since 91419b78)
+  - `grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'` — rc=0
+  - glob differential: 1,161,536 cases vs /opt/homebrew/bin/bash 5.3.20 en_US.UTF-8 (generator emits backslashes and [. [= [: in every bracket position, plus nested extglob); 473,220 rejected; 688,316 non-rejected with 532 differences, all the accepted non-ASCII class difference, 0 defects; the same corpus finds thousands of defects at 7c5e838c and 3,308 at 52fc2799 (the escaped endpoint); 35 real and realistic globs × 381 paths: 0 diffs
+  - exit 3 naming the glob: `zhrn check risk` and `zhrn plan guard --staged` (the hook path) for [=a=], [a-[.c.]], [[:rune:]] and [a-\[.c.]]; paths.test.ts passes under ulimit -s 512/1024/8176/65520
+  - scope: on target — cli/src/paths/index.ts, cli/src/check/proof.ts help, three test files
+  - proof_classes: output, unit, integration
+  - requirements: R9 met (shared parser, glob policy per owner decision) | R1, R2, R3 (code), R8, R10 (code) carried from the 7c5e838c gate, unchanged by the delta
+  - rollback_point: 7c5e838cbda40b7230ad01bc52f0197c78d6ee60
+  - requests: 1. an unclosed extglob reaches a literal compare where bash calls wcscoll; source-proven only, 23,980 pairs showed no difference: document it or throw (minor, F1) 2. the precheck regexes span brackets and reject four globs bash reads by code point (rel-[.]*/v[0-9.]*), and the reason names a construct the glob lacks: fails closed, no historical glob trips it (minor, F2) 3. the budget caps steps, not time: a 2.6 s non-throwing call with a 725-char glob on a 4096-char path (minor, F3) 4. docstring says POSIX 14; CLASS_NAMES is 12 POSIX + word + ascii (minor, F4) 5. confirm at the stage-cli gate that the pre-commit hook blocks on rc 3 from zhrn plan guard
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 91419b78a98c5f7a9f10ffa2e48bc4772eed8cfc
+  - proof_gaps: tsc ran on a git-archive copy with the primary checkout's node_modules (lockfile identical); the latency gate was run by the Lead; evidence under the session scratchpad regate3/ (outside the repo, not durable across a reboot); judge: independent is testimony
 
 ## Current State and Next Action
 - active_phase: `stage-cli`
