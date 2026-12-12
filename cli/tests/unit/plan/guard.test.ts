@@ -626,6 +626,37 @@ describe('runGuard', () => {
     expect(gated.out).toContain('re-executing proof [v build 2]: test -f README.md')
   })
 
+  test('R6 at the gate: cli/package.json alone keeps a normal plan normal; scripts/ci/x.sh raises it', async () => {
+    const agents = [
+      '- Always-review paths: scripts/ci/**, cli/package.json, cli/bun.lock, models.json',
+      '- High-risk paths: scripts/ci/**, cli/package.json, cli/bun.lock',
+      '- Review-exempt paths: cli/package.json, cli/bun.lock',
+      '',
+    ].join('\n')
+    const gateWith = async (paths: string[]): Promise<{ code: number; err: string }> => {
+      const r = repo()
+      writeFileSync(join(r.dir, 'AGENTS.md'), agents)
+      r.git('add', 'AGENTS.md')
+      r.git('commit', '-q', '-m', 'docs: agents')
+      r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+      r.plan(planText(...HEAD, ...OKP))
+      r.git('commit', '-q', '-m', 'docs(plan): new')
+      const judged = r.git('rev-parse', 'HEAD')
+      for (const path of paths) {
+        mkdirSync(join(r.dir, path, '..'), { recursive: true })
+        writeFileSync(join(r.dir, path), '{}\n')
+        r.git('add', path)
+      }
+      r.plan(planText(...HEAD, ...OKP, 'v: build 1 APPROVED gate same-session m ' + judged + ' ' + HOK))
+      return r.guard('--staged')
+    }
+    expect((await gateWith(['cli/package.json', 'cli/bun.lock'])).code).toBe(0)
+    expect((await gateWith(['models.json'])).code).toBe(0)
+    const raised = await gateWith(['cli/package.json', 'scripts/ci/x.sh'])
+    expect(raised.code).toBe(1)
+    expect(raised.err).toContain('high-risk')
+  })
+
   test('R4 latency: one git spawn when no v line is added, at most two on the gate path', async () => {
     const r = repo()
     expect(await r.spawns('--staged')).toEqual(['diff --cached'])
