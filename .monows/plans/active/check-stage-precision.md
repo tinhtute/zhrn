@@ -29,6 +29,7 @@ v: check-cli 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 7c5e838cb
 p: stage-cli 2 output,unit,integration	(cd cli && bun test tests/unit/git tests/unit/pr tests/unit/plan/baseline.test.ts)	bash scripts/ci/test-guards.sh	bash scripts/ci/bench-plan-latency.sh --gate
 v: check-cli 3 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 91419b78a98c5f7a9f10ffa2e48bc4772eed8cfc 32f66c071abe
 v: stage-cli 1 REQUEST_CHANGES full independent claude-fable-5-2 ea2b0d190d5ad652d51249278f2fbf7dc4a9a8e3 7cb7b87b6312
+v: stage-cli 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e4e11c95c5cffb6da8f150084b60ffa471422205 7cb7b87b6312
 ---
 ---
 status: active
@@ -264,6 +265,7 @@ lane: high-risk
 - 2026-12-12T06:37:25Z — stage-cli — done — gate 1 requests fixed at 80242190: scan/group carry paths as bytes (latin1 transport, xargs -0 grep), so a non-UTF-8 name is scanned (V1 major 1); git and pr set process.exitCode and let stdout drain, piped output past 64 KiB arrives whole (V1 major 2; `process.stdout.write('', cb)` did not wait in Bun); gh killed by a signal → 128+signo; named-difference lists and the 2^53 sentence fixed; pins for non-UTF-8, rename, 4000-path slow pipe, signal; baseline refuses a read-only plan before the commands run and names its pipe-EOF wait, README.md, mode and symlink differences (V2a 1–4); the class-name reason hedged (V2b 1); rc-3 pins in guard.test.ts and test-guards.sh (V2b 2)
 - 2026-12-12T06:37:25Z — stage-cli — decision — correction to the phase record (V2b request 3): `zhrn plan guard` exits 3 on a libc glob only once it evaluates lane globs (a staged v: line with a resolvable default branch); the 6c85375b types.ts delta also carries the `baseline` PLAN_VERBS entry from f3e0b0c6
 - 2026-12-12T06:37:25Z — stage-cli — decision — not done, minor and optional per the owner's go (record the proposed option): V1 request 6 (NUL shown as \0; narrowing the `tests/unit/pr` proof filter, which also matches tests/unit/projection, would need a proof amend for no behaviour gain) and V2b request 4 (name the separate-commit recovery in the GlobError text); the baseline pipe-EOF wait is documented, not changed
+- 2026-12-12T06:53:14Z — stage-cli — decision — gate 2 (delta ea2b0d19..e4e11c95) APPROVE_WITH_REQUESTS from one fresh verifier/fable on read-only verify-ro.Cz0XYz (11 of 18 calls); both gate-1 majors fixed (1.28 MB scan and 1.2 MB group whole through a slow pipe; non-UTF-8 secret found); tree removed with `zhrn check worktree --remove`
 
 ## Validation
 - 2026-12-11T16:36:11Z — phase `prose` — verdict: APPROVED — mode: full
@@ -340,10 +342,25 @@ lane: high-risk
   - judge_model: claude-fable-5-2
   - judged_sha: ea2b0d190d5ad652d51249278f2fbf7dc4a9a8e3
   - proof_gaps: V1 did not run tsc; V2a ran no typecheck (no node_modules in the tree) and lost its tree mid-run when V2b removed it, then read line numbers via git show ea2b0d19; three judges merged by the Lead; judge: independent is testimony
+- 2026-12-12T06:53:14Z — phase `stage-cli` — verdict: APPROVE_WITH_REQUESTS — mode: full (delta re-gate of ea2b0d19..e4e11c95)
+  - `(cd cli && bun test tests/unit/git tests/unit/pr tests/unit/plan/baseline.test.ts)` — rc=0, 72 pass, 0 fail
+  - `bash scripts/ci/test-guards.sh` — rc=0, 89 passed, 0 failed
+  - `bash scripts/ci/bench-plan-latency.sh --gate` — rc=0, Gate (R4): PASS
+  - extra: full `bun test` rc=0, 785 pass, 2 skip, 0 fail; tsc rc=0 on an archive copy
+  - probes: non-UTF-8 secret rc 1 under quotepath true and false, byte-identical to the shell (old CLI: ok rc 0); 20,000 hits through `(sleep 1; cat)` whole for bundle and compiled binary (old CLI cut at 131,072/65,536 B); gh TERM/KILL/HUP → 143/137/129; baseline read-only plan and directory refuse before the command runs; 21 dispatch cases identical to ea2b0d19
+  - scope: on target — cli/src/{cli.ts, git, pr/state.ts, plan/verbs.ts, paths/index.ts}, their tests, scripts/ci/test-guards.sh
+  - proof_classes: output, unit, integration
+  - requirements: R14 met | R15 met | R9 (paths delta) met
+  - rollback_point: ea2b0d190d5ad652d51249278f2fbf7dc4a9a8e3
+  - requests: 1. scan fails open when xargs cannot run (minor; the script does too) 2. an early-closing reader gives rc 1 and a Bun EPIPE dump (minor) 3. the risky-file leg misses non-ASCII names under default quotepath, header overclaims (minor, predates) 4. state.ts header lacks difference 5 and the pipe-EOF wait 5. tests for baseline mode reset, symlink, read-only directory 6. assert exit 3 through runGuard or retitle guard.test.ts:261 7. optional: pin the class-name string, a large scan at rc 1
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: e4e11c95c5cffb6da8f150084b60ffa471422205
+  - proof_gaps: tsc ran on an archive copy with the primary checkout's node_modules; the real-guard [=a=] → exit 3 path rests on gate 1's observation; compiled binary built without --bytecode; judge: independent is testimony
 
 ## Current State and Next Action
 - active_phase: `stage-cli`
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: check-cli carries the parser Validation request 3 (fetch-depth for real-history goldens) and requests 2, 5, 6 as minors (1 and 4 resolved by the shared-pieces commit); check-cli gate 1 carries F5 (replay → AGENTS.md Gate Commands [local] at cutover), F6 (panel deep nesting) and F9 (proof timeout SIGTERM only, no kill escalation) as minors; owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
-- exact_next_action: re-gate the stage-cli delta ea2b0d19..HEAD (full, one fresh verifier/fable, read-only tree, ≤20 calls): V1 requests 1–5, V2a 1–4, V2b 1–3; then close stage-cli and start cutover
+- exact_next_action: fix stage-cli gate 2 requests 1–6, then start cutover (amend p classes, baseline, wave 1 T1/T2/T3)
