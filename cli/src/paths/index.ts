@@ -7,7 +7,7 @@ export const PATH_LIST_KEYS = ['Always-review', 'High-risk', 'Review-exempt'] as
 export type PathListKey = (typeof PATH_LIST_KEYS)[number]
 export type PathLists = Record<PathListKey, string[]>
 
-/** One list value, read as risk-facts.sh reads it: split on commas, strip backticks and \r, trim, drop empties. */
+/** One list value, read as the retired risk-facts script read it: split on commas, strip backticks and \r, trim, drop empties. */
 export function tokenize(value: string): string[] {
   return value
     .split(',')

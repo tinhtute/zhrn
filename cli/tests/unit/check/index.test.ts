@@ -9,7 +9,7 @@ const run = (...argv: string[]) => spawnSync('bun', [CLI, 'check', ...argv], { e
 describe('zhrn check routing', () => {
   for (const sub of ['risk', 'panel', 'proof', 'worktree']) {
     test(`${sub} -h is routed and exits 0`, () => {
-      // -h, not --help: proof keeps record-check.sh's getopts, where --help is a usage error
+      // -h, not --help: proof keeps the retired record-check script's getopts, where --help is a usage error
       const r = run(sub, '-h')
       expect(r.status).toBe(0)
       expect(r.stdout + r.stderr).toContain(`zhrn check ${sub}`)

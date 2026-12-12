@@ -663,7 +663,7 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
 
 // ── baseline ────────────────────────────────────────────────────────────────
 //
-// scripts/workflow/baseline.sh as a verb (R15). Same order and exit codes as the
+// The retired baseline script as a verb (R15). Same order and exit codes as the
 // script: 0 once the lines are appended, whatever the commands returned; 2 on
 // usage, no repository, no commands, no single plan, no ## Log or no HEAD.
 // Intended differences:

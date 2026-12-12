@@ -138,7 +138,7 @@ export function exemptGlobs(policies: string[]): string[] {
   return policies.flatMap((text) => pathLists(text)['Review-exempt'])
 }
 
-/** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. AGENTS.md is never exempt (as risk-facts.sh is_exempt). */
+/** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. AGENTS.md is never exempt (as the retired risk-facts script's is_exempt). */
 export function raiseLane(declared: Lane, paths: string[] | null, globs: string[], exempt: string[] = []): Lane {
   if (declared === 'high-risk' || paths === null) return 'high-risk'
   const exempted = (p: string): boolean => p !== 'AGENTS.md' && exempt.some((g) => globMatches(g, p))

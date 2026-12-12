@@ -59,7 +59,7 @@ describe('baseFromLog', () => {
   })
 })
 
-// ── zhrn plan baseline (R15): replays the scripts/workflow/baseline.sh goldens ──
+// ── zhrn plan baseline (R15): replays the retired baseline script's goldens ──
 
 const CLI_ROOT = resolve(import.meta.dir, '..', '..', '..')
 const CLI = join(CLI_ROOT, 'src', 'cli.ts')

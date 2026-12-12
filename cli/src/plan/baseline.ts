@@ -27,7 +27,7 @@ export function baseFromLog(text: string): BaseFromLog {
   return { ok: true, sha: first.sha, rc, lines: sameSha.length }
 }
 
-// ── zhrn plan baseline (R15): the pure halves of scripts/workflow/baseline.sh ──
+// ── zhrn plan baseline (R15): the pure halves of the retired baseline script ──
 // The verb (argv, plan selection, running the commands, the locked write) lives
 // in verbs.ts; this module stays import-free because guard.ts loads it.
 

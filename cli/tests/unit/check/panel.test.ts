@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { panel, PyCrash, runPanel } from '../../../src/check/panel'
 import { CLI_ROOT, FIXTURES } from './replay'
 
-// Golden parity for `zhrn check panel` against panel-merge.py
-// (cli/tests/fixtures/check/panel-merge-cases, captured from scripts/ci/test-panel-merge.py).
+// Golden parity for `zhrn check panel` against the retired panel-merge script
+// (cli/tests/fixtures/check/panel-merge-cases, captured from its retired fixture test).
 // Replay per MANIFEST.md: reports[i] is written to <DIR>/r<i>.json (null leaves it
 // absent), <DIR> in argv is the report dir, and stdout/stderr map the dir back to <DIR>.
 // No named exceptions: every case must match byte for byte.
@@ -66,7 +66,7 @@ function replay(c: PanelCase) {
 const report = (name: string, findings: object[] = [], extra: object = {}) =>
   JSON.stringify({ reviewer: name, model: 'm', base_sha: BASE, head_sha: HEAD, tokens: 100, status: 'ok', findings, ...extra })
 
-describe('zhrn check panel: panel-merge.py golden parity', () => {
+describe('zhrn check panel: panel-merge golden parity', () => {
   test('the panel-merge goldens are present', () => {
     expect(cases.length).toBe(11)
   })
@@ -102,9 +102,9 @@ describe('zhrn check panel: panel-merge.py golden parity', () => {
   })
 })
 
-// scripts/ci/test-panel-merge.py asserts nothing beyond what the 11 goldens hold
-// (each of its tests is one golden). These pin the Python semantics the goldens
-// do not exercise; expected bytes were checked against panel-merge.py (Python 3.15).
+// The retired panel-merge fixture test asserted nothing beyond what the 11 goldens hold
+// (each of its tests was one golden). These pin the Python semantics the goldens
+// do not exercise; expected bytes were checked against the retired panel-merge script (Python 3.15).
 describe('zhrn check panel: Python semantics', () => {
   test('tokens: a float is "tokens missing", a bool counts as an int', () => {
     const got = run([report('r1', [], { tokens: 100.0 }).replace('"tokens":100', '"tokens":100.0'), report('r2', [], { tokens: true })])

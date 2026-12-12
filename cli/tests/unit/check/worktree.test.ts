@@ -5,18 +5,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CLI_ROOT, replayEnv } from './replay'
 
-// `zhrn check worktree` against scripts/workflow/readonly-worktree.sh and the
-// read-only worktree fixture in scripts/ci/test-agent-models.sh. No goldens: parity
-// is the script's exit codes, stdout, on-disk layout and permissions, side by side.
+// `zhrn check worktree` against the retired readonly-worktree script and the
+// read-only worktree fixture test-agent-models.sh once held. No goldens: parity is
+// the script's exit codes, stdout, on-disk layout and permissions, captured from it
+// before its deletion and pinned as literals below.
 // Named differences, and the only ones allowed:
 //   1. usage and refusal lines name `zhrn check worktree` where the script said $0 /
-//      `readonly-worktree.sh`;
+//      its own name;
 //   2. -h/--help prints help (rc 0);
 //   3. the mkdtemp failure line is zhrn's own wording (same rc 1).
 // Every fixture is a throwaway repo under a temp dir; GIT_* is stripped from every env.
 
 const WORKTREE = join(CLI_ROOT, 'src', 'check', 'worktree.ts')
-const SCRIPT = join(CLI_ROOT, '..', 'scripts', 'workflow', 'readonly-worktree.sh')
 const ROOT = process.getuid?.() === 0
 
 type Run = { stdout: string; stderr: string; rc: number | null }
@@ -24,11 +24,6 @@ type Run = { stdout: string; stderr: string; rc: number | null }
 function zhrn(argv: string[], cwd: string, tmp: string): Run {
   const code = `import { runWorktree } from ${JSON.stringify(WORKTREE)}; process.exitCode = await runWorktree(${JSON.stringify(argv)})`
   const r = spawnSync(process.execPath, ['-e', code], { cwd, env: replayEnv({ TMPDIR: tmp }), encoding: 'utf8' })
-  return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
-}
-
-function script(argv: string[], cwd: string, tmp: string): Run {
-  const r = spawnSync('bash', [SCRIPT, ...argv], { cwd, env: replayEnv({ TMPDIR: tmp }), encoding: 'utf8' })
   return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
 }
 
@@ -199,9 +194,7 @@ describe('zhrn check worktree --remove <path>', () => {
   test('an unusable TMPDIR exits 1 like mktemp -d, with no stack trace', () => {
     const { fx, repo } = fixture()
     const missing = join(fx, 'missing')
-    const want = script(['HEAD'], repo, missing)
     const got = zhrn(['HEAD'], repo, missing)
-    expect(want.rc).toBe(1)
     expect(got.rc).toBe(1)
     expect(got.stdout).toBe('')
     expect(got.stderr).toStartWith(`zhrn check worktree: mkdtemp failed on ${missing}/verify-ro.XXXXXX: `)
@@ -212,55 +205,52 @@ describe('zhrn check worktree --remove <path>', () => {
     const { fx, repo } = fixture()
     const tmp = `${fx}/t/`
     mkdirSync(tmp)
-    const a = script(['HEAD'], repo, tmp)
     const b = zhrn(['HEAD'], repo, tmp)
-    expect(a.stdout).toStartWith(`${fx}/t//verify-ro.`)
-    const shape = (s: string) => s.replace(/verify-ro\.[A-Za-z0-9]{6}\//g, 'verify-ro.XXXXXX/')
-    expect(shape(b.stdout)).toBe(shape(a.stdout))
-    expect(zhrn(['--remove', a.stdout.trim()], repo, fx).rc).toBe(0)
-    expect(script(['--remove', b.stdout.trim()], repo, fx).rc).toBe(0)
+    expect(b.stdout).toMatch(new RegExp(`^${fx}/t//verify-ro\\.[A-Za-z0-9]{6}/tree\\n$`))
+    expect(zhrn(['--remove', b.stdout.trim()], repo, fx).rc).toBe(0)
     expect(verifyDirs(join(fx, 't'))).toEqual([])
   })
 })
 
-describe('zhrn check worktree: side by side with readonly-worktree.sh', () => {
-  test('same layout, stdout shape and permissions; each removes the other one\'s worktree', () => {
+// The retired script's modes, stdout and stderr for these cases, captured from it
+// before its deletion (macOS, non-root); FX stands for the fixture directory.
+describe('zhrn check worktree: pinned outputs of the retired readonly-worktree script', () => {
+  test('same layout and permissions: 700 dir, read-only tree and file, umask-default scratch', () => {
     const { fx, repo } = fixture()
-    const a = script(['HEAD'], repo, fx)
-    const b = zhrn(['HEAD'], repo, fx)
-    expect(b.rc).toBe(a.rc as number)
-    const shape = (s: string) => s.replace(/verify-ro\.[A-Za-z0-9]{6}\//g, 'verify-ro.XXXXXX/')
-    expect(shape(b.stdout)).toBe(shape(a.stdout))
-    const [ta, tb] = [a.stdout.trim(), b.stdout.trim()]
-    const modes = (tree: string) =>
-      [join(tree, '..'), tree, join(tree, 'f'), join(tree, '..', 'target'), join(tree, '..', 'tmp')].map(
-        (p) => statSync(p).mode & 0o777,
-      )
-    expect(modes(tb)).toEqual(modes(ta))
-    expect(readdirSync(join(tb, '..')).sort()).toEqual(readdirSync(join(ta, '..')).sort())
-    expect(script(['--remove', tb], repo, fx).rc).toBe(0)
-    expect(zhrn(['--remove', ta], repo, fx).rc).toBe(0)
+    const tb = zhrn(['HEAD'], repo, fx).stdout.trim()
+    const modes = [join(tb, '..'), tb, join(tb, 'f'), join(tb, '..', 'target'), join(tb, '..', 'tmp')].map(
+      (p) => statSync(p).mode & 0o777,
+    )
+    // captured under umask 022 as 700, 555, 444, 755, 755
+    const u = process.umask()
+    expect(modes).toEqual([0o700, 0o777 & ~u & ~0o222, 0o666 & ~u & ~0o222, 0o777 & ~u, 0o777 & ~u])
+    expect(zhrn(['--remove', tb], repo, fx).rc).toBe(0)
     expect(verifyDirs(fx)).toEqual([])
-    expect(worktrees(repo)).not.toContain(`worktree ${ta}`)
     expect(worktrees(repo)).not.toContain(`worktree ${tb}`)
   })
 
-  test('same exit codes on every refusal', () => {
+  test('same exit codes, stdout and stderr on every refusal', () => {
     const { fx, repo } = fixture()
     const fake = join(fx, 'verify-ro.fake', 'tree')
     mkdirSync(fake, { recursive: true })
     const link = join(fx, 'verify-ro.link')
     mkdirSync(link)
     symlinkSync(repo, join(link, 'tree'))
-    const cases = [[], ['a', 'b'], ['nope'], ['--remove'], ['--remove', repo], ['--remove', fake], ['--remove', join(link, 'tree')], ['--remove', join(fx, 'verify-ro.none', 'tree')]]
-    for (const argv of cases) {
-      const want = script(argv, repo, fx)
+    const cases: [string[], number, string][] = [
+      [[], 2, 'usage: X <sha>'],
+      [['a', 'b'], 2, 'usage: X <sha>'],
+      [['nope'], 1, 'unknown commit: nope'],
+      [['--remove'], 2, 'usage: X --remove <path>'],
+      [['--remove', repo], 2, 'not a X path: FX/r'],
+      [['--remove', fake], 1, 'not a linked git worktree: FX/verify-ro.fake/tree'],
+      [['--remove', join(link, 'tree')], 1, 'no worktree directory at: FX/verify-ro.link/tree'],
+      [['--remove', join(fx, 'verify-ro.none', 'tree')], 1, 'no worktree directory at: FX/verify-ro.none/tree'],
+    ]
+    for (const [argv, rc, stderr] of cases) {
       const got = zhrn(argv, repo, fx)
-      expect(got.rc, JSON.stringify(argv)).toBe(want.rc as number)
-      expect(got.stdout).toBe(want.stdout)
-      expect(got.stderr.replace(/zhrn check worktree/g, 'X')).toBe(
-        want.stderr.replace(SCRIPT, 'X').replace('readonly-worktree.sh', 'X'),
-      )
+      expect(got.rc, JSON.stringify(argv)).toBe(rc)
+      expect(got.stdout).toBe('')
+      expect(got.stderr.replace(/zhrn check worktree/g, 'X').split(fx).join('FX')).toBe(`${stderr}\n`)
     }
   })
 })

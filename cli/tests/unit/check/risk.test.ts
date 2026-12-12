@@ -5,13 +5,13 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { CLI_ROOT, FIXTURES, dropHits, replayEnv, zhrnCheckRisk } from './replay'
 
-// Golden parity for `zhrn check risk` against the risk-facts.sh recipe cases
+// Golden parity for `zhrn check risk` against the retired risk-facts script's recipe cases
 // (cli/tests/fixtures/check/risk-facts-cases). The 30 real-history cases need full
 // history and replay through tests/replay/risk-history.ts instead.
 // Named differences, and the only ones allowed:
 //   1. the `"hits": [...]` line, new in zhrn (R3), is dropped before comparing stdout;
 //   2. case `help` prints zhrn's own help, so it asserts rc 0 and the zhrn usage line;
-//   3. stderr carries the prefix `zhrn check risk` where the script said `risk-facts.sh`.
+//   3. stderr carries the prefix `zhrn check risk` where the script said its own name.
 
 interface RecipeCase {
   name: string
@@ -52,7 +52,7 @@ function replay(c: RecipeCase) {
   }
 }
 
-describe('zhrn check risk: risk-facts.sh golden parity', () => {
+describe('zhrn check risk: risk-facts golden parity', () => {
   test('the recipe goldens are present', () => {
     expect(cases.length).toBe(29)
   })
@@ -63,7 +63,7 @@ describe('zhrn check risk: risk-facts.sh golden parity', () => {
       const got = replay(c)
       expect(dropHits(got.stdout)).toBe(c.stdout)
       expect(got.rc).toBe(c.rc)
-      expect(got.stderr).toBe(c.stderr.replace(/^risk-facts\.sh:/, 'zhrn check risk:').replace('usage: risk-facts.sh <base> <sha>', 'usage: zhrn check risk <base> <head>'))
+      expect(got.stderr).toBe(c.stderr.replace(/^risk-facts[.]sh:/, 'zhrn check risk:').replace(/usage: risk-facts[.]sh <base> <sha>/, 'usage: zhrn check risk <base> <head>'))
     }, 20000)
   }
 

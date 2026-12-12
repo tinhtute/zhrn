@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import { DEFAULT_TIMEOUT } from '../../../src/check/proof'
 import { CLI_ROOT, replayEnv } from './replay'
 
-// `zhrn check proof` against scripts/workflow/record-check.sh (no goldens: parity is
-// the script's observable stdout and exit code, run side by side below).
+// `zhrn check proof` against the retired record-check script (no goldens: parity is
+// the script's observable stdout and exit code, pinned as literals below).
 // Named differences, and the only ones allowed:
 //   1. the timeout is enforced in process, so the script's `no timeout/gtimeout`
 //      warning (stderr) never appears and a slow command is always killed (rc 124);
@@ -15,7 +15,6 @@ import { CLI_ROOT, replayEnv } from './replay'
 //   3. a -t value that is not a non-negative number is a usage error (rc 2).
 
 const PROOF = join(CLI_ROOT, 'src', 'check', 'proof.ts')
-const SCRIPT = join(CLI_ROOT, '..', 'scripts', 'workflow', 'record-check.sh')
 
 function zhrn(argv: string[], env: Record<string, string> = replayEnv()) {
   const code = `import { runProof } from ${JSON.stringify(PROOF)}; process.exitCode = await runProof(${JSON.stringify(argv)})`
@@ -23,16 +22,11 @@ function zhrn(argv: string[], env: Record<string, string> = replayEnv()) {
   return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
 }
 
-function script(argv: string[], env: Record<string, string> = replayEnv()) {
-  const r = spawnSync('bash', [SCRIPT, ...argv], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-  return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
-}
-
 const PASSED = (n: number) => `\n✅ ${n} proof command(s) passed — safe to cite in a Validation entry.\n`
 const FAILED = (f: number, n: number) =>
   `\n❌ ${f} of ${n} proof command(s) failed — do not write an APPROVED entry citing these.\n`
 
-describe('zhrn check proof: record-check.sh semantics', () => {
+describe('zhrn check proof: record-check semantics', () => {
   test('a passing command exits 0 and prints PASS', () => {
     const r = zhrn(['--', 'true'])
     expect(r.rc).toBe(0)
@@ -154,37 +148,37 @@ describe('zhrn check proof: record-check.sh semantics', () => {
   })
 })
 
-describe('zhrn check proof: side by side with record-check.sh', () => {
-  const cases: string[][] = [
-    ['--', 'true'],
-    ['--', 'false'],
-    ['--', 'echo a; echo b >&2; seq 1 20', 'exit 3', 'printf "x\\n\\n\\n"'],
-    ['--', 'seq 1 15 >&2; exit 2'],
-    ['-t', '30', '--', 'echo hi'],
-    ['-t30', 'echo hi', 'true'],
-    ['--', 'kill -9 $$'],
+// stdout and rc of the retired record-check script for these argv, captured from it
+// before its deletion (replayEnv, macOS): the side-by-side run, pinned as literals.
+describe('zhrn check proof: pinned outputs of the retired record-check script', () => {
+  const cases: [string[], string, number][] = [
+    [['--', 'true'], `🧪 proof: true\n✅ PASS\n${PASSED(1)}`, 0],
+    [['--', 'false'], `🧪 proof: false\n❌ FAIL (exit 1)\n    \n${FAILED(1, 1)}`, 1],
+    [
+      ['--', 'echo a; echo b >&2; seq 1 20', 'exit 3', 'printf "x\\n\\n\\n"'],
+      `🧪 proof: echo a; echo b >&2; seq 1 20\n✅ PASS\n    18\n    19\n    20\n🧪 proof: exit 3\n❌ FAIL (exit 3)\n    \n🧪 proof: printf "x\\n\\n\\n"\n✅ PASS\n    x\n${FAILED(1, 3)}`,
+      1,
+    ],
+    [
+      ['--', 'seq 1 15 >&2; exit 2'],
+      `🧪 proof: seq 1 15 >&2; exit 2\n❌ FAIL (exit 2)\n${[6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((l) => `    ${l}\n`).join('')}${FAILED(1, 1)}`,
+      1,
+    ],
+    [['-t', '30', '--', 'echo hi'], `🧪 proof: echo hi\n✅ PASS\n    hi\n${PASSED(1)}`, 0],
+    [['-t30', 'echo hi', 'true'], `🧪 proof: echo hi\n✅ PASS\n    hi\n🧪 proof: true\n✅ PASS\n${PASSED(2)}`, 0],
+    [['--', 'kill -9 $$'], `🧪 proof: kill -9 $$\n❌ FAIL (exit 137)\n    \n${FAILED(1, 1)}`, 1],
   ]
-  for (const argv of cases) {
+  for (const [argv, stdout, rc] of cases) {
     test(`stdout and rc match: ${JSON.stringify(argv)}`, () => {
-      const want = script(argv)
       const got = zhrn(argv)
-      expect(got.rc).toBe(want.rc)
-      expect(got.stdout).toBe(want.stdout)
+      expect(got.rc).toBe(rc)
+      expect(got.stdout).toBe(stdout)
     })
   }
 
   for (const argv of [[], ['--'], ['-t'], ['-x', 'true']]) {
     test(`usage rc matches: ${JSON.stringify(argv)}`, () => {
-      expect(zhrn(argv).rc).toBe(script(argv).rc as number)
+      expect(zhrn(argv).rc).toBe(2)
     })
   }
-
-  const hasTimeout = ['timeout', 'gtimeout'].some((t) => spawnSync('sh', ['-c', `command -v ${t}`]).status === 0)
-  test.skipIf(!hasTimeout)('timeout stdout and rc match (needs timeout or gtimeout on PATH)', () => {
-    const argv = ['-t', '1', '--', 'echo early; sleep 5; echo late']
-    const want = script(argv)
-    const got = zhrn(argv)
-    expect(got.rc).toBe(want.rc)
-    expect(got.stdout).toBe(want.stdout)
-  })
 })

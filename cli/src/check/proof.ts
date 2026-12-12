@@ -1,4 +1,4 @@
-// `zhrn check proof [-t SECONDS] -- <cmd>...`: a port of scripts/workflow/record-check.sh.
+// `zhrn check proof [-t SECONDS] -- <cmd>...`: a port of the retired record-check script.
 // Same semantics: each command runs through `sh -c` with stdout and stderr merged,
 // a 300 s timeout per command, exit 0 when all pass, 1 when any fails, 2 on usage.
 // The timeout is enforced in process (the script needed timeout/gtimeout on PATH,

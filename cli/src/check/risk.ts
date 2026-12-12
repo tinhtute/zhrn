@@ -1,4 +1,4 @@
-// `zhrn check risk <base> <head>`: a port of skills/stages/check/scripts/risk-facts.sh.
+// `zhrn check risk <base> <head>`: a port of the retired risk-facts script.
 // Same facts, same JSON bytes, plus `hits` (R3): the check-risk.md § Checks rows
 // that fire, so the size threshold lives in code. Path lists come from the shared
 // AGENTS.md parser (R9).

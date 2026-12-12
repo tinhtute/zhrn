@@ -1,4 +1,4 @@
-// `zhrn check panel`: a port of skills/stages/check/scripts/panel-merge.py.
+// `zhrn check panel`: a port of the retired panel-merge script.
 // Same verdict, same stdout and stderr bytes (golden parity:
 // cli/tests/fixtures/check/panel-merge-cases). The script's Python semantics are
 // reproduced on purpose: reports parse into Python-shaped values (int vs float,

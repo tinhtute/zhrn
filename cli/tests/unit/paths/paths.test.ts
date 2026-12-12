@@ -11,7 +11,7 @@ describe('tokenize', () => {
     expect(tokenize('a, ``, b')).toEqual(['a', 'b'])
   })
 
-  test('splits on commas only and trims, so a glob may hold a space (as risk-facts.sh)', () => {
+  test('splits on commas only and trims, so a glob may hold a space (as the retired risk-facts script)', () => {
     expect(tokenize('my dir/**, b ,\tc d\t')).toEqual(['my dir/**', 'b', 'c d'])
   })
 
@@ -33,7 +33,7 @@ describe('globMatches', () => {
     expect(globMatches('a?c', 'ac')).toBe(false)
   })
 
-  test('`[..]` is a bash class, `[!..]` and `[^..]` negate it, ranges work (as risk-facts.sh)', () => {
+  test('`[..]` is a bash class, `[!..]` and `[^..]` negate it, ranges work (as the retired risk-facts script)', () => {
     expect(globMatches('src/[ab].txt', 'src/a.txt')).toBe(true)
     expect(globMatches('src/[ab].txt', 'src/c.txt')).toBe(false)
     expect(globMatches('a[!bc]', 'ad')).toBe(true)
@@ -152,11 +152,11 @@ describe('pathLists', () => {
     expect(pathLists('  - Always-review paths: a\n- always-review paths: b')['Always-review']).toEqual([])
   })
 
-  test('a CRLF line is read, its \\r stripped (as risk-facts.sh)', () => {
+  test('a CRLF line is read, its \\r stripped (as the retired risk-facts script)', () => {
     expect(pathLists('- Always-review paths: a, b\r\n- High-risk paths: c\r\n')).toEqual({ 'Always-review': ['a', 'b'], 'High-risk': ['c'], 'Review-exempt': [] })
   })
 
-  test('a mid-line \\r or U+2028 keeps the whole list (as risk-facts.sh)', () => {
+  test('a mid-line \\r or U+2028 keeps the whole list (as the retired risk-facts script)', () => {
     expect(pathLists('- Always-review paths: a/**\r, b/**')['Always-review']).toEqual(['a/**', 'b/**'])
     expect(pathLists('- Always-review paths: a/**\u2028, b/**')['Always-review'].at(-1)).toBe('b/**')
   })

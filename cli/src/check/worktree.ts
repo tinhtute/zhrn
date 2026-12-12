@@ -1,5 +1,5 @@
 // `zhrn check worktree <sha>` and `zhrn check worktree --remove <path>`: a port of
-// scripts/workflow/readonly-worktree.sh. Same layout, same checks, same exit codes:
+// the retired readonly-worktree script. Same layout, same checks, same exit codes:
 //   <sha>            creates $TMPDIR/verify-ro.XXXXXX/{tree,target,tmp}, checks <sha>
 //                    out detached into tree, makes tree read-only, prints its path.
 //   --remove <path>  only for a verify-ro.*/tree path that is a linked git worktree

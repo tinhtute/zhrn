@@ -38,8 +38,11 @@ bash scripts/ci/test-guards.sh
 # [CI] Skill frontmatter (every tracked SKILL.md; warnings never fail) — .github/workflows/skills-ci.yml, job `validate-skills`, on every PR and on master pushes that touch a SKILL.md or skill script.
 bash scripts/ci/validate-skills.sh
 
-# [CI] Skill script and check-panel tests — .github/workflows/skills-ci.yml, jobs `skill-scripts`, `risk-facts`, `panel-merge`
-bash scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-risk-facts.sh && python3 -I scripts/ci/test-panel-merge.py
+# [CI] Skill script tests — .github/workflows/skills-ci.yml, job `skill-scripts` (`zhrn check|git|pr` are covered by `bun test` in cli-ci.yml's `build-test`)
+bash scripts/ci/test-skill-scripts.sh
+
+# [local] Risk-history replay: `zhrn check risk` against the 30 real-history goldens; needs full history, so no CI job runs it (CI checks out shallow)
+(cd cli && bun tests/replay/risk-history.ts)
 
 # zhrn plan state machine: the unit tests run in [CI] through `build-test` (test-zhrn-ts.sh runs `bun test`); the scripts below are [local] (no workflow runs them yet; promote to [CI] when cli-ci.yml invokes them)
 (cd cli && bun test tests/unit/plan)
