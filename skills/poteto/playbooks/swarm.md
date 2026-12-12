@@ -4,7 +4,7 @@
 3. `work full` — spawn the wave in one message, in the background, an explicit model per role (its role table) and a full brief each (its brief template).
 4. `work full` — aggregate: a report is a claim; accept only after checking its source, diff and acceptance output; retry by cause, at most 2, then `blocked` (work-swarm.md Aggregate step 3).
 5. `work full` — integrate one branch at a time, edit held shared files after, run the full phase check on the combined tree.
-6. `check full` — the independent verifier is required when the wave writes code that gets integrated: a `verifier` on a different model family (or the same family when the session's `advisorModel` is `fable`) reads the combined diff, because the coordinator wrote the briefs and is not independent; read-only waves (research, review panel) are exempt; required judges follow the lane.
+6. `check full` — an extra independent `check full` is required only for a `high-risk` wave that writes code that gets integrated, or on the owner's request: a `verifier` (a fresh-context judge, model from `models.json` `judges`) reads the combined diff, because the coordinator wrote the briefs and is not independent; any other wave, and read-only waves (research, review panel), skip it and take the lane's own check; verdict reuse: the `check` skill's `check.md` § Verdict Reuse.
 7. `git` — commit, push or PR only when the owner asks.
 8. `handoff` — record Current State; close the plan after a clean final check.
 

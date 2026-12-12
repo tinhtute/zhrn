@@ -23,7 +23,7 @@ Pass `model` explicitly on every dispatch and name it in the brief; never rely o
 | Ordinary implementation that needs judgment; migrations, perf, multi-layer changes even with a clear spec | `engineer` (default tier, `opus`) |
 | Cross-cutting design, concurrency, subtle algorithms, no precedent in the codebase | `engineer` dispatched with `model: fable` (strongest tier) at `medium` |
 | Sub-coordinator for one program slice; the only role that may spawn agents, and integration stays with the main agent | `sub-lead` (default tier, `opus`) |
-| Verifier, judge, cross-review | `verifier`; a different model family from the worker, or the same family when the session's `advisorModel` is `fable` |
+| Verifier, judge, cross-review | `verifier`; a fresh-context judge, model from `models.json` `judges` |
 
 A spec you cannot turn into ACCEPTANCE lines is not settled: settle it with the owner (`grill`) before spawning. Higher effort on an open spec only makes more assumptions for the owner, and the clearer the spec, the cheaper the agent that can do it.
 
@@ -67,7 +67,7 @@ Note the wave's start time (`date -u +%Y-%m-%dT%H:%M:%SZ`) at dispatch. After ea
      Start each unit on its role's default effort; raise effort only after a failed check, not up front. A result that guessed at an open spec is not a rung: return to the owner instead. The same symptom after a retry stops the climb: find the mechanism behind both failures (re-read the path, re-frame the brief) before the next rung; a stronger model on the same framing only patches the symptom again.
 
    After the second failed retry → log `blocked` and plan around it; a gap never counts as a pass.
-4. Race: apply the rule declared up front. For a design bakeoff, score each candidate against a 3–6 point rubric, ask a cross-family judge for its pick, choose one base, and graft the best part of each loser by hand; wild divergence means the brief was under-specified, so reframe and re-run rather than averaging.
+4. Race: apply the rule declared up front. For a design bakeoff, score each candidate against a 3–6 point rubric, ask a fresh-context judge (model from `models.json` `judges`) for its pick, choose one base, and graft the best part of each loser by hand; wild divergence means the brief was under-specified, so reframe and re-run rather than averaging.
 
 ## Integrate
 The target is the main checkout the session started in, addressed by absolute path. A host notice that your shell moved into a worker worktree changes neither that target nor the wave: integrate there and continue.
@@ -77,5 +77,5 @@ An accepted result is not yet `done`: log a worker task's `done` only after its 
 1. Merge accepted branches one at a time; resolve conflicts against the plan, never by taking one side blindly. A worker that left its change uncommitted → bring over exactly its SCOPE paths, new files included, by absolute path.
 2. Edit the held shared files once, after the merges.
 3. Review the shared interfaces, then run the full phase check on the combined tree.
-4. `high-risk` phases: a verifier on a different model family from the workers (or the same family when the session's `advisorModel` is `fable`) reviews the combined diff before the gate.
+4. `high-risk` phases: a verifier (a fresh-context judge, model from `models.json` `judges`) reviews the combined diff before the gate.
 5. Each `done` names the worker's model, branch and commit SHA, and the combined tree it passed on. Removing worker worktrees and branches is a delete: do it only with the owner's approval.
