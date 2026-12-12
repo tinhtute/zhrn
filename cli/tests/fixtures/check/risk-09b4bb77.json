@@ -1,0 +1,12 @@
+{
+  "base": "6d030ce55cbd4fdad9cbd99605a8f25756078e03",
+  "head": "09b4bb77980d70fae1edc8648b1144fe3ebc9ea1",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "09b4bb77980d70fae1edc8648b1144fe3ebc9ea1^1",
+    "09b4bb77980d70fae1edc8648b1144fe3ebc9ea1"
+  ],
+  "stdout": "{\n  \"counted_lines\": 0,\n  \"excluded_lines\": 6,\n  \"excluded_paths\": [\".monows/PROJECT.md\"],\n  \"always_review_hits\": [],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

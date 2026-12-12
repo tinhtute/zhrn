@@ -1,0 +1,12 @@
+{
+  "base": "be3199e5d77c92e10e3d54aac2ecd66175ce075a",
+  "head": "14e81a594d30dbff78b97cc770145cc5f428b8cb",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "14e81a594d30dbff78b97cc770145cc5f428b8cb^1",
+    "14e81a594d30dbff78b97cc770145cc5f428b8cb"
+  ],
+  "stdout": "{\n  \"counted_lines\": 2,\n  \"excluded_lines\": 44,\n  \"excluded_paths\": [\"cli/bun.lock\"],\n  \"always_review_hits\": [],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

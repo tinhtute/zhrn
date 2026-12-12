@@ -1,0 +1,12 @@
+{
+  "base": "37800d8339854fddaabf092179102f41fa012b40",
+  "head": "c75fcbb5b4844c647a94a0557eb6a1ba051d5aa7",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "c75fcbb5b4844c647a94a0557eb6a1ba051d5aa7^1",
+    "c75fcbb5b4844c647a94a0557eb6a1ba051d5aa7"
+  ],
+  "stdout": "{\n  \"counted_lines\": 255,\n  \"excluded_lines\": 177,\n  \"excluded_paths\": [\"cli/tests/integration/lifecycle.test.ts\", \"cli/tests/unit/installer/update.test.ts\", \"cli/tests/unit/projection/documents.test.ts\", \"cli/tests/unit/projection/merge-policies.test.ts\", \"cli/tests/unit/routes.test.ts\"],\n  \"always_review_hits\": [\"cli/src/installer/check.ts\", \"cli/src/installer/layout.ts\", \"cli/src/installer/legacy.ts\", \"cli/src/installer/manifest.ts\", \"cli/src/installer/uninstall.ts\", \"cli/src/installer/update.ts\"],\n  \"test_changes\": {\"removed_files\": [\"cli/tests/unit/projection/merge-policies.test.ts\"], \"skip_markers_added\": [], \"assertions_removed\": [\"cli/tests/integration/lifecycle.test.ts: -2\", \"cli/tests/unit/installer/update.test.ts: -16\", \"cli/tests/unit/projection/documents.test.ts: -3\", \"cli/tests/unit/projection/merge-policies.test.ts: -12\", \"cli/tests/unit/routes.test.ts: -7\"], \"assertions_changed\": [\"cli/tests/integration/lifecycle.test.ts: 1\", \"cli/tests/unit/installer/update.test.ts: 2\", \"cli/tests/unit/projection/documents.test.ts: 1\"]},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

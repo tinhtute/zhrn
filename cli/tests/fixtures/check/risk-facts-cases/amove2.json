@@ -1,0 +1,20 @@
+{
+  "name": "risk-facts-cases/amove2",
+  "script": "skills/stages/check/scripts/risk-facts.sh",
+  "recipe": "risk-facts-cases/amove2.sh",
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [
+    "main",
+    "change"
+  ],
+  "stdout": "{\n  \"counted_lines\": 5,\n  \"excluded_lines\": 0,\n  \"excluded_paths\": [],\n  \"always_review_hits\": [],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "stderr": "",
+  "rc": 0
+}

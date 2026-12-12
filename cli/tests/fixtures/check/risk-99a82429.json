@@ -1,0 +1,12 @@
+{
+  "base": "a2ccfa817cad6887672095321aa6423760a209af",
+  "head": "99a82429f7b48fa7c546d7e692c986fd546cae23",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "99a82429f7b48fa7c546d7e692c986fd546cae23^1",
+    "99a82429f7b48fa7c546d7e692c986fd546cae23"
+  ],
+  "stdout": "{\n  \"counted_lines\": 741,\n  \"excluded_lines\": 1183,\n  \"excluded_paths\": [\".monows/plans/active/swarm-teamwork-upstream-sync.md\", \".monows/plans/active/teamwork-judge-provenance.md\", \".monows/plans/active/teamwork-runtime-pi.md\", \"AGENTS.md\", \"README.md\", \"agents/engineer.md\", \"agents/sub-lead.md\", \"agents/worker.md\", \"cli/tests/fixtures/teamwork/fake-pi.ts\", \"cli/tests/unit/cli.test.ts\", \"cli/tests/unit/plan/guard.test.ts\", \"cli/tests/unit/teamwork/conformance.test.ts\", \"cli/tests/unit/teamwork/pi.test.ts\", \"cli/tests/unit/teamwork/runtime.test.ts\", \"skills/poteto/NOTICE.md\", \"skills/poteto/SKILL.md\", \"skills/poteto/playbooks/autopilot.md\", \"skills/poteto/playbooks/orchestrate.md\", \"skills/poteto/playbooks/swarm.md\", \"skills/poteto/playbooks/teamwork.md\", \"skills/stages/check/references/check-validation.md\", \"skills/stages/retro/references/retro.md\", \"skills/stages/work/references/operator-rules.md\", \"skills/stages/work/references/work-swarm.md\"],\n  \"always_review_hits\": [\"AGENTS.md\", \"scripts/ci/test-agent-models.sh\"],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

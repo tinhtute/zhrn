@@ -1,0 +1,12 @@
+{
+  "base": "16effbc6000f8158e4adfd6495073b65f3601220",
+  "head": "69e4c83f3bd7d54b28d5e15dfe5d1819e5cf9998",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "69e4c83f3bd7d54b28d5e15dfe5d1819e5cf9998^1",
+    "69e4c83f3bd7d54b28d5e15dfe5d1819e5cf9998"
+  ],
+  "stdout": "{\n  \"counted_lines\": 0,\n  \"excluded_lines\": 42,\n  \"excluded_paths\": [\".monows/plans/active/halve-codebase.md\"],\n  \"always_review_hits\": [],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}

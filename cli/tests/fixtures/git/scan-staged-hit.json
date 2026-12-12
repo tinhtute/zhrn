@@ -1,0 +1,17 @@
+{
+  "name": "scan-staged-hit",
+  "script": "skills/tools/git/scripts/scan-staged.sh",
+  "recipe": "scan-hit.sh",
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [],
+  "stdout": "secret: cfg.txt:1\n",
+  "stderr": "",
+  "rc": 1
+}

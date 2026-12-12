@@ -1,0 +1,19 @@
+{
+  "name": "risk-facts-cases/missingarg",
+  "script": "skills/stages/check/scripts/risk-facts.sh",
+  "recipe": "risk-facts-cases/missingarg.sh",
+  "cwd": "repo",
+  "path_prepend": null,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "argv": [
+    "main"
+  ],
+  "stdout": "",
+  "stderr": "usage: risk-facts.sh <base> <sha>\n",
+  "rc": 2
+}

@@ -1,0 +1,12 @@
+{
+  "base": "9efb9f421d2a99fcda3118135a8b565b04f2108e",
+  "head": "3f930715318c22ce85a1aa26ef381413e038ce67",
+  "argv": [
+    "bash",
+    "skills/stages/check/scripts/risk-facts.sh",
+    "3f930715318c22ce85a1aa26ef381413e038ce67^1",
+    "3f930715318c22ce85a1aa26ef381413e038ce67"
+  ],
+  "stdout": "{\n  \"counted_lines\": 16,\n  \"excluded_lines\": 6,\n  \"excluded_paths\": [\"README.md\"],\n  \"always_review_hits\": [\"cli/src/installer/consumer.ts\", \"scripts/ci/test-guards.sh\", \"scripts/ci/test-install-zhrn.sh\", \"scripts/install-git-hooks.sh\"],\n  \"test_changes\": {\"removed_files\": [], \"skip_markers_added\": [], \"assertions_removed\": [], \"assertions_changed\": []},\n  \"ci_config_touched\": false,\n  \"manifest_or_lockfile_touched\": false\n}\n",
+  "rc": 0
+}
