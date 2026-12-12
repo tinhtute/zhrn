@@ -117,15 +117,30 @@ function approvable(verdict: string): boolean {
   return verdict === 'APPROVED' || verdict === 'APPROVE_WITH_REQUESTS'
 }
 
-/** R6: globs from every "- Always-review paths:" line of the given AGENTS.md texts (parsed by cli/src/paths). */
+/**
+ * R6: the lane globs of the given AGENTS.md texts (parsed by cli/src/paths), after the built-ins.
+ * Per text: its "- High-risk paths:" globs; a text with none falls back to its "- Always-review paths:" globs.
+ */
 export function reviewGlobs(policies: string[]): string[] {
-  return [...RISKY_GLOBS, ...policies.flatMap((text) => pathLists(text)['Always-review'])]
+  return [
+    ...RISKY_GLOBS,
+    ...policies.flatMap((text) => {
+      const lists = pathLists(text)
+      return lists['High-risk'].length > 0 ? lists['High-risk'] : lists['Always-review']
+    }),
+  ]
 }
 
-/** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. */
-export function raiseLane(declared: Lane, paths: string[] | null, globs: string[]): Lane {
+/** R6: the "- Review-exempt paths:" globs of the given AGENTS.md texts; a match never raises the lane. */
+export function exemptGlobs(policies: string[]): string[] {
+  return policies.flatMap((text) => pathLists(text)['Review-exempt'])
+}
+
+/** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. AGENTS.md is never exempt (as risk-facts.sh is_exempt). */
+export function raiseLane(declared: Lane, paths: string[] | null, globs: string[], exempt: string[] = []): Lane {
   if (declared === 'high-risk' || paths === null) return 'high-risk'
-  return paths.some((p) => globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
+  const exempted = (p: string): boolean => p !== 'AGENTS.md' && exempt.some((g) => globMatches(g, p))
+  return paths.some((p) => !exempted(p) && globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
 }
 
 /** R8: judge_model names the model the judge ran on: a judges family such as "opus" admits its provider-prefixed versions. */
@@ -774,6 +789,8 @@ interface Gate {
   /** No default branch resolved (staged only): the lane is raised for that, not for a path. */
   noDefault: boolean
   globs: string[]
+  /** R6: Review-exempt globs, unioned over base and head AGENTS.md. */
+  exempt: string[]
   prepare(): Promise<void>
   judgeRange(): JudgeRange | string
 }
@@ -787,7 +804,9 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
   const noFork = 'no default branch resolves (origin/HEAD, origin/master, origin/main; or name one in ZHRN_DEFAULT_BRANCH), so no judge range for HEAD..index'
 
   const buildGate = async (): Promise<Gate> => {
-    const globs = reviewGlobs([(await readBlob(deps, base, 'AGENTS.md')) ?? '', (await readBlob(deps, head, 'AGENTS.md')) ?? ''])
+    const policies = [(await readBlob(deps, base, 'AGENTS.md')) ?? '', (await readBlob(deps, head, 'AGENTS.md')) ?? '']
+    const globs = reviewGlobs(policies)
+    const exempt = exemptGlobs(policies)
     if (!staged) {
       const models = await readBlob(deps, base, 'models.json')
       const judgeRange = lazy((): JudgeRange | string => {
@@ -798,7 +817,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         const policy = judgePolicyOf(models)
         return { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
-      return { lanePaths: () => changed.paths, noDefault: false, globs, prepare: async () => {}, judgeRange }
+      return { lanePaths: () => changed.paths, noDefault: false, globs, exempt, prepare: async () => {}, judgeRange }
     }
     // As in the hook (merge-base || return 1): no default branch or no fork point means
     // no range, so the lane is high-risk and the judge range is unresolved.
@@ -829,7 +848,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       const policy = judgePolicyOf(await readBlob(deps, lower, 'models.json'))
       range = { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
     })
-    return { lanePaths, noDefault: from === null, globs, prepare, judgeRange: () => range }
+    return { lanePaths, noDefault: from === null, globs, exempt, prepare, judgeRange: () => range }
   }
   let gate: Gate | null = null
 
@@ -914,7 +933,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     if (judged && gate === null) gate = await buildGate()
     const built = gate
     // R8 reads the judge range for a high-risk lane or a mode-full line only.
-    const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs))
+    const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs, built.exempt))
     const needsJudgeRange = parsed.ok
       ? laneOf(parsed.block.lane) === 'high-risk' || parsed.block.records.some((r) => r.kind === 'v' && r.mode === 'full')
       : oldShapeNeedsJudgeRange(oldText ?? '', text, known, laneOf)

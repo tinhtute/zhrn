@@ -8,6 +8,7 @@ import {
   checkBlock,
   checkOldShape,
   defaultGuardDeps,
+  exemptGlobs,
   judgeModelAllowed,
   judgePolicyOf,
   proofIsTrivial,
@@ -238,6 +239,50 @@ describe('checkBlock: lane and judge rules', () => {
     const base = block(...HEAD, ...P)
     const out = rules(base, block(...HEAD, ...P, V_OK), probe({ raise: 'high-risk' }))
     expect(out[0]).toContain('R3: the lane is high-risk')
+  })
+
+  // This repo's AGENTS.md lists (8d3ae1d2): High-risk holds the old Always-review list.
+  const REPO_AGENTS = [
+    '- Always-review paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock, skills/stages/check/**, models.json, agents/**',
+    '- High-risk paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock',
+    '- Review-exempt paths: cli/package.json, cli/bun.lock, .github/dependabot.yml',
+  ].join('\n')
+  const lane = (paths: string[], base: string, head = base): Lane =>
+    raiseLane('normal', paths, reviewGlobs([base, head]), exemptGlobs([base, head]))
+
+  test('R6: with a High-risk line, only High-risk paths raise the lane; Always-review alone does not', () => {
+    expect(lane(['skills/stages/check/references/check-risk.md'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['models.json'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['agents/worker.md'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['scripts/ci/x.sh'], REPO_AGENTS)).toBe('high-risk')
+  })
+
+  test('R6: with no High-risk line, Always-review raises the lane (fallback)', () => {
+    const agents = '- Always-review paths: models.json, skills/stages/check/**'
+    expect(lane(['models.json'], agents)).toBe('high-risk')
+    expect(lane(['skills/stages/check/references/check-risk.md'], agents)).toBe('high-risk')
+    expect(lane(['docs/a.md'], agents)).toBe('normal')
+    // The fallback is per text: base without High-risk, head with it, unions both.
+    expect(lane(['models.json'], agents, REPO_AGENTS)).toBe('high-risk')
+  })
+
+  test('R6: a Review-exempt path never raises the lane, even over a built-in glob', () => {
+    expect(lane(['cli/package.json'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['cli/bun.lock'], REPO_AGENTS)).toBe('normal')
+    expect(lane(['cli/package.json', 'cli/bun.lock'], REPO_AGENTS)).toBe('normal')
+    expect(raiseLane('tiny', ['cli/package.json'], reviewGlobs([REPO_AGENTS]), exemptGlobs([REPO_AGENTS]))).toBe('tiny')
+    expect(lane(['cli/package.json', 'scripts/ci/x.sh'], REPO_AGENTS)).toBe('high-risk')
+    // Exemption does not reach an unlisted manifest the built-ins catch.
+    expect(lane(['web/package.json'], REPO_AGENTS)).toBe('high-risk')
+    // Fail closed stays: no resolved range is high-risk whatever is exempt.
+    expect(raiseLane('normal', null, reviewGlobs([REPO_AGENTS]), exemptGlobs([REPO_AGENTS]))).toBe('high-risk')
+  })
+
+  test('R6: AGENTS.md is never exempt, so a head that adds a Review-exempt line still goes high-risk', () => {
+    const head = REPO_AGENTS + '\n- Review-exempt paths: scripts/ci/**, AGENTS.md'
+    expect(lane(['AGENTS.md'], REPO_AGENTS, head)).toBe('high-risk')
+    expect(lane(['AGENTS.md', 'scripts/ci/x.sh'], REPO_AGENTS, head)).toBe('high-risk')
+    expect(lane(['AGENTS.md'], '- Review-exempt paths: *')).toBe('high-risk')
   })
 
   test('R8: an allowlisted independent judge on a sha in range is accepted', () => {
