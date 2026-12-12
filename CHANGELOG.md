@@ -10,4 +10,5 @@
 
 ### Breaking
 - The check stage and Land need the `zhrn` binary. Released zhrn 0.44.0 lacks the new subcommands (exit 2, unknown command), so `check` and Land fail closed (needs-review, never auto-merge) until a release carries `zhrn check`: the next release, tagged after this change merges.
+- The `git` skill commits only after `zhrn git scan` exits 0 and groups with `zhrn git group`, so without the subcommands it stops instead of committing; teamwork and autopilot ticks stop without `zhrn pr state`.
 - Skill-only consumers and unsupported platforms lose `zhrn check`. A rubric change takes effect only after a release.

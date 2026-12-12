@@ -23,7 +23,7 @@ Whether a green PR needs a person is a separate, commit-bound verdict: [check-ri
 ## Steps
 1. **Load scope** — the diff and verification commands; gate/full also the phase and the `## Log`/`## Validation` tails.
 2. **Classify** — depth by blast radius; scope on target, drift, or incomplete (a surface violation blocks a clean verdict).
-3. **Run the automated gate** — tests, types, lint, build, in repository order. run the proof commands with `zhrn check proof -- "cmd1" "cmd2"`, which runs each via `sh -c` and keeps each exit code (never let a pipe hide it); where `zhrn` is unavailable, keep each exit code yourself. Cite the raw commands.
+3. **Run the automated gate** — tests, types, lint, build, in repository order. Run the proof commands with `zhrn check proof -- "cmd1" "cmd2"`, which runs each via `sh -c` and keeps each exit code (never let a pipe hide it). Fail closed: `zhrn` missing (exit 127) or a release without the subcommand (exit 2, `error: unknown command` on stderr) → report the missing dependency and stop; no verdict is written. Cite the raw commands.
 4. **Plan alignment** (gate/full) — `check-durable.md` step 4.
 5. **Manual review** — `gate` does not perform manual review; the gate, plan alignment, and proof classes are its whole check. `full`, or `bounded` on a diff: read [check-review.md](check-review.md) now.
 6. **Proof classes** — the lane's required proof from the Lane Matrix; record the classes you proved in the entry's `proof_classes:` line. A missing class blocks an approvable verdict: name it in `proof_gaps:`. A runtime change's `output` proof is its exercise: read [check-exercise.md](check-exercise.md).

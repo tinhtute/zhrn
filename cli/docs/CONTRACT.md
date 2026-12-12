@@ -2,7 +2,8 @@
 
 ## What the binary is
 
-`zhrn` is an installer/updater binary with one lifecycle surface, `zhrn plan`.
+`zhrn` is an installer/updater binary whose lifecycle surface is `zhrn plan`, plus
+the `check`, `git` and `pr` subcommands the stages call.
 v0.15 deleted the earlier lifecycle command surface and the derived-database
 layer from source; `zhrn plan` keeps its state in the plan's frontmatter block only. v0.24 rewrote
 the implementation from Go to Rust; ADR 0023 then moved the implementation
@@ -75,7 +76,7 @@ Repository scripts:
 
 - `scripts/install-git-hooks.sh` — installs the hooks (also embeds the guard core)
 
-Stages call `zhrn plan`, `zhrn check`, `zhrn git` and `zhrn pr`; `check` and Land need the `zhrn` binary and fail closed without it. `zhrn check proof` is an optional convenience runner for proof commands; it holds no guarantee.
+Stages call `zhrn plan`, `zhrn check`, `zhrn git` and `zhrn pr`; `check` and Land need the `zhrn` binary and fail closed without it. `zhrn check proof` runs proof commands and keeps each exit code; the check stage stops without it.
 
 ## What carries the state
 
