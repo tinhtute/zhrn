@@ -25,9 +25,10 @@
 //     where the original printed jq's error (which held a temp-file path);
 //   - a gh that cannot start gives `gh: command not found` (rc 127) or the spawn error;
 //   - numbers print as JavaScript formats them, where jq 1.7 kept the JSON literal
-//     text (`1.0`, `1E+3`); integer PR numbers print the same.
+//     text (`1.0`, `1E+3`); integer PR numbers up to 2^53 print the same.
 
 import { spawn } from 'node:child_process'
+import { constants } from 'node:os'
 
 export const PR_STATE_USAGE = 'usage: zhrn pr state PR [PR...]\n'
 const FIELDS = 'number,state,headRefOid,statusCheckRollup,updatedAt'
@@ -185,7 +186,7 @@ function ghView(pr: string): Promise<GhResult> {
     })
     child.on('close', (code, signal) => {
       resolve({
-        rc: code ?? (signal ? 128 : 1),
+        rc: code ?? (signal ? 128 + (constants.signals[signal as keyof typeof constants.signals] ?? 0) : 1),
         stdout: Buffer.concat(out).toString('utf8'),
         stderr: Buffer.concat(err).toString('utf8'),
       })

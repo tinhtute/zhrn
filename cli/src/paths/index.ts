@@ -74,7 +74,7 @@ function unsupported(glob: string): string | null {
     for (const m of glob.matchAll(/\[:([^]*?):\]/gu)) {
       const name = (m[1] as string).replace(/\\(.)/gsu, '$1')
       if (!CLASS_NAMES.has(name)) {
-        reason = `class [:${name}:] is not one of the POSIX classes`
+        reason = `looks like a class [:${name}:] that is not one of the POSIX classes`
         break
       }
     }

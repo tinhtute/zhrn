@@ -4,9 +4,11 @@
 //
 // A straight port of the shell case table: the kind patterns are shell globs where
 // `*` also crosses `/`; the deps table matches the basename, the rest the whole path.
+// Paths are read as latin1 and written back as the same bytes, so a name that is not
+// valid UTF-8 prints unchanged and sorts by its bytes.
 
 import { spawnSync } from 'node:child_process'
-import { NOT_A_REPO, inRepo } from './scan'
+import { NOT_A_REPO, inRepo, writeBytes } from './scan'
 
 function glob(patterns: string[]): RegExp {
   const alt = patterns.map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '[\\s\\S]*'))
@@ -59,7 +61,7 @@ export function groupLines(staged: string[]): string[] {
   const present = new Set(staged)
   return staged
     .map((f) => `${kindOf(f, present)}: ${f}`)
-    .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+    .sort((a, b) => Buffer.compare(Buffer.from(a, 'latin1'), Buffer.from(b, 'latin1')))
 }
 
 export function runGroup(cwd?: string): number {
@@ -67,9 +69,9 @@ export function runGroup(cwd?: string): number {
     process.stderr.write(NOT_A_REPO)
     return 2
   }
-  const r = spawnSync('git', ['diff', '--cached', '--name-only'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 30 })
+  const r = spawnSync('git', ['diff', '--cached', '--name-only'], { cwd, encoding: 'latin1', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 30 })
   // Like the shell's process substitution, a failing `git diff` reads as an empty stage.
   const staged = (r.stdout ?? '').split('\n').filter((l) => l !== '')
-  process.stdout.write(groupLines(staged).map((l) => `${l}\n`).join(''))
+  writeBytes(groupLines(staged).map((l) => `${l}\n`).join(''))
   return 0
 }

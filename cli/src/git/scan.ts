@@ -3,9 +3,12 @@
 //
 // The secret match is git's own: the same `git grep --cached -nE <pattern>` over the
 // added/copied/modified/renamed staged paths, so the ERE (with `[[:space:]]`) is
-// git's, never a JS regex. Named difference from the shell original: each hit and
-// each risky file prints as one line, even when its path holds a space or a glob
-// character; the shell word-split (and globbed) those into several lines.
+// git's, never a JS regex. Paths travel as raw bytes, as in the shell: git's output is
+// read as latin1 (one char per byte) and the NUL-separated list goes to `xargs -0 -r`
+// on stdin, so a name that is not valid UTF-8 is still scanned and printed unchanged.
+// Named difference from the shell original: each hit and each risky file prints as one
+// line, even when its path holds a space or a glob character; the shell word-split (and
+// globbed) those into several lines.
 
 import { spawnSync } from 'node:child_process'
 
@@ -13,14 +16,27 @@ export const SECRET_PATTERN =
   "AKIA[0-9A-Z]{16}|-----BEGIN ([A-Z]+ )*PRIVATE KEY|://[^/:@ ]+:[^/@ ]+@|(api[_-]?key|token|password|secret)[\"']?[[:space:]]*[:=]"
 const RISKY_FILE = /(^|\/)(\.env(\..*)?|[^/]*\.(key|pem|p12)|credentials\.json|secrets\.json)$/
 const EXAMPLE = /\.example$/
-/** Paths per `git grep` call, so a huge stage stays under ARG_MAX (xargs splits the same way). */
-const CHUNK = 1000
-
 export const NOT_A_REPO = 'usage: run inside a git repository\n'
 
-function git(args: string[], cwd?: string): { rc: number; out: string } {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 30 })
+/** Run a command; stdout as latin1, so every byte maps to one char and back (Buffer.from(s, 'latin1')). */
+function run(cmd: string, args: string[], cwd?: string, input?: string): { rc: number; out: string } {
+  const r = spawnSync(cmd, args, {
+    cwd,
+    encoding: 'latin1',
+    input: input === undefined ? undefined : Buffer.from(input, 'latin1'),
+    stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'],
+    maxBuffer: 1 << 30,
+  })
   return { rc: r.status ?? 1, out: r.stdout ?? '' }
+}
+
+function git(args: string[], cwd?: string): { rc: number; out: string } {
+  return run('git', args, cwd)
+}
+
+/** Write latin1 text back out as the bytes it was read from. */
+export function writeBytes(text: string): void {
+  process.stdout.write(Buffer.from(text, 'latin1'))
 }
 
 export function inRepo(cwd?: string): boolean {
@@ -33,16 +49,12 @@ function lines(text: string): string[] {
 
 /** `file:line` for every staged line matching the secret pattern (what `cut -d: -f1-2` keeps). */
 export function secretHits(cwd?: string): string[] {
-  const paths = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], cwd)
-    .out.split('\0')
-    .filter((p) => p !== '')
-  const hits: string[] = []
+  const list = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], cwd).out
   // No staged path, no grep: `git grep --cached -- ` with no pathspec would search the whole index.
-  for (let i = 0; i < paths.length; i += CHUNK) {
-    const out = git(['grep', '--cached', '-nE', SECRET_PATTERN, '--', ...paths.slice(i, i + CHUNK)], cwd).out
-    for (const l of lines(out)) hits.push(l.split(':').slice(0, 2).join(':'))
-  }
-  return hits
+  if (list.replaceAll('\0', '') === '') return []
+  // xargs splits a huge stage under ARG_MAX and passes each name's bytes untouched.
+  const out = run('xargs', ['-0', '-r', 'git', 'grep', '--cached', '-nE', SECRET_PATTERN, '--'], cwd, list).out
+  return lines(out).map((l) => l.split(':').slice(0, 2).join(':'))
 }
 
 /** Staged added/copied/modified/renamed paths whose name looks like a secret store, minus `*.example`. */
@@ -66,6 +78,6 @@ export function runScan(cwd?: string): number {
     process.stdout.write('ok\n')
     return 0
   }
-  process.stdout.write(out)
+  writeBytes(out)
   return 1
 }

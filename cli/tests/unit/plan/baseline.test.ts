@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { activePhase, appendToLog, baseFromLog, gateCommands } from '../../../src/plan/baseline'
 import { PLAN_HELP } from '../../../src/plan/index'
@@ -255,6 +255,27 @@ describe('zhrn plan baseline: cases', () => {
     expect(r.rc).toBe(1)
     expect(r.stderr).toMatch(/^🧪 baseline: touch ran\n {3}rc=0\nrefused: /)
     expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(0)
+    expect(readFileSync(path, 'utf8')).toBe(PLAN_BEFORE())
+  })
+
+  test('README.md in active/ is not a plan: the one real plan is picked (intended difference; the script counts it)', () => {
+    const { repo } = recipeRepo()
+    const path = activePlan(repo, 'plan', PLAN_BEFORE())
+    writeFileSync(join(repo, ACTIVE, 'README.md'), '# Active plans\n')
+    const r = baseline(repo, ['--', 'true'])
+    expect(r.rc).toBe(0)
+    expect(readFileSync(path, 'utf8')).toContain(r.stdout)
+  })
+
+  test('a read-only plan refuses with 1 before any command runs, and stays as it was', () => {
+    const { repo } = recipeRepo()
+    const path = activePlan(repo, 'plan', PLAN_BEFORE())
+    chmodSync(path, 0o444)
+    const r = baseline(repo, ['--', 'touch ran'])
+    expect(r.rc).toBe(1)
+    expect(r.stdout).toBe('')
+    expect(r.stderr).toMatch(/^refused: /)
+    expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(1)
     expect(readFileSync(path, 'utf8')).toBe(PLAN_BEFORE())
   })
 

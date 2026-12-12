@@ -11,7 +11,10 @@ import { goldens, replay, withSandbox, zhrn } from '../git/golden'
 //   2. gh output at rc 0 that is not a JSON object gives an ERROR row with zhrn's
 //      message, where the original printed jq's error (holding a temp-file path);
 //   3. a gh that cannot start gives `gh: command not found`;
-//   4. numbers print as JavaScript formats them (jq 1.7 kept the literal text).
+//   4. numbers print as JavaScript formats them (jq 1.7 kept the literal text);
+//      integer PR numbers print the same up to 2^53;
+//   5. a gh killed by a signal reports `gh exited <128+signo>` as bash did, without
+//      bash's job notice on stderr.
 // The extra cases' expected rows were checked against the shell + jq original once.
 
 const cases = goldens('pr')
@@ -130,6 +133,20 @@ describe('zhrn pr state: gh edge cases', () => {
       const got = zhrn(['pr', 'state', '1'], repo, env)
       expect(got.rc).toBe(1)
       expect(got.stdout).toBe('1\tERROR\tgh: command not found\n')
+    })
+  })
+})
+
+describe('zhrn pr state: gh killed by a signal', () => {
+  test('named difference 5: a gh killed by TERM gives "gh exited 143", rc 1', () => {
+    withSandbox((tmp, repo) => {
+      const bin = join(tmp, 'bin')
+      mkdirSync(bin)
+      writeFileSync(join(bin, 'gh'), '#!/bin/sh\nkill -TERM $$\n')
+      chmodSync(join(bin, 'gh'), 0o755)
+      const env = replayEnv()
+      env.PATH = `${bin}:${env.PATH ?? ''}`
+      expect(zhrn(['pr', 'state', '7'], repo, env)).toEqual({ stdout: '7\tERROR\tgh exited 143\n', stderr: '', rc: 1 })
     })
   })
 })

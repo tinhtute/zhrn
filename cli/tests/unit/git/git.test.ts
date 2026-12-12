@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { groupLines, hasSource, kindOf } from '../../../src/git/group'
-import { replayEnv } from '../check/replay'
+import { CLI, replayEnv } from '../check/replay'
 import { git, goldens, replay, withSandbox, zhrn } from './golden'
 
 // Golden parity for `zhrn git scan` and `zhrn git group` against the scan/group
@@ -11,7 +12,11 @@ import { git, goldens, replay, withSandbox, zhrn } from './golden'
 //   1. scan: a hit or risky file whose path holds a space (or a glob character) prints
 //      as one line, where the shell word-split (and globbed) it;
 //   2. group: a top-level path starting with "-" is grouped, where the shell's
-//      `basename` took it for an option and the script exited 1.
+//      `basename` took it for an option and the script exited 1;
+//   3. group: lines sort in C byte order whatever the locale (the script's `sort`
+//      followed LC_ALL; the contract env sets C, so the goldens are unchanged).
+// Paths are bytes on both sides: a name that is not valid UTF-8 is scanned and printed
+// unchanged, and output larger than a pipe buffer arrives whole.
 // The extra cases' expected strings were checked against the shell originals once.
 
 const cases = goldens('git')
@@ -109,6 +114,71 @@ describe('zhrn git scan', () => {
       expect(run(repo, 'git', 'scan')).toEqual({ stdout: 'secret: my cfg.txt:1\nfile: my id.pem\n', stderr: '', rc: 1 })
     })
   })
+})
+
+/** Stage a blob under a path given as raw bytes (plumbing, so any byte sequence works). */
+function stageBytes(repo: string, path: Buffer, content: string): void {
+  const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, env: replayEnv(), input: content, encoding: 'utf8' }).stdout.trim()
+  const line = Buffer.concat([Buffer.from(`100644 ${blob}\t`), path, Buffer.from('\0')])
+  expect(spawnSync('git', ['update-index', '--add', '-z', '--index-info'], { cwd: repo, env: replayEnv(), input: line }).status).toBe(0)
+}
+
+/** zhrn's stdout as raw bytes, with git's core.quotepath set to `quote`. */
+function rawRun(repo: string, quote: boolean, ...args: string[]): { stdout: Buffer; rc: number | null } {
+  const env = { ...replayEnv(), GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.quotepath', GIT_CONFIG_VALUE_0: String(quote) }
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env })
+  return { stdout: r.stdout, rc: r.status }
+}
+
+const BAD = Buffer.from([0x62, 0x61, 0x64, 0xff, 0x6e, 0x2e, 0x74, 0x78, 0x74]) // "bad\xffn.txt", not UTF-8
+
+describe('zhrn git: paths are bytes', () => {
+  test('scan finds a secret in a file whose name is not valid UTF-8, quoted or raw', () => {
+    withSandbox((_tmp, repo) => {
+      git(repo, 'init', '-q')
+      stageBytes(repo, BAD, `key = ${KEY}\n`)
+      expect(rawRun(repo, true, 'git', 'scan')).toEqual({ stdout: Buffer.from('secret: "bad\\377n.txt":1\n'), rc: 1 })
+      const raw = rawRun(repo, false, 'git', 'scan')
+      expect(raw.rc).toBe(1)
+      expect(raw.stdout.equals(Buffer.concat([Buffer.from('secret: '), BAD, Buffer.from(':1\n')]))).toBe(true)
+    })
+  })
+
+  test('group prints a name that is not valid UTF-8 as its own bytes', () => {
+    withSandbox((_tmp, repo) => {
+      git(repo, 'init', '-q')
+      stageBytes(repo, BAD, 'x\n')
+      const raw = rawRun(repo, false, 'git', 'group')
+      expect(raw.rc).toBe(0)
+      expect(raw.stdout.equals(Buffer.concat([Buffer.from('docs: '), BAD, Buffer.from('\n')]))).toBe(true)
+    })
+  })
+
+  test('a renamed file is scanned (diff-filter R)', () => {
+    withSandbox((_tmp, repo) => {
+      git(repo, 'init', '-q')
+      writeFileSync(join(repo, 'old.txt'), `key = ${KEY}\n`)
+      git(repo, 'add', '-A')
+      git(repo, 'commit', '-qm', 'base')
+      git(repo, 'mv', 'old.txt', 'new.txt')
+      expect(run(repo, 'git', 'scan')).toEqual({ stdout: 'secret: new.txt:1\n', stderr: '', rc: 1 })
+    })
+  })
+
+  test('output larger than a pipe buffer arrives whole through a pipe', () => {
+    withSandbox((_tmp, repo) => {
+      git(repo, 'init', '-q')
+      const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, env: replayEnv(), input: 'x\n', encoding: 'utf8' }).stdout.trim()
+      const names = Array.from({ length: 4000 }, (_, i) => `src/${String(i).padStart(5, '0')}-${'n'.repeat(40)}.ts`)
+      const info = names.map((n) => `100644 ${blob}\t${n}\n`).join('')
+      expect(spawnSync('git', ['update-index', '--add', '--index-info'], { cwd: repo, env: replayEnv(), input: info }).status).toBe(0)
+      const want = names.map((n) => `code: ${n}\n`).join('')
+      expect(want.length).toBeGreaterThan(200_000)
+      // A slow reader: the pipe fills while zhrn is about to exit.
+      const r = spawnSync('bash', ['-c', `"${process.execPath}" "${CLI}" git group | (sleep 1; cat); echo "rc=\${PIPESTATUS[0]}"`], { cwd: repo, env: replayEnv(), encoding: 'utf8', maxBuffer: 1 << 26 })
+      expect(r.stdout).toBe(`${want}rc=0\n`)
+    })
+  }, 30000)
 })
 
 describe('zhrn git group', () => {

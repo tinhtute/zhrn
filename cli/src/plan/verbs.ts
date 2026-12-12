@@ -666,9 +666,20 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
 // scripts/workflow/baseline.sh as a verb (R15). Same order and exit codes as the
 // script: 0 once the lines are appended, whatever the commands returned; 2 on
 // usage, no repository, no commands, no single plan, no ## Log or no HEAD.
-// Intended differences: --plan takes a slug, not a file, and an empty active
-// plan counts as active (select.ts); a plan lock still held after LOCK_WAIT_MS
-// refuses with 1. The commands run unlocked; only the append holds the lock.
+// Intended differences:
+// - --plan takes a slug, not a file; an empty active plan counts as active, and
+//   README.md in active/ is not a plan (select.ts).
+// - Exit 1, before any command runs, when the plan cannot be written (a read-only
+//   plan or directory); exit 1, after the commands ran, when the plan lock is still
+//   held after LOCK_WAIT_MS. Either way nothing is recorded. The commands run
+//   unlocked; only the append holds the lock.
+// - Command output comes through one pipe, so the verb returns at that pipe's EOF:
+//   a command that leaves a background process holding its stdout keeps the verb
+//   waiting until that process exits or closes it (the script returns at once).
+//   Output that is not UTF-8 is echoed with U+FFFD; the Log line is unchanged.
+// - The append is an atomic rename (atomicWrite), as for every writing verb: the
+//   plan file comes back with the default mode, and a symlinked plan is replaced
+//   by a regular file instead of writing through the link.
 
 const BASELINE_USAGE = 'zhrn plan baseline [--plan <slug>] [--list] [-- <cmd>...]'
 
@@ -736,6 +747,14 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
   const sha = await deps.resolveHead(root)
   if (sha === null) return baselineRefused(ctx, 'no HEAD commit to baseline')
   const phase = activePhase(raw.toString('utf8'))
+  // A plan that cannot take the append refuses before the commands run, not after.
+  try {
+    checkWritable(path)
+  } catch (error) {
+    const r = unwritable(target, ctx, error)
+    if (r === null) throw error
+    return refuse(ctx, r)
+  }
 
   const run = deps.runBaseline ?? runBaselineCommand
   let entries = ''

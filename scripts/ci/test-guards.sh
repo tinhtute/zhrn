@@ -171,13 +171,16 @@ dg_log=$(cat "$tmp/zlog" 2>/dev/null)
 	[ "$(printf '%s\n' "$dg_log" | grep -c .)" = 3 ] &&
 	ok "STUB a commit calls guard --staged, --trailer prepare, --trailer check, in that order" ||
 	bad "STUB commit argv: rc=$rc log: $(printf '%s' "$dg_log" | tr '\n' '|')"
-for k in staged check; do
+# rc 3 is the guard's internal error, e.g. a libc-dependent lane glob (GlobError):
+# it blocks like a refusal and is never read as "zhrn missing".
+for kz in staged:1 check:1 staged:3; do
+	k=${kz%%:*} zrc=${kz#*:}
 	dg_before=$(dg_head)
-	dg_plan "# p $k"
-	zs env "ZRC_$k=1" sh -c 'git add -A && git commit -qm "feat: refused"'; rc=$?
+	dg_plan "# p $k $zrc"
+	zs env "ZRC_$k=$zrc" sh -c 'git add -A && git commit -qm "feat: refused"'; rc=$?
 	[ "$rc" != 0 ] && [ "$(dg_head)" = "$dg_before" ] &&
-		ok "STUB a refusal from guard ($k) refuses the commit" ||
-		bad "STUB guard ($k) rc 1 must refuse the commit: rc=$rc"
+		ok "STUB guard ($k) rc $zrc refuses the commit" ||
+		bad "STUB guard ($k) rc $zrc must refuse the commit: rc=$rc"
 	git -C "$dg" checkout -q -- .monows 2>/dev/null; git -C "$dg" reset -q --hard
 done
 

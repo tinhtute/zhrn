@@ -18,6 +18,7 @@ import {
   type JudgeRange,
   type RuleEnv,
 } from '../../../src/plan/guard'
+import { GlobError } from '../../../src/paths'
 import type { Block, Lane, PlanContext, ProofClass } from '../../../src/plan/types'
 
 const SHA = 'a'.repeat(40)
@@ -255,6 +256,12 @@ describe('checkBlock: lane and judge rules', () => {
     expect(lane(['models.json'], REPO_AGENTS)).toBe('normal')
     expect(lane(['agents/worker.md'], REPO_AGENTS)).toBe('normal')
     expect(lane(['scripts/ci/x.sh'], REPO_AGENTS)).toBe('high-risk')
+  })
+
+  test('R6: a libc-dependent lane glob throws GlobError, which the guard reports as exit 3 (fail closed)', () => {
+    const globs = reviewGlobs(['- High-risk paths: scripts/[=a=]/**'])
+    expect(() => raiseLane('normal', ['docs/a.md'], globs)).toThrow(GlobError)
+    expect(() => raiseLane('normal', ['docs/a.md'], globs)).toThrow(/looks like an \[=c=\] equivalence class/)
   })
 
   test('R6: with no High-risk line, Always-review raises the lane (fallback)', () => {

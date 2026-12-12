@@ -5,6 +5,15 @@
 // path imports nothing from check/, git/ or pr/.
 // No top-level await: the compiled --bytecode build does not support it.
 
+/**
+ * `git` and `pr` can print more than a pipe buffer holds, and process.exit right after
+ * that write drops the tail (Bun's stdout write to a pipe is asynchronous). They set the
+ * exit code and let the event loop drain instead; they hold no other handle.
+ */
+function exitWhenDrained(code: number): void {
+  process.exitCode = code
+}
+
 if (process.argv[2] === 'plan') {
   import('./plan/index')
     .then(({ runPlan }) => runPlan(process.argv.slice(3)))
@@ -29,7 +38,7 @@ if (process.argv[2] === 'plan') {
   import('./git/index')
     .then(({ runGit }) => runGit(process.argv.slice(3)))
     .then(
-      (code) => process.exit(code),
+      exitWhenDrained,
       (error) => {
         process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
         process.exit(3)
@@ -39,7 +48,7 @@ if (process.argv[2] === 'plan') {
   import('./pr/index')
     .then(({ runPr }) => runPr(process.argv.slice(3)))
     .then(
-      (code) => process.exit(code),
+      exitWhenDrained,
       (error) => {
         process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
         process.exit(3)
