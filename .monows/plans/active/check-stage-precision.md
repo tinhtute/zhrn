@@ -26,6 +26,7 @@ p: check-cli 2 output,unit,integration	(cd cli && bun test tests/unit/check test
 v: check-cli 1 REQUEST_CHANGES full independent claude-fable-5-2 e6e0f2e1e8ae553c1e7a5c1c824ca69ecee084c7 165779153943
 p: check-cli 3 output,unit,integration	(cd cli && bun test tests/unit/check tests/unit/plan tests/unit/paths)	bash scripts/ci/bench-plan-latency.sh --gate	grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'
 v: check-cli 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 7c5e838cbda40b7230ad01bc52f0197c78d6ee60 32f66c071abe
+p: stage-cli 2 output,unit,integration	(cd cli && bun test tests/unit/git tests/unit/pr tests/unit/plan/baseline.test.ts)	bash scripts/ci/test-guards.sh	bash scripts/ci/bench-plan-latency.sh --gate
 ---
 ---
 status: active
@@ -132,7 +133,7 @@ lane: high-risk
     - T2 Shared path-list parser `cli/src/paths/`. It owns tokenising (backticks, commas, whitespace), glob matching, and the `Always-review`, `High-risk` and `Review-exempt` keys. `reviewGlobs` in `guard.ts` calls it, and guard keeps no second tokeniser. (owner: engineer/opus, writes `cli/src/paths/**`, `cli/src/plan/guard.ts`, `cli/tests/unit/paths/**` only) — output: one parser, guard behaviour unchanged except for backtick stripping — check: `(cd cli && bun test tests/unit/plan tests/unit/paths) && bash scripts/ci/bench-plan-latency.sh --gate` — stop_if: the latency gate fails after the import
   - phase check: `(cd cli && bun test tests/unit/plan tests/unit/paths)` `bash scripts/ci/bench-plan-latency.sh --gate` `test -s cli/tests/fixtures/check/MANIFEST.md`
 - phase_slug: `check-cli`
-  status: in-progress
+  status: checked
   - goal: R1, R2, R3 (code), R8, R9, R10 (code) | depends_on: parser
   - surfaces: `cli/src/cli.ts`, `cli/src/check/**`, `cli/src/plan/guard.ts`, `cli/tests/unit/check/**`, `cli/tests/unit/plan/guard.test.ts`, the `AGENTS.md` `- Always-review paths:` line | avoided: script deletion, callers, `.github/**`
   - escalate_when: a golden difference is not one R1 or R3 names; or adding a `- High-risk paths:` line to this repo's `AGENTS.md` looks necessary (that is a new policy)
@@ -144,7 +145,7 @@ lane: high-risk
     - T4 `zhrn check proof [-t S] -- <cmd>...`, with `sh -c`, 300 s and exit 0/1/2. `zhrn check worktree <sha>` and `--remove <path>`, with the same `verify-ro.*` layout and cleanup. (owner: engineer/opus, writes `cli/src/check/{proof,worktree}.ts`, their tests, one route in `cli/src/check/index.ts`) — output: R10 code — check: `cd cli && bun test tests/unit/check/proof.test.ts tests/unit/check/worktree.test.ts` — stop_if: a read-only worktree cannot be created without root on macOS or Linux CI
   - phase check: `(cd cli && bun test tests/unit/check tests/unit/plan)` `bash scripts/ci/bench-plan-latency.sh --gate` `grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'`
 - phase_slug: `stage-cli`
-  status: planned
+  status: in-progress
   - goal: R14, R15 | depends_on: parser, check-cli
   - surfaces: `cli/src/cli.ts`, `cli/src/{git,pr}/**`, `cli/src/plan/{baseline,verbs,index}.ts`, `cli/tests/unit/{git,pr}/**`, `cli/tests/unit/plan/baseline.test.ts` | avoided: script deletion, callers, `.github/**`
   - escalate_when: the `zhrn plan baseline` Log lines differ from what the BASELINE guard accepts
@@ -241,6 +242,11 @@ lane: high-risk
 - 2026-12-12T05:41:43Z — check-cli — decision — owner go, relayed as a T3 Code tool message (not typed in this chat): re-gate the post-gate delta 7c5e838c..91419b78 and close check-cli; run stage-cli → cutover → verify-zhrn in order with no per-phase go, each through its own gate (mode per lane, proof classes output,unit,integration, fresh-context verifier); on REQUEST_CHANGES fix and re-gate without asking unless a policy changes; commit on this branch only; no merge to master, no push, no release, no removal of worker branches or worktrees; report at the end and ask for merge and release. The go does not waive any phase escalate_when or stop_if
 - 2026-12-12T05:41:43Z — check-cli — decision — ratified via that relayed message, the defaults proposed in this plan: R6 narrow reading (Land judge briefed with the carried check verdict, still decides every Checks row); F5 (replay home → AGENTS.md Gate Commands [local]) and gate 2 request 5 (document the empty High-risk fallback) land in cutover; F6 (panel deep nesting) and F9 (proof timeout SIGTERM only) stay minors, not fixed; parser request 3 (fetch-depth for real-history goldens) stays a note, since the goldens are committed fixtures and no CI job re-captures them
 - 2026-12-12T05:41:43Z — cutover — decision — pre-scan of cutover proof 2 at 91419b78: every hit is in an authorized or listed file except cli/src/** and cli/tests/unit/** (comments, help text, parity tests naming the old scripts) and skills/poteto/playbooks/autopilot.md; the Lead assigns cli/** hits to cutover T2 and autopilot.md to T1; no hit in scripts/install-git-hooks.sh or cli-ci.yml, so no owner stop; `.claude/skills/verify-zhrn/` is not git-ignored
+- 2026-12-12T05:42:41Z — stage-cli — decision — baseline: 0acbae0ff57ce981e39dc192ca48ec26a54c3f50 (cd cli && bun test tests/unit/git tests/unit/pr tests/unit/plan/baseline.test.ts) rc=0
+- 2026-12-12T05:43:18Z — stage-cli — decision — baseline: 0acbae0ff57ce981e39dc192ca48ec26a54c3f50 bash scripts/ci/test-guards.sh rc=0
+- 2026-12-12T05:43:48Z — stage-cli — decision — baseline: 0acbae0ff57ce981e39dc192ca48ec26a54c3f50 bash scripts/ci/bench-plan-latency.sh --gate rc=0
+- 2026-12-12T05:43:56Z — stage-cli — start — proofs amended to p2 output,unit,integration (same commands); wave 1 T1 (git scan|group, pr state) and T2 (plan baseline) start while the check-cli delta re-gate runs read-only on 91419b78; neither write set touches cli/src/paths, and the stage-cli gate is recorded only after the check-cli one
+- 2026-12-12T05:43:56Z — stage-cli — decision — separation: T1 owns cli/src/cli.ts, cli/src/{git,pr}/**, cli/tests/unit/{git,pr}/**; T2 owns cli/src/plan/{baseline,verbs,index}.ts and cli/tests/unit/plan/baseline.test.ts; disjoint, no held file
 
 ## Validation
 - 2026-12-11T16:36:11Z — phase `prose` — verdict: APPROVED — mode: full
@@ -288,7 +294,7 @@ lane: high-risk
   - proof_gaps: tsc, test-zhrn-ts.sh and test-risk-facts were run by the Lead, not the judge (the read-only tree has no node_modules); the verdict merges two slice verifiers; judge: independent is testimony
 
 ## Current State and Next Action
-- active_phase: check-cli
+- active_phase: `stage-cli`
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: check-cli carries the parser Validation request 3 (fetch-depth for real-history goldens) and requests 2, 5, 6 as minors (1 and 4 resolved by the shared-pieces commit); check-cli gate 1 carries F5 (replay → AGENTS.md Gate Commands [local] at cutover), F6 (panel deep nesting) and F9 (proof timeout SIGTERM only, no kill escalation) as minors; owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
