@@ -35,6 +35,7 @@ v: cutover 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e91c2e85d56
 v: cutover 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 451a9fc4cadf563dbb9c16f2f3f3931085ab2aa0 f9944afe376e
 p: verify-zhrn 2 output,unit,integration	test -f .claude/skills/verify-zhrn/SKILL.md && bash scripts/ci/validate-skills.sh && grep -q 'create-verification-skill' skills/poteto/NOTICE.md	bash .claude/skills/verify-zhrn/scripts/e2e.sh	bash scripts/ci/validate-skill.sh .claude/skills/verify-zhrn/SKILL.md && grep -q 'internal: "true"' .claude/skills/verify-zhrn/SKILL.md && bash -n .claude/skills/verify-zhrn/scripts/e2e.sh
 v: verify-zhrn 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e96923ff7af188da09b0d7c9c4c7d9d28e37fcad ddc841cf8cc3
+v: verify-zhrn 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 47d79ed8cc3dacb451e625f669bf07c067d965b3 ddc841cf8cc3
 ---
 ---
 status: active
@@ -434,6 +435,22 @@ lane: high-risk
   - judge_model: claude-fable-5-2
   - judged_sha: e96923ff7af188da09b0d7c9c4c7d9d28e37fcad
   - proof_gaps: `npx skills add` not re-run on the real SKILL.md (no network; the Lead's stub probe 22/23/23 is corroboration); verifier did not re-run the CI scripts other than bun test (the Lead ran them); hook safety checked with a decoy GIT_* env, not a real pre-commit run; Linux unchecked; install-uninstall.md:20,22 unverified; upstream compared via a scratchpad summary
+- 2026-12-12T08:46:25Z — phase `verify-zhrn` — verdict: APPROVE_WITH_REQUESTS — mode: full (gate 2, delta re-gate of e96923ff..47d79ed8; fresh-context verifier on claude-fable-5-2, own read-only tree)
+  - `test -f .claude/skills/verify-zhrn/SKILL.md && bash scripts/ci/validate-skills.sh && grep -q 'create-verification-skill' skills/poteto/NOTICE.md` — rc=0, 23 valid (verifier; Lead)
+  - `bash .claude/skills/verify-zhrn/scripts/e2e.sh` — rc=0, 74 ok 0 FAIL; recorded run at the final head (Lead, plain, default path): /var/folders/00/1jsbl9d94hl8k0bh1qnlyb5h0000gn/T/verify-zhrn-evidence.JnjY9i; verifier run inside its verify-ro tree with VERIFY_ZHRN_EVIDENCE_BASE outside: evidence /var/folders/00/1jsbl9d94hl8k0bh1qnlyb5h0000gn/T/gate2-evidence.YgsXHh/verify-zhrn-evidence.SwF0GI survived `check worktree --remove`, summary ends `ok   cleanup: moved to Trash` then `rc=0 fails=0`
+  - `bash scripts/ci/validate-skill.sh .claude/skills/verify-zhrn/SKILL.md && grep -q 'internal: "true"' .claude/skills/verify-zhrn/SKILL.md && bash -n .claude/skills/verify-zhrn/scripts/e2e.sh` — rc=0 (verifier; Lead)
+  - success_signal chain at 47d79ed8: test-zhrn-ts, test-guards, validate-skills, test-agent-models, bench-plan-latency --gate — rc=0; plus test-skill-scripts, bench-plan --check tokens, git diff --check 451a9fc4..HEAD — rc=0 (Lead)
+  - `npx skills@1.10.1 add <git archive of 47d79ed8> --list` — Found 22 skills, verify-zhrn absent; INSTALL_INTERNAL_SKILLS=1 → 23, present (Lead, telemetry off; real SKILL.md, closes gate-1 proof gap)
+  - extra: request 2 reproduced in a throwaway repo (`--proof true` passes plan new and its commit; refused with the exact text after `plan gate`, cli/src/plan/guard.ts:187); `zhrn plan guard --range e96923ff..47d79ed8` rc=0; block gains only the v: line, Log and Validation append-only (verifier)
+  - scope: on target — .claude/skills/verify-zhrn/{SKILL.md,scripts/e2e.sh,features/check-worktree.md,features/plan-lifecycle.md} and the plan
+  - proof_classes: output, unit, integration
+  - requirements: R13 met | gate-1 requests 1–4 closed
+  - rollback_point: e96923ff
+  - requests: 1. Current State open_items: the confirmation clause split `requests 2, 5, 6 as minors` (minor) 2. SKILL.md:57 and features/check-worktree.md:21 say "outside the tree", but verifier.md's TMPDIR is a sibling of tree/ inside verify-ro.*, which --remove deletes whole; say "outside the verify-ro.* directory" (minor)
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 47d79ed8cc3dacb451e625f669bf07c067d965b3
+  - proof_gaps: Linux unchecked (CI plan-guard-range re-runs e2e.sh on ubuntu); verifier did not run npx (Lead did) nor the CI scripts beyond P1–P3 (Lead did); relative VERIFY_ZHRN_EVIDENCE_BASE and the rm fallback without trash not exercised; installed verifier agent definition names a missing scripts/workflow/readonly-worktree.sh (out of delta); `zhrn plan status` prints `base cffaa3b rc=127` (out of delta)
 
 ## Current State and Next Action
 - active_phase: `verify-zhrn`
