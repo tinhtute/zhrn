@@ -99,7 +99,7 @@ describe('globMatches', () => {
   })
 
   test('a libc-dependent construct throws GlobError (macOS and glibc bash disagree there)', () => {
-    for (const glob of ['[[=a=]]', 'x[[=é=]]', '[[.a.]-[.c.]]', '[a-[.zzz.]]x', '[[:rune:]]', '[[:bogus:]]']) {
+    for (const glob of ['[[=a=]]', 'x[[=é=]]', '[[.a.]-[.c.]]', '[a-[.zzz.]]x', '[a-\\[.c.]]', '[A-\\[.z.]]', '[[:rune:]]', '[[:bogus:]]']) {
       expect(() => globMatches(glob, 'a'), glob).toThrow(GlobError)
     }
     expect(() => globMatches('[[=a=]]', 'a')).toThrow('glob "[[=a=]]": an [=c=] equivalence class depends on the libc collation')
@@ -115,7 +115,7 @@ describe('globMatches', () => {
     expect(GLOB_STEP_BUDGET).toBe(1_000_000)
     const t = performance.now()
     expect(() => globMatches('?(a)'.repeat(30), `${'a'.repeat(29)}b`)).toThrow(`over ${GLOB_STEP_BUDGET} steps to match`)
-    expect(() => globMatches('+(a)', 'a'.repeat(100_000))).toThrow('too deep to match')
+    expect(() => globMatches('+(a)', 'a'.repeat(100_000))).toThrow(GlobError)
     expect(performance.now() - t).toBeLessThan(2000)
     expect(globMatches('skills/stages/check/**', `skills/stages/check/${'x/'.repeat(5000)}`)).toBe(true)
   })

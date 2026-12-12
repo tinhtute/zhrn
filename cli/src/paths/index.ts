@@ -64,7 +64,7 @@ function unsupported(glob: string): string | null {
   if (reason !== undefined) return reason
   reason = null
   if (/\[=[^]*?=\]/u.test(glob)) reason = 'an [=c=] equivalence class depends on the libc collation'
-  else if (/\[\.[^]*?\.\]-[^\]]|-\[\.[^]*?\.\]/u.test(glob)) reason = 'a [.sym.] range endpoint depends on the libc collation'
+  else if (/\[\.[^]*?\.\]-[^\]]|-\\?\[\.[^]*?\.\]/u.test(glob)) reason = 'a [.sym.] range endpoint depends on the libc collation'
   else {
     for (const m of glob.matchAll(/\[:([^]*?):\]/gu)) {
       const name = (m[1] as string).replace(/\\(.)/gsu, '$1')
