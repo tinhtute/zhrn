@@ -118,6 +118,7 @@ git -C "$dg" remote add origin "$tmp/dg/remote.git"
 cp scripts/install-git-hooks.sh "$dg/scripts/"
 printf 'node_modules\n' > "$dg/.gitignore"
 git -C "$dg" add -A && git -C "$dg" commit -qm "chore: seed" && git -C "$dg" push -q origin master 2>/dev/null
+git -C "$dg" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
 ( cd "$dg" && bash scripts/install-git-hooks.sh ) >/dev/null 2>&1
 dg_all=1
 for h in pre-commit prepare-commit-msg commit-msg pre-merge-commit pre-push; do
@@ -261,7 +262,31 @@ for d in origin/HEAD 'origin/master~0' origin/MASTER up/stream/master; do
 		ok "NOPROOFS ZHRN_DEFAULT_BRANCH=$d on a push to master keeps the full call" ||
 		bad "NOPROOFS indirect default $d: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 done
+# A renamed default is the remote HEAD target, not the historical master ref
+# that still exists beside it. A push to that target re-executes proofs; a push
+# to another branch still skips them.
+dg_master=$(git -C "$dg" rev-parse master)
+git -C "$tmp/dg/remote.git" update-ref refs/heads/main "$dg_master"
+git -C "$tmp/dg/remote.git" symbolic-ref HEAD refs/heads/main
+git -C "$dg" update-ref refs/remotes/origin/main "$dg_master"
+git -C "$dg" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/main; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS origin/HEAD=main with origin/master kept re-executes proofs on a push to main" ||
+	bad "NOPROOFS renamed default: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/renamed-side; rc=$?
+[ "$rc" = 0 ] && grep -q -- '--no-proofs' "$tmp/zlog" 2>/dev/null &&
+	ok "NOPROOFS origin/HEAD=main still skips proofs on a push to another branch" ||
+	bad "NOPROOFS renamed default, other branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 git -C "$dg" symbolic-ref -d refs/remotes/origin/HEAD
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/no-head-side; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS no remote HEAD keeps the full call even on a side-branch push" ||
+	bad "NOPROOFS absent remote HEAD: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+git -C "$tmp/dg/remote.git" symbolic-ref HEAD refs/heads/master
 git -C "$dg" remote remove up/stream
 # dflt: a branch behind feat on the remote, so a push to it carries a range.
 git -C "$tmp/dg/remote.git" update-ref refs/heads/dflt "$(git -C "$dg" rev-parse master)"
