@@ -3,7 +3,7 @@
 
 ## What is this project?
 - zhrn (formerly mono-harness): the source repository for `zhrn`, a
-  TypeScript/Bun install/update/uninstall CLI with the `zhrn plan` state machine, plus the independently installed SDLC skills,
+  TypeScript/Bun install/update/uninstall CLI with the `zhrn plan` state machine and the `zhrn check`, `zhrn git` and `zhrn pr` helpers (the check stage and Land need the binary and fail closed without it), plus the independently installed SDLC skills,
   harness agents and workflow guards.
 - `zhrn` scaffolds and maintains a markdown-first workflow harness in a
   consumer git repository. It does not run the lifecycle.

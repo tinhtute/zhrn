@@ -74,8 +74,8 @@ clean Validation entries.
 Repository scripts:
 
 - `scripts/install-git-hooks.sh` — installs the hooks (also embeds the guard core)
-- `scripts/workflow/record-check.sh` — optional convenience runner for proof commands;
-  it holds no guarantee
+
+Stages call `zhrn plan`, `zhrn check`, `zhrn git` and `zhrn pr`; `check` and Land need the `zhrn` binary and fail closed without it. `zhrn check proof` is an optional convenience runner for proof commands; it holds no guarantee.
 
 ## What carries the state
 

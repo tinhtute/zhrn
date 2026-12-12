@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased
+
+### Added
+- `zhrn check risk|panel|proof|worktree`, `zhrn git scan|group`, `zhrn pr state` and `zhrn plan baseline`. They replace eight scripts: `risk-facts.sh`, `panel-merge.py`, `record-check.sh`, `readonly-worktree.sh`, `baseline.sh`, `pr-state.sh`, `scan-staged.sh` and `group-staged.sh`.
+
+### Removed
+- The eight scripts above, deleted with no shim. Stages now call the `zhrn` subcommands.
+
+### Breaking
+- The check stage and Land need the `zhrn` binary. Released zhrn 0.44.0 lacks the new subcommands (exit 2, unknown command), so `check` and Land fail closed (needs-review, never auto-merge) until a release carries `zhrn check`: the next release, tagged after this change merges.
+- Skill-only consumers and unsupported platforms lose `zhrn check`. A rubric change takes effect only after a release.
