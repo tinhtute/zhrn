@@ -279,6 +279,23 @@ zs git push -q --dry-run origin feat:refs/heads/renamed-side; rc=$?
 [ "$rc" = 0 ] && grep -q -- '--no-proofs' "$tmp/zlog" 2>/dev/null &&
 	ok "NOPROOFS live HEAD=main still skips proofs on a push to another branch" ||
 	bad "NOPROOFS renamed default, other branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+# The URL handed to pre-push is already rewrite-resolved. When a second
+# insteadOf rule matches even that URL, ls-remote would query the wrong
+# repository, so the default is unproven and proofs stay on.
+rw_target="$tmp/dg/rewrite-target.git"
+git clone -q --bare "$tmp/dg/remote.git" "$rw_target" 2>/dev/null
+git -C "$rw_target" symbolic-ref HEAD refs/heads/master
+git -C "$dg" remote set-url origin "$tmp/dg/original.git"
+git -C "$dg" config "url.$tmp/dg/remote.git.insteadof" "$tmp/dg/original.git"
+git -C "$dg" config "url.$rw_target.insteadof" "$tmp/dg/remote.git"
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/main; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a twice-rewritten push URL keeps the full call" ||
+	bad "NOPROOFS chained insteadOf: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+git -C "$dg" config --unset "url.$tmp/dg/remote.git.insteadof"
+git -C "$dg" config --unset "url.$rw_target.insteadof"
+git -C "$dg" remote set-url origin "$tmp/dg/remote.git"
 git -C "$tmp/dg/remote.git" update-ref --no-deref HEAD "$dg_master"
 rm -f "$tmp/zlog"
 zs git push -q --dry-run origin feat:refs/heads/no-head-side; rc=$?

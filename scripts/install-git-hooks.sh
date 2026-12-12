@@ -62,8 +62,10 @@ zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push 
   # ZHRN_DEFAULT_BRANCH naming that remote's default as an existing, non-symbolic
   # remote-tracking ref spelled exactly as stored (no revision syntax such as ~0,
   # no HEAD, no case-folded match), or the live HEAD symref reported by
-  # `git ls-remote --symref` for that remote (a cached refs/remotes/*/HEAD can
-  # stay stale after the remote's default changes); the branch must differ from
+  # `git ls-remote --symref` for the resolved push URL when that URL is stable
+  # under url.insteadOf (otherwise ls-remote would query a different repository;
+  # a cached refs/remotes/*/HEAD can also stay stale after the remote's default
+  # changes); the branch must differ from
   # it. Anything unproven (no push remote, no live remote HEAD, an override for
   # another remote, an unresolved or indirect override) returns 1, so proofs are
   # re-executed.
@@ -81,7 +83,9 @@ zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push 
       *) return 1 ;;
     esac
   else
-    url="${push_url:-$remote}"
+    url="${push_url:-}"
+    [ -n "$url" ] || return 1
+    [ "$(git ls-remote --get-url "$url" 2>/dev/null)" = "$url" ] || return 1
     target=$(git ls-remote --symref "$url" HEAD 2>/dev/null | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')
     case "$target" in
       refs/heads/?*) branch="${target#refs/heads/}" ;;
