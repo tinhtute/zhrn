@@ -56,23 +56,24 @@ zhrn_plan_touched() {                  # <base> <head>; ":" = index -> 0 = touch
 }
 
 zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push may add --no-proofs
-  # Reads the pre-push wrapper's ZHRN_HOOK_FN, push_remote and its loop variable
-  # remote_ref. Only a --range push of a refs/heads/ branch proven not to be the
+  # Reads the pre-push wrapper's ZHRN_HOOK_FN, push_remote, push_url and its loop
+  # variable remote_ref. Only a --range push of a refs/heads/ branch proven not to be the
   # default branch of the remote being pushed to skips proofs. The proof is
-  # ZHRN_DEFAULT_BRANCH naming that remote's default, or the remote HEAD symref
-  # resolving, as an existing, non-symbolic remote-tracking ref spelled exactly
-  # as stored (no revision syntax such as ~0, no HEAD, no case-folded match); the
-  # branch must differ from it. Anything unproven (no push remote, no remote HEAD,
-  # an override for another remote, an unresolved or indirect default) returns 1,
-  # so proofs are re-executed.
-  local db branch remote target prefix ref_prefix
+  # ZHRN_DEFAULT_BRANCH naming that remote's default as an existing, non-symbolic
+  # remote-tracking ref spelled exactly as stored (no revision syntax such as ~0,
+  # no HEAD, no case-folded match), or the live HEAD symref reported by
+  # `git ls-remote --symref` for that remote (a cached refs/remotes/*/HEAD can
+  # stay stale after the remote's default changes); the branch must differ from
+  # it. Anything unproven (no push remote, no live remote HEAD, an override for
+  # another remote, an unresolved or indirect override) returns 1, so proofs are
+  # re-executed.
+  local db branch remote target prefix url
   [ "${ZHRN_HOOK_FN:-}" = create_pre_push_hook ] && [ "$1" != : ] && [ "$2" = --range ] || return 1
   case "${remote_ref:-}" in refs/heads/?*) ;; *) return 1 ;; esac
   remote="${push_remote:-}"
   [ -n "$remote" ] || return 1
   git remote get-url "$remote" >/dev/null 2>&1 || return 1
   prefix="$remote/"
-  ref_prefix="refs/remotes/$remote/"
   if [ -n "${ZHRN_DEFAULT_BRANCH:-}" ]; then
     db="${ZHRN_DEFAULT_BRANCH#refs/remotes/}"
     case "$db" in
@@ -80,16 +81,19 @@ zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push 
       *) return 1 ;;
     esac
   else
-    target=$(git symbolic-ref -q "${ref_prefix}HEAD" 2>/dev/null) || return 1
+    url="${push_url:-$remote}"
+    target=$(git ls-remote --symref "$url" HEAD 2>/dev/null | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')
     case "$target" in
-      "$ref_prefix"?*) branch="${target#"$ref_prefix"}" ;;
+      refs/heads/?*) branch="${target#refs/heads/}" ;;
       *) return 1 ;;
     esac
     db="$remote/$branch"
   fi
   git check-ref-format "refs/remotes/$db" || return 1
-  [ "$(git for-each-ref --format='%(refname)' "refs/remotes/$db" 2>/dev/null)" = "refs/remotes/$db" ] || return 1
-  ! git symbolic-ref -q "refs/remotes/$db" >/dev/null 2>&1 || return 1
+  if [ -n "${ZHRN_DEFAULT_BRANCH:-}" ]; then
+    [ "$(git for-each-ref --format='%(refname)' "refs/remotes/$db" 2>/dev/null)" = "refs/remotes/$db" ] || return 1
+    ! git symbolic-ref -q "refs/remotes/$db" >/dev/null 2>&1 || return 1
+  fi
   [ "$branch" != HEAD ] || return 1
   [ "$remote_ref" != "refs/heads/$branch" ]
 }
@@ -570,6 +574,7 @@ fi
 _zhtmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$_zhtmp"' EXIT
 push_remote="${1:-}"
+push_url="${2:-}"
 refs=$(cat)
 zero=0000000000000000000000000000000000000000
 head_sha=$(git rev-parse HEAD)
