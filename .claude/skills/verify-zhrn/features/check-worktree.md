@@ -5,7 +5,7 @@
 - `zhrn check worktree --remove <path>`: restores write access, removes the linked worktree and its `verify-ro.*` dir. It refuses any path that does not fit that layout.
 
 ## How to get to it (user POV)
-A verifier or the pre-commit proof runner gets a read-only tree at the commit under review, so a proof cannot edit the tree it is checking.
+The `verifier` agent gets a read-only tree at the commit under review, so a proof cannot edit the tree it is checking.
 
 ## Driving it with zhrn
 ```bash

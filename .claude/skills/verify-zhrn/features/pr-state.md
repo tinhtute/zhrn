@@ -4,7 +4,7 @@
 - `zhrn pr state PR [PR...]`: one `gh pr view PR --json number,state,headRefOid,statusCheckRollup,updatedAt` per argument, run in parallel. Each PR prints one tab-separated row: `NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT`, or `ARG ERROR MESSAGE`. Each check counts once, by its latest run.
 
 ## How to get to it (user POV)
-The ship and babysit playbooks poll open PRs with it to decide whether to wait, fix or land.
+The teamwork and autopilot playbooks poll open PRs with it to decide whether to wait, fix or land.
 
 ## Driving it with zhrn
 A fake `gh` first on PATH is the production boundary: no network and no real PR. The fake logs its argv and prints a JSON body. For PR 404 it exits 1 with a GraphQL error on stderr.

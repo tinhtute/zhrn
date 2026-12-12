@@ -6,7 +6,7 @@
 - `--list`: prints those commands without running them.
 
 ## How to get to it (user POV)
-Before a phase changes code, the stage skill records which gates already pass or fail at the base. `zhrn plan base` later derives the block `base:` from these lines.
+Before a phase changes code, the work stage (`work-full.md`) records which gates already pass or fail at the base. `zhrn plan base` later derives the block `base:` from these lines.
 
 ## Driving it with zhrn
 ```bash

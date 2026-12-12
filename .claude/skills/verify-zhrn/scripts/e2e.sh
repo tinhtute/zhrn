@@ -191,7 +191,7 @@ drive check-worktree-readonly 1 touch "$ro_tree/probe"
 drive check-worktree-head 0 git -C "$ro_tree" rev-parse HEAD
 expect out "$head"
 drive check-worktree-remove 0 zhrn check worktree --remove "$ro_tree"
-drive check-worktree-gone 0 sh -c 'test ! -e "$1" && ! git worktree list | grep -q verify-ro' _ "$(dirname "$ro_tree")"
+drive check-worktree-gone 0 sh -c 'test ! -e "$1" && ! git worktree list | grep -qF "$(basename "$1")"' _ "$(dirname "$ro_tree")"
 ro_tree=
 drive check-worktree-refuse 2 zhrn check worktree --remove "$repo"
 

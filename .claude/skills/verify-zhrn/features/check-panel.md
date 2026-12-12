@@ -4,7 +4,7 @@
 - `zhrn check panel --base S --head S --budget N R...`: merges up to 3 reviewer report JSONs into one verdict. Findings are deduplicated by file and line (within 3 lines) and tagged `agreed: k/n`. Reports with a sha mismatch, a bad status or over budget are rejected. Prints JSON to stdout and `panel: <state>` to stderr.
 
 ## How to get to it (user POV)
-The check stage's panel mode spawns 2–3 reviewers, each writing a report file, and merges them with this command.
+The check stage review step (`check-review.md`) spawns 2–3 reviewers, each writing a report file, and merges them with this command.
 
 ## Driving it with zhrn
 Report shape (one per reviewer):

@@ -21,6 +21,6 @@ zhrn plan status   # rc 0; "plan demo lane normal base <7hex> rc=0" / "p1 done p
 
 ## Gotchas
 - `close` appends a line; the file stays in `.monows/plans/active/`. Moving it to `completed/` is a separate step.
-- A `normal` lane requires proof classes `output,unit`. With `--classes output` alone, `plan new` and `gate` succeed, but the guard refuses the commit: `R4: lane normal requires proof classes output,unit; missing unit`.
+- A `normal` lane requires proof classes `output,unit`. With `--classes output` alone, `plan new` commits fine, but the guard refuses once the `v:` line from `gate` is staged: `R4: lane normal requires proof classes output,unit; missing unit`.
 - A proof that cannot fail (`true`, `:`, `exit 0`, `echo`, `printf`) is refused at commit: `proof cannot fail`. Use a real check such as `test -f README.md`.
 - `--plan <slug>` is needed only when more than one plan is active.
