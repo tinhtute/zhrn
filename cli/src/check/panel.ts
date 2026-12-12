@@ -404,7 +404,7 @@ function checkReport(data: PyDict, opts: PanelOptions, spent: bigint): string | 
     if (typeof axis !== 'string' || !AXES.includes(axis)) return 'bad finding'
     const sev = get(f, 'severity')
     if (Array.isArray(sev) || isDict(sev)) throw new PyCrash(`TypeError: unhashable type: '${typeName(sev)}'`)
-    if (typeof sev !== 'string' || !(sev in SEVERITY)) return 'bad finding'
+    if (typeof sev !== 'string' || !Object.hasOwn(SEVERITY, sev)) return 'bad finding'
     if (!truthy(get(f, 'file')) && !(pyEq(axis, 'Spec') && truthy(get(f, 'req_id')))) return 'finding without file or requirement'
   }
   return null

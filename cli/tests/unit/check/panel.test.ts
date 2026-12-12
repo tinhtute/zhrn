@@ -187,6 +187,8 @@ describe('zhrn check panel: Python semantics', () => {
     const f = { axis: 'Spec', file: '', severity: 'major', evidence: 'e' }
     const got = run([report('r1', [{ ...f, axis: 'Other' }]), report('r2', [f]), report('r3', [{ ...f, req_id: 'R1' }])])
     expect(JSON.parse(got.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual(['bad finding', 'finding without file or requirement'])
+    const proto = run([report('r1', [{ ...f, req_id: 'R1', severity: 'constructor' }]), report('r2', [{ ...f, req_id: 'R1', severity: 'toString' }])])
+    expect(JSON.parse(proto.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual(['bad finding', 'bad finding'])
   })
 
   test('ordering compares file names by code point', () => {
