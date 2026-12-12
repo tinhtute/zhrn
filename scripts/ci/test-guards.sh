@@ -225,7 +225,7 @@ zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old; rc=$?
 	bad "NOPROOFS fallback: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 rm -f "$tmp/zlog"
 zs env ZRC_range=1 git push -q origin feat:refs/heads/feat-ref; rc=$?
-[ "$rc" != 0 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|" ] &&
+[ "$rc" = 1 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|" ] &&
 	ok "NOPROOFS a refusal under --no-proofs refuses the push without a second call" ||
 	bad "NOPROOFS refusal: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 rm -f "$tmp/zlog"
@@ -235,7 +235,7 @@ zs env ZHRN_DEFAULT_BRANCH=origin/nope git push -q origin feat:refs/heads/feat-e
 	bad "NOPROOFS unresolved default: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 rm -f "$tmp/zlog"
 zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old2; rc=$?
-! grep -q '^usage' "$tmp/dg.out" && grep -q 'predates --no-proofs' "$tmp/dg.out" &&
+[ "$rc" = 0 ] && ! grep -q '^usage' "$tmp/dg.out" && grep -q 'predates --no-proofs' "$tmp/dg.out" &&
 	ok "NOPROOFS the fallback hides the old zhrn's usage text and says why proofs run" ||
 	bad "NOPROOFS fallback output: $(tail -3 "$tmp/dg.out")"
 if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
@@ -248,6 +248,30 @@ if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	[ "$rc" = 0 ] && ok "ABSENT a pushed range with no plan change passes without zhrn" ||
 		bad "ABSENT a push without plan changes must pass: rc=$rc $(tail -3 "$tmp/dg.out")"
 fi
+# An indirect default (a symref, a revision expression) is not proof: a
+# dry-run push to master keeps the full call; a set, exact default still skips.
+git -C "$dg" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
+for d in origin/HEAD 'origin/master~0'; do
+	rm -f "$tmp/zlog"
+	zs env ZHRN_DEFAULT_BRANCH="$d" git push -q --dry-run origin feat:refs/heads/master; rc=$?
+	[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+		ok "NOPROOFS ZHRN_DEFAULT_BRANCH=$d on a push to master keeps the full call" ||
+		bad "NOPROOFS indirect default $d: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+done
+git -C "$dg" symbolic-ref -d refs/remotes/origin/HEAD
+# dflt: a branch behind feat on the remote, so a push to it carries a range.
+git -C "$tmp/dg/remote.git" update-ref refs/heads/dflt "$(git -C "$dg" rev-parse master)"
+git -C "$dg" update-ref refs/remotes/origin/dflt "$(git -C "$dg" rev-parse master)"
+rm -f "$tmp/zlog"
+zs env ZHRN_DEFAULT_BRANCH=refs/remotes/origin/dflt git push -q --dry-run origin feat:refs/heads/dflt; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a set default (refs/remotes/origin/dflt) re-executes proofs on a push to it" ||
+	bad "NOPROOFS set default: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZHRN_DEFAULT_BRANCH=refs/remotes/origin/dflt git push -q --dry-run origin feat:refs/heads/feat-x; rc=$?
+[ "$rc" = 0 ] && grep -q -- '--no-proofs' "$tmp/zlog" 2>/dev/null &&
+	ok "NOPROOFS a set default skips proofs on a push to another branch" ||
+	bad "NOPROOFS set default, other branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 # Last of the PUSH fixtures: it moves the remote default branch.
 rm -f "$tmp/zlog"
 zs git push -q origin feat:refs/heads/master; rc=$?

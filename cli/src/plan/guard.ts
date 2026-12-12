@@ -14,8 +14,9 @@
 //   R4  the lane's proof classes are all declared     R6  an always-review path raises the lane
 //   R7  a proof that cannot fail is refused           R8  high-risk or mode full names its judge
 //   H3  mode full forbids a same-session judge
-// Nothing read from the environment relaxes a rule. ZHRN_DEFAULT_BRANCH only
-// names the branch a range forks from, as it did in the hook.
+// Nothing read from the environment relaxes a rule here. ZHRN_DEFAULT_BRANCH
+// only names the branch a range forks from; the pre-push hook also reads it to
+// pass --no-proofs, and only for a ref proven not to be the default.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
