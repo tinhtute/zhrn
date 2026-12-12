@@ -49,7 +49,7 @@ Rules:
 
 ## Evidence
 
-Keep these for every drive, in a directory outside the sandbox (`${TMPDIR:-/tmp}/verify-zhrn-evidence.*`):
+Keep these for every drive, in a directory outside the sandbox (`${VERIFY_ZHRN_EVIDENCE_BASE:-${TMPDIR:-/tmp}}/verify-zhrn-evidence.*`). Inside a `verify-ro.*` tree, `TMPDIR` points into the tree and `zhrn check worktree --remove` deletes it, so set `VERIFY_ZHRN_EVIDENCE_BASE` to a dir outside the tree first:
 - the command;
 - its stdout, stderr and exit code;
 - a listing of the side effects: `git log --oneline`, `git status --porcelain`, `git worktree list`, the files present, the plan file.
@@ -74,6 +74,6 @@ Never kill by process name. Cleanup never removes the evidence directory. Confir
 bash .claude/skills/verify-zhrn/scripts/e2e.sh
 ```
 
-It prints `ok`/`FAIL` per drive and assertion, then `evidence: <dir>` as its last line, and exits non-zero if any drive or assertion failed. It is safe under a pre-commit hook (it unsets the `GIT_*` local env vars) and from a read-only verify tree (it writes only under its own mktemp directories). `<dir>/summary.txt` holds the verdicts. `<dir>/NN-<drive>.{cmd,out,err,rc}` holds each drive, and `<dir>/side-effects.txt` holds the final sandbox state.
+It prints `ok`/`FAIL` per drive and assertion, then `evidence: <dir>` as its last line, and exits non-zero if any drive or assertion failed. It is safe under a pre-commit hook (it unsets the `GIT_*` local env vars) and from a read-only verify tree (it writes only under its own mktemp directories; cleanup moves the work dir to the Trash where `trash` exists, else deletes it, and `summary.txt` says which). `<dir>/summary.txt` holds the verdicts. `<dir>/NN-<drive>.{cmd,out,err,rc}` holds each drive, and `<dir>/side-effects.txt` holds the final sandbox state.
 
 Defer to: the check stage (`skills/stages/check/`) for when to exercise and how to report; `AGENTS.md` § Exercise for the minimal install/uninstall recipe.

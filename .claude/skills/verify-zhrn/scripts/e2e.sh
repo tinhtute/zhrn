@@ -6,6 +6,9 @@
 # Safe under a pre-commit hook (GIT_DIR / GIT_INDEX_FILE exported) and from a
 # read-only verify tree: it unsets git's local env vars, writes only under
 # mktemp directories it creates, and never touches the repository it lives in.
+# Cleanup moves the work dir to the Trash with `trash` when it exists, else rm -rf.
+# VERIFY_ZHRN_EVIDENCE_BASE puts the evidence dir elsewhere (default: $TMPDIR),
+# e.g. outside a verify-ro.* tree whose TMPDIR is deleted with the tree.
 set -euo pipefail
 
 # A parent git process exports GIT_* vars that would aim every git call below at
@@ -23,7 +26,9 @@ command -v bun >/dev/null 2>&1 || { echo "verify-zhrn: bun is not on PATH" >&2; 
 
 tmp_base=${TMPDIR:-/tmp}
 tmp_base=${tmp_base%/}
-evidence=$(mktemp -d "$tmp_base/verify-zhrn-evidence.XXXXXX")
+ev_base=${VERIFY_ZHRN_EVIDENCE_BASE:-$tmp_base}
+ev_base=${ev_base%/}
+evidence=$(mktemp -d "$ev_base/verify-zhrn-evidence.XXXXXX")
 work=$(mktemp -d "$tmp_base/verify-zhrn-work.XXXXXX")
 repo=$work/repo
 bin=$work/bin
@@ -40,13 +45,14 @@ cleanup() {
     (cd "$repo" && "$Z" check worktree --remove "$ro_tree") >>"$evidence/cleanup.log" 2>&1
   fi
   chmod -R u+w "$work" 2>/dev/null
-  if command -v trash >/dev/null 2>&1; then trash "$work" >>"$evidence/cleanup.log" 2>&1; fi
-  [ -e "$work" ] && rm -rf -- "$work"
+  how=removed
+  if command -v trash >/dev/null 2>&1; then trash "$work" >>"$evidence/cleanup.log" 2>&1 && how="moved to Trash"; fi
+  [ -e "$work" ] && rm -rf -- "$work" && how=removed
   if [ -e "$work" ]; then
     echo "FAIL cleanup: $work still exists" | tee -a "$evidence/summary.txt"
     rc=1
   else
-    echo "ok   cleanup: removed $work (repo, build, XDG config, worktrees)" >>"$evidence/summary.txt"
+    echo "ok   cleanup: $how $work (repo, build, XDG config, worktrees)" >>"$evidence/summary.txt"
   fi
   [ "$rc" -eq 0 ] && [ "$fails" -ne 0 ] && rc=1
   echo "rc=$rc fails=$fails" >>"$evidence/summary.txt"
