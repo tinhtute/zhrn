@@ -11,12 +11,13 @@ describe('tokenize', () => {
     expect(tokenize('a, ``, b')).toEqual(['a', 'b'])
   })
 
-  test('splits on whitespace as well as commas', () => {
-    expect(tokenize('a b,c\td')).toEqual(['a', 'b', 'c', 'd'])
+  test('splits on commas only and trims, so a glob may hold a space (as risk-facts.sh)', () => {
+    expect(tokenize('my dir/**, b ,\tc d\t')).toEqual(['my dir/**', 'b', 'c d'])
   })
 
   test('strips \\r and drops empty tokens', () => {
     expect(tokenize(' a ,, b\r')).toEqual(['a', 'b'])
+    expect(tokenize('a\rb')).toEqual(['ab'])
     expect(tokenize('')).toEqual([])
   })
 })
@@ -32,9 +33,19 @@ describe('globMatches', () => {
     expect(globMatches('a?c', 'ac')).toBe(false)
   })
 
-  test('`[` is literal, not a class', () => {
-    expect(globMatches('a[bc]', 'ab')).toBe(false)
-    expect(globMatches('a[bc]', 'a[bc]')).toBe(true)
+  test('`[..]` is a bash class, `[!..]` and `[^..]` negate it, ranges work (as risk-facts.sh)', () => {
+    expect(globMatches('src/[ab].txt', 'src/a.txt')).toBe(true)
+    expect(globMatches('src/[ab].txt', 'src/c.txt')).toBe(false)
+    expect(globMatches('a[!bc]', 'ad')).toBe(true)
+    expect(globMatches('a[^bc]', 'ab')).toBe(false)
+    expect(globMatches('v[0-9]', 'v7')).toBe(true)
+    expect(globMatches('a[]]', 'a]')).toBe(true)
+  })
+
+  test('an unclosed `[` and an escaped `\\*` are literal', () => {
+    expect(globMatches('a[b', 'a[b')).toBe(true)
+    expect(globMatches('a\\*', 'a*')).toBe(true)
+    expect(globMatches('a\\*', 'ab')).toBe(false)
   })
 
   test('`.` is literal and the match is anchored', () => {
@@ -69,8 +80,8 @@ describe('pathLists', () => {
     expect(pathLists('  - Always-review paths: a\n- always-review paths: b')['Always-review']).toEqual([])
   })
 
-  test('a line ending in \\r is not read (guard parity; risk-facts.sh reads it)', () => {
-    expect(pathLists('- Always-review paths: a, b\r\n')['Always-review']).toEqual([])
+  test('a CRLF line is read, its \\r stripped (as risk-facts.sh)', () => {
+    expect(pathLists('- Always-review paths: a, b\r\n- High-risk paths: c\r\n')).toEqual({ 'Always-review': ['a', 'b'], 'High-risk': ['c'], 'Review-exempt': [] })
   })
 })
 

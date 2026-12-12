@@ -95,7 +95,8 @@ Read by the land step of `skills/poteto/playbooks/ship.md` and the rubric in `sk
 
 - Auto-merge: low-risk
 - Auto-merge is advisory: the landing session judges the risk in-session per `skills/stages/check/references/check-risk.md`; no CI check enforces the verdict
-- Always-review paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock
+- Always-review paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock, skills/stages/check/**, models.json, agents/**
+- High-risk paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock
 - Review-exempt paths: cli/package.json, cli/bun.lock, .github/dependabot.yml
 - Why exempt: the owner rates version bumps and Dependabot config as low risk (decided in #221; its risk-judge eval was later deleted); every other CI path still needs review
 - Merge method: merge (the repo disables GitHub auto-merge, so wait for green with `gh pr checks --watch`, never `gh pr merge --auto`)

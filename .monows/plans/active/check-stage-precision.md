@@ -22,6 +22,7 @@ p: prose 2 output,unit,integration	grep -q 'findings:' skills/stages/check/refer
 v: prose 1 APPROVED full independent opus cffaa3bd756b93feef7df5913f4bb09d21c4a930 80ca10564b2d
 p: parser 2 output,unit,integration	(cd cli && bun test tests/unit/plan tests/unit/paths)	bash scripts/ci/bench-plan-latency.sh --gate	test -s cli/tests/fixtures/check/MANIFEST.md && ls cli/tests/fixtures/check/risk-*.json >/dev/null
 v: parser 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e82385661299820dfdf501ade577399e6a2f0b4a 02378373eb45
+p: check-cli 2 output,unit,integration	(cd cli && bun test tests/unit/check tests/unit/plan)	bash scripts/ci/bench-plan-latency.sh --gate	grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'
 ---
 ---
 status: active
@@ -128,7 +129,7 @@ lane: high-risk
     - T2 Shared path-list parser `cli/src/paths/`. It owns tokenising (backticks, commas, whitespace), glob matching, and the `Always-review`, `High-risk` and `Review-exempt` keys. `reviewGlobs` in `guard.ts` calls it, and guard keeps no second tokeniser. (owner: engineer/opus, writes `cli/src/paths/**`, `cli/src/plan/guard.ts`, `cli/tests/unit/paths/**` only) — output: one parser, guard behaviour unchanged except for backtick stripping — check: `(cd cli && bun test tests/unit/plan tests/unit/paths) && bash scripts/ci/bench-plan-latency.sh --gate` — stop_if: the latency gate fails after the import
   - phase check: `(cd cli && bun test tests/unit/plan tests/unit/paths)` `bash scripts/ci/bench-plan-latency.sh --gate` `test -s cli/tests/fixtures/check/MANIFEST.md`
 - phase_slug: `check-cli`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3 (code), R8, R9, R10 (code) | depends_on: parser
   - surfaces: `cli/src/cli.ts`, `cli/src/check/**`, `cli/src/plan/guard.ts`, `cli/tests/unit/check/**`, `cli/tests/unit/plan/guard.test.ts`, the `AGENTS.md` `- Always-review paths:` line | avoided: script deletion, callers, `.github/**`
   - escalate_when: a golden difference is not one R1 or R3 names; or adding a `- High-risk paths:` line to this repo's `AGENTS.md` looks necessary (that is a new policy)
@@ -207,6 +208,14 @@ lane: high-risk
 - 2026-12-12T01:13:31Z — parser — decision — wave digest `session-digest.py --signals --since <wave start>` rc=0, no output: clean
 - 2026-12-12T01:23:58Z — parser — decision — gate: fresh verifier on fable (claude-fable-5-2, a model neither worker ran) returned APPROVE_WITH_REQUESTS at e82385661299820dfdf501ade577399e6a2f0b4a; it re-ran the 3 proofs and the full bun test (547 pass, 1 skip, 0 fail), replayed every fixture (79/79), and found no lane change between the old and new tokenisers over 89 AGENTS.md texts; recorded with one round, no fix-and-re-gate; `--mode full` is what laneGate requires for a high-risk phase (verbs.ts:154), and the review depth was a phase gate
 - 2026-12-12T01:23:58Z — parser — decision — carried to check-cli (gate F1): the parser and risk-facts.sh differ in three ways and no golden exercises any of them: (1) a path-list line ending in \r is ignored by the parser, read by the script; (2) `[..]` is literal in the parser, a bash class in the script (risk-facts.sh:179, :221); (3) the parser splits on whitespace as well as commas, the script splits on commas only and trims (risk-facts.sh:152-157). Probe `- Always-review paths: src/[ab].txt, my dir/**` → script hits src/a.txt and my dir/x.txt, parser only dir/y.txt. Before risk-facts.sh is deleted, check-cli captures a golden for each and decides per difference: name it in the parity test, or change the parser
+- 2026-12-12T01:53:42Z — check-cli — start — wave 1 (T1 risk + lazy dispatch, T2 guard R6 keys), then wave 2 (T3 panel, T4 proof + worktree); proofs amended to p2 output,unit,integration (same commands)
+- 2026-12-12T01:53:42Z — check-cli — decision — owner (question tool, 2026-12-12): escalate_when `adding a - High-risk paths: line to this repo's AGENTS.md looks necessary` matched and was answered: add `- High-risk paths:` holding today's Always-review list (scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock), so the three new Always-review paths add merge review only and plan lanes stay as today
+- 2026-12-12T01:53:42Z — check-cli — decision — owner (question tool, 2026-12-12) on the three parser vs risk-facts.sh differences (parser Validation request 1): match risk-facts.sh — split on commas and trim, strip backticks and \r so a CRLF line is read, and treat `[..]` as a bash class; all three fail closed. Scope widens to `cli/src/paths/**` and `cli/tests/unit/paths/**`; paths.test.ts's `[ is literal` and whitespace-split cases flip by this decision, not to get green
+- 2026-12-12T01:53:42Z — check-cli — decision — separation: the Lead lands the shared pieces first and commits them before spawning: the AGENTS.md Always-review (R1) and High-risk lines, and the parser change (red → green); `cli/src/check/index.ts` routes for T3 and T4 are held for the Lead after the wave-2 merges, so no two workers write one file
+- 2026-12-12T01:53:52Z — check-cli — decision — baseline: a61dce219e30022893289572775547362aa00375 (cd cli && bun test tests/unit/check tests/unit/plan) rc=0
+- 2026-12-12T01:54:25Z — check-cli — decision — baseline: a61dce219e30022893289572775547362aa00375 bash scripts/ci/bench-plan-latency.sh --gate rc=0
+- 2026-12-12T01:54:25Z — check-cli — decision — baseline: a61dce219e30022893289572775547362aa00375 grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*' rc=1
+- 2026-12-12T01:58:44Z — check-cli/shared — done — Lead landed the shared pieces before wave 1: parser matches risk-facts.sh (tokenize splits on commas and trims; pathLists reads a CRLF line; globMatches is a bash `[[ == ]]` pattern with `[..]`/`[!..]`/`[^..]` classes, ranges, backslash escapes, an unclosed `[` literal); AGENTS.md Always-review + `skills/stages/check/**, models.json, agents/**` (R1) and a new `- High-risk paths:` line holding the old Always-review list (R2 key); red: 5 flipped paths.test.ts cases failed on a61dce21 (13 pass, 5 fail), green after; tested source a61dce21 + dirty diff 135b9528f5bb; checks: (cd cli && bun test) 548 pass 1 skip 0 fail, latency gate PASS, the Always-review grep proof rc=0, test-guards 88/0, test-risk-facts rc=0; parity: globMatches vs bash 3.2.57 and 5.3.20 `[[ $p == $g ]]` on 19 cases, 0 differences; pathLists old (e8238566) vs new over 88 AGENTS.md texts (every historical blob plus the edited one), 0 differences, so guard R6 lanes on real history are unchanged; parser Validation requests 1 and 4 (the \r strip is now reachable) resolved; stop_if / escalate_when not matched
 
 ## Validation
 - 2026-12-11T16:36:11Z — phase `prose` — verdict: APPROVED — mode: full
@@ -239,8 +248,8 @@ lane: high-risk
   - judged_sha: e82385661299820dfdf501ade577399e6a2f0b4a
 
 ## Current State and Next Action
-- active_phase: none
+- active_phase: check-cli
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: check-cli carries the parser Validation requests 1 and 3 (the three tokeniser differences, fetch-depth for real-history goldens) and requests 2, 4, 5, 6 as minors; owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
-- exact_next_action: work full phase check-cli (parser is checked; commit the plan when the owner asks)
+- open_items: check-cli carries the parser Validation request 3 (fetch-depth for real-history goldens) and requests 2, 5, 6 as minors (1 and 4 resolved by the shared-pieces commit); owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
+- exact_next_action: run wave 1 of check-cli (T1 risk + lazy dispatch, T2 guard R6 keys) from the shared-pieces commit
