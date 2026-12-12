@@ -151,7 +151,7 @@ export type VerbName = (typeof PLAN_VERBS)[number]
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 
-/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/block/unblock append one block line, base writes the base line and one Log line. */
+/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/block/unblock append one block line, base writes the base line and one Log line. `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
 export const WRITING_VERBS = ['gate', 'amend', 'close', 'block', 'unblock', 'base'] as const
 export type WritingVerb = (typeof WRITING_VERBS)[number]
 

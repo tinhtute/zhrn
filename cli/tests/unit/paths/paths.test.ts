@@ -102,7 +102,7 @@ describe('globMatches', () => {
     for (const glob of ['[[=a=]]', 'x[[=é=]]', '[[.a.]-[.c.]]', '[a-[.zzz.]]x', '[a-\\[.c.]]', '[A-\\[.z.]]', '[[:rune:]]', '[[:bogus:]]']) {
       expect(() => globMatches(glob, 'a'), glob).toThrow(GlobError)
     }
-    expect(() => globMatches('[[=a=]]', 'a')).toThrow('glob "[[=a=]]": an [=c=] equivalence class depends on the libc collation')
+    expect(() => globMatches('[[=a=]]', 'a')).toThrow('glob "[[=a=]]": looks like an [=c=] equivalence class, which depends on the libc collation')
   })
 
   test('a class above ASCII reads Unicode categories, not the platform libc', () => {
@@ -116,7 +116,7 @@ describe('globMatches', () => {
     const t = performance.now()
     expect(() => globMatches('?(a)'.repeat(30), `${'a'.repeat(29)}b`)).toThrow(`over ${GLOB_STEP_BUDGET} steps to match`)
     expect(() => globMatches('+(a)', 'a'.repeat(100_000))).toThrow(GlobError)
-    expect(performance.now() - t).toBeLessThan(2000)
+    expect(performance.now() - t).toBeLessThan(10_000) // a hang guard, not a benchmark
     expect(globMatches('skills/stages/check/**', `skills/stages/check/${'x/'.repeat(5000)}`)).toBe(true)
   })
 

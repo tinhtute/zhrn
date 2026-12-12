@@ -26,11 +26,16 @@ export function tokenize(value: string): string[] {
  *
  * Where bash asks libc (wcscoll, wctype), the answer differs between macOS and glibc, so there is
  * no bash behaviour to match. A pattern holding such a construct throws GlobError (fail closed):
- * an [=c=] equivalence class, a [.sym.] range endpoint, a class name outside the POSIX 14 plus
- * "word" and "ascii". A [:class:] tested against a character above ASCII is the one libc
- * dependence kept: it reads Unicode categories (bash's own answer varies by platform there).
- * A match costing more than GLOB_STEP_BUDGET steps also throws, so a pathological extglob fails
- * fast instead of stalling the pre-commit hook. Change the port only alongside the bash source.
+ * an [=c=] equivalence class, a [.sym.] range endpoint, a class name outside the 12 POSIX classes
+ * plus "word" and "ascii". The check is textual and does not track brackets, so it also refuses
+ * a few globs bash reads by code point (rel-[.]*\/v[0-9.]*); it never lets one through. Two libc
+ * dependences are kept: a [:class:] tested against a character above ASCII reads Unicode
+ * categories (bash's own answer varies by platform there), and the literal compare of an
+ * unclosed extglob group uses code-point equality where bash calls wcscoll (equal for every
+ * string pair a UTF-8 locale does not fold).
+ * A match costing more than GLOB_STEP_BUDGET steps also throws. The budget caps steps, not
+ * time: a long glob on a long path can still take seconds before it answers or throws.
+ * Change the port only alongside the bash source.
  */
 export function globMatches(glob: string, path: string): boolean {
   const reason = unsupported(glob)
@@ -63,8 +68,8 @@ function unsupported(glob: string): string | null {
   let reason = checked.get(glob)
   if (reason !== undefined) return reason
   reason = null
-  if (/\[=[^]*?=\]/u.test(glob)) reason = 'an [=c=] equivalence class depends on the libc collation'
-  else if (/\[\.[^]*?\.\]-[^\]]|-\\?\[\.[^]*?\.\]/u.test(glob)) reason = 'a [.sym.] range endpoint depends on the libc collation'
+  if (/\[=[^]*?=\]/u.test(glob)) reason = 'looks like an [=c=] equivalence class, which depends on the libc collation'
+  else if (/\[\.[^]*?\.\]-[^\]]|-\\?\[\.[^]*?\.\]/u.test(glob)) reason = 'looks like a [.sym.] range endpoint, which depends on the libc collation'
   else {
     for (const m of glob.matchAll(/\[:([^]*?):\]/gu)) {
       const name = (m[1] as string).replace(/\\(.)/gsu, '$1')
