@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { globMatches, pathLists, tokenize } from '../../../src/paths'
+import { GLOB_STEP_BUDGET, GlobError, globMatches, pathLists, tokenize } from '../../../src/paths'
 import { raiseLane, reviewGlobs } from '../../../src/plan/guard'
 
 describe('tokenize', () => {
@@ -63,7 +63,6 @@ describe('globMatches', () => {
     ["[[:punct:]]", "!", true],
     ["[[:word:]]", "_", true],
     ["[[:alnum:]]", "é", true],
-    ["[[:bogus:]]", "a", false],
     ["[![:digit:]]", "a", true],
     ["a[\\]]b", "a]b", true],
     ["a[\\]]b", "a\\b", false],
@@ -77,8 +76,7 @@ describe('globMatches', () => {
     ["?(x)y", "y", true],
     ["[[.a.]]", "a", true],
     ["[[.hyphen.]]", "-", true],
-    ["[[=a=]]", "a", true],
-    ["[[=a=]]", "b", false],
+    ["[[.zzz.]]", "z", false],
     ["?", "😀", true],
     ["??", "😀", false],
     ["*([)", "", false],
@@ -98,6 +96,28 @@ describe('globMatches', () => {
   ]
   test.each(BASH)('%p against %p is %p, as bash [[ == ]]', (glob, path, want) => {
     expect(globMatches(glob, path)).toBe(want)
+  })
+
+  test('a libc-dependent construct throws GlobError (macOS and glibc bash disagree there)', () => {
+    for (const glob of ['[[=a=]]', 'x[[=é=]]', '[[.a.]-[.c.]]', '[a-[.zzz.]]x', '[[:rune:]]', '[[:bogus:]]']) {
+      expect(() => globMatches(glob, 'a'), glob).toThrow(GlobError)
+    }
+    expect(() => globMatches('[[=a=]]', 'a')).toThrow('glob "[[=a=]]": an [=c=] equivalence class depends on the libc collation')
+  })
+
+  test('a class above ASCII reads Unicode categories, not the platform libc', () => {
+    expect(globMatches('[[:alpha:]]', 'é')).toBe(true)
+    expect(globMatches('[[:digit:]]', '٣')).toBe(false) // macOS bash 5.3: true
+    expect(globMatches('[[:punct:]]', '€')).toBe(true) // macOS bash 5.3: false
+  })
+
+  test('a match over the step budget or too deep throws GlobError fast instead of hanging', () => {
+    expect(GLOB_STEP_BUDGET).toBe(1_000_000)
+    const t = performance.now()
+    expect(() => globMatches('?(a)'.repeat(30), `${'a'.repeat(29)}b`)).toThrow(`over ${GLOB_STEP_BUDGET} steps to match`)
+    expect(() => globMatches('+(a)', 'a'.repeat(100_000))).toThrow('too deep to match')
+    expect(performance.now() - t).toBeLessThan(2000)
+    expect(globMatches('skills/stages/check/**', `skills/stages/check/${'x/'.repeat(5000)}`)).toBe(true)
   })
 
   test('a reversed range matches nothing and does not throw (as bash)', () => {
@@ -146,6 +166,17 @@ describe('guard reads Always-review through the parser', () => {
   test('guard strips backticks around Always-review globs', () => {
     expect(reviewGlobs(['- Always-review paths: `scripts/ci/**`'])).toContain('scripts/ci/**')
     expect(raiseLane('normal', ['scripts/ci/x.sh'], reviewGlobs(['- Always-review paths: `scripts/ci/**`']))).toBe('high-risk')
+  })
+
+  test('an empty High-risk line falls back to Always-review (fail closed)', () => {
+    for (const hr of ['- High-risk paths:', '- High-risk paths:   ', '- High-risk paths: , ,']) {
+      expect(reviewGlobs([`${hr}\n- Always-review paths: a/**`]).at(-1), hr).toBe('a/**')
+    }
+    expect(reviewGlobs(['- High-risk paths: __none__\n- Always-review paths: a/**']).at(-1)).toBe('__none__')
+  })
+
+  test('a libc-dependent glob in a path list makes the lane check throw, never pass', () => {
+    expect(() => raiseLane('normal', ['a'], reviewGlobs(['- High-risk paths: [[=a=]]']))).toThrow(GlobError)
   })
 
   test('guard keeps the built-in globs first, then each text in order', () => {

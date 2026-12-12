@@ -95,7 +95,7 @@ describe('zhrn check proof: record-check.sh semantics', () => {
   })
 
   test('usage errors exit 2 with the usage line on stderr', () => {
-    for (const argv of [[], ['--'], ['-t'], ['-t', '1'], ['-x', '--', 'true'], ['-t', 'abc', '--', 'true'], ['-t', '-1', 'true']]) {
+    for (const argv of [[], ['--'], ['-t'], ['-t', '1'], ['-x', '--', 'true'], ['-t', 'abc', '--', 'true'], ['-t', '-1', 'true'], ['-t', '5s', '--', 'true'], ['-t', '1m', '--', 'true'], ['-t', '1e3', '--', 'true'], ['-t5s', '--', 'true']]) {
       const r = zhrn(argv)
       expect(r.rc, JSON.stringify(argv)).toBe(2)
       expect(r.stdout).toBe('')

@@ -18,8 +18,8 @@ This command only lets an agent sanity-run the exact commands it is about to
 cite, under identical semantics: \`sh -c\`, 5-minute timeout per command
 (-t SECONDS overrides it; 0 disables it), exit 0 required. A command that
 times out is sent SIGTERM and reported as exit 124. SECONDS is a plain
-number (5, 2.5); the suffixes and signs GNU timeout takes (5s, 1m, -1, 1e3)
-are usage errors.
+number (5, 2.5); anything else, such as the suffixes GNU timeout takes (5s,
+1m) or 1e3, is a usage error.
 
 Exit codes: 0 all proofs pass; 1 at least one failed; 2 usage error.
 `

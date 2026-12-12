@@ -16,25 +16,78 @@ export function tokenize(value: string): string[] {
 }
 
 /**
- * A bash `[[ path == glob ]]` pattern: a line-for-line port of bash 5.3 lib/glob/sm_loop.c
- * (GMATCH, BRACKMATCH, PATSCAN, EXTMATCH) under the flags [[ ]] passes, FNM_EXTMATCH only,
- * over code points as in a UTF-8 locale. So "*" also crosses "/" (dir/** covers the subtree),
- * extglob ?(..) *(..) +(..) @(..) !(..) is on, a bracket takes [:class:], [.sym.], [=c=], ranges
- * by code point (globasciiranges) and backslash escapes, an unclosed "[" is literal, and bash's
- * own corner cases (an unclosed group compares literally; "*" before an extglob needs one more
- * character) carry over. Keep it a port: change it only alongside the bash source it mirrors.
+ * A bash `[[ path == glob ]]` pattern, ported from bash 5.3 lib/glob/sm_loop.c (GMATCH,
+ * BRACKMATCH, PATSCAN, EXTMATCH) under the flags [[ ]] passes, FNM_EXTMATCH only, over code
+ * points as in a UTF-8 locale. So "*" also crosses "/" (dir/** covers the subtree), extglob
+ * ?(..) *(..) +(..) @(..) !(..) is on, a bracket takes [:class:], [.sym.], ranges by code point
+ * (globasciiranges) and backslash escapes, an unclosed "[" is literal, and bash's own corner
+ * cases (an unclosed group compares literally; "*" before an extglob needs one more character)
+ * carry over.
+ *
+ * Where bash asks libc (wcscoll, wctype), the answer differs between macOS and glibc, so there is
+ * no bash behaviour to match. A pattern holding such a construct throws GlobError (fail closed):
+ * an [=c=] equivalence class, a [.sym.] range endpoint, a class name outside the POSIX 14 plus
+ * "word" and "ascii". A [:class:] tested against a character above ASCII is the one libc
+ * dependence kept: it reads Unicode categories (bash's own answer varies by platform there).
+ * A match costing more than GLOB_STEP_BUDGET steps also throws, so a pathological extglob fails
+ * fast instead of stalling the pre-commit hook. Change the port only alongside the bash source.
  */
 export function globMatches(glob: string, path: string): boolean {
-  return new Matcher(glob, path).gmatch(0, Array.from(path).length, 0, Array.from(glob).length, null) === 0
+  const reason = unsupported(glob)
+  if (reason !== null) throw new GlobError(glob, reason)
+  const m = new Matcher(glob, path)
+  try {
+    return m.gmatch(0, Array.from(path).length, 0, Array.from(glob).length, null) === 0
+  } catch (e) {
+    if (e instanceof RangeError) throw new GlobError(glob, 'too deep to match')
+    throw e
+  }
+}
+
+/** A glob zhrn refuses to match: a libc-dependent construct, or a match over the step budget. */
+export class GlobError extends Error {
+  constructor(glob: string, reason: string) {
+    super(`glob ${JSON.stringify(glob)}: ${reason}`)
+    this.name = 'GlobError'
+  }
+}
+
+/** Matcher steps (gmatch, patscan and bracket calls) one globMatches call may take; real path globs stay far below it. */
+export const GLOB_STEP_BUDGET = 1_000_000
+
+const CLASS_NAMES = new Set(['alpha', 'upper', 'lower', 'digit', 'xdigit', 'space', 'print', 'punct', 'graph', 'cntrl', 'blank', 'alnum', 'word', 'ascii'])
+const checked = new Map<string, string | null>()
+
+/** Why a glob holds a libc-dependent construct, or null. Errs toward refusing (fail closed). */
+function unsupported(glob: string): string | null {
+  let reason = checked.get(glob)
+  if (reason !== undefined) return reason
+  reason = null
+  if (/\[=[^]*?=\]/u.test(glob)) reason = 'an [=c=] equivalence class depends on the libc collation'
+  else if (/\[\.[^]*?\.\]-[^\]]|-\[\.[^]*?\.\]/u.test(glob)) reason = 'a [.sym.] range endpoint depends on the libc collation'
+  else {
+    for (const m of glob.matchAll(/\[:([^]*?):\]/gu)) {
+      const name = (m[1] as string).replace(/\\(.)/gsu, '$1')
+      if (!CLASS_NAMES.has(name)) {
+        reason = `class [:${name}:] is not one of the POSIX classes`
+        break
+      }
+    }
+  }
+  checked.set(glob, reason)
+  return reason
 }
 
 const NUL = '' // the C string terminator: reads past a sub-pattern's end see the rest of the pattern, then NUL
 const NOMATCH = 1
+/** smatch.c INVALID (WEOF): an unknown collating symbol, compared as an unsigned wchar, so above every character. */
+const INVALID = 0xffffffff
 type Ends = { pattern: number | null; string: number }
 
 class Matcher {
   private readonly p: string[]
   private readonly s: string[]
+  private steps = 0
   constructor(glob: string, path: string) {
     this.p = [...Array.from(glob), NUL]
     this.s = [...Array.from(path), NUL]
@@ -44,7 +97,12 @@ class Matcher {
     return this.p[i] ?? NUL
   }
 
+  private step(): void {
+    if (++this.steps > GLOB_STEP_BUDGET) throw new GlobError(this.p.join(''), `over ${GLOB_STEP_BUDGET} steps to match`)
+  }
+
   gmatch(string: number, se: number, pattern: number, pe: number, ends: Ends | null): number {
+    this.step()
     let p = pattern
     let n = string
     while (p < pe) {
@@ -135,11 +193,12 @@ class Matcher {
     const name = this.p.slice(from, from + len).join('')
     const code = COLLSYMS[name]
     if (code !== undefined) return code
-    return len === 1 ? cp(name) : -1
+    return len === 1 ? cp(name) : INVALID
   }
 
   /** BRACKMATCH: `p0` is just past the "["; the index after the bracket, or null for no match. */
   private brackmatch(p0: number, testc: string): number | null {
+    this.step()
     const test = cp(testc)
     const savep = p0
     const unclosed = () => (testc === '[' ? savep : null)
@@ -242,6 +301,7 @@ class Matcher {
 
   /** PATSCAN: the index just past the matching ")" (delim NUL) or "|", or null. */
   private patscan(string: number, end: number, delim: string): number | null {
+    this.step()
     let pnest = 0
     let bnest = 0
     let skip = false

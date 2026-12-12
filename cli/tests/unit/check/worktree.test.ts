@@ -148,6 +148,15 @@ describe('zhrn check worktree --remove <path>', () => {
     expect(writable(fake)).toBe(false)
   })
 
+  test('removes a hand-made worktree in the layout too, with every file beside it (as the help says)', () => {
+    const { fx, repo } = fixture()
+    const tree = join(fx, 'verify-ro.hand', 'tree')
+    expect(spawnSync('git', ['-C', repo, 'worktree', 'add', '-q', '--detach', tree, 'HEAD']).status).toBe(0)
+    writeFileSync(join(fx, 'verify-ro.hand', 'notes.txt'), 'x')
+    expect(zhrn(['--remove', tree], repo, fx).rc).toBe(0)
+    expect(existsSync(join(fx, 'verify-ro.hand'))).toBe(false)
+  })
+
   test('rejects the main worktree placed at a verify-ro.*/tree path', () => {
     const { fx } = fixture()
     const main = join(fx, 'verify-ro.main', 'tree')
