@@ -257,6 +257,8 @@ lane: high-risk
 - 2026-12-12T06:08:51Z — check-cli — done — delta-gate requests 1–4 at 6c85375b: F1 documented as a kept dependence (the ratified 'document' option), F2 reasons read 'looks like' and the docstring names the textual over-rejection, F3 'caps steps, not time', F4 '12 POSIX classes'; the paths wall-clock bound is 10 s as a hang guard (gate-1 F5 on paths.test.ts); WRITING_VERBS comment names baseline; tsc 0, bun test 779 pass 2 skip 0 fail; request 5 goes to the stage-cli gate
 - 2026-12-12T06:08:51Z — stage-cli — decision — swarm aggregate: session-digest --signals --since 2026-12-12T05:44:54Z printed no signals (rc 0)
 - 2026-12-12T06:09:34Z — stage-cli — decision — gate dispatched, two fresh verifier/fable judges on read-only verify-ro.dJ5Evt at ea2b0d19, background, one message: V1 R14 (git scan|group, pr state differential vs the scripts); V2 R15 (plan baseline vs baseline.sh), the paths delta 91419b78..ea2b0d19, and request 5 (the hook on rc 3); fable is on the judges allowlist, the slices keep each judge under its turn cap; stuck after 60 min each
+- 2026-12-12T06:21:55Z — stage-cli — blocked — V2 stopped at the verifier's 30-turn cap with no report (its brief allowed ~120 calls); not resumed (retro rule); replaced by two fresh verifier/fable judges with call caps of 20 and 18 and scripted probes: V2a R15 (plan baseline vs baseline.sh), V2b the hook on rc 3 plus the paths delta 91419b78..ea2b0d19
+- 2026-12-12T06:21:55Z — check-cli — decision — correction to the 06:08:51Z line: the 10 s hang-guard bound answers the delta gate's F5 (wall-clock assertion), not gate 1's F5, which is the risk-history replay home and stays with cutover
 
 ## Validation
 - 2026-12-11T16:36:11Z — phase `prose` — verdict: APPROVED — mode: full
