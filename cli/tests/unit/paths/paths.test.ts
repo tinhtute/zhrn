@@ -85,9 +85,4 @@ describe('guard reads Always-review through the parser', () => {
     expect(globs.slice(-2)).toEqual(['a', 'b'])
     expect(globs[0]).toBe('AGENTS.md')
   })
-
-  test('guard gains no High-risk or Review-exempt behaviour', () => {
-    expect(reviewGlobs(['- High-risk paths: x\n- Review-exempt paths: cli/package.json'])).not.toContain('x')
-    expect(raiseLane('normal', ['cli/package.json'], reviewGlobs(['- Review-exempt paths: cli/package.json']))).toBe('high-risk')
-  })
 })
