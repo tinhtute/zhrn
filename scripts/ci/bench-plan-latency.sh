@@ -16,7 +16,9 @@
 #       Times every PLAN_VERBS entry and applies the R4 rule: fail when any
 #       p95 - hello p95 > 15 ms at either size, or p95(100 KB) - p95(17 KB)
 #       > 3 ms, or any sample exits non-zero; absolute numbers are reported,
-#       not gated.
+#       not gated. On a GitHub-hosted Linux runner the latency misses are
+#       report-only (owner deviation 2026-12-05) unless BENCH_ENFORCE_GATE=1,
+#       while a non-zero sample still fails the command.
 #   bash scripts/ci/bench-plan-latency.sh --before SCRIPT
 #       Times the work stage's write script (SCRIPT, a copy of it) beside
 #       hello: one "bash SCRIPT start <last phase> <plan>" per sample, on each
@@ -86,6 +88,15 @@ PLAN_VERBS=(
 )
 REL_LIMIT_MS=15   # p95 - hello p95, per verb, per plan size (R4, Q28)
 SIZE_LIMIT_MS=3   # p95 at 100 KB - p95 at 17 KB, per verb (R4, Q28)
+
+# R4 is report-only on ubuntu-latest by the owner's 2026-12-05 deviation: the
+# shared GitHub-hosted Linux runners add fixed per-process noise the hello floor
+# does not absorb. macOS and local Linux runs still enforce the gate. The
+# workflow sets BENCH_ENFORCE_GATE=1 so its report-only step still turns red on
+# a miss; plan-proof re-executions inherit no such override.
+gate_report_only() {
+  [ "${BENCH_ENFORCE_GATE:-}" != "1" ] && [ "${GITHUB_ACTIONS:-}" = "true" ] && [ "${RUNNER_OS:-}" = "Linux" ] && [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]
+}
 # ------------------------------------------------------------------------------
 
 usage() {
@@ -215,6 +226,17 @@ selftest() {
   set +e; out=$(BENCH_WARMUP=-1 bash "$0" --report 2>&1); rc=$?; set -e
   want "BENCH_WARMUP=-1 rejected by --report" 2 "$rc" "$out"
   want "BENCH_SAMPLES=20 accepted" 0 "$( (BENCH_SAMPLES=20 check_counts) >/dev/null 2>&1; echo $?)"
+
+  set +e; ( GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  want "github-hosted Linux latency gate is report-only" 0 "$rc"
+  set +e; ( BENCH_ENFORCE_GATE=1 GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  want "BENCH_ENFORCE_GATE=1 keeps the github-hosted Linux gate enforced" 1 "$rc"
+  set +e; ( GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=self-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  want "self-hosted Linux latency gate stays enforced" 1 "$rc"
+  set +e; ( GITHUB_ACTIONS=true RUNNER_OS=macOS RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  want "github-hosted macOS latency gate stays enforced" 1 "$rc"
+  set +e; ( RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  want "outside Actions the latency gate stays enforced" 1 "$rc"
 
   # timer: slot order alternates, exit≠0 counted and failing
   local d=$T/selftest
@@ -459,7 +481,7 @@ run_timer "$T/slots.tsv" "$WARMUP" "$SAMPLES" >"$T/results.tsv"
   echo "Host: $(uname -srm); Bun $(bun --version); builds: bun build $BUILD_MODE; $SAMPLES samples per row after $WARMUP warm-up rounds, round-robin with the 17KB/100KB order swapped every round, p95 by nearest rank."
   echo "Plans: 17KB = split-monoclaudian last snapshot ($(bytes "$PLAN_17") B), 100KB = post-cutover-hardening last snapshot ($(bytes "$PLAN_100") B)."
   if [ "$MODE" != before ] && [ "$PLAN_OK" = 1 ]; then
-    echo "plan verbs: each sample restores its source plan first (see PLAN_VERBS); setup per size: corpus plan committed with models.json, then plan new --lane high-risk (one phase, proof '$BENCH_PROOF') and one APPROVED gate (mode full, judge independent) committed as HEAD; guard --staged re-runs that proof over one staged gate line; merge unions a gate line (%A) with an amend line (%B). guard rows: a staged non-plan file; one staged BLOCKED line (no proof re-run); one staged gate line, which re-runs the proof (guard + proofs). proof floor = sh -c '$BENCH_PROOF', reported, not gated. --gate (R4, in-process time only) gates guard + proofs on p95 − hello p95 − proof floor p95 ≤ $REL_LIMIT_MS ms; the table column shows p95 − hello p95."
+    echo "plan verbs: each sample restores its source plan first (see PLAN_VERBS); setup per size: corpus plan committed with models.json, then plan new --lane high-risk (one phase, proof '$BENCH_PROOF') and one APPROVED gate (mode full, judge independent) committed as HEAD; guard --staged re-runs that proof over one staged gate line; merge unions a gate line (%A) with an amend line (%B). guard rows: a staged non-plan file; one staged BLOCKED line (no proof re-run); one staged gate line, which re-runs the proof (guard + proofs). proof floor = sh -c '$BENCH_PROOF', reported, not gated. --gate (R4, in-process time only) gates guard + proofs on p95 − hello p95 − proof floor p95 ≤ $REL_LIMIT_MS ms; the table column shows p95 − hello p95. On github-hosted Linux without BENCH_ENFORCE_GATE=1 a latency miss is report-only (owner deviation 2026-12-05); a non-zero sample still fails."
   fi
   if [ "$MODE" = before ]; then
     echo "$WS_LABEL: bash SCRIPT start <last phase> <plan> on the plan with its last phase reopened as planned (17KB: $(phase_of 17KB), $(bytes "$T/src-reopened-17KB.md") B; 100KB: $(phase_of 100KB), $(bytes "$T/src-reopened-100KB.md") B), fresh copy before each sample."
@@ -480,6 +502,7 @@ RC=0
 exit_rule <"$T/results.tsv" >"$T/exit.txt" || RC=1
 if [ "$MODE" = gate ]; then
   # "+ proofs" rows: in-process time only, the proof floor of the same size subtracted (R4).
+  GATE_RC=0
   awk -F '\t' '
     $1 == "proof floor" { pf[$2] = $5 }
     { lab[NR] = $1; sz[NR] = $2; p95[NR] = $5 }
@@ -492,9 +515,18 @@ if [ "$MODE" = gate ]; then
         print l "\t" sz[i] "\t" v
       }
     }' "$T/results.tsv" \
-    | gate_rule >"$T/gate.txt" || RC=1
+    | gate_rule >"$T/gate.txt" || GATE_RC=1
   cat "$T/exit.txt" >>"$T/gate.txt"
-  if [ "$RC" = 0 ]; then echo "Gate (R4): PASS" >>"$T/gate.txt"; else echo "Gate (R4): FAIL" >>"$T/gate.txt"; fi
+  if [ "$RC" = 1 ]; then
+    echo "Gate (R4): FAIL" >>"$T/gate.txt"
+  elif [ "$GATE_RC" = 0 ]; then
+    echo "Gate (R4): PASS" >>"$T/gate.txt"
+  elif gate_report_only; then
+    echo "Gate (R4): FAIL (report-only on github-hosted Linux; owner deviation 2026-12-05)" >>"$T/gate.txt"
+  else
+    echo "Gate (R4): FAIL" >>"$T/gate.txt"
+    RC=1
+  fi
   { echo; echo '~~~'; cat "$T/gate.txt"; echo '~~~'; } >>"$T/table.md"
 elif [ "$RC" = 1 ]; then
   { echo '~~~'; cat "$T/exit.txt"; echo "--$MODE: FAIL (a measured command exited non-zero)"; echo '~~~'; } >>"$T/table.md"

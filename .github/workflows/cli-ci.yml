@@ -189,7 +189,8 @@ jobs:
     # p95(100 KB) - p95(17 KB) <= 3 ms; the p95 table goes to the step summary.
     # Report-only on ubuntu-latest by owner ruling 2026-12-05: guard rows run
     # +15.4 to +16.5 ms there (about 10 ms of fixed per-process overhead on that
-    # runner); a miss marks the step, not the job. macOS stays gated locally.
+    # runner); a miss marks the step, not the job. BENCH_ENFORCE_GATE=1 keeps
+    # the strict exit that marks the step. macOS stays gated locally.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -204,4 +205,4 @@ jobs:
 
       - name: Latency gate (table in the step summary)
         continue-on-error: true
-        run: bash scripts/ci/bench-plan-latency.sh --gate
+        run: BENCH_ENFORCE_GATE=1 bash scripts/ci/bench-plan-latency.sh --gate

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { panel, PyCrash, runPanel } from '../../../src/check/panel'
-import { CLI_ROOT, FIXTURES } from './replay'
+import { CLI, CLI_ROOT, FIXTURES, replayEnv } from './replay'
 
 // Golden parity for `zhrn check panel` against the retired panel-merge script
 // (cli/tests/fixtures/check/panel-merge-cases, captured from its retired fixture test).
@@ -100,6 +101,20 @@ describe('zhrn check panel: panel-merge golden parity', () => {
     expect(err.join('').replaceAll(dir, '<DIR>')).toBe(c.stderr)
     expect(rc).toBe(c.rc)
   })
+
+  test('panel output larger than a pipe buffer arrives whole through a pipe', () => {
+    const finding = { axis: 'Spec', severity: 'minor', file: 'src/a.ts', line_start: 1, line_end: 1, evidence: 'x'.repeat(200_000) }
+    const { dir, paths } = writeReports([report('r1', [finding]), report('r2', [finding])])
+    const args = ['--base', BASE, '--head', HEAD, '--budget', '1000', ...paths]
+    const want = panel(args)
+    expect(want.rc).toBe(0)
+    expect(want.stdout.length).toBeGreaterThan(200_000)
+    const quoted = args.map((a) => `"${a}"`).join(' ')
+    // A slow reader: the pipe fills while zhrn is about to exit.
+    const r = spawnSync('bash', ['-c', `"${process.execPath}" "${CLI}" check panel ${quoted} | (sleep 1; cat); echo "rc=\${PIPESTATUS[0]}"`], { cwd: dir, env: replayEnv(), encoding: 'utf8', maxBuffer: 1 << 26 })
+    expect(r.stdout).toBe(`${want.stdout}rc=0\n`)
+    expect(r.stderr).toBe(want.stderr)
+  }, 30000)
 })
 
 // The retired panel-merge fixture test asserted nothing beyond what the 11 goldens hold

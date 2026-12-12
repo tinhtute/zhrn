@@ -6,9 +6,9 @@
 // No top-level await: the compiled --bytecode build does not support it.
 
 /**
- * `git` and `pr` can print more than a pipe buffer holds, and process.exit right after
- * that write drops the tail (Bun's stdout write to a pipe is asynchronous). They set the
- * exit code and let the event loop drain instead; they hold no other handle.
+ * `check`, `git` and `pr` can print more than a pipe buffer holds, and process.exit right
+ * after that write drops the tail (Bun's stdout write to a pipe is asynchronous). They set
+ * the exit code and let the event loop drain instead; they hold no other handle.
  */
 function exitWhenDrained(code: number): void {
   process.exitCode = code
@@ -37,10 +37,11 @@ if (process.argv[2] === 'plan') {
       },
     )
 } else if (process.argv[2] === 'check') {
+  quietOnClosedStdout()
   import('./check/index')
     .then(({ runCheck }) => runCheck(process.argv.slice(3)))
     .then(
-      (code) => process.exit(code),
+      exitWhenDrained,
       (error) => {
         process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
         process.exit(3)

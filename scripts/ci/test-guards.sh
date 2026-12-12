@@ -118,6 +118,7 @@ git -C "$dg" remote add origin "$tmp/dg/remote.git"
 cp scripts/install-git-hooks.sh "$dg/scripts/"
 printf 'node_modules\n' > "$dg/.gitignore"
 git -C "$dg" add -A && git -C "$dg" commit -qm "chore: seed" && git -C "$dg" push -q origin master 2>/dev/null
+git -C "$dg" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
 ( cd "$dg" && bash scripts/install-git-hooks.sh ) >/dev/null 2>&1
 dg_all=1
 for h in pre-commit prepare-commit-msg commit-msg pre-merge-commit pre-push; do
@@ -248,8 +249,8 @@ if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	[ "$rc" = 0 ] && ok "ABSENT a pushed range with no plan change passes without zhrn" ||
 		bad "ABSENT a push without plan changes must pass: rc=$rc $(tail -3 "$tmp/dg.out")"
 fi
-# An indirect default (a symref, a revision expression, a case-folded name, a
-# remote whose name has a slash) is not proof: a dry-run push to master keeps
+# An indirect default (a symref, a revision expression, a case-folded name, or
+# an override for another remote) is not proof: a dry-run push to master keeps
 # the full call; a set, exact default still skips.
 git -C "$dg" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
 git -C "$dg" remote add up/stream "$tmp/dg/remote.git"
@@ -261,7 +262,47 @@ for d in origin/HEAD 'origin/master~0' origin/MASTER up/stream/master; do
 		ok "NOPROOFS ZHRN_DEFAULT_BRANCH=$d on a push to master keeps the full call" ||
 		bad "NOPROOFS indirect default $d: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 done
-git -C "$dg" symbolic-ref -d refs/remotes/origin/HEAD
+# A renamed default can leave the clone's cached origin/HEAD pointing at
+# master even after origin/main is fetched. The live remote HEAD decides: a
+# push to the new default re-executes proofs; a push to another branch skips.
+dg_master=$(git -C "$dg" rev-parse master)
+git -C "$tmp/dg/remote.git" update-ref refs/heads/main "$dg_master"
+git -C "$tmp/dg/remote.git" symbolic-ref HEAD refs/heads/main
+git -C "$dg" update-ref refs/remotes/origin/main "$dg_master"
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/main; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS live HEAD=main with stale cached origin/HEAD=master re-executes proofs on a push to main" ||
+	bad "NOPROOFS renamed default: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/renamed-side; rc=$?
+[ "$rc" = 0 ] && grep -q -- '--no-proofs' "$tmp/zlog" 2>/dev/null &&
+	ok "NOPROOFS live HEAD=main still skips proofs on a push to another branch" ||
+	bad "NOPROOFS renamed default, other branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+# The URL handed to pre-push is already rewrite-resolved. When a second
+# insteadOf rule matches even that URL, ls-remote would query the wrong
+# repository, so the default is unproven and proofs stay on.
+rw_target="$tmp/dg/rewrite-target.git"
+git clone -q --bare "$tmp/dg/remote.git" "$rw_target" 2>/dev/null
+git -C "$rw_target" symbolic-ref HEAD refs/heads/master
+git -C "$dg" remote set-url origin "$tmp/dg/original.git"
+git -C "$dg" config "url.$tmp/dg/remote.git.insteadof" "$tmp/dg/original.git"
+git -C "$dg" config "url.$rw_target.insteadof" "$tmp/dg/remote.git"
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/main; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a twice-rewritten push URL keeps the full call" ||
+	bad "NOPROOFS chained insteadOf: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+git -C "$dg" config --unset "url.$tmp/dg/remote.git.insteadof"
+git -C "$dg" config --unset "url.$rw_target.insteadof"
+git -C "$dg" remote set-url origin "$tmp/dg/remote.git"
+git -C "$tmp/dg/remote.git" update-ref --no-deref HEAD "$dg_master"
+rm -f "$tmp/zlog"
+zs git push -q --dry-run origin feat:refs/heads/no-head-side; rc=$?
+[ "$rc" = 0 ] && [ -s "$tmp/zlog" ] && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS no live remote HEAD symref keeps the full call even on a side-branch push" ||
+	bad "NOPROOFS absent live remote HEAD: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+git -C "$tmp/dg/remote.git" symbolic-ref HEAD refs/heads/master
 git -C "$dg" remote remove up/stream
 # dflt: a branch behind feat on the remote, so a push to it carries a range.
 git -C "$tmp/dg/remote.git" update-ref refs/heads/dflt "$(git -C "$dg" rev-parse master)"
