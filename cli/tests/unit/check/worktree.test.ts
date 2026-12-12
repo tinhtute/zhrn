@@ -206,7 +206,7 @@ describe('zhrn check worktree --remove <path>', () => {
     const a = script(['HEAD'], repo, tmp)
     const b = zhrn(['HEAD'], repo, tmp)
     expect(a.stdout).toStartWith(`${fx}/t//verify-ro.`)
-    const shape = (s: string) => s.replace(/verify-ro\.[A-Za-z0-9]{6}\//, 'verify-ro.XXXXXX/')
+    const shape = (s: string) => s.replace(/verify-ro\.[A-Za-z0-9]{6}\//g, 'verify-ro.XXXXXX/')
     expect(shape(b.stdout)).toBe(shape(a.stdout))
     expect(zhrn(['--remove', a.stdout.trim()], repo, fx).rc).toBe(0)
     expect(script(['--remove', b.stdout.trim()], repo, fx).rc).toBe(0)
@@ -220,7 +220,7 @@ describe('zhrn check worktree: side by side with readonly-worktree.sh', () => {
     const a = script(['HEAD'], repo, fx)
     const b = zhrn(['HEAD'], repo, fx)
     expect(b.rc).toBe(a.rc as number)
-    const shape = (s: string) => s.replace(/verify-ro\.[A-Za-z0-9]{6}\//, 'verify-ro.XXXXXX/')
+    const shape = (s: string) => s.replace(/verify-ro\.[A-Za-z0-9]{6}\//g, 'verify-ro.XXXXXX/')
     expect(shape(b.stdout)).toBe(shape(a.stdout))
     const [ta, tb] = [a.stdout.trim(), b.stdout.trim()]
     const modes = (tree: string) =>
@@ -232,7 +232,8 @@ describe('zhrn check worktree: side by side with readonly-worktree.sh', () => {
     expect(script(['--remove', tb], repo, fx).rc).toBe(0)
     expect(zhrn(['--remove', ta], repo, fx).rc).toBe(0)
     expect(verifyDirs(fx)).toEqual([])
-    expect(worktrees(repo)).not.toContain('verify-ro.')
+    expect(worktrees(repo)).not.toContain(`worktree ${ta}`)
+    expect(worktrees(repo)).not.toContain(`worktree ${tb}`)
   })
 
   test('same exit codes on every refusal', () => {

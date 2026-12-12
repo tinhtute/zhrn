@@ -120,6 +120,8 @@ function approvable(verdict: string): boolean {
 /**
  * R6: the lane globs of the given AGENTS.md texts (parsed by cli/src/paths), after the built-ins.
  * Per text: its "- High-risk paths:" globs; a text with none falls back to its "- Always-review paths:" globs.
+ * An empty "- High-risk paths:" line counts as none and falls back too (fail closed): it cannot
+ * mean "no AGENTS.md path raises the lane"; list a path that matches nothing for that.
  */
 export function reviewGlobs(policies: string[]): string[] {
   return [

@@ -22,10 +22,11 @@ Usage: zhrn check worktree <sha>
 tool-specific build output and TMPDIR.
 --remove <path> undoes it: restores write access, removes the worktree and
 its verify-ro.* directory. It refuses any path that is not a verify-ro.*/tree
-linked git worktree rooted exactly at <path>.
+linked git worktree rooted exactly at <path>. It does not check who made it: a
+hand-made worktree in that layout is removed too, with every file beside it.
 Enforcement: filesystem permissions. A non-root process cannot write inside; root can.
 
-Exit codes: 0 done; 1 unknown commit or not a worktree this command created;
+Exit codes: 0 done; 1 unknown commit or not a linked worktree at <path>;
 2 usage error or a path outside the verify-ro.*/tree layout; a failing git or
 chmod step exits with its own code.
 `

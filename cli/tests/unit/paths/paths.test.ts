@@ -52,6 +52,58 @@ describe('globMatches', () => {
     expect(globMatches('a.md', 'aXmd')).toBe(false)
     expect(globMatches('a.md', 'docs/a.md')).toBe(false)
   })
+
+  // Expected values are bash 5.3 `[[ $s == $p ]]` under LC_ALL=en_US.UTF-8: rerun them there before editing a row.
+  const BASH: [string, string, boolean][] = [
+    ["[[:alpha:]]x", "ax", true],
+    ["[[:alpha:]]x", "1x", false],
+    ["[[:digit:]]*", "9abc", true],
+    ["[[:upper:]][[:lower:]]", "Ab", true],
+    ["[[:space:]]", " ", true],
+    ["[[:punct:]]", "!", true],
+    ["[[:word:]]", "_", true],
+    ["[[:alnum:]]", "é", true],
+    ["[[:bogus:]]", "a", false],
+    ["[![:digit:]]", "a", true],
+    ["a[\\]]b", "a]b", true],
+    ["a[\\]]b", "a\\b", false],
+    ["@(a|b)", "a", true],
+    ["@(a|b)", "ab", false],
+    ["!(x)", "y", true],
+    ["!(x)", "x", false],
+    ["+(a)", "aaa", true],
+    ["+(a)", "", false],
+    ["*(ab)c", "ababc", true],
+    ["?(x)y", "y", true],
+    ["[[.a.]]", "a", true],
+    ["[[.hyphen.]]", "-", true],
+    ["[[=a=]]", "a", true],
+    ["[[=a=]]", "b", false],
+    ["?", "😀", true],
+    ["??", "😀", false],
+    ["*([)", "", false],
+    ["*([)", "*([)", true],
+    ["**+(|)", "b", false],
+    ["*!(|-)?(.)", "", true],
+    ["a\\", "a\\", true],
+    ["a[b", "a[b", true],
+    ["a[b", "ab", false],
+    ["x[z-a]y", "xby", false],
+    ["dir/**", "dir/a/b.ts", true],
+    ["*.md", "a/b.md", true],
+    ["skills/stages/check/**", "skills/stages/check/x/y.md", true],
+    ["[a-]", "-", true],
+    ["[]a]", "]", true],
+    ["[!]a]", "b", true],
+  ]
+  test.each(BASH)('%p against %p is %p, as bash [[ == ]]', (glob, path, want) => {
+    expect(globMatches(glob, path)).toBe(want)
+  })
+
+  test('a reversed range matches nothing and does not throw (as bash)', () => {
+    expect(globMatches('x[z-a]y', 'xby')).toBe(false)
+    expect(globMatches('x[z-a]y', 'xzy')).toBe(false)
+  })
 })
 
 describe('pathLists', () => {
@@ -82,6 +134,11 @@ describe('pathLists', () => {
 
   test('a CRLF line is read, its \\r stripped (as risk-facts.sh)', () => {
     expect(pathLists('- Always-review paths: a, b\r\n- High-risk paths: c\r\n')).toEqual({ 'Always-review': ['a', 'b'], 'High-risk': ['c'], 'Review-exempt': [] })
+  })
+
+  test('a mid-line \\r or U+2028 keeps the whole list (as risk-facts.sh)', () => {
+    expect(pathLists('- Always-review paths: a/**\r, b/**')['Always-review']).toEqual(['a/**', 'b/**'])
+    expect(pathLists('- Always-review paths: a/**\u2028, b/**')['Always-review'].at(-1)).toBe('b/**')
   })
 })
 
