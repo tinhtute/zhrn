@@ -25,6 +25,7 @@ v: parser 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e82385661299
 p: check-cli 2 output,unit,integration	(cd cli && bun test tests/unit/check tests/unit/plan)	bash scripts/ci/bench-plan-latency.sh --gate	grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'
 v: check-cli 1 REQUEST_CHANGES full independent claude-fable-5-2 e6e0f2e1e8ae553c1e7a5c1c824ca69ecee084c7 165779153943
 p: check-cli 3 output,unit,integration	(cd cli && bun test tests/unit/check tests/unit/plan tests/unit/paths)	bash scripts/ci/bench-plan-latency.sh --gate	grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'
+v: check-cli 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 7c5e838cbda40b7230ad01bc52f0197c78d6ee60 32f66c071abe
 ---
 ---
 status: active
@@ -232,6 +233,8 @@ lane: high-risk
 - 2026-12-12T03:23:39Z — check-cli — decision — owner chose full bash parity for F3 (not the recommended name-and-ratify option) and ratified both T1 exceptions: the `help` golden and the `zhrn check risk:` stderr prefix
 - 2026-12-12T03:23:39Z — check-cli — done — gate fixes: F1 `g` flag on both shape regexes and the leak check compares exact worktree paths (red: 2 failures under TMPDIR …/verify-ro.Abc123/tmp, green under nested and neutral); F2 `zhrn plan amend` adds tests/unit/paths to proof 1; F4 the list LINE regex reads up to \n only, so a mid-line \r or U+2028 keeps the list (red test first); F3+F7 globMatches is now a line-for-line port of bash 5.3.20 lib/glob/sm_loop.c (GMATCH with the ends trick, BRACKMATCH, PATSCAN, EXTMATCH, collsyms.h table, code-point ranges, `[=c=]` as equality), so a reversed range matches nothing and never throws; differential vs /opt/homebrew/bin/bash 5.3.20 `[[ $s == $p ]]` under LC_ALL=en_US.UTF-8: 7 extglob-heavy seeds (15502 cases) and 3 random corpora, 0 differences (the previous backtracker left 14–23 per seed); 40 bash-derived rows added to paths.test.ts; request 7: help/doc text for the empty High-risk fallback (guard.ts), the `-t` forms rejected (proof help) and `--remove` scope plus exit 1 wording (worktree help); F5 (replay home) stays with cutover, F6 and F9 carried as minors
 - 2026-12-12T03:23:39Z — check-cli — decision — re-gate tree: tsc rc=0; proof 1 `(cd cli && bun test tests/unit/check tests/unit/plan tests/unit/paths)` 559 pass 0 fail under a neutral and a nested verify-ro TMPDIR; latency gate PASS; the Always-review grep proof rc=0; full `bun test` 721 pass 0 fail; risk-history runner 30/30; test-zhrn-ts.sh rc=0; test-guards 88/0; test-risk-facts rc=0
+- 2026-12-12T04:22:50Z — check-cli — decision — first re-gate verifier (fable) hit its 30-turn cap with no verdict; not resumed (retro rule): split into two fresh fable verifiers, V1 proofs and non-glob fixes (agent a473d4fe21366ee76), V2 glob parity and guard-path safety (agent ab4b4e3cb057115d1), both on the read-only tree verify-ro.ScPWmx at 7c5e838c; both returned APPROVE_WITH_REQUESTS, recorded as one gate with `zhrn plan gate`
+- 2026-12-12T04:22:50Z — check-cli — decision — correction to the 7c5e838c lines: proof 1 is 557 pass 2 skip 0 fail and the full suite 719 pass 2 skip 0 fail (559 and 721 are test totals); "0 differences" holds only for the Lead's corpus: V2's own corpus found 693 differences in 72643 cases, all in four bracket constructs ([=c=] equivalence, a [.x.] range endpoint, a class name outside the POSIX 14, a class against a non-ASCII character), none in extglob, escapes, non-BMP `?` or the real AGENTS.md path lists × repo paths (24384 cases, 0); bash resolves the first two by libc wcscoll and the last two by libc wctype/iswctype, so they differ between macOS and glibc and exact parity is not portable
 
 ## Validation
 - 2026-12-11T16:36:11Z — phase `prose` — verdict: APPROVED — mode: full
@@ -262,10 +265,25 @@ lane: high-risk
   - judge: independent
   - judge_model: claude-fable-5-2
   - judged_sha: e82385661299820dfdf501ade577399e6a2f0b4a
+- 2026-12-12T04:22:50Z — phase `check-cli` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `(cd cli && bun test tests/unit/check tests/unit/plan tests/unit/paths)` — rc=0, 557 pass, 2 skip, 0 fail, under TMPDIR …/verify-ro.ScPWmx/tmp
+  - `bash scripts/ci/bench-plan-latency.sh --gate` — rc=0, Gate (R4): PASS
+  - `grep '^- Always-review paths:' AGENTS.md | grep -q 'skills/stages/check/\*\*'` — rc=0
+  - `(cd cli && bun test)` — rc=0, 719 pass, 2 skip, 0 fail; `bun tests/replay/risk-history.ts` 30/30; `bash scripts/ci/test-guards.sh` 88 passed, 0 failed; `zhrn plan guard --range e6e0f2e1..7c5e838c` rc=0
+  - glob differential (V2): 72643 cases vs bash 5.3.20 en_US.UTF-8, 693 differences, all in [=c=], [.x.] range endpoints, unknown class names and classes above ASCII; 0 in the realistic path-list bucket; nothing threw; a throw in the guard fails closed (exit 3)
+  - scope: on target — 7 files in cli/src/{check,paths,plan}, their tests and the plan
+  - proof_classes: output, unit, integration
+  - requirements: R1 met | R2 met | R3 (code) met | R8 met (30/30 replay, goldens byte-equal with the ratified `help` and stderr-prefix exceptions) | R9 met | R10 (code) met
+  - rollback_point: e6e0f2e1e8ae553c1e7a5c1c824ca69ecee084c7
+  - requests: 1. an unknown collating symbol sorts below every character; bash's INVALID (WEOF) sorts above (minor, V2-3) 2. owner decision on the libc-dependent constructs: [=c=], [.x.] range endpoints, unknown class names, classes above ASCII (medium, V2-1/V2-2) 3. the paths/index.ts docstring overclaims "line-for-line port" (medium, V2-5) 4. pin the divergent constructs, the rejected `-t` forms, the empty High-risk fallback and a hand-made `--remove` in tests (minor, V2-6/S2) 5. document the empty High-risk fallback where AGENTS.md policy lines are described (nit, S3 → cutover) 6. drop `-1` from the GNU timeout list in the proof help and fix the Current State parenthetical (nit, S4/S5) 7. optional step budget so a pathological AGENTS.md extglob fails fast (minor, V2-4) 8. F5 (replay home → cutover), F6, F9 stay carried
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 7c5e838cbda40b7230ad01bc52f0197c78d6ee60
+  - proof_gaps: tsc, test-zhrn-ts.sh and test-risk-facts were run by the Lead, not the judge (the read-only tree has no node_modules); the verdict merges two slice verifiers; judge: independent is testimony
 
 ## Current State and Next Action
 - active_phase: check-cli
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: check-cli carries the parser Validation request 3 (fetch-depth for real-history goldens) and requests 2, 5, 6 as minors; check-cli gate 1 carries F5 (replay → AGENTS.md Gate Commands [local] at cutover), F6 (panel deep nesting) and F9 (proof timeout SIGTERM only, no kill escalation) as minors (1 and 4 resolved by the shared-pieces commit); owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
-- exact_next_action: independent re-gate of check-cli (fable verifier, delta e6e0f2e1..HEAD plus the full proofs) at the commit holding the gate fixes, then record it with `zhrn plan gate check-cli`
+- exact_next_action: owner decision on the check-cli glob request 2 (libc-dependent bracket constructs), then a follow-up commit for check-cli requests 1, 3, 4, 6 before stage-cli starts
