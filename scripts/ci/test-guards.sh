@@ -51,7 +51,8 @@ done <<< "$(printf '%s\n' "$PATH" | tr ':' '\n')"
 ZSTUB="$tmp/zbin"
 # The stub answers "plan --help" and logs each "plan guard" argv to $ZLOG,
 # exiting ZRC_staged / ZRC_range / ZRC_prepare / ZRC_check (default 0). With
-# ZSTUB_OLD=1 it answers "plan" like zhrn 0.42.0: unknown command, rc 2.
+# ZSTUB_OLD=1 it answers "plan" like zhrn 0.42.0: unknown command, rc 2. With
+# ZSTUB_NOFLAG=1 it refuses --no-proofs with usage rc 2, like zhrn 0.44.0.
 mkdir -p "$ZSTUB"
 cat > "$ZSTUB/zhrn" <<'EOF'
 #!/bin/sh
@@ -63,7 +64,7 @@ shift 2
 printf 'plan guard %s\n' "$*" >> "$ZLOG"
 case "$1" in
   --staged) exit "${ZRC_staged:-0}" ;;
-  --range) exit "${ZRC_range:-0}" ;;
+  --range) [ -n "${ZSTUB_NOFLAG:-}" ] && [ "$3" = --no-proofs ] && exit 2; exit "${ZRC_range:-0}" ;;
   --trailer) [ "$2" = prepare ] && exit "${ZRC_prepare:-0}"; exit "${ZRC_check:-0}" ;;
 esac
 exit 2
@@ -210,10 +211,22 @@ zs env ZRC_range=1 git push -q origin feat; rc=$?
 	bad "PUSH guard --range rc 1 must refuse the push: rc=$rc"
 rm -f "$tmp/zlog"
 zs git push -q origin feat; rc=$?
-[ "$rc" = 0 ] && [ "$(cat "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha" ] &&
+[ "$rc" = 0 ] && [ "$(cat "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs" ] &&
 	[ "$(git -C "$tmp/dg/remote.git" rev-parse refs/heads/feat)" = "$dg_sha" ] &&
-	ok "PUSH calls guard --range <merge-base>..<pushed sha> once and pushes" ||
+	ok "PUSH calls guard --range <merge-base>..<pushed sha> --no-proofs once and pushes" ||
 	bad "PUSH argv: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+# NOPROOFS: a zhrn without --no-proofs (usage rc 2) gets the full --range call;
+# a refusal is not retried; a push to the default branch always gets the full call.
+rm -f "$tmp/zlog"
+zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old; rc=$?
+[ "$rc" = 0 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|plan guard --range $dg_mb..$dg_sha|" ] &&
+	ok "NOPROOFS a zhrn too old for --no-proofs falls back to the full --range call" ||
+	bad "NOPROOFS fallback: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
+rm -f "$tmp/zlog"
+zs env ZRC_range=1 git push -q origin feat:refs/heads/feat-ref; rc=$?
+[ "$rc" != 0 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|" ] &&
+	ok "NOPROOFS a refusal under --no-proofs refuses the push without a second call" ||
+	bad "NOPROOFS refusal: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	nz git push -q origin feat:refs/heads/feat2; rc=$?
 	[ "$rc" != 0 ] && grep -q '^refused: zhrn: ' "$tmp/dg.out" &&
@@ -224,6 +237,12 @@ if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
 	[ "$rc" = 0 ] && ok "ABSENT a pushed range with no plan change passes without zhrn" ||
 		bad "ABSENT a push without plan changes must pass: rc=$rc $(tail -3 "$tmp/dg.out")"
 fi
+# Last of the PUSH fixtures: it moves the remote default branch.
+rm -f "$tmp/zlog"
+zs git push -q origin feat:refs/heads/master; rc=$?
+grep -qx "plan guard --range [0-9a-f]*\\.\\.$dg_sha" "$tmp/zlog" 2>/dev/null && ! grep -q -- '--no-proofs' "$tmp/zlog" &&
+	ok "NOPROOFS a push to the default branch re-executes proofs (no --no-proofs)" ||
+	bad "NOPROOFS default branch: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 
 # PMC: a merge git commits by itself runs pre-merge-commit, which runs guard --staged.
 git -C "$dg" checkout -q master

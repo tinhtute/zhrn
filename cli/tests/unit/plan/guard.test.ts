@@ -633,6 +633,53 @@ describe('runGuard', () => {
     expect(gated.out).toContain('re-executing proof [v build 2]: test -f README.md')
   })
 
+  test('--range --no-proofs passes a failing proof that plain --range refuses, and says it was not re-executed', async () => {
+    const r = repo()
+    const bad = ['p: build 1 output,unit\ttest -f nope', 'p: ship 1 output,unit\ttest -f nope']
+    r.plan(planText(...HEAD, ...bad))
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const head = r.git('rev-parse', 'HEAD')
+    r.plan(planText(...HEAD, ...bad, 'v: build 1 APPROVED gate same-session m ' + head + ' ' + hash('output,unit', 'test -f nope')))
+    r.git('commit', '-q', '-m', 'docs(plan): gate')
+    const range = r.git('rev-parse', 'origin/master') + '..HEAD'
+    const full = await r.guard('--range', range)
+    expect(full.code).toBe(1)
+    expect(full.err).toContain('proof exited 1: test -f nope')
+    const skipped = await r.guard('--range', range, '--no-proofs')
+    expect(skipped.code).toBe(0)
+    expect(skipped.out).toContain('proof not re-executed (--no-proofs; CI plan-guard-range re-executes it) [v build 1]: test -f nope')
+    expect(skipped.out).not.toContain('re-executing proof')
+    expect((await r.guard('--range', range, '--bogus')).code).toBe(2)
+    expect((await r.guard('--staged', '--no-proofs')).code).toBe(2)
+  })
+
+  test('--range --no-proofs still refuses a cannot-fail proof and a hand edit of a committed line', async () => {
+    const r = repo()
+    const triv = ['p: build 1 output,unit\ttrue', 'p: ship 1 output,unit\ttrue']
+    r.plan(planText(...HEAD, ...triv))
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const head = r.git('rev-parse', 'HEAD')
+    r.plan(planText(...HEAD, ...triv, 'v: build 1 APPROVED gate same-session m ' + head + ' ' + hash('output,unit', 'true')))
+    r.git('commit', '-q', '-m', 'docs(plan): gate')
+    const trivial = await r.guard('--range', r.git('rev-parse', 'origin/master') + '..HEAD', '--no-proofs')
+    expect(trivial.code).toBe(1)
+    expect(trivial.err).toContain('proof cannot fail (only true, :, exit 0, echo or printf): true')
+
+    const e = repo()
+    e.plan(planText(...HEAD, ...OKP))
+    e.git('commit', '-q', '-m', 'docs(plan): new')
+    const eh = e.git('rev-parse', 'HEAD')
+    const line = 'v: build 1 REQUEST_CHANGES gate same-session m ' + eh + ' ' + HOK
+    e.plan(planText(...HEAD, ...OKP, line))
+    e.git('commit', '-q', '-m', 'docs(plan): gate')
+    const gated = e.git('rev-parse', 'HEAD')
+    e.plan(planText(...HEAD, ...OKP, line.replace('REQUEST_CHANGES', 'APPROVED')))
+    e.git('commit', '-q', '-m', 'docs(plan): edit')
+    const edited = await e.guard('--range', gated + '..HEAD', '--no-proofs')
+    expect(edited.code).toBe(1)
+    expect(edited.err).toContain('line changed or removed; committed lines are append-only')
+  })
+
   test('R6 at the gate: cli/package.json alone keeps a normal plan normal; scripts/ci/x.sh raises it', async () => {
     const agents = [
       '- Always-review paths: scripts/ci/**, cli/package.json, cli/bun.lock, models.json',

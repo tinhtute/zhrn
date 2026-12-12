@@ -28,6 +28,7 @@ import {
   ACTIVE_PLANS_DIR,
   COMPLETED_PLANS_DIR,
   EXIT,
+  FLAG_NO_PROOFS,
   FLAG_RANGE,
   FLAG_STAGED,
   FLAG_TRAILER,
@@ -97,6 +98,8 @@ export interface RuleEnv {
   say(text: string): void
   /** True when no default branch resolved, so a lane below high-risk was judged high-risk (fail closed). */
   noDefaultBranch?: boolean
+  /** --no-proofs (pre-push): a cannot-fail proof is still refused; the others are not re-executed. */
+  skipProofs?: boolean
 }
 
 // ── Shared rules ────────────────────────────────────────────────────────────
@@ -185,6 +188,10 @@ function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: stri
   for (const command of proofs) {
     if (proofIsTrivial(command)) {
       refusals.push({ field: label, rule: 'proof cannot fail (only true, :, exit 0, echo or printf): ' + command, next })
+      continue
+    }
+    if (env.skipProofs === true) {
+      env.say('proof not re-executed (--no-proofs; CI plan-guard-range re-executes it) [' + label + ']: ' + command + '\n')
       continue
     }
     env.say('re-executing proof [' + label + ']: ' + command + '\n')
@@ -797,7 +804,7 @@ interface Gate {
   judgeRange(): JudgeRange | string
 }
 
-async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps): Promise<number> {
+async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
   const changed = changes(deps, base, head)
   const plans = changed.plans
   if (plans.length === 0 && changed.deleted.length === 0) return EXIT.OK
@@ -949,6 +956,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       noDefaultBranch: built !== null && built.noDefault,
       judgeRange: () => (built === null ? none : built.judgeRange()),
       runProof: deps.runProof,
+      skipProofs,
       known,
       activeCopy: false,
       say: ctx.stdout,
@@ -1058,7 +1066,7 @@ export function defaultGuardDeps(ctx: PlanContext): GuardDeps {
   }
 }
 
-const USAGE = 'usage: zhrn plan guard [--staged [<merge-parent>...]] | --range <base>..<head> | --trailer prepare|check <msgfile>\n'
+const USAGE = 'usage: zhrn plan guard [--staged [<merge-parent>...]] | --range <base>..<head> [--no-proofs] | --trailer prepare|check <msgfile>\n'
 
 /** args is what follows "zhrn plan guard". Resolves the exit code: 0 ok, 1 refused, 2 usage, 3 git or internal error. */
 export async function runGuard(args: string[], ctx: PlanContext, deps: GuardDeps = defaultGuardDeps(ctx)): Promise<number> {
@@ -1072,12 +1080,13 @@ export async function runGuard(args: string[], ctx: PlanContext, deps: GuardDeps
       return await guardDiff('HEAD', INDEX, rest, ctx, deps)
     }
     if (flag === FLAG_RANGE) {
-      const match = rest.length === 1 ? /^([^.\s][^\s]*?)\.\.([^.\s][^\s]*)$/.exec(rest[0] ?? '') : null
+      const skipProofs = rest.length === 2 && rest[1] === FLAG_NO_PROOFS
+      const match = rest.length === 1 || skipProofs ? /^([^.\s][^\s]*?)\.\.([^.\s][^\s]*)$/.exec(rest[0] ?? '') : null
       if (match?.[1] === undefined || match[2] === undefined) {
         ctx.stderr(USAGE)
         return EXIT.USAGE
       }
-      return await guardDiff(match[1], match[2], [], ctx, deps)
+      return await guardDiff(match[1], match[2], [], ctx, deps, skipProofs)
     }
     if (flag === FLAG_TRAILER && rest.length === 2 && (rest[0] === 'prepare' || rest[0] === 'check') && rest[1] !== undefined) {
       return await guardTrailer(rest[0], rest[1], ctx, deps)

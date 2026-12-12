@@ -16,7 +16,7 @@ export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
   migrate
   base
   baseline [--list] [-- <cmd>...]
-  guard [--staged] | --range <base>..<head> | --trailer prepare|check <msgfile>
+  guard [--staged] | --range <base>..<head> [--no-proofs] | --trailer prepare|check <msgfile>
   merge %O %A %B %P
 
 --plan <slug> is needed only when more than one plan is active.

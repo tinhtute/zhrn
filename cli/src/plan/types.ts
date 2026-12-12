@@ -158,6 +158,8 @@ export type WritingVerb = (typeof WRITING_VERBS)[number]
 export const FLAG_PLAN = '--plan'
 export const FLAG_STAGED = '--staged'
 export const FLAG_RANGE = '--range'
+/** pre-push only: judge the range's structure, leave proof re-execution to CI (plan-guard-range). */
+export const FLAG_NO_PROOFS = '--no-proofs'
 export const FLAG_TRAILER = '--trailer'
 export type TrailerMode = 'prepare' | 'check'
 

@@ -19,7 +19,11 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && git rev-parse --path-format=absolute --git-path 
 #       baseline, phase-done, trailer) lives in `zhrn plan guard`. The hooks
 #       only call it: --staged at pre-commit and pre-merge-commit, --trailer at
 #       prepare-commit-msg and commit-msg, --range <base>..<head> per pushed
-#       ref at pre-push. Without a usable zhrn (not on PATH, or `zhrn plan
+#       ref at pre-push. A pre-push to any branch but the default one adds
+#       --no-proofs: every structural rule still runs, the cited proofs are
+#       re-executed at pre-commit and by CI plan-guard-range, not again here
+#       (an 11-gate range re-ran ~40 suites per push). A zhrn too old for the
+#       flag (usage exit 2) gets the full --range call. Without a usable zhrn (not on PATH, or `zhrn plan
 #       --help` exits non-zero) a change that touches .monows/plans/ is refused
 #       with the install command on one line; any other change passes.
 #   SECRETS: staged value-shaped secrets and secret-bearing filenames.
@@ -53,6 +57,12 @@ zhrn_guard_plan() {                    # <base> <head> <zhrn plan guard args...>
   local base="$1" head="$2"
   shift 2
   if zhrn_plan_usable; then
+    local db="${ZHRN_DEFAULT_BRANCH:-origin/master}" rc
+    if [ "${ZHRN_HOOK_FN:-}" = create_pre_push_hook ] && [ "$head" != : ] && [ "${1:-}" = --range ] &&
+      [ "${remote_ref:-}" != "refs/heads/${db#*/}" ]; then
+      zhrn plan guard "$@" --no-proofs && return 0 || rc=$?
+      [ "$rc" -eq 2 ] || return "$rc"
+    fi
     zhrn plan guard "$@"
     return
   fi
