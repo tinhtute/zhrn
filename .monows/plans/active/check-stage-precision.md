@@ -32,6 +32,7 @@ v: stage-cli 1 REQUEST_CHANGES full independent claude-fable-5-2 ea2b0d190d5ad65
 v: stage-cli 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e4e11c95c5cffb6da8f150084b60ffa471422205 7cb7b87b6312
 p: cutover 2 output,unit,integration	! git ls-files | grep -E '(risk-facts\.sh|panel-merge\.py|record-check\.sh|readonly-worktree\.sh|baseline\.sh|pr-state\.sh|scan-staged\.sh|group-staged\.sh)$'	! git grep -n -E 'risk-facts\.sh|panel-merge\.py|record-check\.sh|readonly-worktree\.sh|baseline\.sh|pr-state\.sh|scan-staged\.sh|group-staged\.sh' -- ':!.monows/plans' ':!cli/tests/fixtures' ':!CHANGELOG.md'	grep -qi 'fail closed' skills/stages/check/references/check-risk.md && grep -qi 'fail closed' skills/tools/git/SKILL.md && grep -q 'hits' skills/stages/check/references/check-risk.md && grep -q 'zhrn check worktree' agents/verifier.md	grep -q 'zhrn check' skills/stages/README.md && grep -q 'zhrn check' README.md && grep -q 'zhrn check' CHANGELOG.md	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/test-guards.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-agent-models.sh && bash scripts/ci/test-skill-scripts.sh
 v: cutover 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 e91c2e85d5689289defe9bdc00cb1a7f1532e6c2 f9944afe376e
+v: cutover 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 451a9fc4cadf563dbb9c16f2f3f3931085ab2aa0 f9944afe376e
 ---
 ---
 status: active
@@ -391,10 +392,26 @@ lane: high-risk
   - judge_model: claude-fable-5-2
   - judged_sha: e91c2e85d5689289defe9bdc00cb1a7f1532e6c2
   - proof_gaps: bun install --frozen-lockfile not run by V2 (no network); tsc ran on an archive copy with the primary checkout's node_modules; Linux not checked (first build-test run on ubuntu is the real check); no GNU timeout on this machine; branch protection not visible; released zhrn 0.44.0 exit 2 is the Lead's measurement
+- 2026-12-12T07:57:57Z — phase `cutover` — verdict: APPROVE_WITH_REQUESTS — mode: full (gate 2, delta re-gate of 91fd0202..451a9fc4; fresh-context verifier on claude-fable-5-2, own read-only tree)
+  - `bash scripts/ci/test-guards.sh` — rc=0, guards 86 passed 0 failed, both FIXTURE-ENV rows ok (verifier; Lead)
+  - `bash scripts/ci/validate-skills.sh` — rc=0, 22 valid (verifier; Lead)
+  - `grep -qi 'fail closed' skills/stages/check/references/check.md && grep -q 'judge: none' skills/stages/check/references/check-risk.md && grep -q 'No-judge' skills/poteto/playbooks/ship.md` — rc=0 (verifier)
+  - `(cd cli && bun test tests/unit/projection tests/unit/check tests/unit/git tests/unit/pr)` — rc=0, 171 pass 0 fail (verifier)
+  - cutover p2 proofs P1–P5 — rc=0, bun test 791 pass 1 skip 0 fail (Lead, working tree of d92e1677)
+  - extra: panel reports written from check-review.md alone behave as documented (degraded 1/3, over budget, status error, over reviewer limit, diff hash mismatch, FileNotFoundError; 3 valid → ok); reviewGlobs executed for missing, empty and whitespace-only High-risk lines; FIXTURE-ENV mutation (GIT_* scrub disabled at five test sites → rc=1, 57 fail, caller refs moved); released 0.44.0 exit 2 `error: unknown command` for check proof/worktree, git scan/group, pr state; the four exit-2 stderr messages measured
+  - scope: on target — doc fixes in the check references, ship/teamwork/autopilot, stages README, CHANGELOG, verifier.md, git SKILL.md, CONTRACT.md, PROJECT.md; scripts/ci/test-guards.sh FIXTURE-ENV loop
+  - proof_classes: output, unit, integration
+  - requirements: R3 prose met | R10 callers met | R11 met | R12 met
+  - rollback_point: 91fd0202
+  - requests: N1 check-review.md:20 output shape omits `tokens` and the rejection list omits `tokens missing`, bad-finding reasons (minor) N2 check-risk.md:8 no-judge values for Exercise, Plan and What-the-checks-would-miss rows undefined; line 6 "stops" vs line 8 "writes" (minor) N3 git SKILL.md:39 group exit 2 also means not a git repository (minor) N4 check-risk.md:4 exit 2 also covers git missing (minor) N5 the request-2 decision Log line should cite R11 (minor; the owner's standing go does ratify open technical decisions, so the wording stays and R11 is added) N6 open_items should carry gate-1 requests 10 and 11 (minor)
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 451a9fc4cadf563dbb9c16f2f3f3931085ab2aa0
+  - proof_gaps: verifier ran the four named bun directories without cli/node_modules, not the full suite or test-zhrn-ts.sh (the Lead ran both); local bun 1.4.1 vs CI 1.4.5; Linux and GNU timeout unchecked; requests 9–11 not judged
 
 ## Current State and Next Action
 - active_phase: `cutover`
 - lifecycle_status: in-progress
 - blockers: none
 - open_items: check-cli carries the parser Validation request 3 (fetch-depth for real-history goldens) and requests 2, 5, 6 as minors (1 and 4 resolved by the shared-pieces commit); check-cli gate 1 carries F5 (replay → AGENTS.md Gate Commands [local] at cutover), F6 (panel deep nesting) and F9 (proof timeout SIGTERM only, no kill escalation) as minors; owner to ratify the narrow R6 reading (Land judge briefed with the carried check verdict, still decides every Checks row); requests 1–3 of the prose Validation entry (3 → cutover); worker branches prose-t1, prose-t2 and their worktrees under /Users/tinhtute/Lab/zhrn/.claude/worktrees/ await the owner's removal approval; amend the proof classes of parser, check-cli, stage-cli, cutover, verify-zhrn to output,unit,integration at each phase start (guard R4)
-- exact_next_action: delta re-gate cutover over 91fd0202..HEAD (fresh verifier/fable, read-only tree)
+- exact_next_action: fix cutover gate 2 minors N1–N6, then start verify-zhrn (amend proof classes, baseline, T1 engineer)
