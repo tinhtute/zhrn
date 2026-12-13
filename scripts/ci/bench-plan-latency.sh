@@ -227,15 +227,15 @@ selftest() {
   want "BENCH_WARMUP=-1 rejected by --report" 2 "$rc" "$out"
   want "BENCH_SAMPLES=20 accepted" 0 "$( (BENCH_SAMPLES=20 check_counts) >/dev/null 2>&1; echo $?)"
 
-  set +e; ( GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  set +e; ( unset GITHUB_ACTIONS RUNNER_OS RUNNER_ENVIRONMENT BENCH_ENFORCE_GATE; GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
   want "github-hosted Linux latency gate is report-only" 0 "$rc"
-  set +e; ( BENCH_ENFORCE_GATE=1 GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  set +e; ( unset GITHUB_ACTIONS RUNNER_OS RUNNER_ENVIRONMENT BENCH_ENFORCE_GATE; BENCH_ENFORCE_GATE=1 GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
   want "BENCH_ENFORCE_GATE=1 keeps the github-hosted Linux gate enforced" 1 "$rc"
-  set +e; ( GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=self-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  set +e; ( unset GITHUB_ACTIONS RUNNER_OS RUNNER_ENVIRONMENT BENCH_ENFORCE_GATE; GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=self-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
   want "self-hosted Linux latency gate stays enforced" 1 "$rc"
-  set +e; ( GITHUB_ACTIONS=true RUNNER_OS=macOS RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  set +e; ( unset GITHUB_ACTIONS RUNNER_OS RUNNER_ENVIRONMENT BENCH_ENFORCE_GATE; GITHUB_ACTIONS=true RUNNER_OS=macOS RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
   want "github-hosted macOS latency gate stays enforced" 1 "$rc"
-  set +e; ( RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
+  set +e; ( unset GITHUB_ACTIONS RUNNER_OS RUNNER_ENVIRONMENT BENCH_ENFORCE_GATE; RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted; gate_report_only ) >/dev/null 2>&1; rc=$?; set -e
   want "outside Actions the latency gate stays enforced" 1 "$rc"
 
   # timer: slot order alternates, exit≠0 counted and failing
