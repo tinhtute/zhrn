@@ -21,6 +21,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   noBase: () => REFUSALS.noBase(p),
   baseExists: () => REFUSALS.baseExists(p),
   noBaseline: () => REFUSALS.noBaseline(p),
+  noLog: () => REFUSALS.noLog(p),
   baselineRc: () => REFUSALS.baselineRc(999, p),
   closed: () => REFUSALS.closed('0123456789abcdef0123456789abcdef01234567', p),
   afterNotApproved: () => REFUSALS.afterNotApproved(ph, 'consumer', p),

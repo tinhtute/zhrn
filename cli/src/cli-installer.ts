@@ -28,11 +28,12 @@ Usage:
   ${TOOL_NAME} check risk|panel|proof|worktree [args]
   ${TOOL_NAME} git scan|group
   ${TOOL_NAME} pr state PR [PR...]
-  ${TOOL_NAME} teamwork conformance --runtime mock|pi [--pi-bin <path>] [--cwd <dir>]
+  ${TOOL_NAME} runtime detect [--json]
+  ${TOOL_NAME} teamwork conformance --runtime mock|pi|herdr|rex [--pi-bin <path>] [--herdr-bin <path>] [--rex-bin <path>] [--agent-cmd <path>] [--cwd <dir>]
   ${TOOL_NAME} --version
 
 install, update and uninstall manage the harness files in a repository.
-plan runs the plan state machine; see \`${TOOL_NAME} plan --help\`. teamwork runs harness-runtime conformance exercises.
+plan runs the plan state machine; see \`${TOOL_NAME} plan --help\`. runtime names this session's agent host and terminal and their profiles. teamwork runs harness-runtime conformance exercises.
 check runs the check stage's mechanical steps (risk facts, panel merge, proofs, read-only worktree); see \`${TOOL_NAME} check --help\`.
 git scans and groups the staged files; see \`${TOOL_NAME} git --help\`.
 pr prints one state row per pull request; see \`${TOOL_NAME} pr --help\`.`)

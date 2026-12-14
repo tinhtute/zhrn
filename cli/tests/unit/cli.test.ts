@@ -35,6 +35,7 @@ describe('cli skeleton', () => {
     expect(result.stdout).toContain('\n  zhrn check risk|panel|proof|worktree [args]\n')
     expect(result.stdout).toContain('\n  zhrn git scan|group\n')
     expect(result.stdout).toContain('\n  zhrn pr state PR [PR...]\n')
+    expect(result.stdout).toContain('\n  zhrn runtime detect [--json]\n')
     expect(result.stdout).toContain('see `zhrn check --help`')
   })
 
@@ -92,7 +93,7 @@ describe('cli skeleton', () => {
   test('teamwork conformance rejects an unknown runtime', () => {
     const result = run(['teamwork', 'conformance', '--runtime', 'unknown'])
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain('--runtime must be mock or pi')
+    expect(result.stderr).toContain('--runtime must be mock, pi, herdr or rex')
   })
 })
 
