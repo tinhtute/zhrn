@@ -24,5 +24,5 @@ Rows run in this order. "Needs" lists what must pass before the fix can run; the
 | PROJECT.md | repo | no `<…>` remains in the What, gate-command or Architecture lines that a finding can answer | fill those lines; a gate kind with no tool gets `n/a`. Leave Who, Non-goals and the plan line for `brainstorm lock` | harness |
 | verify skill | repo | a `verify-*` project skill exists | run `create-verify` | skills, run finding |
 | Gate Commands | repo | `AGENTS.md` has the heading | append `## Gate Commands` after the `ZHRN` block: a ```bash block, each command under a `# <what>` comment line; `zhrn plan baseline` reads it | harness, gates finding |
-| Exercise | repo | `AGENTS.md` has the heading | append `## Exercise`: the start command, its readiness signal, and the verify skill's path when that row is ✓ | run finding |
+| Exercise | repo | `AGENTS.md` has the heading, naming the verify skill's path when that row is ✓ | append `## Exercise` (the start command and its readiness signal), or append the missing path line | run finding |
 | Unattended Shipping | repo | the heading is present, or absent by the owner's choice or the unattended default | append `## Unattended Shipping` with `Auto-merge: low-risk`, `High-risk paths:` (the CI, hook and installer paths found) and `Merge method:` (as the history shows) | owner chose auto-merge |
