@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- `zhrn plan` accepts full Git SHA-256 commit ids (64 hex) alongside SHA-1 (40 hex) in `base:`, `v` judged SHA, `close:` and `baseline:` lines, so plans work in a SHA-256 repository. A new guard rule refuses a `v` or `close` line whose commit id is not in the plan base's object format.
+
 ## 0.46.0 — 2026-12-14
 
 ### Added

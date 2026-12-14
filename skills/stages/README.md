@@ -51,7 +51,7 @@ Defer to: {one line naming the skills this stage hands off to or resumes from}
 | `grill` | no plan sections, zero writes | non-spine; `skills/stages/grill/references/grill.md`; requires `in-your-own-words` and `reframe` (`skills/reason/`); hands off to `brainstorm lock` or `wayfinder` |
 | `wayfinder` | partial Goal and `## Map` of one active plan until `brainstorm lock` | non-spine; `skills/stages/wayfinder/references/wayfinder.md`; one HITL decision per session |
 | `to-plan` | Phases and Verification: approach, risks, tasks with `output:`/`check:`/`stop_if:`, `escalate_when:` on high-risk; every requirement traced to a check | skill reference + hand-edited markdown |
-| `work` | Log (append-only); `zhrn plan next` per transition | skill reference + hand-edited markdown |
+| `work` | Log (append-only); `zhrn plan next` per transition | skill reference + `zhrn plan log` (one stamped Log line per entry) |
 | `check` | Validation (append-only): proofs, `requirements:` coverage, `rollback_point:`; `zhrn plan gate` | skill reference + nested proof sub-bullets |
 | `handoff` | Current State and Next Action, phase closure; `zhrn plan close` | skill reference + absorb line + `git mv` on completion |
 | `recall` | console recap | `state`: git + plan reads only; full: also transcripts and connected sources, leads never written to the plan |
