@@ -28,11 +28,14 @@ export type Judge = (typeof JUDGES)[number]
 export const PROOF_CLASSES = ['output', 'unit', 'integration'] as const
 export type ProofClass = (typeof PROOF_CLASSES)[number]
 
+/** A full commit id: 40 (SHA-1) or 64 (SHA-256) lowercase hex characters. */
+export const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+
 // ── Block ───────────────────────────────────────────────────────────────────
 
 /** `base: <sha> rc=<n>`: the proofs run on HEAD by `new` (Q20). */
 export interface Base {
-  /** 40 lowercase hex characters. */
+  /** 40 or 64 lowercase hex characters. */
   sha: string
   rc: number
 }
@@ -72,7 +75,7 @@ export interface VLine {
   mode: Mode | null
   judge: Judge | null
   judgeModel: string | null
-  /** 40 lowercase hex characters. */
+  /** 40 or 64 lowercase hex characters. */
   judgedSha: string | null
   /** proofSetHash() of the phase's current proof set when the line was written. */
   proofHash: string | null
@@ -81,7 +84,7 @@ export interface VLine {
 /** `close: <sha>`: written once by `close`; a block with one is closed. */
 export interface CloseLine {
   kind: 'close'
-  /** HEAD when the plan was closed; 40 lowercase hex characters. */
+  /** HEAD when the plan was closed; 40 or 64 lowercase hex characters. */
   sha: string
 }
 

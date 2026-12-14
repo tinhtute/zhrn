@@ -9,7 +9,7 @@ export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
       --classes <output,unit,integration> --proof '<cmd>'... [--phase <name> ...]
   next | status
   gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES
-      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex>]
+      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]
   amend <phase> --classes <c> --proof '<cmd>'...
   close
   block | unblock <phase>

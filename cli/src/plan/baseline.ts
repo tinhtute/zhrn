@@ -3,7 +3,7 @@ export type BaseFromLog =
   | { ok: false; reason: 'no-log' | 'no-baseline' }
   | { ok: false; reason: 'rc-above-255'; rc: number }
 
-const BASELINE = /\bbaseline: ([0-9a-f]{40})\b.*\brc=(\d+)\s*$/
+export const BASELINE = /\bbaseline: ([0-9a-f]{40}|[0-9a-f]{64})\b.*\brc=(\d+)\s*$/
 
 /** Derives a plan block base from the `baseline:` decision lines of its `## Log` section. */
 export function baseFromLog(text: string): BaseFromLog {

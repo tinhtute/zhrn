@@ -179,6 +179,14 @@ describe('synthetic plans', () => {
     expect(migration.issues.some((issue) => issue.includes('undeclared phase ghost'))).toBe(true)
   })
 
+  test('migration preserves SHA-256 baseline and verdict ids', () => {
+    const sha = 'a'.repeat(64)
+    const text = plan('high-risk', ENTRY.replace('a'.repeat(40), sha), `- baseline: ${'b'.repeat(64)} x rc=2\n`)
+    const { block } = roundTrip(encode(text))
+    expect(block.base).toEqual({ sha: 'b'.repeat(64), rc: 2 })
+    expect(block.records.find((r) => r.kind === 'v')).toMatchObject({ judgedSha: sha })
+  })
+
   test('refuses a depends_on cycle as MigrateError on after', () => {
     const cyclic = plan('tiny', '').replace('depends_on: none', 'depends_on: two')
     let caught: unknown = null

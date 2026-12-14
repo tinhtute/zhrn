@@ -34,6 +34,7 @@ import {
   FLAG_RANGE,
   FLAG_STAGED,
   FLAG_TRAILER,
+  FULL_SHA,
   PLANS_DIR,
   type Block,
   type BlockRecord,
@@ -377,6 +378,11 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   const ran = new Set<string>()
 
   for (const record of added) {
+    const sha = record.kind === 'close' ? record.sha : record.kind === 'v' ? record.judgedSha : null
+    if (sha !== null && next.base !== null && sha.length !== next.base.sha.length) {
+      refusals.push({ field: recordLabel(record), rule: 'commit id must match the plan base object format', next: undo })
+      continue
+    }
     if (record.kind === 'close') {
       refusals.push(...closeRefusals(next))
       continue
@@ -573,8 +579,9 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
       const model = entryField(plain, 'judge_model')
       if (model === '') problems.push('no judge_model: sub-bullet')
       const sha = entryField(plain, 'judged_sha')
+      const validSha = /^[0-9a-f]{7,40}$/.test(sha) || FULL_SHA.test(sha)
       if (sha === '') problems.push('no judged_sha: sub-bullet')
-      else if (!/^[0-9a-f]{7,40}$/.test(sha)) problems.push('judged_sha ' + sha + ' is not a commit SHA')
+      else if (!validSha) problems.push('judged_sha ' + sha + ' is not a commit SHA')
       const profile = entryField(plain, 'judge_profile')
       const range = env.judgeRange()
       if (typeof range === 'string') {
@@ -584,7 +591,7 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
           if ((range.profiles ?? []).includes(model)) problems.push('judge model ' + model + ' is a judgeProfiles id; judge_model names the model the judge ran on (' + range.allow.join(' ') + '), and the profile goes in the Validation judge_profile: sub-bullet')
           else problems.push('judge model ' + model + ' is not a judge in models.json: ' + range.allow.join(' '))
         }
-        if (/^[0-9a-f]{7,40}$/.test(sha) && !range.inRange(sha)) problems.push('judged sha ' + sha.slice(0, 12) + ' is not in the range ' + (range.lower ?? '').slice(0, 12) + '..' + range.upper.slice(0, 12))
+        if (validSha && !range.inRange(sha)) problems.push('judged sha ' + sha.slice(0, 12) + ' is not in the range ' + (range.lower ?? '').slice(0, 12) + '..' + range.upper.slice(0, 12))
         if (profile !== '' && !(range.profiles ?? []).includes(profile)) problems.push(profileProblem(profile, range))
       }
       if (problems.length > 0) {
@@ -724,12 +731,10 @@ async function defaultBranch(deps: GuardDeps, ctx: PlanContext): Promise<string 
   return null
 }
 
-const FULL_SHA = /^[0-9a-f]{40}$/
-
 /** lowerIsFork: lower is merge-base(default, upper), so an ancestor of upper. */
 function judgedShaInRange(deps: GuardDeps, given: string, lower: string | null, upper: string, lowerIsFork: boolean): boolean {
-  // A full sha goes straight to merge-base, which fails on anything that is not a commit.
-  const sha = FULL_SHA.test(given) ? given : resolves(deps, given + '^{commit}')
+  // A full sha of the repo's object length goes straight to merge-base, which fails on anything that is not a commit.
+  const sha = FULL_SHA.test(given) && given.length === upper.length ? given : resolves(deps, given + '^{commit}')
   if (sha === null) return false
   // upper itself: an ancestor of the fork below it only when it is the fork.
   if (lowerIsFork && sha === upper && sha !== lower) return true
