@@ -15,6 +15,6 @@ turn() {
   printf 'turn %s: %s\n' "$(wc -l < "$turns" | tr -d ' ')" "$1"
 }
 if [ "$#" -gt 0 ] && [ -n "$1" ]; then turn "$1"; fi
-while IFS= read -r line; do
-  [ -n "$line" ] && turn "$line"
+while IFS= read -r line || [ -n "$line" ]; do
+  if [ -n "$line" ]; then turn "$line"; fi
 done

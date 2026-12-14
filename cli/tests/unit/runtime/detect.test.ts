@@ -25,6 +25,20 @@ describe('runtime detect', () => {
     expect(detect({ HERDR_PANE_ID: 'w1:p1' }).host).toBeUndefined()
   })
 
+  test('a worker inherits the controller markers, so the inner host wins and every match is listed', () => {
+    const piUnderClaude = detect({ CLAUDECODE: '1', PI_SESSION_ID: 's1' })
+    expect(piUnderClaude.host?.name).toBe('pi')
+    expect(piUnderClaude.hosts).toEqual(['pi', 'claude-code'])
+    expect(detect({ CLAUDECODE: '1', T3CODE_THREAD_ID: 't', CODEX_SESSION_ID: 'c' }).host?.name).toBe('codex')
+  })
+
+  test('ZHRN_HOST and ZHRN_TERMINAL override the markers; an unknown name is refused', () => {
+    expect(detect({ CLAUDECODE: '1', PI_SESSION_ID: 's1', ZHRN_HOST: 'claude-code' }).host?.name).toBe('claude-code')
+    expect(detect({ REX_BLOCK: 'b', ZHRN_TERMINAL: 'herdr' }).terminal?.name).toBe('herdr')
+    expect(() => detect({ ZHRN_HOST: 'rex' })).toThrow('ZHRN_HOST')
+    expect(() => detect({ ZHRN_TERMINAL: 'nope' })).toThrow('ZHRN_TERMINAL')
+  })
+
   test('an empty value is not a marker, and nothing matched is reported as such', () => {
     const none = detect({ CLAUDECODE: '', T3CODE_THREAD_ID: '' })
     expect(none.host).toBeUndefined()
@@ -39,6 +53,15 @@ describe('runtime detect', () => {
     expect(out.host.name).toBe('t3')
     expect(out.host.ops.pr_wait).toContain('watch_pull_request')
     expect(out.terminal.name).toBe('rex')
+  })
+
+  test('nothing matched prints null in JSON, and a bad override exits 2', () => {
+    const base = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' }
+    const none = spawnSync('bun', [CLI, 'runtime', 'detect', '--json'], { env: base, encoding: 'utf8' })
+    expect(JSON.parse(none.stdout)).toEqual({ host: null, terminal: null, matched: { hosts: [], terminals: [] } })
+    const bad = spawnSync('bun', [CLI, 'runtime', 'detect'], { env: { ...base, ZHRN_HOST: 'bogus' }, encoding: 'utf8' })
+    expect(bad.status).toBe(2)
+    expect(bad.stderr).toContain('ZHRN_HOST')
   })
 
   test('zhrn runtime detect prints readable lines, and nothing matched is not an error', () => {

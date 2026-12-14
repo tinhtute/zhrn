@@ -5,7 +5,7 @@ describe('runtimes.json profile', () => {
   const profiles = loadProfiles()
 
   test('lists every host and terminal the swarm playbooks support', () => {
-    expect(profiles.map((profile) => profile.name)).toEqual(['t3', 'claude-code', 'codex', 'pi', 'rex', 'herdr'])
+    expect(profiles.map((profile) => profile.name)).toEqual(['pi', 'codex', 't3', 'claude-code', 'rex', 'herdr'])
     expect(profiles.filter((profile) => profile.axis === 'terminal').map((profile) => profile.name)).toEqual(['rex', 'herdr'])
   })
 
