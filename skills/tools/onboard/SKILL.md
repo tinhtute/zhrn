@@ -8,14 +8,16 @@ metadata:
 
 # Onboard a consumer repository
 
-Read the repository, show what it has and what it lacks, confirm once, then set up only what is missing and prove it with a ✓/✗ table. Onboard is idempotent: a second run on an onboarded repository changes nothing and prints all ✓. `--report` stops after the assessment.
+Read the repository, show what it has and what it lacks, confirm once, then set up only what is missing and prove it with a ✓/✗ table. Onboard is idempotent: a second run on an onboarded repository writes no file and prints no ✗ it did not print before. `--report` stops after the assessment.
+
+States: ✓ done, ✗ missing or failed (with the error or `needs <action>`), `–` skipped by scope (with the probe result), `?` the probe itself failed (offline, unauthenticated; never a reason to install).
 
 Guardrails for every step:
 - Never commit, push, `git init`, or run `zhrn update --force`.
 - Never overwrite consumer text: write a file only when it is absent, a section only when its heading is absent, a scaffold line only while it still holds its `<placeholder>`.
 - Never move, delete, chain or rewrite a hook zhrn did not write.
 - Never guess a command. Unknown → leave it out and list it as `needs <action>`.
-- In this zhrn repository itself, stop: it is the source, not a consumer.
+- In the zhrn repository itself (its root holds `skills/tools/onboard/SKILL.md` and `cli/src/installer/`), stop: it is the source, not a consumer.
 
 ## 1. Assess (read-only)
 Root: `git rev-parse --show-toplevel`. Not a git repository → note it: `zhrn install --root <dir>` writes the docs and skips hooks, and a lifecycle without git has no plan guard.
@@ -35,7 +37,7 @@ Show one table: each row the finding, the action onboard proposes, and the file 
 1. Scope: `Repo and machine` (Recommended) / `Repo only` / `Report only`.
 2. Only when `## Unattended Shipping` is absent: `Leave absent: Land never auto-merges` (Recommended) / `Auto-merge: low-risk`. A choice of auto-merge writes the section with `High-risk paths:` set to the CI, hook and installer paths the assessment found, and `Merge method:` from the repo's history (`merge`, `squash` or `rebase`).
 
-Unattended (no one to ask): `Repo only`, Unattended Shipping left absent.
+Unattended (no one to ask): `Repo only`, Unattended Shipping left absent. Repo only with `create-verify` not installed leaves the verify row ✗ `needs: install the skills (scope Repo and machine)`.
 
 ## 3. Apply, in this order
 Skip a row that is already ✓. A failed row is ✗ with its error; continue with rows that do not depend on it.
@@ -44,12 +46,13 @@ Skip a row that is already ✓. A failed row is ✗ with its error; continue wit
 3. **Agents** (machine, Claude Code): any agent missing → shallow-clone `tinhtute/zhrn` into a temp dir, run its `scripts/install-agents.sh`, then `trash` the clone.
 4. **Foreign hooks:** present → ✗ `needs owner: move <paths> aside`, quoting the `mv` command `zhrn install` prints. Run it only on the owner's explicit yes in this session; otherwise skip the install and update rows.
 5. **Harness docs and hooks:** no `.monows/WORKFLOW.md` → `zhrn install`; otherwise `zhrn update --check`, and on drift `zhrn update`. An update refused for an edited `AGENTS.md` block → ✗ with its diff; the owner moves the edit outside the markers.
-6. **CLAUDE.md:** present without `@AGENTS.md` → add that line. Absent → leave it absent.
-7. **PROJECT.md:** replace each scaffold line still holding `<…>` with a finding from step 1 (what, gate commands, architecture). Keep unknown lines as placeholders; `brainstorm lock` asks for them. Stay at or under 50 lines.
-8. **`## Gate Commands`** in `AGENTS.md`, outside the `ZHRN` markers, absent only: a ```bash block of the gate commands found, one `# <what>` comment line above each. `zhrn plan baseline` reads this block.
-9. **`## Exercise`**, absent only and only with a known start command: the build and start commands, readiness, and a pointer to the verify skill.
-10. **`## Unattended Shipping`:** only on the owner's auto-merge choice in step 2.
-11. **Verify skill:** none → run the `create-verify` skill in `create` mode. No start command → ✗ `needs <action>`, as that skill says.
+6. **CLAUDE.md:** present without `@AGENTS.md` → append that line at the end. Absent → leave it absent.
+7. **PROJECT.md:** fill the What, gate-command and Architecture lines that still hold `<…>` and have a finding from step 1; a gate kind the repo has no tool for is `n/a`. Who, Non-goals and the plan line stay for `brainstorm lock`. ✓ when no fillable line with a finding is left; stay at or under 50 lines.
+8. **Verify skill:** none → run the `create-verify` skill in `create` mode. No start command → ✗ `needs <action>`; a skill that never passed its proof → ✗ `draft: <what failed>`.
+9. **`AGENTS.md` sections**, each only when its heading is absent, appended after the `ZHRN` end marker in this order:
+   - `## Gate Commands`: a ```bash block of the gate commands found, one `# <what>` comment line above each. `zhrn plan baseline` reads this block.
+   - `## Exercise`, only with a known start command: the build command if any, the start command, readiness, and the verify skill's path when row 8 left one.
+   - `## Unattended Shipping`: only on the owner's auto-merge choice in step 2.
 
 ## 4. Prove
 Re-run the step 1 probes, then print:

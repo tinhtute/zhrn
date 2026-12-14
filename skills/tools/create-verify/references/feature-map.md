@@ -9,6 +9,7 @@ The maintained source for verifying Notes. Read this index before driving, then 
 ## Baseline preconditions
 - Launch Notes at `http://127.0.0.1:4173` with `NOTES_DATA_DIR=$TMP/notes-verify-$RUN_ID`, so runs never share state.
 - Seed notes titled `Quarterly plan` and `Grocery list`.
+- Evidence goes to `EVIDENCE=${XDG_STATE_HOME:-$HOME/.local/state}/verify-notes/$RUN_ID`, outside the work tree; cleanup never removes it.
 - The doctor reports the expected URL, data directory and build revision.
 - Never drive an instance this run did not start.
 
@@ -30,7 +31,7 @@ The maintained source for verifying Notes. Read this index before driving, then 
 - [Search notes](search.md): toolbar, keyboard and CLI search; match, empty and clear states.
 ```
 ## One feature file
-An H1, one paragraph on the user-visible behavior, then exactly these four H2s in this order. Keep implementation details out: only user paths, stable handles, required state, commands and observable proof.
+An H1, one paragraph on the user-visible behavior, then exactly these four H2s in this order; `<harness>` in the third names the real one (Playwright CLI here, curl for an HTTP API, tmux for a TUI). Keep implementation details out: only user paths, stable handles, required state, commands and observable proof.
 
 ```markdown
 # Create a note
@@ -54,7 +55,7 @@ Preconditions: Notes healthy at the baseline URL; no note titled `Release checkl
 - **Persistence.** Open `All notes`, then `Release checklist`. The editor shows both saved values.
 - **Cancel.** Open `New note`, fill `Title` with `Discard me`, choose `Cancel`. The list has no `Discard me` link.
 - **CLI.** `notes create --title "CLI note" --body "From terminal" --format json` exits 0; stdout has the new ID and title.
-- **Proof.** ARIA snapshot and screenshot of `All notes` to `artifacts/create-note/`; both show `Release checklist` and `CLI note`.
+- **Proof.** ARIA snapshot and screenshot of `All notes` to `$EVIDENCE/create-note/`; both show `Release checklist` and `CLI note`.
 
 ## Gotchas
 - `n` typed inside a textbox inserts the character instead of opening an editor.
