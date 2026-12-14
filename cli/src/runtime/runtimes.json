@@ -128,8 +128,8 @@
         }
       ],
       "ops": {
-        "spawn": "zhrn's herdr adapter (cli/src/teamwork/herdr.ts): herdr workspace create --cwd <dir> --label zhrn-<name>-<session> --no-focus, then herdr pane run <pane> with the agent command and its first prompt",
-        "send": "herdr pane run <pane> <text>: the text is typed as one line into the agent",
+        "spawn": "zhrn's herdr adapter (cli/src/teamwork/herdr.ts): herdr workspace create --cwd <dir> --label zhrn-<name>-<session> --no-focus, then herdr pane run <pane> with exec and the agent command and its first prompt, so the pane closes when the agent exits",
+        "send": "herdr pane run <pane> <text> once pane list shows the pane: the text is typed as one line into the agent; an exited agent refuses and names pickup",
         "inspect": "the pane's terminal id in herdr pane list --workspace <workspace>; turns from the agent's .zhrn-stub/<session>.turns",
         "stop": "herdr workspace close <workspace>",
         "pickup": "a new workspace running the agent command under the same session id with the pickup prompt; returns once that prompt is a persisted turn",

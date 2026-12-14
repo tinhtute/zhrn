@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runTeamworkConformance } from '../../../src/teamwork/conformance'
@@ -14,6 +14,15 @@ const temp = (prefix: string): string => {
   const dir = mkdtempSync(join(tmpdir(), prefix))
   dirs.push(dir)
   return dir
+}
+const script = (body: string): string => {
+  const file = join(temp('zhrn-herdr-bin-'), 'cmd')
+  writeFileSync(file, `#!/bin/sh\n${body}\n`)
+  chmodSync(file, 0o755)
+  return file
+}
+const until = async (check: () => Promise<boolean>): Promise<void> => {
+  for (let tries = 0; tries < 200 && !(await check()); tries += 1) await new Promise((wait) => setTimeout(wait, 25))
 }
 
 afterEach(() => {
@@ -52,6 +61,64 @@ describe('HerdrTeamworkRuntime', () => {
       await expect(runtime.send(stranger, 'hi', 'prompt')).rejects.toThrow('use pickup')
       await expect(runtime.spawn({ name: 'bad', cwd, prompt: 'p', sessionId: 'a b' })).rejects.toThrow('session id')
     })
+  })
+
+  test('prompts reach the agent verbatim: quotes, $, & and ; are not shell syntax', async () => {
+    const cwd = temp('zhrn-herdr-cwd-')
+    const first = `start: it's "$HOME" & echo x; $(id)`
+    const steer = `steer: don't run $(id) ; echo pwned`
+    await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '' } }, async (env) => {
+      const runtime = new HerdrTeamworkRuntime({ herdrBin: FAKE, env })
+      const agent = await runtime.spawn({ name: 'worker', cwd, prompt: first, sessionId: 'q-1' })
+      await runtime.send(agent, steer, 'steer')
+      await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 2)
+      await runtime.stop(agent)
+    })
+    expect(readFileSync(join(cwd, '.zhrn-stub', 'q-1.turns'), 'utf8')).toBe(`${first}\n${steer}\n`)
+  })
+
+  test('an agent that exits leaves no shell: inspect says missing and send refuses instead of typing', async () => {
+    const cwd = temp('zhrn-herdr-cwd-')
+    await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '' } }, async (env) => {
+      const runtime = new HerdrTeamworkRuntime({ herdrBin: FAKE, env, agentCmd: script('exit 0') })
+      const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'gone-1' })
+      await until(async () => (await runtime.inspect(agent)).state !== 'running')
+      expect((await runtime.inspect(agent)).state).toBe('missing')
+      await expect(runtime.send(agent, 'touch typed-into-shell', 'prompt')).rejects.toThrow('use pickup')
+      await runtime.stop(agent)
+    })
+    expect(existsSync(join(cwd, 'typed-into-shell'))).toBe(false)
+  })
+
+  test('a failed agent start closes its workspace and does not hold the session', async () => {
+    const cwd = temp('zhrn-herdr-cwd-')
+    const flaky = script(`[ "$1 $2" = "pane run" ] && [ ! -f "$XDG_CONFIG_HOME/ok" ] && { touch "$XDG_CONFIG_HOME/ok"; echo boom >&2; exit 1; }\nexec '${FAKE}' "$@"`)
+    await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '' } }, async (env) => {
+      const runtime = new HerdrTeamworkRuntime({ herdrBin: flaky, env })
+      await expect(runtime.spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'f-1' })).rejects.toThrow('boom')
+      expect(readdirSync(join(env.XDG_CONFIG_HOME as string, 'fake-herdr', 'panes'))).toEqual([])
+      const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'f-1' })
+      expect((await runtime.inspect(agent)).state).toBe('running')
+      await runtime.stop(agent)
+    })
+  })
+
+  test('SIGTERM during a run still stops the private server and removes its directory', async () => {
+    const cwd = temp('zhrn-herdr-cwd-')
+    const child = script(`exec bun -e "
+      const { HerdrTeamworkRuntime, withPrivateHerdrServer } = await import('${join(root, 'src', 'teamwork', 'herdr.ts')}')
+      await withPrivateHerdrServer({ herdrBin: '${FAKE}', baseEnv: { PATH: process.env.PATH } }, async (env) => {
+        await new HerdrTeamworkRuntime({ herdrBin: '${FAKE}', env }).spawn({ name: 'w', cwd: '${cwd}', prompt: 'p', sessionId: 's-1' })
+        console.log(env.XDG_CONFIG_HOME)
+        await new Promise(() => {})
+      })"`)
+    const run = Bun.spawn([child], { stdout: 'pipe', stderr: 'pipe' })
+    const reader = run.stdout.getReader()
+    const serverDir = new TextDecoder().decode((await reader.read()).value).trim()
+    expect(existsSync(serverDir)).toBe(true)
+    run.kill('SIGTERM')
+    expect(await run.exited).toBe(143)
+    expect(existsSync(serverDir)).toBe(false)
   })
 
   test('zhrn teamwork conformance --runtime herdr runs on a private server', () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { execFile, spawn } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type {
@@ -36,11 +36,30 @@ interface LivePane {
 
 const quote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
 
+/** A failed herdr call; `code` is herdr's JSON error code (`workspace_not_found`, `pane_not_found`) when it printed one. */
+class HerdrError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message)
+  }
+}
+
+const isGone = (error: unknown): boolean =>
+  error instanceof HerdrError && (error.code === 'workspace_not_found' || error.code === 'pane_not_found')
+
+function errorCode(stderr: string): string | undefined {
+  try {
+    const code = (JSON.parse(stderr) as { error?: { code?: unknown } }).error?.code
+    return typeof code === 'string' ? code : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function herdr(bin: string, args: string[], env: Env, timeoutMs: number): Promise<Record<string, unknown>> {
   return new Promise((resolvePromise, reject) => {
     execFile(bin, args, { env: env as NodeJS.ProcessEnv, timeout: timeoutMs, encoding: 'utf8' }, (error, stdout, stderr) => {
       if (error !== null) {
-        reject(new Error(`herdr ${args.slice(0, 2).join(' ')} failed: ${(stderr || error.message).trim()}`))
+        reject(new HerdrError(`herdr ${args.slice(0, 2).join(' ')} failed: ${(stderr || error.message).trim()}`, errorCode(stderr.trim())))
         return
       }
       if (stdout.trim() === '') {
@@ -59,8 +78,9 @@ function herdr(bin: string, args: string[], env: Env, timeoutMs: number): Promis
 
 /**
  * TeamworkRuntime over herdr panes. Each agent gets its own workspace (`workspace create --no-focus`);
- * the agent command is typed into its root pane, later prompts are typed as lines (`pane run`), liveness
- * is the pane's terminal id in `pane list`, and stop closes the workspace. Turns come from the agent's
+ * the agent command is typed into its root pane with `exec`, so no shell is left once the agent exits and
+ * herdr closes the pane. Later prompts are typed as lines (`pane run`) only after the pane is seen alive;
+ * liveness is the pane's terminal id in `pane list`, and stop closes the workspace. Turns come from the agent's
  * turn file, so they survive stop and pickup. Pane-level, so it runs any command, not only herdr agent kinds.
  */
 export class HerdrTeamworkRuntime implements TeamworkRuntime {
@@ -91,10 +111,16 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
     if (pane?.pane_id === undefined || pane.terminal_id === undefined || pane.workspace_id === undefined) {
       throw new Error('herdr workspace create returned no root pane')
     }
+    // exec: the agent replaces the pane's shell, so a prompt can never reach a shell after the agent exits.
+    const command = `exec env ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(spec.prompt)}`
+    try {
+      await herdr(this.bin, ['pane', 'run', pane.pane_id, command], this.env, this.timeoutMs)
+    } catch (error) {
+      await herdr(this.bin, ['workspace', 'close', pane.workspace_id], this.env, this.timeoutMs).catch(() => undefined)
+      throw error
+    }
     this.live.set(sessionId, { workspaceId: pane.workspace_id, paneId: pane.pane_id, terminalId: pane.terminal_id })
     this.stopped.delete(sessionId)
-    const command = `ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(spec.prompt)}`
-    await herdr(this.bin, ['pane', 'run', pane.pane_id, command], this.env, this.timeoutMs)
     return { runtime: this.name, name: spec.name, cwd: spec.cwd, sessionId }
   }
 
@@ -104,6 +130,10 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
       const why = this.stopped.has(handle.sessionId) ? 'is stopped' : 'is not running in this controller'
       throw new Error(`herdr session ${handle.sessionId} ${why}; use pickup`)
     }
+    if (!(await this.alive(pane))) {
+      this.live.delete(handle.sessionId)
+      throw new Error(`herdr session ${handle.sessionId} has exited; use pickup`)
+    }
     await herdr(this.bin, ['pane', 'run', pane.paneId, message.replace(/\r?\n/g, ' ')], this.env, this.timeoutMs)
     return { accepted: true, disposition: 'typed' }
   }
@@ -112,9 +142,7 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
     const turns = this.turns(handle)
     const pane = this.live.get(handle.sessionId)
     if (pane !== undefined) {
-      const listed = await herdr(this.bin, ['pane', 'list', '--workspace', pane.workspaceId], this.env, this.timeoutMs)
-      const panes = (listed.panes as { terminal_id?: string }[] | undefined) ?? []
-      if (panes.some((entry) => entry.terminal_id === pane.terminalId)) {
+      if (await this.alive(pane)) {
         return { state: 'running', sessionId: handle.sessionId, detail: `pane ${pane.paneId}`, turns }
       }
       this.live.delete(handle.sessionId)
@@ -126,7 +154,11 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
   async stop(handle: TeamworkAgentHandle): Promise<void> {
     const pane = this.live.get(handle.sessionId)
     if (pane === undefined) return
-    await herdr(this.bin, ['workspace', 'close', pane.workspaceId], this.env, this.timeoutMs)
+    try {
+      await herdr(this.bin, ['workspace', 'close', pane.workspaceId], this.env, this.timeoutMs)
+    } catch (error) {
+      if (!isGone(error)) throw error
+    }
     this.live.delete(handle.sessionId)
     this.stopped.add(handle.sessionId)
   }
@@ -142,6 +174,18 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
       await new Promise((wait) => setTimeout(wait, 25))
     }
     return picked
+  }
+
+  /** The pane's terminal is listed; herdr closes a pane, and its last pane's workspace, when the exec'd agent exits. */
+  private async alive(pane: LivePane): Promise<boolean> {
+    try {
+      const listed = await herdr(this.bin, ['pane', 'list', '--workspace', pane.workspaceId], this.env, this.timeoutMs)
+      const panes = (listed.panes as { terminal_id?: string }[] | undefined) ?? []
+      return panes.some((entry) => entry.terminal_id === pane.terminalId)
+    } catch (error) {
+      if (isGone(error)) return false
+      throw error
+    }
   }
 
   private turns(handle: TeamworkAgentHandle): number {
@@ -160,7 +204,7 @@ export interface PrivateServerOptions {
 /**
  * Runs fn against a herdr server of its own: a short XDG_CONFIG_HOME under /tmp (a long socket path fails),
  * with every HERDR_* variable dropped so a run inside herdr never reaches the owner's server. The server is
- * stopped and its directory removed afterwards, whatever fn does.
+ * stopped and its directory removed afterwards, whatever fn does, and also on SIGINT or SIGTERM.
  */
 export async function withPrivateHerdrServer<T>(options: PrivateServerOptions, fn: (env: Env) => Promise<T>): Promise<T> {
   const bin = options.herdrBin ?? 'herdr'
@@ -170,6 +214,14 @@ export async function withPrivateHerdrServer<T>(options: PrivateServerOptions, f
   const server = spawn(bin, ['server'], { env: env as NodeJS.ProcessEnv, stdio: 'ignore' })
   const exited = new Promise<void>((resolveExit) => server.once('exit', () => resolveExit()))
   server.once('error', () => {})
+  const onSignal = (signal: NodeJS.Signals): void => {
+    spawnSync(bin, ['server', 'stop'], { env: env as NodeJS.ProcessEnv, timeout: 3000, stdio: 'ignore' })
+    if (server.exitCode === null && server.signalCode === null) server.kill('SIGKILL')
+    rmSync(dir, { recursive: true, force: true })
+    process.exit(signal === 'SIGINT' ? 130 : 143)
+  }
+  process.once('SIGINT', onSignal)
+  process.once('SIGTERM', onSignal)
   try {
     const deadline = Date.now() + (options.readyTimeoutMs ?? 5000)
     for (;;) {
@@ -183,6 +235,8 @@ export async function withPrivateHerdrServer<T>(options: PrivateServerOptions, f
     }
     return await fn(env)
   } finally {
+    process.off('SIGINT', onSignal)
+    process.off('SIGTERM', onSignal)
     try {
       await herdr(bin, ['server', 'stop'], env, 5000)
     } catch {
