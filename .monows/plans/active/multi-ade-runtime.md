@@ -11,6 +11,8 @@ p: profile 1 output,unit,integration	cd cli && bun test tests/unit/runtime/profi
 p: herdr 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/herdr.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime herdr
 p: rex 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime rex	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh
 v: profile 1 APPROVED gate independent opus f4057c5af37482be89bda2b940000d2d5477e2d9 3be00bdc3a42
+p: herdr 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/herdr.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts
+p: rex 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts	bash -c 'umask 022 && bash scripts/ci/test-zhrn-ts.sh' && bash scripts/ci/validate-skills.sh
 ---
 ---
 status: active
