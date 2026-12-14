@@ -179,6 +179,36 @@ describe('runTeamworkConformance', () => {
     expect(result.evidence.at(-1)?.detail).toBe('steering: a steer with line breaks and control characters must persist exactly 1 turn, got 2')
   })
 
+  test('waits for a split-off fragment of the spawn prompt that persists late', async () => {
+    class LateSplitSpawn extends MockTeamworkRuntime {
+      override async spawn(spec: Parameters<MockTeamworkRuntime['spawn']>[0]): Promise<TeamworkAgentHandle> {
+        const handle = await super.spawn(spec)
+        const record = (this as unknown as { records: Map<string, { transcript: string[] }> }).records.get(handle.sessionId)!
+        const [first, ...later] = spec.prompt.split(/\r\n|\r|\n/).filter((line) => line.length > 0)
+        record.transcript.splice(0, 1, first as string)
+        setTimeout(() => record.transcript.push(...later), 100)
+        return handle
+      }
+    }
+    const result = await runTeamworkConformance(new LateSplitSpawn(), { cwd: '/tmp/program' })
+    expect(result.ok).toBe(false)
+    expect(result.evidence.at(-1)?.detail).toBe('initial inspect: a spawn prompt with line breaks and control characters must persist exactly 1 turn, got 2')
+  })
+
+  test('waits for a split-off fragment of the steer that persists late', async () => {
+    class LateSplitSteer extends MockTeamworkRuntime {
+      override async send(handle: TeamworkAgentHandle, message: string, kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
+        const [first, ...later] = message.split(/\r\n|\r|\n/).filter((part) => part.length > 0)
+        const result = await super.send(handle, first as string, kind)
+        setTimeout(() => void Promise.all(later.map((line) => super.send(handle, line, kind))), 100)
+        return result
+      }
+    }
+    const result = await runTeamworkConformance(new LateSplitSteer(), { cwd: '/tmp/program' })
+    expect(result.ok).toBe(false)
+    expect(result.evidence.at(-1)?.detail).toBe('steering: a steer with line breaks and control characters must persist exactly 1 turn, got 2')
+  })
+
   test('fails when a send after stop errors for a reason other than the pickup refusal', async () => {
     class CrashingSend extends MockTeamworkRuntime {
       private stoppedOnce = false

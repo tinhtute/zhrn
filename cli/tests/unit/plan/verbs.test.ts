@@ -359,11 +359,17 @@ describe('refusals leave the file byte-identical (R6)', () => {
     expect((await run(root, 'log', ['plan', 'decision', 'keep', 'it'])).code).toBe(0)
     expect(readFileSync(plan(root), 'utf8')).toMatch(/\n## Log\n- x - plan - start - go\n- \S+Z — plan — decision — keep it\n$/)
   })
+  test('log: the first entry under an empty ## Log lands right after the heading', async () => {
+    const root = await fresh()
+    writeFileSync(plan(root), bytes(root) + '## Log\n\n## Validation\n', 'latin1')
+    expect((await run(root, 'log', ['plan', 'decision', 'first'])).code).toBe(0)
+    expect(readFileSync(plan(root), 'utf8')).toMatch(/\n## Log\n- \S+Z — plan — decision — first\n\n## Validation\n$/)
+  })
   test('log: usage errors exit 2, file unchanged', async () => {
     const root = await fresh()
     writeFileSync(plan(root), bytes(root) + '## Log\n- x - plan - start - go\n', 'latin1')
     const before = bytes(root)
-    for (const args of [[], ['build'], ['build', 'start'], ['build', 'finished', 'x'], ['build', 'done', 'two\nlines'], ['build', 'done', 'cr\r'], ['build', 'done', ' ']]) {
+    for (const args of [[], ['build'], ['build', 'start'], ['build', 'finished', 'x'], ['build', 'done', 'two\nlines'], ['build', 'done', 'cr\r'], ['build', 'done', ' '], ['build/', 'done', 'x'], ['build/a b', 'done', 'x'], ['build/a—b', 'done', 'x']]) {
       expect([args, (await run(root, 'log', args)).code]).toEqual([args, EXIT.USAGE])
     }
     expect(bytes(root)).toBe(before)

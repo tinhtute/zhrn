@@ -614,7 +614,7 @@ function verbBlock(plan: Loaded, rest: string[], ctx: PlanContext, verdict: 'BLO
   })
 }
 
-/** Byte position after the last non-empty line of the body's ## Log section; null without one. */
+/** Byte position after the last non-empty line of the body's ## Log section (its heading when empty); null without one. */
 function logInsertion(text: string, end: number): { pos: number; newlineBefore: boolean } | null {
   let inLog = false
   let last: { pos: number; newlineBefore: boolean } | null = null
@@ -623,7 +623,10 @@ function logInsertion(text: string, end: number): { pos: number; newlineBefore: 
     const eol = text.indexOf('\n', offset)
     const lineEnd = eol === -1 ? text.length : eol
     const line = text.slice(offset, lineEnd)
-    if (line === '## Log') inLog = true
+    if (line === '## Log') {
+      inLog = true
+      last = { pos: eol === -1 ? lineEnd : lineEnd + 1, newlineBefore: eol === -1 }
+    }
     else if (inLog && line.startsWith('## ')) break
     else if (inLog && line !== '') last = { pos: eol === -1 ? lineEnd : lineEnd + 1, newlineBefore: eol === -1 }
     if (eol === -1) break
@@ -674,6 +677,7 @@ function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
   const { block, p } = plan
   const closed = closeLine(block)
   if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  if (!/^[^\s/—]+(\/[^\s/—]+)?$/.test(where)) throw new Usage('the Log place is <phase> or <phase>/<task>, without spaces or —')
   const phase = where.split('/')[0] as string
   if (phase !== 'plan') {
     const known = phaseOf(plan, phase, 'log')
