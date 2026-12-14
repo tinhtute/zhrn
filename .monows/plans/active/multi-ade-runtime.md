@@ -10,6 +10,7 @@ after: rex profile
 p: profile 1 output,unit,integration	cd cli && bun test tests/unit/runtime/profile.test.ts	cd cli && bun test tests/unit/runtime/detect.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts	grep -q "zhrn runtime detect" skills/stages/work/references/work-swarm.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/teamwork.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/swarm.md && bash scripts/ci/validate-skills.sh && (cd cli && umask 022 && bun test tests/unit/projection)
 p: herdr 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/herdr.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime herdr
 p: rex 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime rex	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh
+v: profile 1 APPROVED gate independent opus f4057c5af37482be89bda2b940000d2d5477e2d9 3be00bdc3a42
 ---
 ---
 status: active
@@ -106,11 +107,26 @@ lane: high-risk
 - 2026-12-14T04:42:52Z — profile — decision — T3 ops source (F4): the T3 Code orchestration section of this session's host system prompt (session f2664e50): delegate_task, task_cancel, watch_pull_request, no read-only enforcement. No public T3 doc was found.
 - 2026-12-14T04:42:52Z — profile — decision — markers (F5, F7): `CODEX_SESSION_ID` comes from codex 0.177.4 binary strings, not a live session; a wrong marker fails safe (codex is not detected and the host falls through). A live rex probe found only `REX_BLOCK` and `REX_BIN_DIR` inside a block, so `REX_SERVER` was dropped from rex detect. The herdr `pane list` and `agent start` forms come from `herdr --help` output, not the spike.
 - 2026-12-14T04:42:52Z — profile — done — gate fixes F1–F10 at 301919c: the 4 phase proofs rc=0; `cd cli && umask 022 && bun test` rc=0 (813 pass, 1 skip, 0 fail); typecheck 0 errors; validate-skills 23 valid. Red first: detect.test.ts failed the nested-host and override tests before detect.ts changed, and stub-agent.test.ts failed because the stub dropped an unterminated last stdin line (fixed with `read || [ -n ]`). teamwork.md now states isolation, tick and read-only only through the profile (F2); work-swarm.md says what a null host means (F8).
+- 2026-12-14T04:45:04Z — profile — decision — F11: the F3 decision is the owner's own in-session AskUserQuestion answer, verbatim "watch_pull_request (Recommended)", given 2026-12-14 in session f2664e50; the coordinator only recorded it.
 ## Validation
+- 2026-12-14T04:45:04Z — phase `profile` — verdict: APPROVED — mode: gate
+  - `cd cli && bun test tests/unit/runtime/profile.test.ts` — pass
+  - `cd cli && bun test tests/unit/runtime/detect.test.ts` — pass
+  - `cd cli && bun test tests/unit/runtime/registry.test.ts` — pass
+  - `cd cli && umask 022 && bun test` — pass (814 tests, 0 fail per the judge; 813 pass, 1 skip locally)
+  - scope: on target — profile, detect, registry test, stub agent and the playbook pointers; F1–F10 from the first gate resolved
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (profile.test.ts) | R2 met (detect.test.ts, compiled binary run) | R3 met (registry.test.ts) | R4 met (greps + validate-skills; grep-only)
+  - rollback_point: f170f3f
+  - requests: F12 runtimes.json:27 codex-before-t3 order unobserved in a codex-in-T3 env; F13 runtimes.json:31 CODEX_SESSION_ID live-verify before the final phase; F14 detect.ts:29 say ZHRN_HOST/ZHRN_TERMINAL are per-command, never exported; F15 teamwork.md:7 the remaining /loop and pi tick asides repeat the tick op (F11 answered in the Log)
+  - proof_gaps: judge: independent is testimony; CODEX_SESSION_ID not live-verified; codex-under-T3 environment unobserved
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: f4057c5af37482be89bda2b940000d2d5477e2d9
 
 ## Current State and Next Action
-- active_phase: profile
+- active_phase: herdr
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: none
-- exact_next_action: independent re-gate of phase profile at 301919c, then zhrn plan gate profile
+- open_items: profile gate requests F12–F15 (F14, F15 fold into herdr; F12, F13 before the final rex gate)
+- exact_next_action: zhrn plan next, then start phase herdr (TeamworkRuntime adapter + --agent-cmd, red test first)
