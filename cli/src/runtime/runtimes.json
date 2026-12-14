@@ -89,7 +89,7 @@
         "background": "Agent run_in_background: true",
         "isolation": "Agent isolation: worktree",
         "read_only": "by convention: the harness agents scout, verifier and architect omit Edit and Write but keep Bash, so nothing enforces it; the Claude Code setup adds test-runner",
-        "tick": "a fixed-interval /loop; CronList after a restart",
+        "tick": "a fixed-interval /loop; CronList after a restart; CronDelete cancels it",
         "pr_wait": "gh pr checks --watch --interval 30"
       }
     },

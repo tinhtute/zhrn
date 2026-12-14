@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { execFile, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { oneLine, SAFE_SESSION, STUB_AGENT, stubTurns } from './stub'
 import type {
   TeamworkAgentHandle,
   TeamworkInspection,
@@ -12,10 +13,6 @@ import type {
 } from './types'
 
 type Env = Record<string, string | undefined>
-
-/** The deterministic stand-in agent; a compiled zhrn has no tests/ tree, so --agent-cmd is then required. */
-export const STUB_AGENT = resolve(import.meta.dir, '..', '..', 'tests', 'fixtures', 'stub-agent')
-const SAFE_SESSION = /^[A-Za-z0-9._-]+$/
 
 export interface HerdrRuntimeOptions {
   herdrBin?: string
@@ -112,7 +109,7 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
       throw new Error('herdr workspace create returned no root pane')
     }
     // exec: the agent replaces the pane's shell, so a prompt can never reach a shell after the agent exits.
-    const command = `exec env ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(spec.prompt)}`
+    const command = `exec env ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(oneLine(spec.prompt))}`
     try {
       await herdr(this.bin, ['pane', 'run', pane.pane_id, command], this.env, this.timeoutMs)
     } catch (error) {
@@ -134,7 +131,7 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
       this.live.delete(handle.sessionId)
       throw new Error(`herdr session ${handle.sessionId} has exited; use pickup`)
     }
-    await herdr(this.bin, ['pane', 'run', pane.paneId, message.replace(/\r?\n/g, ' ')], this.env, this.timeoutMs)
+    await herdr(this.bin, ['pane', 'run', pane.paneId, oneLine(message)], this.env, this.timeoutMs)
     return { accepted: true, disposition: 'typed' }
   }
 
@@ -189,9 +186,7 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
   }
 
   private turns(handle: TeamworkAgentHandle): number {
-    const file = join(handle.cwd, '.zhrn-stub', `${handle.sessionId}.turns`)
-    if (!existsSync(file)) return 0
-    return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').length
+    return stubTurns(handle.cwd, handle.sessionId)
   }
 }
 

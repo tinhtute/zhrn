@@ -20,6 +20,14 @@ describe('runtime registry parity', () => {
     expect(help.stdout).toContain(`--runtime ${TEAMWORK_RUNTIMES.join('|')} `)
   })
 
+  test('every registered runtime is dispatched: conformance gets past --runtime to the --cwd check', () => {
+    for (const name of TEAMWORK_RUNTIMES) {
+      const run = spawnSync('bun', [CLI, 'teamwork', 'conformance', '--runtime', name, '--cwd', '/nonexistent/zhrn-dispatch'], { encoding: 'utf8' })
+      expect(run.stderr).toContain('--cwd is not a directory')
+      expect(run.status).toBe(2)
+    }
+  })
+
   test('an unregistered runtime is a usage error naming the registered ones', () => {
     const run = spawnSync('bun', [CLI, 'teamwork', 'conformance', '--runtime', 'nope'], { encoding: 'utf8' })
     expect(run.status).toBe(2)

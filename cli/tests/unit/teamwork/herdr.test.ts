@@ -77,6 +77,18 @@ describe('HerdrTeamworkRuntime', () => {
     expect(readFileSync(join(cwd, '.zhrn-stub', 'q-1.turns'), 'utf8')).toBe(`${first}\n${steer}\n`)
   })
 
+  test('spawn and send type one line: newlines, CR and control characters such as ^C and ^U arrive as spaces', async () => {
+    const cwd = temp('zhrn-herdr-cwd-')
+    await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '' } }, async (env) => {
+      const runtime = new HerdrTeamworkRuntime({ herdrBin: FAKE, env })
+      const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'start\u0003a\u0015b\nc\rd\u007fe', sessionId: 'ctl-1' })
+      await runtime.send(agent, 'bare\rcr\u0003x\r\ny\u001bz', 'steer')
+      await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 2)
+      await runtime.stop(agent)
+    })
+    expect(readFileSync(join(cwd, '.zhrn-stub', 'ctl-1.turns'), 'utf8')).toBe('start a b c d e\nbare cr x y z\n')
+  })
+
   test('an agent that exits leaves no shell: inspect says missing and send refuses instead of typing', async () => {
     const cwd = temp('zhrn-herdr-cwd-')
     await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '' } }, async (env) => {

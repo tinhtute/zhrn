@@ -158,6 +158,34 @@ describe('RexTeamworkRuntime', () => {
     expect(rex.sessions()).toEqual([])
   })
 
+  test('SIGINT during zhrn teamwork conformance --runtime rex kills its live session and exits 130', async () => {
+    const cwd = temp('zhrn-rex-cli-')
+    const rex = fakeRex()
+    // The agent never persists a turn, so conformance polls `rex block inspect`; that call means rex new returned.
+    const logged = script(`echo "$1" >> '${rex.state}/calls'; exec '${FAKE}' "$@"`)
+    const run = Bun.spawn(['bun', CLI, 'teamwork', 'conformance', '--runtime', 'rex', '--rex-bin', logged, '--agent-cmd', script('exec sleep 30'), '--cwd', cwd], { env: { ...process.env, ...rex.env }, stdout: 'pipe', stderr: 'pipe' })
+    const calls = join(rex.state, 'calls')
+    await until(async () => existsSync(calls) && readFileSync(calls, 'utf8').includes('block'))
+    expect(rex.sessions().length).toBe(1)
+    run.kill('SIGINT')
+    expect(await run.exited).toBe(130)
+    expect(rex.sessions()).toEqual([])
+  })
+
+  test('SIGTERM while rex new is in flight kills the session it made, found by its label, and exits 143', async () => {
+    const cwd = temp('zhrn-rex-cli-')
+    const rex = fakeRex()
+    // The wrapper hangs after rex new made the session; it is orphaned when zhrn exits, so its sleep is short.
+    const slow = script(`if [ "$1" = new ]; then '${FAKE}' "$@" >/dev/null; exec sleep 3; else exec '${FAKE}' "$@"; fi`)
+    const run = Bun.spawn(['bun', CLI, 'teamwork', 'conformance', '--runtime', 'rex', '--rex-bin', slow, '--cwd', cwd], { env: { ...process.env, ...rex.env }, stdout: 'pipe', stderr: 'pipe' })
+    // fake-rex marks the block once the agent's pids are recorded, so its kill can stop the agent.
+    await until(async () => rex.sessions().some((session) => existsSync(join(rex.state, 'sessions', session, 'block'))))
+    expect(rex.sessions().length).toBe(1)
+    run.kill('SIGTERM')
+    expect(await run.exited).toBe(143)
+    expect(rex.sessions()).toEqual([])
+  })
+
   test('zhrn teamwork conformance --runtime rex runs with --rex-bin', () => {
     const cwd = temp('zhrn-rex-cli-')
     const rex = fakeRex()

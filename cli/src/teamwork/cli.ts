@@ -4,7 +4,7 @@ import { runTeamworkConformance } from './conformance'
 import { HerdrTeamworkRuntime, withPrivateHerdrServer } from './herdr'
 import { MockTeamworkRuntime } from './mock'
 import { PiTeamworkRuntime } from './pi'
-import { RexTeamworkRuntime } from './rex'
+import { RexTeamworkRuntime, withRexSignalCleanup } from './rex'
 import type { TeamworkRuntime } from './types'
 
 /** The --runtime values conformance accepts; tests/unit/runtime/registry.test.ts keeps them in step with runtimes.json. */
@@ -84,7 +84,9 @@ export async function runTeamworkCli(args: string[]): Promise<number> {
         ? await withPrivateHerdrServer({ herdrBin }, (env) =>
             runTeamworkConformance(new HerdrTeamworkRuntime({ herdrBin, env, ...(agentCmd === undefined ? {} : { agentCmd }) }), { cwd }),
           )
-        : await runTeamworkConformance(runtime, { cwd })
+        : runtime instanceof RexTeamworkRuntime
+          ? await withRexSignalCleanup(runtime, () => runTeamworkConformance(runtime, { cwd }))
+          : await runTeamworkConformance(runtime, { cwd })
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     return result.ok ? 0 : 1
   } catch (error) {

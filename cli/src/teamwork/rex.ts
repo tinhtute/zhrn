@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { STUB_AGENT } from './herdr'
+import { execFile, spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { oneLine, SAFE_SESSION, STUB_AGENT, stubTurns } from './stub'
 import type {
   TeamworkAgentHandle,
   TeamworkInspection,
@@ -14,7 +13,6 @@ import type {
 
 type Env = Record<string, string | undefined>
 
-const SAFE_SESSION = /^[A-Za-z0-9._-]+$/
 /** rex exits 3 when a session or block target does not exist. */
 const NOT_FOUND = 3
 
@@ -74,8 +72,8 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
   private readonly turnTimeoutMs: number
   private readonly live = new Map<string, LiveBlock>()
   private readonly stopped = new Set<string>()
-  /** Session ids whose `rex new` is in flight, so a concurrent spawn of the same id is refused. */
-  private readonly starting = new Set<string>()
+  /** Session id → label of each `rex new` in flight, so a concurrent spawn of the same id is refused and cleanupSync finds it. */
+  private readonly starting = new Map<string, string>()
 
   constructor(options: RexRuntimeOptions = {}) {
     this.bin = options.rexBin ?? 'rex'
@@ -90,9 +88,10 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
     if (!SAFE_SESSION.test(sessionId)) throw new Error(`rex: session id must match ${SAFE_SESSION.source}: ${sessionId}`)
     if (this.live.has(sessionId) || this.starting.has(sessionId)) throw new Error(`rex: session ${sessionId} is already running`)
     if (this.agentCmd === STUB_AGENT && !existsSync(STUB_AGENT)) throw new Error('rex: no stub agent in this build; pass --agent-cmd')
-    this.starting.add(sessionId)
+    const label = `zhrn-${spec.name}-${sessionId}`
+    this.starting.set(sessionId, label)
     try {
-      this.live.set(sessionId, await this.create(`zhrn-${spec.name}-${sessionId}`, sessionId, spec))
+      this.live.set(sessionId, await this.create(label, sessionId, spec))
     } finally {
       this.starting.delete(sessionId)
     }
@@ -143,6 +142,26 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
     }
   }
 
+  /**
+   * Synchronous cleanup for a signal handler, where no await runs: kills every live session, and any session an
+   * in-flight `rex new` made, found by its label. Best effort; errors are swallowed.
+   */
+  cleanupSync(): void {
+    const run = (args: string[]) => spawnSync(this.bin, args, { env: this.env as NodeJS.ProcessEnv, timeout: 3000, encoding: 'utf8' })
+    for (const { rexSession } of this.live.values()) run(['kill', rexSession])
+    this.live.clear()
+    if (this.starting.size === 0) return
+    const labels = new Set(this.starting.values())
+    try {
+      const { sessions = [] } = JSON.parse(run(['ls', '--json']).stdout ?? '') as { sessions?: { session_id?: unknown; label?: unknown }[] }
+      for (const session of sessions) {
+        if (typeof session.label === 'string' && labels.has(session.label) && typeof session.session_id === 'string') run(['kill', session.session_id])
+      }
+    } catch {
+      // nothing listed, nothing to kill
+    }
+  }
+
   async send(handle: TeamworkAgentHandle, message: string, _kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
     const live = this.live.get(handle.sessionId)
     if (live === undefined) {
@@ -150,7 +169,7 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
       throw new Error(`rex session ${handle.sessionId} ${why}; use pickup`)
     }
     // One line: a newline, carriage return or other control character in the text would end the line or signal the agent.
-    const args = ['send', '-b', live.block, '--', `${message.replace(/\r\n|[\u0000-\u001f\u007f]/g, ' ')}\r`]
+    const args = ['send', '-b', live.block, '--', `${oneLine(message)}\r`]
     const result = await rex(this.bin, args, this.env, this.timeoutMs)
     if (result.code === NOT_FOUND) {
       await this.forget(handle.sessionId, live)
@@ -206,8 +225,25 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
   }
 
   private turns(handle: TeamworkAgentHandle): number {
-    const file = join(handle.cwd, '.zhrn-stub', `${handle.sessionId}.turns`)
-    if (!existsSync(file)) return 0
-    return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').length
+    return stubTurns(handle.cwd, handle.sessionId)
+  }
+}
+
+/**
+ * Runs fn with SIGINT and SIGTERM handlers that kill the runtime's rex sessions before exiting 130 or 143, so an
+ * interrupted run leaves no session on the owner's rex server. The handlers are removed afterwards.
+ */
+export async function withRexSignalCleanup<T>(runtime: RexTeamworkRuntime, fn: () => Promise<T>): Promise<T> {
+  const onSignal = (signal: NodeJS.Signals): void => {
+    runtime.cleanupSync()
+    process.exit(signal === 'SIGINT' ? 130 : 143)
+  }
+  process.once('SIGINT', onSignal)
+  process.once('SIGTERM', onSignal)
+  try {
+    return await fn()
+  } finally {
+    process.off('SIGINT', onSignal)
+    process.off('SIGTERM', onSignal)
   }
 }
