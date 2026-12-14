@@ -1,0 +1,99 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: b15f95931e82d6b47d3ef26391da4ca7e47094d5 rc=2
+phase: profile
+phase: herdr
+after: herdr profile
+phase: rex
+after: rex profile
+p: profile 1 output,unit,integration	cd cli && bun test tests/unit/runtime/profile.test.ts	cd cli && bun test tests/unit/runtime/detect.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts	grep -q "zhrn runtime detect" skills/stages/work/references/work-swarm.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/teamwork.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/swarm.md && bash scripts/ci/validate-skills.sh && (cd cli && umask 022 && bun test tests/unit/projection)
+p: herdr 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/herdr.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime herdr
+p: rex 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test.ts	cd cli && bun run src/cli.ts teamwork conformance --runtime rex	bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh
+---
+---
+status: active
+lane: high-risk
+---
+# Multi-ADE runtime adapters for swarm and teamwork
+
+## Goal
+- outcome: an agent running `work` swarm or `teamwork` learns its host and terminal runtime from one command, `zhrn runtime detect`, instead of host-specific prose. Each runtime's spawn, send, inspect, stop, pickup, tick, PR-wait and read-only behaviour lives in one embedded profile file. herdr and rex get TeamworkRuntime code adapters that pass the conformance exercise. T3 Code is described by profile only, because its orchestration is MCP tools that only an agent can call.
+- success_signal: `cd cli && bun test tests/unit/runtime tests/unit/teamwork` passes; `zhrn teamwork conformance --runtime herdr` and `--runtime rex` exit 0 on this machine; inside T3, `zhrn runtime detect --json` reports `"host": "t3"`; and `work-swarm.md`, `swarm.md` and `teamwork.md` name `zhrn runtime detect` in place of their per-host rules
+- actors: the owner (therealtinhtute); coding agents running swarm or teamwork from Claude Code, T3 Code, Codex or Pi, inside a terminal host (herdr, rex) or none
+- authority: owner decisions 2026-12-14 in session f2664e50: "Code + profile" for multi-ADE adapters (T3, herdr, rex), install the rex server (done with `install.sh --user`), write the plan and then work. Existing contract: `cli/src/teamwork/types.ts` `TeamworkRuntime` and plan `.monows/plans/completed/teamwork-runtime-pi.md`. Tool sources: the T3 `delegate_task` schema (role + target model, no agent type, narrow runtime modes "pause for human approval, not read-only"); `herdr agent --help`; the rex CLI docs at superlogical.com/rex/docs/reference/cli (`rex new --cwd`, `send`, `capture`, `block inspect --json`, `kill`, `REX_BLOCK`/`REX_SERVER`, OSC 7501 program status)
+- requirements:
+  - R1: one embedded profile file, `cli/src/runtime/runtimes.json`, lists every supported runtime with its kind (`code` or `profile`), its detection env markers, and the mechanism for each of spawn, send, inspect, stop, pickup, tick, pr_wait and read_only, or `unsupported` | acceptance: `cd cli && bun test tests/unit/runtime/profile.test.ts` | source: owner 2026-12-14
+  - R2: `zhrn runtime detect [--json]` reports two axes from the environment: host (t3, claude-code, codex, pi, unknown) and terminal (rex, herdr, none), each with its profile. T3 wins over claude-code when `CLAUDE_CODE_ENTRYPOINT=t3-code` or `T3CODE_THREAD_ID` is set | acceptance: `cd cli && bun test tests/unit/runtime/detect.test.ts` | source: owner 2026-12-14, env observed in T3
+  - R3: every `kind: code` profile has a registered TeamworkRuntime adapter, and every registered adapter has a profile | acceptance: `cd cli && bun test tests/unit/runtime/registry.test.ts` | source: owner 2026-12-14
+  - R4: `work-swarm.md`, `swarm.md` and `teamwork.md` point to `zhrn runtime detect` for host behaviour (background spawn, isolation, read-only, PR wait, tick) and keep no per-host rules that the profile also states | acceptance: `grep -q "zhrn runtime detect" skills/stages/work/references/work-swarm.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/teamwork.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/swarm.md && bash scripts/ci/validate-skills.sh && (cd cli && umask 022 && bun test tests/unit/projection)` | source: owner 2026-12-14
+  - R5: a herdr adapter implements TeamworkRuntime over `herdr agent` (and `herdr pane`/`workspace` where needed) and passes conformance with a deterministic stub agent, no model credential | acceptance: `cd cli && bun test tests/unit/teamwork/herdr.test.ts && bun run src/cli.ts teamwork conformance --runtime herdr` | source: owner 2026-12-14
+  - R6: a rex adapter implements TeamworkRuntime over the rex CLI and passes conformance with the same stub agent | acceptance: `cd cli && bun test tests/unit/teamwork/rex.test.ts && bun run src/cli.ts teamwork conformance --runtime rex` | source: owner 2026-12-14
+  - R7: the ordinary TypeScript and skill gates pass on the final tree | acceptance: `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh` | source: AGENTS.md Gate Commands
+- non-goals:
+  - NG1: no T3 code adapter: `delegate_task` and `watch_pull_request` are MCP tools that a script cannot call
+  - NG2: no change to `scripts/ci/**`, `cli/src/installer/**` or `.github/**` (high-risk paths); new checks run under `bun test`
+  - NG3: no live model-backed agent in conformance; a stub agent program stands in
+  - NG4: no claim that herdr or rex isolates or sandboxes anything; worktrees stay the controller's job
+  - NG5: no merge of this branch
+
+## Phases and Verification
+- approach: three phases on branch `feat/multi-ade-runtime` off `origin/master`.
+  - `profile` adds the embedded `runtimes.json`, `zhrn runtime detect`, and the registry test, then replaces the per-host playbook prose with one pointer.
+  - `herdr` and `rex` each add a TeamworkRuntime adapter, a `--runtime` value for `zhrn teamwork conformance`, and a deterministic stub agent (`cli/tests/fixtures/stub-agent`) that echoes each prompt as a numbered turn.
+  - Rejected: (a) instruction-only adapters in each playbook, which drift per host and cannot be tested; (b) a T3 code adapter, which is impossible because T3 orchestration is MCP tools only an agent can call.
+- constraints:
+  - Work only inside the branch worktree; never touch the `feat/onboard-verify` checkout.
+  - No `--no-verify`, no force push, no merge.
+  - Keep `.monows/plans/completed/` immutable.
+  - Stay off `scripts/ci/**`, `cli/src/installer/**` and `.github/**`.
+  - Conformance runs in its own herdr workspace or rex session, which it creates and removes; it never touches the owner's existing sessions.
+- risks:
+  - herdr `agent start` accepts only its supported kinds. → The adapter spawns arbitrary commands at pane level (`pane split`, `send-text`, `read`, `close`) and uses `agent start --kind` only when a kind is given. Stop if no pane can be created headless.
+  - rex has no agent concept, and inspect state depends on OSC 7501. → The stub emits OSC 7501, and a real agent that does not emit it falls back to `running` or `stopped` from block existence. Stop if `rex block inspect --json` exposes neither the status nor the process.
+  - Env detection can misfire inside nested hosts (T3 runs Claude Code, which can run inside rex). → Detection reports host and terminal as two separate axes, and its unit tests cover every nesting seen on this machine.
+- recovery: revert this branch's commits. master keeps the current prose playbooks and the Pi adapter.
+- seams:
+  - existing: `TeamworkRuntime` in `cli/src/teamwork/types.ts`, `runTeamworkConformance`, the `zhrn teamwork conformance` CLI
+  - new: `cli/src/runtime/` (profile loader, `detect`), the `zhrn runtime detect` CLI
+  - docs: `skills/stages/work/references/work-swarm.md`, `skills/poteto/playbooks/{swarm,teamwork}.md`
+- phase_slug: `profile`
+  status: planned
+  - goal: R1, R2, R3, R4 | depends_on: none
+  - surfaces: `cli/src/runtime/`, `cli/src/cli.ts` dispatch, `cli/tests/unit/runtime/`, `skills/stages/work/references/work-swarm.md`, `skills/poteto/playbooks/swarm.md`, `skills/poteto/playbooks/teamwork.md` | avoided: `cli/src/installer/**`, `scripts/ci/**`, `cli/src/teamwork/pi.ts`
+  - escalate_when: the profile cannot state T3's PR wait or read-only behaviour without contradicting `ship.md` Land or the AGENTS.md merge method (owner decision); or adding `zhrn runtime` slows `zhrn plan` dispatch
+  - wave 1:
+    - T1 profile and detect: `runtimes.json` with claude-code, t3, codex, pi, herdr and rex; the loader; `detect(env)` returning host and terminal; `zhrn runtime detect [--json]` (owner: engineer, writes `cli/src/runtime/`, `cli/src/cli.ts`, `cli/tests/unit/runtime/profile.test.ts`, `cli/tests/unit/runtime/detect.test.ts` only) — output: command and tests — check: `cd cli && bun test tests/unit/runtime/profile.test.ts tests/unit/runtime/detect.test.ts` — stop_if: detection needs anything beyond env vars (process tree, sockets)
+  - wave 2:
+    - T2 registry test: assert `kind: code` profiles and the registered `--runtime` values in `cli/src/teamwork/cli.ts` match; pi and mock stay registered (owner: engineer, writes `cli/src/teamwork/cli.ts`, `cli/tests/unit/runtime/registry.test.ts` only) — output: the test — check: `cd cli && bun test tests/unit/runtime/registry.test.ts` — stop_if: the registry needs a runtime import cycle
+    - T3 playbook pointer: replace the per-host spawn, background, isolation, read-only, PR-wait and tick rules with `zhrn runtime detect --json` plus a one-line reading guide; keep host-neutral rules (owner: worker, writes the three playbook files only) — output: the edited docs — check: `grep -q "zhrn runtime detect" skills/stages/work/references/work-swarm.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/teamwork.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/swarm.md && bash scripts/ci/validate-skills.sh` — stop_if: a rule exists only for one host and has no profile field
+  - phase check: `cd cli && bun test tests/unit/runtime/profile.test.ts` `cd cli && bun test tests/unit/runtime/detect.test.ts` `cd cli && bun test tests/unit/runtime/registry.test.ts` `grep -q "zhrn runtime detect" skills/stages/work/references/work-swarm.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/teamwork.md && grep -q "zhrn runtime detect" skills/poteto/playbooks/swarm.md && bash scripts/ci/validate-skills.sh && (cd cli && umask 022 && bun test tests/unit/projection)`
+- phase_slug: `herdr`
+  status: planned
+  - goal: R5 | depends_on: profile
+  - surfaces: `cli/src/teamwork/herdr.ts`, `cli/src/teamwork/cli.ts`, `cli/src/runtime/runtimes.json` (the herdr entry only), `cli/tests/unit/teamwork/herdr.test.ts`, `cli/tests/fixtures/stub-agent` | avoided: the owner's herdr sessions and workspaces
+  - escalate_when: herdr cannot create a pane or workspace without an attached client; or conformance would have to touch an existing session
+  - wave 1:
+    - T1 stub agent and herdr adapter: spawn creates a workspace or pane in `cwd` and runs the command (or `agent start --kind`); send uses `send-text` plus Enter; inspect uses `pane get` and `process-info`, with turns counted from `pane read`; stop closes the pane; pickup respawns with the prompt (owner: engineer, writes the surfaces above only) — output: adapter, unit tests with a faked herdr binary, and live conformance — check: `cd cli && bun test tests/unit/teamwork/herdr.test.ts && bun run src/cli.ts teamwork conformance --runtime herdr` — stop_if: the live run leaves a pane or workspace behind
+  - phase check: `cd cli && bun test tests/unit/teamwork/herdr.test.ts` `cd cli && bun run src/cli.ts teamwork conformance --runtime herdr`
+- phase_slug: `rex`
+  status: planned
+  - goal: R6, R7 | depends_on: profile
+  - surfaces: `cli/src/teamwork/rex.ts`, `cli/src/teamwork/cli.ts`, `cli/src/runtime/runtimes.json` (the rex entry only), `cli/tests/unit/teamwork/rex.test.ts`, `cli/tests/fixtures/stub-agent` (reused) | avoided: the owner's rex sessions
+  - escalate_when: `rex block inspect --json` exposes neither the program status nor the process; or the rex server needs root
+  - wave 1:
+    - T1 rex adapter: spawn uses `rex new <label> --cwd <dir> --json -- <cmd>` and saves the full block id; send uses `rex send -b`; inspect uses `rex block inspect --json`, the OSC 7501 status and `rex capture` turn count; stop uses `rex kill`; pickup uses a new session with the prompt (owner: engineer, writes the surfaces above only) — output: adapter, unit tests with a faked rex binary, and live conformance — check: `cd cli && bun test tests/unit/teamwork/rex.test.ts && bun run src/cli.ts teamwork conformance --runtime rex` — stop_if: the live run leaves a session behind
+  - wave 2:
+    - T2 final gates (owner: test-runner, writes nothing) — output: failures only — check: `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh` — stop_if: a pre-existing failure outside this branch's surfaces appears; report it, do not fix it
+  - phase check: `cd cli && bun test tests/unit/teamwork/rex.test.ts` `cd cli && bun run src/cli.ts teamwork conformance --runtime rex` `bash scripts/ci/test-zhrn-ts.sh && bash scripts/ci/validate-skills.sh`
+
+## Log
+
+## Validation
+
+## Current State and Next Action
+- active_phase: none
+- lifecycle_status: planned
+- blockers: none
+- open_items: none
+- exact_next_action: work full phase profile
