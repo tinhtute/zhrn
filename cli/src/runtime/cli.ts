@@ -7,6 +7,7 @@ function usage(): string {
 Detects the agent host (t3, claude-code, codex, pi) and terminal (rex, herdr) from
 environment markers and prints the matched profiles' operations from runtimes.json.
 Inner hosts win when markers nest; ZHRN_HOST or ZHRN_TERMINAL names a profile to force one.
+Set them per command, never export them: every worker inherits an exported value.
 exit: 0 ok (nothing matched is not an error), 2 usage, 3 internal error
 `
 }
