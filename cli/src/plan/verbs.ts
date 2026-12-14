@@ -661,6 +661,33 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
   return EXIT.OK
 }
 
+const LOG_KINDS = ['start', 'done', 'blocked', 'decision']
+
+/** log: insert one `## Log` line after the last one; the block keeps its bytes. */
+function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
+  const [where, kind, ...words] = rest
+  const raw = words.join(' ')
+  const text = raw.trim()
+  if (where === undefined || kind === undefined || text === '') throw new Usage('zhrn plan log <phase>[/<task>] start|done|blocked|decision <text>')
+  if (!LOG_KINDS.includes(kind)) throw new Usage(`log kind must be one of ${LOG_KINDS.join('|')}, got ${kind}`)
+  if (/[\r\n]/.test(where + raw)) throw new Usage('a Log line takes no line break')
+  const { block, p } = plan
+  const closed = closeLine(block)
+  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  const phase = where.split('/')[0] as string
+  if (phase !== 'plan') {
+    const known = phaseOf(plan, phase, 'log')
+    if (typeof known !== 'string') return refuse(ctx, known)
+  }
+  const at = logInsertion(plan.text, plan.end)
+  if (at === null) return refuse(ctx, REFUSALS.noLog(p))
+  const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const insertion = `${at.newlineBefore ? '\n' : ''}- ${stamp} — ${where} — ${kind} — ${text}\n`
+  const original = Buffer.from(plan.text, 'latin1')
+  atomicWrite(plan.path, Buffer.concat([original.subarray(0, at.pos), Buffer.from(insertion, 'utf8'), original.subarray(at.pos)]))
+  return EXIT.OK
+}
+
 // ── baseline ────────────────────────────────────────────────────────────────
 //
 // The retired baseline script as a verb (R15). Same order and exit codes as the
@@ -818,6 +845,8 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
           return verbBlock(plan, rest, ctx, 'UNBLOCKED')
         case 'base':
           return verbBase(plan, rest, ctx)
+        case 'log':
+          return verbLog(plan, rest, ctx)
       }
       return usage(ctx, `unknown plan verb ${verb}`)
     }

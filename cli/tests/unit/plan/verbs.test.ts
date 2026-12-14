@@ -163,6 +163,11 @@ const WRITES: Record<WritingVerb, { setup: (root: string) => Promise<void>; args
     args: [],
     line: new RegExp(`^base: ${HEAD} rc=1$`),
   },
+  log: {
+    setup: async (root) => void writeFileSync(plan(root), bytes(root) + '## Log\n- 2026-12-08T00:00:00Z - build - start - go\n\n## Validation\n', 'latin1'),
+    args: ['build/t1', 'done', 'bun', 'test', 'green'],
+    line: /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — build\/t1 — done — bun test green$/,
+  },
 }
 
 describe('each writing verb makes exactly one locked transition (R5)', () => {
@@ -182,6 +187,17 @@ describe('each writing verb makes exactly one locked transition (R5)', () => {
         expect(bytes(root)).toContain(`base: ${HEAD} rc=1\n`)
         expect(bytes(root)).toContain('(zhrn plan base)')
         expect(bytes(root)).toContain('body keeps its bytes\n')
+      } else if (verb === 'log') {
+        // The block is untouched; one line lands right after the last Log line, before the next section.
+        expect(r).toEqual({ code: 0, out: '', err: '' })
+        const b = before.split('\n')
+        const a = readFileSync(plan(root), 'utf8').split('\n')
+        const k = b.indexOf('- 2026-12-08T00:00:00Z - build - start - go') + 1
+        expect(k).toBeGreaterThan(0)
+        expect(a.length).toBe(b.length + 1)
+        expect(a.slice(0, k)).toEqual(b.slice(0, k))
+        expect(a.slice(k + 1)).toEqual(b.slice(k))
+        expect(a[k]).toMatch(w.line)
       } else {
         expect(r).toEqual({ code: 0, out: '', err: '' })
         expect(expectOneAppendedLine(before, bytes(root))).toMatch(w.line)
@@ -325,6 +341,32 @@ describe('refusals leave the file byte-identical (R6)', () => {
     await run(root, 'gate', GATE('build', 'APPROVED', 'bounded', 'same-session'))
     await run(root, 'gate', GATE('ship', 'APPROVED', 'bounded', 'same-session'))
     expect((await run(root, 'close', [])).code).toBe(0)
+  })
+  test('log: no ## Log section', async () => {
+    expect.hasAssertions()
+    await expectRefused(await fresh(), 'log', ['build', 'start', 'go'], 'log')
+  })
+  test('log: unknown phase', async () => {
+    expect.hasAssertions()
+    const root = await fresh()
+    writeFileSync(plan(root), bytes(root) + '## Log\n- x - plan - start - go\n', 'latin1')
+    await expectRefused(root, 'log', ['nope', 'start', 'go'], 'phase')
+    await expectRefused(root, 'log', ['nope/t1', 'start', 'go'], 'phase')
+  })
+  test('log: plan is a phase; a one-line Log without a trailing newline gets one', async () => {
+    const root = await fresh()
+    writeFileSync(plan(root), bytes(root) + '## Log\n- x - plan - start - go', 'latin1')
+    expect((await run(root, 'log', ['plan', 'decision', 'keep', 'it'])).code).toBe(0)
+    expect(readFileSync(plan(root), 'utf8')).toMatch(/\n## Log\n- x - plan - start - go\n- \S+Z — plan — decision — keep it\n$/)
+  })
+  test('log: usage errors exit 2, file unchanged', async () => {
+    const root = await fresh()
+    writeFileSync(plan(root), bytes(root) + '## Log\n- x - plan - start - go\n', 'latin1')
+    const before = bytes(root)
+    for (const args of [[], ['build'], ['build', 'start'], ['build', 'finished', 'x'], ['build', 'done', 'two\nlines'], ['build', 'done', 'cr\r'], ['build', 'done', ' ']]) {
+      expect([args, (await run(root, 'log', args)).code]).toEqual([args, EXIT.USAGE])
+    }
+    expect(bytes(root)).toBe(before)
   })
   test('every writing verb refuses on a closed plan', async () => {
     expect.hasAssertions()
