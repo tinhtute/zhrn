@@ -139,6 +139,46 @@ describe('runTeamworkConformance', () => {
     expect(result.evidence.at(-1)?.detail).toBe('steering: expected at least 2 persisted turns, got 1')
   })
 
+  test('fails when a runtime splits a spawn prompt with line breaks into several turns', async () => {
+    class SplittingSpawn extends MockTeamworkRuntime {
+      override async spawn(spec: Parameters<MockTeamworkRuntime['spawn']>[0]): Promise<TeamworkAgentHandle> {
+        const handle = await super.spawn(spec)
+        const record = (this as unknown as { records: Map<string, { transcript: string[] }> }).records.get(handle.sessionId)!
+        record.transcript.splice(0, 1, ...spec.prompt.split(/\r\n|\r|\n/).filter((line) => line.length > 0))
+        return handle
+      }
+    }
+    const result = await runTeamworkConformance(new SplittingSpawn(), { cwd: '/tmp/program' })
+    expect(result.ok).toBe(false)
+    expect(result.evidence.at(-1)?.detail).toBe('initial inspect: a spawn prompt with line breaks and control characters must persist exactly 1 turn, got 2')
+  })
+
+  test('fails when a control character in a steer kills the agent', async () => {
+    class KilledByCtrlC extends MockTeamworkRuntime {
+      override async send(handle: TeamworkAgentHandle, message: string, kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
+        const result = await super.send(handle, message, kind)
+        if (message.includes('\u0003')) (this as unknown as { records: Map<string, unknown> }).records.delete(handle.sessionId)
+        return result
+      }
+    }
+    const result = await runTeamworkConformance(new KilledByCtrlC(), { cwd: '/tmp/program', turnTimeoutMs: 200 })
+    expect(result.ok).toBe(false)
+    expect(result.evidence.at(-1)?.detail).toBe('steering: expected state idle|running, got missing')
+  })
+
+  test('fails when a runtime splits a steer with line breaks into several turns', async () => {
+    class SplittingSteer extends MockTeamworkRuntime {
+      override async send(handle: TeamworkAgentHandle, message: string, kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
+        let result: TeamworkSendResult = { accepted: true, disposition: 'queued' }
+        for (const line of message.split(/\r\n|\r|\n/).filter((part) => part.length > 0)) result = await super.send(handle, line, kind)
+        return result
+      }
+    }
+    const result = await runTeamworkConformance(new SplittingSteer(), { cwd: '/tmp/program' })
+    expect(result.ok).toBe(false)
+    expect(result.evidence.at(-1)?.detail).toBe('steering: a steer with line breaks and control characters must persist exactly 1 turn, got 2')
+  })
+
   test('fails when a send after stop errors for a reason other than the pickup refusal', async () => {
     class CrashingSend extends MockTeamworkRuntime {
       private stoppedOnce = false
