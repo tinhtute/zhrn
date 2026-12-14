@@ -102,15 +102,16 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
     if (!SAFE_SESSION.test(sessionId)) throw new Error(`herdr: session id must match ${SAFE_SESSION.source}: ${sessionId}`)
     if (this.live.has(sessionId)) throw new Error(`herdr: session ${sessionId} is already running`)
     if (this.agentCmd === STUB_AGENT && !existsSync(STUB_AGENT)) throw new Error('herdr: no stub agent in this build; pass --agent-cmd')
+    // exec: the agent replaces the pane's shell, so a prompt can never reach a shell after the agent exits.
+    // Built before the workspace exists, so a refused line opens no pane.
+    // The pane runs a plain sh (withPrivateHerdrServer); the agent gets the owner's SHELL back.
+    const shell = process.env.SHELL === undefined ? '' : `SHELL=${quote(process.env.SHELL)} `
+    const command = typedLine(`exec env ${shell}ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(oneLine(spec.prompt))}`, `herdr session ${sessionId}: the spawn line`)
     const created = await herdr(this.bin, ['workspace', 'create', '--cwd', spec.cwd, '--label', `zhrn-${spec.name}-${sessionId}`, '--no-focus'], this.env, this.timeoutMs)
     const pane = created.root_pane as { pane_id?: string; terminal_id?: string; workspace_id?: string } | undefined
     if (pane?.pane_id === undefined || pane.terminal_id === undefined || pane.workspace_id === undefined) {
       throw new Error('herdr workspace create returned no root pane')
     }
-    // exec: the agent replaces the pane's shell, so a prompt can never reach a shell after the agent exits.
-    // The pane runs a plain sh (withPrivateHerdrServer); the agent gets the owner's SHELL back.
-    const shell = process.env.SHELL === undefined ? '' : `SHELL=${quote(process.env.SHELL)} `
-    const command = typedLine(`exec env ${shell}ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(oneLine(spec.prompt))}`, `herdr session ${sessionId}: the spawn line`)
     try {
       await herdr(this.bin, ['pane', 'run', pane.pane_id, command], this.env, this.timeoutMs)
     } catch (error) {

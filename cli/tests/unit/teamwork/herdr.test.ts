@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runTeamworkConformance } from '../../../src/teamwork/conformance'
 import { HerdrTeamworkRuntime, withPrivateHerdrServer } from '../../../src/teamwork/herdr'
-import { MAX_TYPED_BYTES, STUB_AGENT } from '../../../src/teamwork/stub'
+import { MAX_TYPED_BYTES, STUB_AGENT, typedLine } from '../../../src/teamwork/stub'
 
 const root = resolve(import.meta.dir, '..', '..', '..')
 const FAKE = join(root, 'tests', 'fixtures', 'fake-herdr')
@@ -103,12 +103,13 @@ describe('HerdrTeamworkRuntime', () => {
     expect(readFileSync(join(cwd, 'agent-shell'), 'utf8')).toBe(process.env.SHELL ?? '/bin/sh')
   })
 
-  test('a send or spawn line longer than a terminal line is refused, not cut; one at the limit arrives whole', async () => {
+  test('a send or spawn line longer than a terminal line is refused before any pane opens, not cut; one at the limit arrives whole', async () => {
     const cwd = temp('zhrn-herdr-cwd-')
     const whole = 'ế'.repeat(Math.floor(MAX_TYPED_BYTES / 3))
     await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '' } }, async (env) => {
       const runtime = new HerdrTeamworkRuntime({ herdrBin: FAKE, env })
       await expect(runtime.spawn({ name: 'worker', cwd, prompt: 'x'.repeat(MAX_TYPED_BYTES), sessionId: 'long-0' })).rejects.toThrow(`at most ${MAX_TYPED_BYTES}`)
+      expect(readdirSync(join(env.XDG_CONFIG_HOME as string, 'fake-herdr', 'panes'))).toEqual([])
       const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'start', sessionId: 'long-1' })
       await expect(runtime.send(agent, `${whole}ế`, 'steer')).rejects.toThrow(`at most ${MAX_TYPED_BYTES}`)
       await runtime.send(agent, whole, 'steer')
@@ -116,6 +117,8 @@ describe('HerdrTeamworkRuntime', () => {
       await runtime.stop(agent)
     })
     expect(readFileSync(join(cwd, '.zhrn-stub', 'long-1.turns'), 'utf8')).toBe(`start\n${whole}\n`)
+    expect(typedLine('x'.repeat(MAX_TYPED_BYTES), 'line')).toHaveLength(MAX_TYPED_BYTES)
+    expect(() => typedLine('x'.repeat(MAX_TYPED_BYTES + 1), 'line')).toThrow(`line is ${MAX_TYPED_BYTES + 1} bytes`)
   })
 
   test('an agent that exits leaves no shell: inspect says missing and send refuses instead of typing', async () => {
