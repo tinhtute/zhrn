@@ -15,6 +15,9 @@ p: herdr 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/herdr.
 p: rex 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts	bash -c 'umask 022 && bash scripts/ci/test-zhrn-ts.sh' && bash scripts/ci/validate-skills.sh
 v: herdr 1 APPROVED gate independent opus 16f6b34a30bb634cf7f6c0ba986f2ab5cd8ae6c3 d599dfe6a124
 v: rex 1 APPROVED gate independent opus a9387ceaf6227ae3508625ffd117635f9fa99855 4ff0ec0468be
+v: profile 2 APPROVED full independent opus 368d5de6e1cbc20462d8e3fd63eaccea885e0f96 3be00bdc3a42
+v: herdr 2 APPROVED full independent opus 368d5de6e1cbc20462d8e3fd63eaccea885e0f96 d599dfe6a124
+v: rex 2 APPROVED full independent opus 368d5de6e1cbc20462d8e3fd63eaccea885e0f96 4ff0ec0468be
 ---
 ---
 status: active
@@ -176,9 +179,49 @@ lane: high-risk
   - judge_model: opus
   - judged_sha: a9387ceaf6227ae3508625ffd117635f9fa99855
 
+- 2026-12-14T06:11:11Z — phase `profile` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/runtime tests/unit/cli.test.ts` — pass (judge, 76 with teamwork)
+  - `bash -c 'umask 022 && bash scripts/ci/test-zhrn-ts.sh' && bash scripts/ci/validate-skills.sh` — pass (839 pass, 1 skip, 0 fail; deterministic 45fbf4db; 23 valid)
+  - scope: on target — check full #1 at 78b5671 REQUEST_CHANGES (F1–F5), fixed in 7bb5ef1; #2 at 02010b7 APPROVE_WITH_REQUESTS (N1–N5, R4), fixed in 0f1692b; delta re-check at 0f1692b APPROVE_WITH_REQUESTS (D1, D4), fixed in 1151a91; re-gate at 368d5de APPROVED; profile APPROVED in every full review; R4 resolved (teamwork.md names only profile ops); help lists runtime detect; dispatch test for every --runtime value
+  - proof_classes: output, unit, integration
+  - requirements: R1 met | R2 met | R3 met (registry dispatch test) | R4 met (greps + validate-skills)
+  - rollback_point: b15f959
+  - requests: D5 the typed-line cap is undocumented in the playbook and profile
+  - proof_gaps: judge: independent is testimony; CODEX_SESSION_ID not live-verified; codex-under-T3 environment unobserved
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 368d5de6e1cbc20462d8e3fd63eaccea885e0f96
+
+- 2026-12-14T06:11:11Z — phase `herdr` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/teamwork/herdr.test.ts` — pass (10)
+  - `cd cli && bun run src/cli.ts teamwork conformance --runtime herdr` — pass (live herdr 0.9.5, ok:true under SHELL=bash and SHELL=zsh)
+  - scope: on target — check full #1 at 78b5671 REQUEST_CHANGES (F1–F5), fixed in 7bb5ef1; #2 at 02010b7 APPROVE_WITH_REQUESTS (N1–N5, R4), fixed in 0f1692b; delta re-check at 0f1692b APPROVE_WITH_REQUESTS (D1, D4), fixed in 1151a91; re-gate at 368d5de APPROVED; one typed line (control characters flattened, over-limit refused before any pane opens), panes on plain sh with HISTFILE=/dev/null; mutations killed in each round (6, 10, 10 of 11, 3)
+  - proof_classes: output, unit, integration
+  - requirements: R5 met (hermetic conformance; live conformance and history counts as evidence)
+  - rollback_point: b15f959
+  - requests: G1 herdr.ts signal handler's process.exit preempts an outer handler; G2–G4 from the gate; D2 the agent inherits HISTFILE=/dev/null and loses ENV; D3 the agent's SHELL comes from process.env, not baseEnv
+  - proof_gaps: live herdr is evidence, not a proof; macOS 1023-byte limit and /bin/sh history behaviour unverified; fake-herdr pane-env records the client env; judge: independent is testimony
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 368d5de6e1cbc20462d8e3fd63eaccea885e0f96
+
+- 2026-12-14T06:11:11Z — phase `rex` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/teamwork/rex.test.ts` — pass (15)
+  - `cd cli && bun run src/cli.ts teamwork conformance --runtime rex` — pass (live rex, ok:true, rex ls empty after)
+  - `bash -c 'umask 022 && bash scripts/ci/test-zhrn-ts.sh' && bash scripts/ci/validate-skills.sh` — pass (839 pass, 1 skip, 0 fail; 23 valid)
+  - scope: on target — check full #1 at 78b5671 REQUEST_CHANGES (F1–F5), fixed in 7bb5ef1; #2 at 02010b7 APPROVE_WITH_REQUESTS (N1–N5, R4), fixed in 0f1692b; delta re-check at 0f1692b APPROVE_WITH_REQUESTS (D1, D4), fixed in 1151a91; re-gate at 368d5de APPROVED; SIGINT/SIGTERM cleanup (exit 130/143, live and in-flight sessions), spawn prompt flattened, over-limit send refused
+  - proof_classes: output, unit, integration
+  - requirements: R6 met (hermetic conformance; live conformance, signal and limit probes as evidence)
+  - rollback_point: b15f959
+  - requests: H1 killLabel kills every session with a reused label; G1 withRexSignalCleanup's process.exit preempts outer handlers
+  - proof_gaps: live rex is evidence, not a proof; macOS limit unverified; judge: independent is testimony
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 368d5de6e1cbc20462d8e3fd63eaccea885e0f96
+
 ## Current State and Next Action
 - active_phase: rex
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: herdr gate requests G1–G4 (minor); rex gate request H1 (minor); profile gate requests F12, F13 closed in the Log; close needs a mode full independent line for every phase (final check full); `zhrn plan next` keeps naming profile until then
-- exact_next_action: a final `check full` with a mode full line for every phase, then close
+- open_items: requests carried past close: G1–G4, D2, D3 (herdr); H1, G1 (rex); D5 (profile); the owner's history files hold ZHRN_STUB_SESSION lines from runs before 0f1692b (~/.bash_history 29, ~/.zsh_history 2); the owner decides on them
+- exact_next_action: zhrn plan close
