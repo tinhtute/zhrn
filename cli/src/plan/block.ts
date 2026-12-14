@@ -11,12 +11,12 @@
 //   ---
 //   zhrn-plan: 1                                   marker; always line 2
 //   lane: tiny|normal|high-risk
-//   base: <sha40> rc=<0-255>                       optional; written by `new` or `base`
+//   base: <sha> rc=<0-255>                         optional; written by `new` or `base`
 //   phase: <name>                                  one or more, in plan order
 //   after: <name> <p1>,<p2>                        optional; directly after its phase line (Q17)
 //   p: <phase> <seq> <classes><TAB><cmd>[<TAB><cmd>...]
-//   v: <phase> <seq> <verdict> <mode> <judge> <judge-model> <judged-sha40> <proof-hash>
-//   close: <sha40>                                 at most one, always the last record
+//   v: <phase> <seq> <verdict> <mode> <judge> <judge-model> <judged-sha> <proof-hash>
+//   close: <sha>                                   at most one, always the last record
 //   ---
 //
 // Sections come in that order: marker, lane, base, every phase (each with its
@@ -33,6 +33,7 @@
 //   <mode>         gate|full|bounded
 //   <judge>        independent|same-session
 //   <judge-model>  [A-Za-z0-9][A-Za-z0-9._-]*
+//   <sha>, <judged-sha>   40 or 64 lowercase hex characters: a full SHA-1 or SHA-256 id
 //   <proof-hash>   proofSetHash() of the phase's proof set that was judged
 //
 // A BLOCKED or UNBLOCKED line (`block`, `unblock`) writes "-" for the last five
@@ -42,12 +43,14 @@
 // proofSetHash: the first 12 hex characters of SHA-256 over the p line's bytes
 // after "<seq> ": <classes><TAB><cmd>[<TAB><cmd>...], no line break.
 //
-// A v line is about 100 bytes with its line break: 109 for
+// With SHA-1, a v line is about 100 bytes with its line break: 109 for
 //   v: build 2 APPROVED full independent claude-fable-5-2 <40 hex> <12 hex>
 // and 123 for the longest verdict, APPROVE_WITH_REQUESTS, on a phase named measure.
+// A SHA-256 id adds 24 bytes.
 
 import { createHash } from 'node:crypto'
 import {
+  FULL_SHA,
   JUDGES,
   LANES,
   MODES,
@@ -71,7 +74,6 @@ export const MARKER = 'zhrn-plan: 1'
 const OPENING = `${DELIMITER}\n${MARKER}\n`
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
-const SHA = /^[0-9a-f]{40}$/
 const SEQ = /^[1-9][0-9]{0,8}$/
 const RC = /^(0|[1-9][0-9]{0,2})$/
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -170,7 +172,7 @@ function parseVLine(rest: string): RecordResult {
   if (!isOneOf(MODES, mode)) return fault('v.mode', `must be one of ${MODES.join('|')}`)
   if (!isOneOf(JUDGES, judge)) return fault('v.judge', `must be one of ${JUDGES.join('|')}`)
   if (!MODEL.test(judgeModel)) return fault('v.judge-model', 'must match [A-Za-z0-9][A-Za-z0-9._-]*')
-  if (!SHA.test(judgedSha)) return fault('v.judged-sha', 'must be 40 lowercase hex characters')
+  if (!FULL_SHA.test(judgedSha)) return fault('v.judged-sha', 'must be 40 or 64 lowercase hex characters')
   if (!HASH.test(proofHash)) return fault('v.proof-hash', 'must be 12 lowercase hex characters')
   return { ok: true, record: { ...base, mode, judge, judgeModel, judgedSha, proofHash } }
 }
@@ -183,7 +185,7 @@ export function parseRecord(line: string): RecordResult {
   if (line.startsWith('v: ')) return parseVLine(line.slice(3))
   if (line.startsWith('close: ')) {
     const sha = line.slice(7)
-    if (!SHA.test(sha)) return fault('close', 'must be 40 lowercase hex characters')
+    if (!FULL_SHA.test(sha)) return fault('close', 'must be 40 or 64 lowercase hex characters')
     return { ok: true, record: { kind: 'close', sha } }
   }
   return fault('line', 'must be a p, v or close line')
@@ -270,8 +272,8 @@ export function parseBlock(text: string): ParseResult {
       if (base !== null || phases.length > 0) return bad('base', 'at most one base line, directly after lane')
       const fields = line.slice(6).split(' ')
       const [sha, rc] = fields
-      if (fields.length !== 2 || sha === undefined || rc === undefined || !SHA.test(sha) || !rc.startsWith('rc=') || !RC.test(rc.slice(3)) || Number(rc.slice(3)) > 255) {
-        return bad('base', 'must be base: <sha40> rc=<0-255>')
+      if (fields.length !== 2 || sha === undefined || rc === undefined || !FULL_SHA.test(sha) || !rc.startsWith('rc=') || !RC.test(rc.slice(3)) || Number(rc.slice(3)) > 255) {
+        return bad('base', 'must be base: <sha> rc=<0-255>')
       }
       base = { sha, rc: Number(rc.slice(3)) }
       continue

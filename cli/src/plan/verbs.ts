@@ -37,6 +37,7 @@ import { formatRefusal, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
 import {
   EXIT,
+  FULL_SHA,
   JUDGES,
   LANES,
   MODES,
@@ -59,7 +60,7 @@ import {
 
 /** Side effects a verb needs beyond the plan file; tests inject fakes. */
 export interface VerbDeps {
-  /** HEAD as 40 lowercase hex, or null when it does not resolve. */
+  /** HEAD as 40 or 64 lowercase hex, or null when it does not resolve. */
   resolveHead(root: string): Promise<string | null>
   /** Runs one proof command in root; resolves its exit code. */
   runProof(cmd: string, root: string, env: Record<string, string | undefined>): Promise<number>
@@ -75,7 +76,7 @@ export const defaultDeps: VerbDeps = {
   async resolveHead(root) {
     // In-process on the allowlisted layout, git CLI otherwise (gitread.ts, R10).
     const sha = await createGitReader(root).resolve('HEAD')
-    return sha !== null && /^[0-9a-f]{40}$/.test(sha) ? sha : null
+    return sha !== null && FULL_SHA.test(sha) ? sha : null
   },
   async runProof(cmd, root, env) {
     const p = Bun.spawn(['sh', '-c', cmd], { cwd: root, env, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' })
@@ -530,7 +531,7 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   const judge: Judge = oneOf(JUDGES, flags.get('--judge')?.[0], '--judge')
   const judgeModel = one(flags, '--judge-model')
   const shaArg = flags.get('--sha')?.[0]
-  if (shaArg !== undefined && !/^[0-9a-f]{40}$/.test(shaArg)) throw new Usage('--sha must be 40 lowercase hex characters')
+  if (shaArg !== undefined && !FULL_SHA.test(shaArg)) throw new Usage('--sha must be 40 or 64 lowercase hex characters')
   const { block, p } = plan
   const closed = closeLine(block)
   if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
@@ -544,6 +545,7 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))
   const sha = shaArg ?? (await deps.resolveHead(plan.root))
   if (sha === null) return refuse(ctx, REFUSALS.headUnresolved())
+  if (sha.length !== block.base.sha.length) throw new Usage('gate commit id must match the plan base object format')
   return append(plan, {
     kind: 'v',
     phase,
@@ -587,6 +589,7 @@ async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: V
   }
   const sha = await deps.resolveHead(plan.root)
   if (sha === null) return refuse(ctx, REFUSALS.headUnresolved())
+  if (block.base !== null && sha.length !== block.base.sha.length) throw new Usage('close commit id must match the plan base object format')
   return append(plan, { kind: 'close', sha })
 }
 

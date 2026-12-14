@@ -14,14 +14,15 @@
 //           `proof_classes:`, else the lane default
 //   v lines one per Validation entry naming a declared phase, seq in file order;
 //           proofHash = proofSetHash of the p seq-1 set written here (never stale)
-//   base    `baseline: <sha40> ... rc=<n>` Log lines: one SHA → that SHA with the
+//   base    `baseline: <sha> ... rc=<n>` Log lines: one SHA → that SHA with the
 //           first non-zero rc (else 0); several SHAs → the last line
 // What the old text does not say is reported, never invented: an entry without
 // a verdict, mode, judge, judge_model or judged_sha gets no v line, and an old
 // `status: completed` gets no close line (its SHA is not in the file).
 
+import { BASELINE } from './baseline'
 import { afterCycle, parseBlock, proofSetHash, serializeBlock } from './block'
-import { JUDGES, LANES, MODES, PROOF_CLASSES, type Block, type Lane, type Phase, type ProofClass, type ProofSet, type VLine } from './types'
+import { FULL_SHA, JUDGES, LANES, MODES, PROOF_CLASSES, type Block, type Lane, type Phase, type ProofClass, type ProofSet, type VLine } from './types'
 
 /** The old plan cannot be migrated; field and rule read like a Refusal. */
 export class MigrateError extends Error {
@@ -48,7 +49,6 @@ const LANE_CLASSES: Record<Lane, ProofClass[]> = {
   'high-risk': ['output', 'unit', 'integration'],
 }
 const NAME = /^[a-z0-9][a-z0-9-]*$/
-const SHA = /^[0-9a-f]{40}$/
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const PRINTABLE = /^[\x20-\x7e]+$/
 
@@ -133,7 +133,7 @@ function readOld(text: string): { lane: string | null; status: string | null; ph
       }
     }
     if (section === 'Log' && line.startsWith('- ')) {
-      const base = line.match(/\bbaseline: ([0-9a-f]{40})\b.*\brc=(\d+)\s*$/)
+      const base = line.match(BASELINE)
       if (base) baselines.push({ sha: base[1] as string, rc: Number(base[2]) })
     }
   }
@@ -231,7 +231,7 @@ export function planMigration(text: string): Migration {
     if (mode === undefined || !(MODES as readonly string[]).includes(mode)) missing.push('mode')
     if (judge === undefined || !(JUDGES as readonly string[]).includes(judge)) missing.push('judge')
     if (judgeModel === undefined || !MODEL.test(judgeModel)) missing.push('judge_model')
-    if (judgedSha === undefined || !SHA.test(judgedSha)) missing.push('judged_sha')
+    if (judgedSha === undefined || !FULL_SHA.test(judgedSha)) missing.push('judged_sha')
     if (missing.length > 0) {
       issues.push(`line ${entry.line}: Validation entry for phase ${phase} has no valid ${missing.join(', ')}; no v line`)
       continue
