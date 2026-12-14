@@ -21,6 +21,8 @@ Research on cutting zhrn SDLC time by at least 10x. It builds on the measurement
 
 ## Top 3 changes
 
+All three shipped in zhrn 0.45.1 (PR #420); #3 is partial: the verifier still runs on opus with `effort: high`.
+
 1. Separate the two meanings of always-review paths: they require a person to approve the merge, but they don't force the full check ([Proposals](03-proposals.md) #1).
 2. Use a risk-facts hit as the verdict, with no LLM judge; when the LLM does judge, require a JSON verdict (#2).
 3. Give the verifier only the diff, the acceptance output and a required JSON verdict; no free exploration (#3).

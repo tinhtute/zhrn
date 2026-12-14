@@ -1,5 +1,9 @@
 # Check spend: where harness time and tokens go
 
+## Intent
+
+Cut the check time that adds nothing, so the check stage of the SDLC runs about 10x faster, and make each check run about 10x more useful: every run ends in a verdict, and the rules a run applies come from the project, not from the agent's guess.
+
 Measured 2026-12-11 from local Claude Code transcripts: 32 sessions (this repository under its current and former name, plus one other repository that uses the harness). The data covers 53.2h of main-thread wall time, 25.3h of sub-agent time, 1.83B context tokens and 21.0M output tokens. Time counts only gaps under 10 minutes between transcript entries. Tokens are `input + cache_read + cache_creation` (context) and `output_tokens`.
 
 ## Findings
@@ -57,22 +61,43 @@ Why check is slow but finds little:
 - **One diff gets 3–4 LLM passes:** wave review, PR verify, final judge and risk judge.
 - **About 32% of runs end without a parseable verdict.** Risk judges are the worst, at 18 of 30.
 - **75% of runs use opus** (71 of 94), including mechanical risk judging.
-- **The risk judge always starts an LLM.** `skills/stages/check/references/check-risk.md` § Checks says any `risk-facts.sh` hit already means needs-review, yet § Judge always starts a fresh LLM sub-agent.
+- **The risk judge always starts an LLM.** `skills/stages/check/references/check-risk.md` § Checks says any `risk-facts.sh` hit (now `zhrn check risk`) already means needs-review, yet § Judge always starts a fresh LLM sub-agent.
 
-## Proposals (not implemented)
+## Waste in the baseline
 
-Follow-up research on reaching 10x: [`research/README.md`](research/README.md).
+Of 94 runs and 11.0h, the runs below added little or nothing:
 
-| Change | Expected effect |
-|---|---|
-| A. When `risk-facts.sh` has a hit, return needs-review without an LLM judge | removes most risk-judge runs; a script run instead of about 3 min |
-| B. Bookkeeping-only PRs (`docs(plan)`, 22% of commits in the last 30 days) get deterministic gates only | removes a class of reviews |
-| C. One review per PR; wave review and final judge only on high-risk | −30–50% of runs |
-| D. Brief = diff + acceptance output + verdict JSON schema; about 10 turns at most; no repository exploration | from 7.5 to about 1–2 min per run; fewer runs without a verdict |
-| E. sonnet/haiku for verify and risk; opus only for the final high-risk judge | far fewer opus runs |
-| F. Run checks in the background while the next wave works | less lead time in `Poll` |
+| Waste | Runs | Time | Why it is waste |
+|---|---|---|---|
+| No parseable verdict | 30 (32%) | not split out | the run cost time and decided nothing |
+| Risk judge | 30 | about 1.5h | a script hit had already decided needs-review; 4 findings in 30 runs |
+| Wave review + final judge on the same diff | 17 | about 2.1h | extra LLM passes on a diff the PR verify also reads |
+| Verifier reading and reasoning, not running tools | – | about 10h of 12h sub-agent check time | the verifier re-explores the repository instead of judging the diff |
+| Plans on the high-risk lane | 5 of 5 | – | always-review paths raised the lane, so every plan paid for `full` mode |
 
-Rough estimate: from 94 runs / 11h to about 20–25 runs / about 1h, roughly 10x. Getting close to 100x needs the deterministic gates (pre-commit proof re-execution, CI, `risk-facts.sh`) to be the default check, with an LLM only on high-risk. A and D are the cheapest to measure first: track check minutes per PR over the next 10 PRs.
+Only 28 of 94 runs (30%) reported a finding. Whether those findings were right was not measured, so this report gives no false-positive rate.
+
+## Proposals and status
+
+Follow-up research on reaching 10x: [`research/README.md`](research/README.md). Status as of zhrn 0.45.1 (PR #420, plan `check-stage-precision`), 2026-12-14.
+
+| Change | Expected effect | Status |
+|---|---|---|
+| A. When the risk facts (`zhrn check risk`, formerly `risk-facts.sh`) have a hit, return needs-review without an LLM judge | removes most risk-judge runs; a script run instead of about 3 min | done: `zhrn check risk` emits `hits`; any hit is needs-review with no judge |
+| B. Bookkeeping-only PRs (`docs(plan)`, 22% of commits in the last 30 days) get deterministic gates only | removes a class of reviews | not done |
+| C. One review per PR; wave review and final judge only on high-risk | −30–50% of runs | partial: one verdict per head SHA is reused across passes (patch-id); the extra independent `check full` runs only on high-risk |
+| D. Brief = diff + acceptance output + verdict JSON schema; about 10 turns at most; no repository exploration | from 7.5 to about 1–2 min per run; fewer runs without a verdict | partial: the verifier reads only the diff and the brief's files, writes its report by `maxTurns` − 8, and ends with a verdict block and `judged_sha`; still opus, `effort: high`, `maxTurns: 30` |
+| E. sonnet/haiku for verify and risk; opus only for the final high-risk judge | far fewer opus runs | not done |
+| F. Run checks in the background while the next wave works | less lead time in `Poll` | not done |
+
+Rough estimate: from 94 runs / 11h to about 20–25 runs / about 1h, roughly 10x. Getting close to 100x needs the deterministic gates (pre-commit proof re-execution, CI, `zhrn check risk`) to be the default check, with an LLM only on high-risk. A and D are the cheapest to measure first: track check minutes per PR over the next 10 PRs.
+
+## Status after zhrn 0.45
+
+- The always-review list now covers the check stage's own rules (`skills/stages/check/**`, `models.json`, `agents/**`). A new `High-risk paths:` key is the only list that raises a plan's lane, and review-exempt paths never raise it.
+- The eight check, git and PR scripts are now `zhrn check|git|pr` and `zhrn plan baseline` subcommands, with one shared path-list parser.
+- Evidence: `zhrn check risk` matches all 30 real-history goldens (`cd cli && bun tests/replay/risk-history.ts`, 1.9s in all); the check, paths and plan-guard tests pass (273 tests).
+- Not yet measured: check minutes and runs per PR after the change. Rerun these scripts after about 10 PRs and compare with the 94 runs / 11.0h baseline.
 
 ## Caveats
 
