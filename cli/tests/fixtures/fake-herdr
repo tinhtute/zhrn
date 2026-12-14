@@ -55,6 +55,8 @@ case "$cmd" in
     if [ -f "$t/pids" ]; then
       printf '%s\n' "$text" > "$t/in"
     else
+      # The env the pane's shell starts with, so a test can check no owner shell or history file is used.
+      printf 'SHELL=%s HISTFILE=%s ENV=%s\n' "${SHELL-}" "${HISTFILE-}" "${ENV-unset}" > "$S/pane-env"
       mkfifo "$t/in"
       (cd "$(cat "$t/cwd")" && exec sh -c "$text") < "$t/in" > "$t/out" 2>&1 &
       agent=$!

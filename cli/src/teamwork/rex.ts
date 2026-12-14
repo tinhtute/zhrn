@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { execFile, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { oneLine, SAFE_SESSION, STUB_AGENT, stubTurns } from './stub'
+import { oneLine, SAFE_SESSION, STUB_AGENT, stubTurns, typedLine } from './stub'
 import type {
   TeamworkAgentHandle,
   TeamworkInspection,
@@ -101,7 +101,7 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
 
   /** Runs `rex new`; on any failure after it was called, kills whatever session it made, found by its label. */
   private async create(label: string, sessionId: string, spec: TeamworkSpawnSpec): Promise<LiveBlock> {
-    const args = ['new', label, '--cwd', spec.cwd, '--shell', 'none', '--env', `ZHRN_STUB_SESSION=${sessionId}`, '--json', '--', this.agentCmd, spec.prompt]
+    const args = ['new', label, '--cwd', spec.cwd, '--shell', 'none', '--env', `ZHRN_STUB_SESSION=${sessionId}`, '--json', '--', this.agentCmd, oneLine(spec.prompt)]
     let result: RexResult
     try {
       result = await rex(this.bin, args, this.env, this.timeoutMs)
@@ -169,7 +169,7 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
       throw new Error(`rex session ${handle.sessionId} ${why}; use pickup`)
     }
     // One line: a newline, carriage return or other control character in the text would end the line or signal the agent.
-    const args = ['send', '-b', live.block, '--', `${oneLine(message)}\r`]
+    const args = ['send', '-b', live.block, '--', `${typedLine(message, `rex session ${handle.sessionId}: the message`)}\r`]
     const result = await rex(this.bin, args, this.env, this.timeoutMs)
     if (result.code === NOT_FOUND) {
       await this.forget(handle.sessionId, live)

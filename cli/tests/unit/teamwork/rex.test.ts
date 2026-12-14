@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runTeamworkConformance } from '../../../src/teamwork/conformance'
 import { RexTeamworkRuntime } from '../../../src/teamwork/rex'
+import { MAX_TYPED_BYTES } from '../../../src/teamwork/stub'
 
 const root = resolve(import.meta.dir, '..', '..', '..')
 const FAKE = join(root, 'tests', 'fixtures', 'fake-rex')
@@ -87,6 +88,29 @@ describe('RexTeamworkRuntime', () => {
     await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 2)
     await runtime.stop(agent)
     expect(readFileSync(join(cwd, '.zhrn-stub', 'line-1.turns'), 'utf8')).toBe('start\na b c d e f\n')
+  })
+
+  test('the spawn prompt is one turn too: newlines and control characters become spaces', async () => {
+    const cwd = temp('zhrn-rex-cwd-')
+    const rex = fakeRex()
+    const runtime = new RexTeamworkRuntime({ rexBin: FAKE, env: rex.env })
+    const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'a\nb\rc\u0003d', sessionId: 'sp-1' })
+    await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 1)
+    await runtime.stop(agent)
+    expect(readFileSync(join(cwd, '.zhrn-stub', 'sp-1.turns'), 'utf8')).toBe('a b c d\n')
+  })
+
+  test('a send longer than a terminal line is refused, not cut; one at the limit arrives whole', async () => {
+    const cwd = temp('zhrn-rex-cwd-')
+    const rex = fakeRex()
+    const whole = 'ế'.repeat(Math.floor(MAX_TYPED_BYTES / 3))
+    const runtime = new RexTeamworkRuntime({ rexBin: FAKE, env: rex.env })
+    const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'start', sessionId: 'long-1' })
+    await expect(runtime.send(agent, `${whole}ế`, 'steer')).rejects.toThrow(`at most ${MAX_TYPED_BYTES}`)
+    await runtime.send(agent, whole, 'steer')
+    await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 2)
+    await runtime.stop(agent)
+    expect(readFileSync(join(cwd, '.zhrn-stub', 'long-1.turns'), 'utf8')).toBe(`start\n${whole}\n`)
   })
 
   test('send to an agent that exited, with no inspect first, refuses with pickup and kills the leftover session', async () => {

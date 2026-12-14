@@ -35,6 +35,7 @@ describe('cli skeleton', () => {
     expect(result.stdout).toContain('\n  zhrn check risk|panel|proof|worktree [args]\n')
     expect(result.stdout).toContain('\n  zhrn git scan|group\n')
     expect(result.stdout).toContain('\n  zhrn pr state PR [PR...]\n')
+    expect(result.stdout).toContain('\n  zhrn runtime detect [--json]\n')
     expect(result.stdout).toContain('see `zhrn check --help`')
   })
 

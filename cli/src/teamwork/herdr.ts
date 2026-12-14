@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { oneLine, SAFE_SESSION, STUB_AGENT, stubTurns } from './stub'
+import { oneLine, SAFE_SESSION, STUB_AGENT, stubTurns, typedLine } from './stub'
 import type {
   TeamworkAgentHandle,
   TeamworkInspection,
@@ -109,7 +108,9 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
       throw new Error('herdr workspace create returned no root pane')
     }
     // exec: the agent replaces the pane's shell, so a prompt can never reach a shell after the agent exits.
-    const command = `exec env ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(oneLine(spec.prompt))}`
+    // The pane runs a plain sh (withPrivateHerdrServer); the agent gets the owner's SHELL back.
+    const shell = process.env.SHELL === undefined ? '' : `SHELL=${quote(process.env.SHELL)} `
+    const command = typedLine(`exec env ${shell}ZHRN_STUB_SESSION=${sessionId} ${quote(this.agentCmd)} ${quote(oneLine(spec.prompt))}`, `herdr session ${sessionId}: the spawn line`)
     try {
       await herdr(this.bin, ['pane', 'run', pane.pane_id, command], this.env, this.timeoutMs)
     } catch (error) {
@@ -131,7 +132,7 @@ export class HerdrTeamworkRuntime implements TeamworkRuntime {
       this.live.delete(handle.sessionId)
       throw new Error(`herdr session ${handle.sessionId} has exited; use pickup`)
     }
-    await herdr(this.bin, ['pane', 'run', pane.paneId, oneLine(message)], this.env, this.timeoutMs)
+    await herdr(this.bin, ['pane', 'run', pane.paneId, typedLine(message, `herdr session ${handle.sessionId}: the message`)], this.env, this.timeoutMs)
     return { accepted: true, disposition: 'typed' }
   }
 
@@ -206,6 +207,11 @@ export async function withPrivateHerdrServer<T>(options: PrivateServerOptions, f
   const dir = mkdtempSync('/tmp/zh-')
   const env: Env = Object.fromEntries(Object.entries(options.baseEnv ?? process.env).filter(([key]) => !key.startsWith('HERDR_')))
   env.XDG_CONFIG_HOME = dir
+  // herdr starts each pane with $SHELL. A plain sh with no history file and no $ENV rc keeps the typed spawn
+  // lines, prompts included, out of the owner's shell history.
+  env.SHELL = '/bin/sh'
+  env.HISTFILE = '/dev/null'
+  delete env.ENV
   const server = spawn(bin, ['server'], { env: env as NodeJS.ProcessEnv, stdio: 'ignore' })
   const exited = new Promise<void>((resolveExit) => server.once('exit', () => resolveExit()))
   server.once('error', () => {})

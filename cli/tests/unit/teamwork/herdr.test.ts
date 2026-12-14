@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runTeamworkConformance } from '../../../src/teamwork/conformance'
 import { HerdrTeamworkRuntime, withPrivateHerdrServer } from '../../../src/teamwork/herdr'
+import { MAX_TYPED_BYTES, STUB_AGENT } from '../../../src/teamwork/stub'
 
 const root = resolve(import.meta.dir, '..', '..', '..')
 const FAKE = join(root, 'tests', 'fixtures', 'fake-herdr')
@@ -87,6 +88,34 @@ describe('HerdrTeamworkRuntime', () => {
       await runtime.stop(agent)
     })
     expect(readFileSync(join(cwd, '.zhrn-stub', 'ctl-1.turns'), 'utf8')).toBe('start a b c d e\nbare cr x y z\n')
+  })
+
+  test('the pane shell is a plain sh with no history file or rc, and the agent gets the owner SHELL back', async () => {
+    const cwd = temp('zhrn-herdr-cwd-')
+    const agent = script(`printf '%s' "$SHELL" > agent-shell; exec '${STUB_AGENT}' "$@"`)
+    await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '', SHELL: '/bin/owner-zsh', HISTFILE: '/owner/history', ENV: '/owner/envrc' } }, async (env) => {
+      const runtime = new HerdrTeamworkRuntime({ herdrBin: FAKE, env, agentCmd: agent })
+      const handle = await runtime.spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'sh-1' })
+      await until(async () => existsSync(join(cwd, 'agent-shell')))
+      expect(readFileSync(join(env.XDG_CONFIG_HOME as string, 'fake-herdr', 'pane-env'), 'utf8')).toBe('SHELL=/bin/sh HISTFILE=/dev/null ENV=unset\n')
+      await runtime.stop(handle)
+    })
+    expect(readFileSync(join(cwd, 'agent-shell'), 'utf8')).toBe(process.env.SHELL ?? '/bin/sh')
+  })
+
+  test('a send or spawn line longer than a terminal line is refused, not cut; one at the limit arrives whole', async () => {
+    const cwd = temp('zhrn-herdr-cwd-')
+    const whole = 'ế'.repeat(Math.floor(MAX_TYPED_BYTES / 3))
+    await withPrivateHerdrServer({ herdrBin: FAKE, baseEnv: { PATH: process.env.PATH ?? '' } }, async (env) => {
+      const runtime = new HerdrTeamworkRuntime({ herdrBin: FAKE, env })
+      await expect(runtime.spawn({ name: 'worker', cwd, prompt: 'x'.repeat(MAX_TYPED_BYTES), sessionId: 'long-0' })).rejects.toThrow(`at most ${MAX_TYPED_BYTES}`)
+      const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'start', sessionId: 'long-1' })
+      await expect(runtime.send(agent, `${whole}ế`, 'steer')).rejects.toThrow(`at most ${MAX_TYPED_BYTES}`)
+      await runtime.send(agent, whole, 'steer')
+      await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 2)
+      await runtime.stop(agent)
+    })
+    expect(readFileSync(join(cwd, '.zhrn-stub', 'long-1.turns'), 'utf8')).toBe(`start\n${whole}\n`)
   })
 
   test('an agent that exits leaves no shell: inspect says missing and send refuses instead of typing', async () => {

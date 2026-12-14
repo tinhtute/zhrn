@@ -21,3 +21,17 @@ export function stubTurns(cwd: string, sessionId: string): number {
   if (!existsSync(file)) return 0
   return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').length
 }
+
+/**
+ * Bytes a terminal in canonical mode keeps of one typed line: Linux's 4096-byte line buffer and macOS's
+ * MAX_CANON of 1024, each less the line end. The rest of a longer line is cut, so the adapters refuse it.
+ */
+export const MAX_TYPED_BYTES = process.platform === 'darwin' ? 1023 : 4095
+
+/** text as one typed line (oneLine); throws, naming what, when the line is longer than MAX_TYPED_BYTES. */
+export function typedLine(text: string, what: string): string {
+  const line = oneLine(text)
+  const bytes = Buffer.byteLength(line)
+  if (bytes > MAX_TYPED_BYTES) throw new Error(`${what} is ${bytes} bytes; a terminal line holds at most ${MAX_TYPED_BYTES}, and the rest would be cut`)
+  return line
+}
