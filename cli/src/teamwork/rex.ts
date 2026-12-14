@@ -74,6 +74,8 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
   private readonly turnTimeoutMs: number
   private readonly live = new Map<string, LiveBlock>()
   private readonly stopped = new Set<string>()
+  /** Session ids whose `rex new` is in flight, so a concurrent spawn of the same id is refused. */
+  private readonly starting = new Set<string>()
 
   constructor(options: RexRuntimeOptions = {}) {
     this.bin = options.rexBin ?? 'rex'
@@ -86,27 +88,59 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
   async spawn(spec: TeamworkSpawnSpec): Promise<TeamworkAgentHandle> {
     const sessionId = spec.sessionId ?? `rex-${randomUUID().slice(0, 8)}`
     if (!SAFE_SESSION.test(sessionId)) throw new Error(`rex: session id must match ${SAFE_SESSION.source}: ${sessionId}`)
-    if (this.live.has(sessionId)) throw new Error(`rex: session ${sessionId} is already running`)
+    if (this.live.has(sessionId) || this.starting.has(sessionId)) throw new Error(`rex: session ${sessionId} is already running`)
     if (this.agentCmd === STUB_AGENT && !existsSync(STUB_AGENT)) throw new Error('rex: no stub agent in this build; pass --agent-cmd')
-    const args = ['new', `zhrn-${spec.name}-${sessionId}`, '--cwd', spec.cwd, '--shell', 'none', '--env', `ZHRN_STUB_SESSION=${sessionId}`, '--json', '--', this.agentCmd, spec.prompt]
-    const result = await rex(this.bin, args, this.env, this.timeoutMs)
-    if (result.code !== 0) throw failed(args, result)
+    this.starting.add(sessionId)
+    try {
+      this.live.set(sessionId, await this.create(`zhrn-${spec.name}-${sessionId}`, sessionId, spec))
+    } finally {
+      this.starting.delete(sessionId)
+    }
+    this.stopped.delete(sessionId)
+    return { runtime: this.name, name: spec.name, cwd: spec.cwd, sessionId }
+  }
+
+  /** Runs `rex new`; on any failure after it was called, kills whatever session it made, found by its label. */
+  private async create(label: string, sessionId: string, spec: TeamworkSpawnSpec): Promise<LiveBlock> {
+    const args = ['new', label, '--cwd', spec.cwd, '--shell', 'none', '--env', `ZHRN_STUB_SESSION=${sessionId}`, '--json', '--', this.agentCmd, spec.prompt]
+    let result: RexResult
+    try {
+      result = await rex(this.bin, args, this.env, this.timeoutMs)
+    } catch (error) {
+      await this.killLabel(label)
+      throw error
+    }
+    if (result.code !== 0) {
+      await this.killLabel(label)
+      throw failed(args, result)
+    }
     let created: { session_id?: unknown; initial_windows?: { block_ids?: unknown[] }[] } = {}
     try {
       created = JSON.parse(result.stdout) as typeof created
     } catch {
       // handled below: no session or block id
     }
-    const rexSession = typeof created.session_id === 'string' ? created.session_id : undefined
+    const rexSession = created.session_id
     const block = created.initial_windows?.[0]?.block_ids?.[0]
-    if (typeof block !== 'string') {
-      if (rexSession !== undefined) await rex(this.bin, ['kill', rexSession], this.env, this.timeoutMs).catch(() => undefined)
-      throw new Error(`rex new printed no block id: ${result.stdout.trim().slice(0, 200)}`)
+    if (typeof rexSession !== 'string' || typeof block !== 'string') {
+      await this.killLabel(label)
+      throw new Error(`rex new printed no ${typeof block === 'string' ? 'session' : 'block'} id: ${result.stdout.trim().slice(0, 200)}`)
     }
-    if (rexSession === undefined) throw new Error(`rex new printed no session id: ${result.stdout.trim().slice(0, 200)}`)
-    this.live.set(sessionId, { rexSession, block })
-    this.stopped.delete(sessionId)
-    return { runtime: this.name, name: spec.name, cwd: spec.cwd, sessionId }
+    return { rexSession, block }
+  }
+
+  /** Best-effort cleanup that never masks the error being reported. */
+  private async killLabel(label: string): Promise<void> {
+    try {
+      const listed = await rex(this.bin, ['ls', '--json'], this.env, this.timeoutMs)
+      if (listed.code !== 0) return
+      const { sessions = [] } = JSON.parse(listed.stdout) as { sessions?: { session_id?: unknown; label?: unknown }[] }
+      for (const session of sessions) {
+        if (session.label === label && typeof session.session_id === 'string') await rex(this.bin, ['kill', session.session_id], this.env, this.timeoutMs)
+      }
+    } catch {
+      // the original error names what failed
+    }
   }
 
   async send(handle: TeamworkAgentHandle, message: string, _kind: TeamworkMessageKind): Promise<TeamworkSendResult> {
@@ -115,7 +149,8 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
       const why = this.stopped.has(handle.sessionId) ? 'is stopped' : 'is not running in this controller'
       throw new Error(`rex session ${handle.sessionId} ${why}; use pickup`)
     }
-    const args = ['send', '-b', live.block, '--', `${message.replace(/\r?\n/g, ' ')}\r`]
+    // One line: a newline, carriage return or other control character in the text would end the line or signal the agent.
+    const args = ['send', '-b', live.block, '--', `${message.replace(/\r\n|[\u0000-\u001f\u007f]/g, ' ')}\r`]
     const result = await rex(this.bin, args, this.env, this.timeoutMs)
     if (result.code === NOT_FOUND) {
       await this.forget(handle.sessionId, live)
@@ -161,10 +196,13 @@ export class RexTeamworkRuntime implements TeamworkRuntime {
     return picked
   }
 
-  /** The agent exited: rex keeps its session, so kill it, and forget the block. */
+  /** The agent exited: rex keeps its session, so kill it, then forget the block. A failed kill stays live and is reported. */
   private async forget(sessionId: string, live: LiveBlock): Promise<void> {
+    const result = await rex(this.bin, ['kill', live.rexSession], this.env, this.timeoutMs).catch((error: Error) => ({ code: -1, stdout: '', stderr: error.message }))
+    if (result.code !== 0 && result.code !== NOT_FOUND) {
+      throw new Error(`rex session ${sessionId} has exited, but rex kill ${live.rexSession} failed, so the rex session is left behind: ${(result.stderr || result.stdout).trim().slice(0, 200)}`)
+    }
     this.live.delete(sessionId)
-    await rex(this.bin, ['kill', live.rexSession], this.env, this.timeoutMs).catch(() => undefined)
   }
 
   private turns(handle: TeamworkAgentHandle): number {

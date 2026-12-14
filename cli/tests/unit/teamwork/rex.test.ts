@@ -25,10 +25,11 @@ const until = async (check: () => Promise<boolean>): Promise<void> => {
   for (let tries = 0; tries < 200 && !(await check()); tries += 1) await new Promise((wait) => setTimeout(wait, 25))
 }
 /** A fake rex state dir and the env that points fake-rex at it. */
-const fakeRex = (): { env: Record<string, string>; sessions: () => string[] } => {
+const fakeRex = (): { env: Record<string, string>; state: string; sessions: () => string[] } => {
   const state = temp('zhrn-rex-state-')
   return {
     env: { PATH: process.env.PATH ?? '', FAKE_REX_DIR: state },
+    state,
     sessions: () => (existsSync(join(state, 'sessions')) ? readdirSync(join(state, 'sessions')) : []),
   }
 }
@@ -72,8 +73,57 @@ describe('RexTeamworkRuntime', () => {
     const agent = await runtime.spawn({ name: 'worker', cwd, prompt: first, sessionId: 'q-1' })
     await runtime.send(agent, steer, 'steer')
     await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 2)
+    expect(readFileSync(join(rex.state, 'sessions', rex.sessions()[0] as string, 'shell'), 'utf8')).toBe('none')
     await runtime.stop(agent)
     expect(readFileSync(join(cwd, '.zhrn-stub', 'q-1.turns'), 'utf8')).toBe(`${first}\n${steer}\n`)
+  })
+
+  test('send types one line: newlines, carriage returns and control characters become spaces', async () => {
+    const cwd = temp('zhrn-rex-cwd-')
+    const rex = fakeRex()
+    const runtime = new RexTeamworkRuntime({ rexBin: FAKE, env: rex.env })
+    const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'start', sessionId: 'line-1' })
+    await runtime.send(agent, 'a\nb\rc\u0003d\r\ne\u0004f', 'steer')
+    await until(async () => ((await runtime.inspect(agent)).turns ?? 0) >= 2)
+    await runtime.stop(agent)
+    expect(readFileSync(join(cwd, '.zhrn-stub', 'line-1.turns'), 'utf8')).toBe('start\na b c d e f\n')
+  })
+
+  test('send to an agent that exited, with no inspect first, refuses with pickup and kills the leftover session', async () => {
+    const cwd = temp('zhrn-rex-cwd-')
+    const rex = fakeRex()
+    const runtime = new RexTeamworkRuntime({ rexBin: FAKE, env: rex.env, agentCmd: script('exit 0') })
+    const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'gone-2' })
+    const block = join(rex.state, 'sessions', rex.sessions()[0] as string, 'block')
+    await until(async () => !existsSync(block))
+    expect(rex.sessions()).toHaveLength(1)
+    await expect(runtime.send(agent, 'hi', 'prompt')).rejects.toThrow('has exited; use pickup')
+    expect(rex.sessions()).toEqual([])
+  })
+
+  test('a leftover session rex kill cannot remove is reported, not forgotten', async () => {
+    const cwd = temp('zhrn-rex-cwd-')
+    const rex = fakeRex()
+    const stuck = script(`if [ "$1" = kill ]; then echo 'Error: kill refused' >&2; exit 1; fi; exec '${FAKE}' "$@"`)
+    const runtime = new RexTeamworkRuntime({ rexBin: stuck, env: rex.env, agentCmd: script('exit 0') })
+    const agent = await runtime.spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'stuck-1' })
+    const block = join(rex.state, 'sessions', rex.sessions()[0] as string, 'block')
+    await until(async () => !existsSync(block))
+    await expect(runtime.inspect(agent)).rejects.toThrow('left behind')
+    await expect(runtime.send(agent, 'hi', 'prompt')).rejects.toThrow('left behind')
+    expect(rex.sessions()).toHaveLength(1)
+  })
+
+  test('two spawns of one session id at once start one rex session', async () => {
+    const cwd = temp('zhrn-rex-cwd-')
+    const rex = fakeRex()
+    const runtime = new RexTeamworkRuntime({ rexBin: FAKE, env: rex.env })
+    const spec = { name: 'worker', cwd, prompt: 'p', sessionId: 'dup-1' }
+    const results = await Promise.allSettled([runtime.spawn(spec), runtime.spawn(spec)])
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(rex.sessions()).toHaveLength(1)
+    await runtime.stop({ runtime: 'rex', name: 'worker', cwd, sessionId: 'dup-1' })
+    expect(rex.sessions()).toEqual([])
   })
 
   test('an agent that exits reads missing, its leftover session is killed, and send refuses', async () => {
@@ -94,6 +144,17 @@ describe('RexTeamworkRuntime', () => {
     const broken = script(`if [ "$1" = new ]; then '${FAKE}' "$@" >/dev/null; ls "$FAKE_REX_DIR/sessions" | sed 's/^/{"session_id":"session:/; s/$/"}/'; else exec '${FAKE}' "$@"; fi`)
     const runtime = new RexTeamworkRuntime({ rexBin: broken, env: rex.env })
     await expect(runtime.spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'b-1' })).rejects.toThrow('no block')
+    expect(rex.sessions()).toEqual([])
+  })
+
+  test('rex new that prints no JSON, or times out, has its session killed by label', async () => {
+    const cwd = temp('zhrn-rex-cwd-')
+    const rex = fakeRex()
+    const garbled = script(`if [ "$1" = new ]; then '${FAKE}' "$@" >/dev/null; echo 'not json'; else exec '${FAKE}' "$@"; fi`)
+    await expect(new RexTeamworkRuntime({ rexBin: garbled, env: rex.env }).spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 'g-1' })).rejects.toThrow('no block')
+    expect(rex.sessions()).toEqual([])
+    const slow = script(`if [ "$1" = new ]; then '${FAKE}' "$@" >/dev/null; exec sleep 5; else exec '${FAKE}' "$@"; fi`)
+    await expect(new RexTeamworkRuntime({ rexBin: slow, env: rex.env, commandTimeoutMs: 500 }).spawn({ name: 'worker', cwd, prompt: 'p', sessionId: 't-1' })).rejects.toThrow('rex new')
     expect(rex.sessions()).toEqual([])
   })
 

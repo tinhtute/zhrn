@@ -1,7 +1,7 @@
 #!/bin/sh
 # Faked rex CLI for hermetic adapter tests: the subset the rex TeamworkRuntime uses
 # (new --json, send -b, block inspect --json, kill, ls --json), with rex's JSON shapes and rc 3 for
-# a missing target. State lives under $FAKE_REX_DIR. `new` starts COMMAND directly (as --shell none)
+# a missing target. State lives under $FAKE_REX_DIR. `new` records --shell and starts COMMAND directly
 # with a FIFO as stdin; send writes its text there, a carriage return becoming a newline as a terminal's
 # line discipline does. When COMMAND exits its block is gone but its session stays, as in rex.
 set -eu
@@ -14,20 +14,23 @@ sub=${1:-}
 [ "$#" -gt 0 ] && shift
 case "$sub" in
   new)
-    label=; cwd=$PWD; envs=
+    label=; cwd=$PWD; envs=; shell=default
     while [ "$#" -gt 0 ]; do
       case "$1" in
         -c|--cwd) cwd=$2; shift 2 ;;
         --env) envs=$2; shift 2 ;;
-        --shell|--window) shift 2 ;;
+        --shell) shell=$2; shift 2 ;;
+        --window) shift 2 ;;
         --) shift; break ;;
         -*) shift ;;
         *) label=$1; shift ;;
       esac
     done
     [ "$#" -gt 0 ] || { echo "Error: fake-rex needs a COMMAND" >&2; exit 2; }
-    n=$(( $(cat "$S/counter" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$S/counter"
-    d="$S/sessions/fake-$n"; mkdir "$d"; printf '%s' "$label" > "$d/label"; mkfifo "$d/in"
+    # mkdir claims a session number atomically, so concurrent news never collide.
+    n=$(val "$S/counter"); n=${n:-0}
+    while n=$((n + 1)); ! mkdir "$S/sessions/fake-$n" 2>/dev/null; do :; done
+    echo "$n" > "$S/counter"; d="$S/sessions/fake-$n"; printf '%s' "$label" > "$d/label"; printf '%s' "$shell" > "$d/shell"; mkfifo "$d/in"
     (cd "$cwd" && exec env ${envs:+"$envs"} "$@") < "$d/in" > "$d/out" 2>&1 &
     agent=$!
     sleep 1000000 > "$d/in" < /dev/null 2>/dev/null &
@@ -38,7 +41,8 @@ case "$sub" in
   send)
     blk=
     while [ "$#" -gt 0 ]; do
-      case "$1" in -b|--block) blk=$2; shift 2 ;; --) shift; break ;; *) break ;; esac
+      # As in rex, text that starts with a dash needs -- before it.
+      case "$1" in -b|--block) blk=$2; shift 2 ;; --) shift; break ;; -*) echo "Error: unknown flag: $1" >&2; exit 2 ;; *) break ;; esac
     done
     d="$S/sessions/${blk#block:}"
     [ -n "$blk" ] && [ -f "$d/block" ] || notfound block "$blk"
