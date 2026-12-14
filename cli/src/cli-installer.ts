@@ -28,7 +28,7 @@ Usage:
   ${TOOL_NAME} check risk|panel|proof|worktree [args]
   ${TOOL_NAME} git scan|group
   ${TOOL_NAME} pr state PR [PR...]
-  ${TOOL_NAME} teamwork conformance --runtime mock|pi|herdr [--pi-bin <path>] [--herdr-bin <path>] [--agent-cmd <path>] [--cwd <dir>]
+  ${TOOL_NAME} teamwork conformance --runtime mock|pi|herdr|rex [--pi-bin <path>] [--herdr-bin <path>] [--rex-bin <path>] [--agent-cmd <path>] [--cwd <dir>]
   ${TOOL_NAME} --version
 
 install, update and uninstall manage the harness files in a repository.

@@ -92,7 +92,7 @@ describe('cli skeleton', () => {
   test('teamwork conformance rejects an unknown runtime', () => {
     const result = run(['teamwork', 'conformance', '--runtime', 'unknown'])
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain('--runtime must be mock, pi or herdr')
+    expect(result.stderr).toContain('--runtime must be mock, pi, herdr or rex')
   })
 })
 
