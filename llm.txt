@@ -1,0 +1,8 @@
+Set up this project with ZHRN following https://github.com/tinhtute/zhrn.
+Detect the current AI host and inspect the existing environment.
+Install or update the ZHRN CLI and the complete skill collection.
+Set up Poteto, its playbooks and supported agent templates.
+Run the onboard skill to configure this repository.
+Use create-verify to create or update the project verification skill.
+Validate the setup and report readiness with evidence.
+Preserve existing configuration and confirm changes before applying them.
