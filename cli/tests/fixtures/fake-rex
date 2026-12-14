@@ -1,0 +1,69 @@
+#!/bin/sh
+# Faked rex CLI for hermetic adapter tests: the subset the rex TeamworkRuntime uses
+# (new --json, send -b, block inspect --json, kill, ls --json), with rex's JSON shapes and rc 3 for
+# a missing target. State lives under $FAKE_REX_DIR. `new` records --shell and starts COMMAND directly
+# with a FIFO as stdin; send writes its text there, a carriage return becoming a newline as a terminal's
+# line discipline does. When COMMAND exits its block is gone but its session stays, as in rex.
+set -eu
+S=${FAKE_REX_DIR:?FAKE_REX_DIR is required}
+mkdir -p "$S/sessions"
+# A session dir can vanish mid-read when it is killed, so these reads never fail.
+val() { cat "$1" 2>/dev/null || true; }
+notfound() { echo "Error: $1 target \"$2\" not found" >&2; exit 3; }
+sub=${1:-}
+[ "$#" -gt 0 ] && shift
+case "$sub" in
+  new)
+    label=; cwd=$PWD; envs=; shell=default
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        -c|--cwd) cwd=$2; shift 2 ;;
+        --env) envs=$2; shift 2 ;;
+        --shell) shell=$2; shift 2 ;;
+        --window) shift 2 ;;
+        --) shift; break ;;
+        -*) shift ;;
+        *) label=$1; shift ;;
+      esac
+    done
+    [ "$#" -gt 0 ] || { echo "Error: fake-rex needs a COMMAND" >&2; exit 2; }
+    # mkdir claims a session number atomically, so concurrent news never collide.
+    n=$(val "$S/counter"); n=${n:-0}
+    while n=$((n + 1)); ! mkdir "$S/sessions/fake-$n" 2>/dev/null; do :; done
+    echo "$n" > "$S/counter"; d="$S/sessions/fake-$n"; printf '%s' "$label" > "$d/label"; printf '%s' "$shell" > "$d/shell"; mkfifo "$d/in"
+    (cd "$cwd" && exec env ${envs:+"$envs"} "$@") < "$d/in" > "$d/out" 2>&1 &
+    agent=$!
+    sleep 1000000 > "$d/in" < /dev/null 2>/dev/null &
+    echo "$agent $!" > "$d/pids"; touch "$d/block"
+    # The block ends when its program exits; the session stays.
+    (while kill -0 "$agent" 2>/dev/null; do sleep 0.05; done; kill $(val "$d/pids") 2>/dev/null || true; rm -f "$d/block") < /dev/null > /dev/null 2>&1 &
+    printf '{"session_id":"session:fake-%s","initial_windows":[{"window_id":"window:fake-%s","block_ids":["block:fake-%s"],"revision":1}]}\n' "$n" "$n" "$n" ;;
+  send)
+    blk=
+    while [ "$#" -gt 0 ]; do
+      # As in rex, text that starts with a dash needs -- before it.
+      case "$1" in -b|--block) blk=$2; shift 2 ;; --) shift; break ;; -*) echo "Error: unknown flag: $1" >&2; exit 2 ;; *) break ;; esac
+    done
+    d="$S/sessions/${blk#block:}"
+    [ -n "$blk" ] && [ -f "$d/block" ] || notfound block "$blk"
+    printf '%s' "${1:-}" | tr '\r' '\n' > "$d/in" ;;
+  block)
+    [ "${1:-}" = inspect ] || { echo "Error: fake-rex does not handle: block ${1:-}" >&2; exit 2; }
+    blk=${2:-}; id=${blk#block:}
+    [ -n "$blk" ] && [ -f "$S/sessions/$id/block" ] || notfound block "$blk"
+    printf '{"session_id":"session:%s","block":{"block_id":"%s","label":"shell"}}\n' "$id" "$blk" ;;
+  kill)
+    for target in "$@"; do [ -d "$S/sessions/${target#session:}" ] || notfound session "$target"; done
+    for target in "$@"; do
+      d="$S/sessions/${target#session:}"
+      kill $(val "$d/pids") 2>/dev/null || true
+      rm -rf "$d"
+    done ;;
+  ls)
+    out=; for d in "$S"/sessions/*; do
+      [ -d "$d" ] || continue
+      out="$out${out:+,}{\"session_id\":\"session:$(basename "$d")\",\"label\":\"$(val "$d/label")\"}"
+    done
+    printf '{"sessions":[%s]}\n' "$out" ;;
+  *) echo "Error: fake-rex does not handle: $sub" >&2; exit 2 ;;
+esac

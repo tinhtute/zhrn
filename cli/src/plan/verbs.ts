@@ -614,7 +614,7 @@ function verbBlock(plan: Loaded, rest: string[], ctx: PlanContext, verdict: 'BLO
   })
 }
 
-/** Byte position after the last non-empty line of the body's ## Log section; null without one. */
+/** Byte position after the last non-empty line of the body's ## Log section (its heading when empty); null without one. */
 function logInsertion(text: string, end: number): { pos: number; newlineBefore: boolean } | null {
   let inLog = false
   let last: { pos: number; newlineBefore: boolean } | null = null
@@ -623,7 +623,10 @@ function logInsertion(text: string, end: number): { pos: number; newlineBefore: 
     const eol = text.indexOf('\n', offset)
     const lineEnd = eol === -1 ? text.length : eol
     const line = text.slice(offset, lineEnd)
-    if (line === '## Log') inLog = true
+    if (line === '## Log') {
+      inLog = true
+      last = { pos: eol === -1 ? lineEnd : lineEnd + 1, newlineBefore: eol === -1 }
+    }
     else if (inLog && line.startsWith('## ')) break
     else if (inLog && line !== '') last = { pos: eol === -1 ? lineEnd : lineEnd + 1, newlineBefore: eol === -1 }
     if (eol === -1) break
@@ -658,6 +661,34 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
     original.subarray(at.pos),
   ]))
   ctx.stdout(`base: ${derived.sha} rc=${derived.rc}\n`)
+  return EXIT.OK
+}
+
+const LOG_KINDS = ['start', 'done', 'blocked', 'decision']
+
+/** log: insert one `## Log` line after the last one; the block keeps its bytes. */
+function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
+  const [where, kind, ...words] = rest
+  const raw = words.join(' ')
+  const text = raw.trim()
+  if (where === undefined || kind === undefined || text === '') throw new Usage('zhrn plan log <phase>[/<task>] start|done|blocked|decision <text>')
+  if (!LOG_KINDS.includes(kind)) throw new Usage(`log kind must be one of ${LOG_KINDS.join('|')}, got ${kind}`)
+  if (/[\r\n]/.test(where + raw)) throw new Usage('a Log line takes no line break')
+  const { block, p } = plan
+  const closed = closeLine(block)
+  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  if (!/^[^\s/—]+(\/[^\s/—]+)?$/.test(where)) throw new Usage('the Log place is <phase> or <phase>/<task>, without spaces or —')
+  const phase = where.split('/')[0] as string
+  if (phase !== 'plan') {
+    const known = phaseOf(plan, phase, 'log')
+    if (typeof known !== 'string') return refuse(ctx, known)
+  }
+  const at = logInsertion(plan.text, plan.end)
+  if (at === null) return refuse(ctx, REFUSALS.noLog(p))
+  const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const insertion = `${at.newlineBefore ? '\n' : ''}- ${stamp} — ${where} — ${kind} — ${text}\n`
+  const original = Buffer.from(plan.text, 'latin1')
+  atomicWrite(plan.path, Buffer.concat([original.subarray(0, at.pos), Buffer.from(insertion, 'utf8'), original.subarray(at.pos)]))
   return EXIT.OK
 }
 
@@ -818,6 +849,8 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
           return verbBlock(plan, rest, ctx, 'UNBLOCKED')
         case 'base':
           return verbBase(plan, rest, ctx)
+        case 'log':
+          return verbLog(plan, rest, ctx)
       }
       return usage(ctx, `unknown plan verb ${verb}`)
     }

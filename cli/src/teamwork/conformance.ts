@@ -23,7 +23,14 @@ export interface TeamworkConformanceResult {
  * model response: spawn, steering, inspection, stop, pickup, and the first
  * post-pickup turn. The pickup prompt is that turn, so the exercise does not race
  * a still-running recovery turn with another prompt. Evidence ordering is deterministic.
+ * The spawn prompt and the steer carry line breaks and control characters (HOSTILE): each must
+ * persist as exactly one turn and leave the agent live, so a runtime that types text into a
+ * terminal cannot split it, run part of it as a shell command, or let ^C kill the agent.
  */
+const HOSTILE = '\r\n\u0003\u0015 still one turn'
+/** Long enough for a split second turn to land before the exact count is read. */
+const SETTLE_MS = 250
+
 export async function runTeamworkConformance(runtime: TeamworkRuntime, options: TeamworkConformanceOptions): Promise<TeamworkConformanceResult> {
   const evidence: TeamworkConformanceEvidence[] = []
   const name = options.name ?? 'teamwork-conformance'
@@ -42,6 +49,7 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
     record(step, `${inspected.state} turns=${inspected.turns}`)
     return inspected.turns as number
   }
+  const settle = async (): Promise<void> => await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
   const waitForTurns = async (handle: TeamworkAgentHandle, minimum: number, step: string): Promise<number> => {
     const deadline = Date.now() + (options.turnTimeoutMs ?? 10_000)
     let last = 0
@@ -58,17 +66,25 @@ export async function runTeamworkConformance(runtime: TeamworkRuntime, options: 
     agent = await runtime.spawn({
       name,
       cwd: options.cwd,
-      prompt: 'conformance: start the coordinator standing loop',
+      prompt: `conformance: start the coordinator standing loop${HOSTILE}`,
     })
     record('spawn', agent.sessionId)
     // The spawn prompt must be persisted first, or a late one could stand in for a dropped steer.
     await waitForTurns(agent, 1, 'initial inspect')
+    await settle()
     const initialTurns = await requireLive(agent, 'initial inspect')
+    if (initialTurns !== 1) throw new Error(`initial inspect: a spawn prompt with line breaks and control characters must persist exactly 1 turn, got ${initialTurns}`)
 
-    const steering = await runtime.send(agent, 'conformance steering: include steering-ack', 'steer')
+    const steering = await runtime.send(agent, `conformance steering: include steering-ack${HOSTILE}`, 'steer')
     if (!steering.accepted) throw new Error('steering was not accepted')
     let turnsBeforePickup = initialTurns
-    if (steering.disposition !== 'handled') turnsBeforePickup = await waitForTurns(agent, initialTurns + 1, 'steering')
+    if (steering.disposition !== 'handled') {
+      await waitForTurns(agent, initialTurns + 1, 'steering')
+      await settle()
+      turnsBeforePickup = (await inspectLive(agent, 'steering')).turns as number
+      const added = turnsBeforePickup - initialTurns
+      if (added !== 1) throw new Error(`steering: a steer with line breaks and control characters must persist exactly 1 turn, got ${added}`)
+    }
     record('steering', `${steering.disposition} turns=${turnsBeforePickup}${steering.disposition === 'handled' ? ' (persistence not observed)' : ''}`)
 
     await runtime.stop(agent)

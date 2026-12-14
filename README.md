@@ -17,7 +17,7 @@ Copy the block into the consumer repository chat when you want the agent to
 install, refresh, or work with zhrn.
 
 ```text
-Work in this git repository. Read https://github.com/tinhtute/zhrn/blob/master/README.md and, once they exist, this repo's AGENTS.md and .monows/WORKFLOW.md. If zhrn is not on PATH or outdated, install/upgrade it with scripts/install-zhrn.sh. Before upgrading, independently install the six workflow skills (brainstorm, to-plan, work, check, handoff, recall) using the skills instructions below. If a required skill or reference is missing, report the dependency and stop workflow execution. If this repo has no .monows/WORKFLOW.md, run zhrn install. If the repo is initialized, has the pre-0.41 .zharness/base, or zhrn install reports drifted files, run zhrn update to refresh WORKFLOW and conservatively retire recorded legacy procedures (edited/unknown files and recovery data are retained; PROJECT.md is never overwritten, and an edited AGENTS.md block makes update refuse with a diff). Plans live only in .monows/plans/ — multi-session or complex work uses exactly one file at .monows/plans/active/{slug}.md, moved to .monows/plans/completed/ upon verified handoff. Small changes need no plan. zhrn manages the doc set (install/update/uninstall) and records plan transitions with zhrn plan; stages also call zhrn check, zhrn git and zhrn pr, so the check stage and Land need the zhrn binary (without it they fail closed and stop); zhrn does not run the lifecycle. Missing AGENTS.md: zhrn install, do not invent the file. Claude Code reads AGENTS.md natively; only if the consumer already has a CLAUDE.md, add the line @AGENTS.md to it.
+Work in this git repository. Read https://github.com/tinhtute/zhrn/blob/master/README.md and, once they exist, this repo's AGENTS.md and .monows/WORKFLOW.md. If zhrn is not on PATH or outdated, install/upgrade it with scripts/install-zhrn.sh. Before upgrading, independently install the six workflow skills (brainstorm, to-plan, work, check, handoff, recall) using the skills instructions below. If a required skill or reference is missing, report the dependency and stop workflow execution. If this repo has no .monows/WORKFLOW.md, run zhrn install. If the repo is initialized, has the pre-0.41 .zharness/base, or zhrn install reports drifted files, run zhrn update to refresh WORKFLOW and conservatively retire recorded legacy procedures (edited/unknown files and recovery data are retained; PROJECT.md is never overwritten, and an edited AGENTS.md block makes update refuse with a diff). Plans live only in .monows/plans/ — multi-session or complex work uses exactly one file at .monows/plans/active/{slug}.md, moved to .monows/plans/completed/ upon verified handoff. Small changes need no plan. zhrn manages the doc set (install/update/uninstall) and records plan transitions with zhrn plan; stages also call zhrn check, zhrn git and zhrn pr, so the check stage and Land need the zhrn binary (without it they fail closed and stop); zhrn does not run the lifecycle. Missing AGENTS.md: zhrn install, do not invent the file. Claude Code reads AGENTS.md natively; only if the consumer already has a CLAUDE.md, add the line @AGENTS.md to it. Once the skills are installed, the onboard skill does all of this in one run: it assesses the repo, confirms once, sets up what is missing (zhrn, skills, agents, docs, hooks, gate commands, a verify-<app> skill) and prints a ✓/✗ table.
 ```
 
 ## Install zhrn
@@ -77,6 +77,9 @@ npx skills add git@github.com:tinhtute/zhrn.git --list   # list without installi
 npx skills add git@github.com:tinhtute/zhrn.git -a claude-code pi -g -y
 ```
 
+In a consumer repository, run the `onboard` skill to assess it and set up
+the rest; `create-verify` writes its `verify-<app>` skill on its own.
+
 The harness agents (`scout`, `worker`, `engineer`, `sub-lead`, `verifier`, `architect`)
 install from a clone of this repository:
 
@@ -114,7 +117,7 @@ Both diagrams are drawn in tldraw offline; their sources are
 
 ## Versions
 
-Current release: v0.45.1. Since v0.15 the binary has no SQLite and no
+Current release: v0.46.0. Since v0.15 the binary has no SQLite and no
 task database; `zhrn plan` keeps plan state in the plan's own frontmatter block. Pin `v0.14.x` for the old binary. The CLI contract is
 [`cli/docs/CONTRACT.md`](cli/docs/CONTRACT.md).
 

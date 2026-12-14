@@ -79,6 +79,13 @@ if (process.argv[2] === 'plan') {
         process.exit(3)
       },
     )
+} else if (process.argv[2] === 'runtime') {
+  import('./runtime/cli')
+    .then(({ runRuntimeCli }) => process.exit(runRuntimeCli(process.argv.slice(3))))
+    .catch((error) => {
+      process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
+      process.exit(3)
+    })
 } else {
   import('./cli-installer')
 }

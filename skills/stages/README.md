@@ -56,6 +56,8 @@ Defer to: {one line naming the skills this stage hands off to or resumes from}
 | `handoff` | Current State and Next Action, phase closure; `zhrn plan close` | skill reference + absorb line + `git mv` on completion |
 | `recall` | console recap | `state`: git + plan reads only; full: also transcripts and connected sources, leads never written to the plan |
 | `git` | no plan sections | enrichment optional, never blocking |
+| `onboard` | no plan sections | non-spine; sets up a consumer repository once, writes only absent files and sections, never commits |
+| `create-verify` | no plan sections | non-spine; writes the project `verify-<app>` skill that `check-exercise.md` uses first |
 | `retro` | no plan sections, except an experiment-mode `.monows/plans/active/harness-improvement-{slug}.md` | non-spine; logic `skills/stages/retro/references/retro.md`, digest `skills/stages/retro/scripts/session-digest.py`, guard mode `skills/stages/retro/references/encoding-invariants.md`, experiment mode `skills/stages/retro/references/harness-improvement.md`, recurrence and new skill/rule/script `skills/stages/retro/references/codify.md`; never blocking on a missing binary |
 | `hunt` | no plan sections | non-spine; loop and hypotheses in `skills/reason/hunt/SKILL.md`, fix/sweep `skills/reason/hunt/references/fix.md`, bisect/regression `skills/reason/hunt/references/bisect-regression.md`, triage mode `skills/reason/hunt/references/triage.md`; report-only unless a fix is requested |
 | `think` | no plan sections, zero writes | non-spine; lenses `skills/reason/think/references/lenses.md`; hands off to `brainstorm lock`, `to-plan`, or `hunt` |

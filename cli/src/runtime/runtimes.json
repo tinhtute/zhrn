@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "runtimes": [
+    {
+      "name": "pi",
+      "axis": "host",
+      "kind": "code",
+      "detect": [
+        {
+          "env": "PI_SESSION_ID"
+        }
+      ],
+      "ops": {
+        "spawn": "the controller starts the pi TeamworkRuntime adapter (cli/src/teamwork/pi.ts): pi --mode rpc --session-id <id> with the worktree as cwd",
+        "send": "the controller sends an RPC prompt, steer or follow_up record",
+        "inspect": "the controller sends RPC get_state and counts the session file's persisted turns",
+        "stop": "the controller sends RPC abort, then SIGTERM",
+        "pickup": "the controller restarts pi with the same --session-id and the pickup prompt",
+        "background": "the adapter host owns the process",
+        "isolation": "unsupported: the controller creates each worktree and starts the session with it as cwd",
+        "read_only": "unsupported: project trust only controls resource loading; it is not a sandbox",
+        "tick": "the controller or adapter host sends each tick",
+        "pr_wait": "gh pr checks --watch --interval 30"
+      }
+    },
+    {
+      "name": "codex",
+      "axis": "host",
+      "kind": "profile",
+      "detect": [
+        {
+          "env": "CODEX_SESSION_ID"
+        }
+      ],
+      "ops": {
+        "spawn": "spawn_agent with an explicit model, then wait",
+        "send": "send_input to the agent id",
+        "inspect": "wait on the agent id; judge by side effects (git, Log, PR)",
+        "stop": "close_agent",
+        "pickup": "resume_agent",
+        "background": "spawn_agent returns at once; wait only when the next step needs the result",
+        "isolation": "unsupported: the controller creates a git worktree and names it as the agent's cwd in the brief",
+        "read_only": "unsupported: the sandbox mode is session-wide; state read-only in the brief",
+        "tick": "unsupported: the owner or an external scheduler re-prompts the session",
+        "pr_wait": "gh pr checks --watch --interval 30"
+      }
+    },
+    {
+      "name": "t3",
+      "axis": "host",
+      "kind": "profile",
+      "detect": [
+        {
+          "env": "CLAUDE_CODE_ENTRYPOINT",
+          "equals": "t3-code"
+        },
+        {
+          "env": "T3CODE_THREAD_ID"
+        }
+      ],
+      "ops": {
+        "spawn": "same provider and model with no extra settings: native Agent with run_in_background: false; another provider, a user-asked setting, a separate checkout or a background child: delegate_task with role and target.model",
+        "send": "SendMessage to a native agent; a new delegate_task for a delegate review or re-check, never t3_thread_send",
+        "inspect": "follow the delegate's next; judge by side effects (git, Log, PR); never poll task_status",
+        "stop": "task_cancel for a delegate run; never t3_thread_interrupt on a childThreadId",
+        "pickup": "a new delegate_task carrying the brief and the plan Log; SendMessage for a finished native agent",
+        "background": "delegate_task mode async; never a background native Agent",
+        "isolation": "delegate_task isolation: worktree; never create the child's checkout in the shell",
+        "read_only": "unsupported: delegate_task has a role but no agent type and no read-only enforcement; give read-only work to a native Agent of type scout, verifier or test-runner",
+        "tick": "schedule_task (interval at least 60000 ms); never sleep, Monitor or ScheduleWakeup to wait on a delegate",
+        "pr_wait": "watch_pull_request, then end the turn; on wake re-check gh pr checks before any merge, since a wake is not a merge decision; unwatch_pull_request before handback (owner decision 2026-12-14)"
+      }
+    },
+    {
+      "name": "claude-code",
+      "axis": "host",
+      "kind": "profile",
+      "detect": [
+        {
+          "env": "CLAUDECODE"
+        }
+      ],
+      "ops": {
+        "spawn": "Agent with subagent_type set to the role's harness agent (agents/*.md) and an explicit model",
+        "send": "SendMessage to the agent's name or id",
+        "inspect": "judge by side effects (git, Log, PR); a --bg session: claude agents --json --all",
+        "stop": "TaskStop for a sub-agent; claude stop for a --bg session",
+        "pickup": "SendMessage to a finished agent; a fresh claude --bg --name session started from the plan Log",
+        "background": "Agent run_in_background: true",
+        "isolation": "Agent isolation: worktree",
+        "read_only": "by convention: the harness agents scout, verifier and architect omit Edit and Write but keep Bash, so nothing enforces it; the Claude Code setup adds test-runner",
+        "tick": "a fixed-interval /loop; CronList after a restart; CronDelete cancels it",
+        "pr_wait": "gh pr checks --watch --interval 30"
+      }
+    },
+    {
+      "name": "rex",
+      "axis": "terminal",
+      "kind": "code",
+      "detect": [
+        {
+          "env": "REX_BLOCK"
+        }
+      ],
+      "ops": {
+        "spawn": "zhrn's rex adapter (cli/src/teamwork/rex.ts): rex new zhrn-<name>-<session> --cwd <dir> --shell none --env ZHRN_STUB_SESSION=<session> --json -- <agent command> <first prompt>, so the agent is the block's only program",
+        "send": "rex send -b <block> -- <text> plus a carriage return: the text is typed as one line into the agent; a gone block (rc 3) refuses and names pickup",
+        "inspect": "rex block inspect <block> --json: rc 0 live, rc 3 gone, and the session rex keeps after its program exits is killed; turns from the agent's .zhrn-stub/<session>.turns",
+        "stop": "rex kill <session>",
+        "pickup": "a new rex session running the agent command under the same session id with the pickup prompt; returns once that prompt is a persisted turn",
+        "background": "every rex session runs detached from the caller",
+        "isolation": "unsupported: --cwd only; the controller creates the worktree",
+        "read_only": "unsupported: a terminal grants the agent's own permissions",
+        "tick": "unsupported: the host session supplies the tick",
+        "pr_wait": "the host profile's pr_wait"
+      }
+    },
+    {
+      "name": "herdr",
+      "axis": "terminal",
+      "kind": "code",
+      "detect": [
+        {
+          "env": "HERDR_PANE_ID"
+        },
+        {
+          "env": "HERDR_ENV"
+        }
+      ],
+      "ops": {
+        "spawn": "zhrn's herdr adapter (cli/src/teamwork/herdr.ts): herdr workspace create --cwd <dir> --label zhrn-<name>-<session> --no-focus, then herdr pane run <pane> with exec and the agent command and its first prompt, so the pane closes when the agent exits",
+        "send": "herdr pane run <pane> <text> once pane list shows the pane: the text is typed as one line into the agent; an exited agent refuses and names pickup",
+        "inspect": "the pane's terminal id in herdr pane list --workspace <workspace>; turns from the agent's .zhrn-stub/<session>.turns",
+        "stop": "herdr workspace close <workspace>",
+        "pickup": "a new workspace running the agent command under the same session id with the pickup prompt; returns once that prompt is a persisted turn",
+        "background": "every herdr workspace runs in the herdr server, detached from the caller",
+        "isolation": "unsupported: --cwd only; herdr worktree or the controller creates the worktree",
+        "read_only": "unsupported: a terminal grants the agent's own permissions",
+        "tick": "unsupported: the host session supplies the tick",
+        "pr_wait": "the host profile's pr_wait"
+      }
+    }
+  ]
+}
