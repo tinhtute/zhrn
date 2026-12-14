@@ -14,6 +14,7 @@ v: profile 1 APPROVED gate independent opus f4057c5af37482be89bda2b940000d2d5477
 p: herdr 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/herdr.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts
 p: rex 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts	bash -c 'umask 022 && bash scripts/ci/test-zhrn-ts.sh' && bash scripts/ci/validate-skills.sh
 v: herdr 1 APPROVED gate independent opus 16f6b34a30bb634cf7f6c0ba986f2ab5cd8ae6c3 d599dfe6a124
+v: rex 1 APPROVED gate independent opus a9387ceaf6227ae3508625ffd117635f9fa99855 4ff0ec0468be
 ---
 ---
 status: active
@@ -155,9 +156,23 @@ lane: high-risk
   - judge_model: opus
   - judged_sha: 16f6b34a30bb634cf7f6c0ba986f2ab5cd8ae6c3
 
+- 2026-12-14T05:26:34Z — phase `rex` — verdict: APPROVED — mode: gate
+  - `cd cli && bun test tests/unit/teamwork/rex.test.ts` — pass (11 tests, 6 runs by the judge)
+  - `cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts` — pass (15)
+  - `bash -c 'umask 022 && bash scripts/ci/test-zhrn-ts.sh' && bash scripts/ci/validate-skills.sh` — pass (831 pass, 1 skip, 0 fail; 23 valid)
+  - scope: on target — rex adapter, one rex session per agent, fake rex, --rex-bin, rex profile kind code; first judgment at 3afd17f APPROVE_WITH_REQUESTS (R1 major, R2–R6 minor), all fixed in a9387ce; 10 mutations (7 by the coordinator, 3 by the judge) each fail a test
+  - proof_classes: unit, integration
+  - requirements: R6 met (rex.test.ts hermetic conformance; live rex conformance ok:true, the exited-agent, one-line and timeout scenarios as evidence)
+  - rollback_point: bb011fc
+  - requests: H1 rex.ts killLabel kills every session with label zhrn-<name>-<session>; rex allows duplicate labels, so a second controller reusing an explicit session id can lose its session when one rex new fails
+  - proof_gaps: live rex is evidence, not a proof; judge: independent is testimony
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: a9387ceaf6227ae3508625ffd117635f9fa99855
+
 ## Current State and Next Action
 - active_phase: rex
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: herdr gate requests G1–G4 (minor); profile gate requests F12, F13 closed in the Log; close needs a mode full independent line for every phase (final check full); `zhrn plan next` keeps naming profile until then
-- exact_next_action: independent opus gate of phase rex; then a final `check full` with a mode full line for every phase, then close
+- open_items: herdr gate requests G1–G4 (minor); rex gate request H1 (minor); profile gate requests F12, F13 closed in the Log; close needs a mode full independent line for every phase (final check full); `zhrn plan next` keeps naming profile until then
+- exact_next_action: a final `check full` with a mode full line for every phase, then close
