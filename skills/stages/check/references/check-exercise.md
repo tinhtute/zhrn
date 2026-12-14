@@ -3,7 +3,7 @@ Tests prove the code does what the tests say. Running the changed path once, the
 ## When
 Exercise when the diff changes runtime behavior (a CLI, a hook, a script, an installed skill's effect), not only docs, tests, CI configuration, or comments. Otherwise report `not exercised: no runtime change`.
 
-Recipe, first match wins: the host's run skill (Claude Code: `/run`); run commands in `AGENTS.md` or the docs it points to. With neither, report `not exercised: no way to run it`. Never guess how to start the app.
+Recipe, first match wins: the project's verify skill (`.claude/skills/verify-*/`, or the host's project skill directory), whose Launch, Doctor, Drive and Cleanup sections replace steps 2–6 below and whose `features/` map names the path to drive; the host's run skill (Claude Code: `/run`); run commands in `AGENTS.md` or the docs it points to. With none, report `not exercised: no way to run it` and name the `create-verify` skill as the fix. Never guess how to start the app.
 ## How
 1. A step only a human can do (a login, a key, a running service): ask in an attended session; unattended, skip it and list it as `needs <action>`.
 2. Start what the recipe names, in the background, and wait for readiness in one bounded shell loop. Ready means usable, not merely that a process answers: a health check can pass while migrations or seed data are still loading.
