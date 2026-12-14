@@ -118,7 +118,7 @@
     {
       "name": "herdr",
       "axis": "terminal",
-      "kind": "profile",
+      "kind": "code",
       "detect": [
         {
           "env": "HERDR_PANE_ID"
@@ -128,11 +128,11 @@
         }
       ],
       "ops": {
-        "spawn": "herdr workspace create --cwd <dir> --no-focus, then herdr pane run <pane> <agent command>, or herdr agent start --kind <kind> for a supported agent",
-        "send": "herdr pane run <pane> <text>",
-        "inspect": "herdr pane list and herdr pane read <pane>",
+        "spawn": "zhrn's herdr adapter (cli/src/teamwork/herdr.ts): herdr workspace create --cwd <dir> --label zhrn-<name>-<session> --no-focus, then herdr pane run <pane> with the agent command and its first prompt",
+        "send": "herdr pane run <pane> <text>: the text is typed as one line into the agent",
+        "inspect": "the pane's terminal id in herdr pane list --workspace <workspace>; turns from the agent's .zhrn-stub/<session>.turns",
         "stop": "herdr workspace close <workspace>",
-        "pickup": "a new workspace running the agent's own resume command",
+        "pickup": "a new workspace running the agent command under the same session id with the pickup prompt; returns once that prompt is a persisted turn",
         "background": "every herdr workspace runs in the herdr server, detached from the caller",
         "isolation": "unsupported: --cwd only; herdr worktree or the controller creates the worktree",
         "read_only": "unsupported: a terminal grants the agent's own permissions",
