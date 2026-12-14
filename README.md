@@ -4,6 +4,9 @@ Turn a git repository into a legible, agent-ready workspace.
 
 `zhrn` installs a small repository protocol and a safe updater, and
 `zhrn plan` moves a plan through its phases one call per transition. The
+stages also call `zhrn check`, `zhrn git` and `zhrn pr`; the swarm and teamwork
+playbooks read their host profile from `zhrn runtime detect`, and
+`zhrn teamwork conformance` checks a teamwork runtime adapter. The
 repository remains the system of record: product documents, decisions, plans,
 code, tests, CI, and runtime evidence define the work. It is not a task
 database, story tracker, agent orchestrator, or application runtime. This
