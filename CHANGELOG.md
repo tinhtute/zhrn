@@ -2,9 +2,27 @@
 
 ## Unreleased
 
+## 0.46.0 — 2026-12-14
+
 ### Added
 - `onboard` skill: assesses a consumer repository, confirms once, then sets up zhrn, the skills, the agents, the harness docs and plan hooks, `## Gate Commands`, `## Exercise` and a verify skill, ending in a ✓/✗ table. It never commits, overwrites consumer text or touches a foreign hook.
 - `create-verify` skill: generates or maintains a project-local `verify-<app>` skill (Launch, Doctor, Drive, Evidence, Cleanup, a `features/` map), adapted from pstack. The check stage's exercise step now takes a project verify skill as its first recipe.
+- `zhrn plan log <phase>[/<task>] start|done|blocked|decision <text>`: stamps the UTC time and inserts one `## Log` line after the last entry, under the plan lock, leaving the block untouched. `work` now writes `start`, `done`, `blocked` and `decision` entries with it instead of by hand. Needs this release: an older zhrn exits 2 (unknown plan verb).
+- `zhrn runtime detect [--json]` and `runtimes.json`: one source for the host profiles (Claude Code, Codex, pi, T3 Code, herdr, rex) that the swarm and teamwork playbooks follow. Inner hosts win when markers nest; `ZHRN_HOST` or `ZHRN_TERMINAL` forces a profile.
+- `zhrn teamwork conformance --runtime herdr|rex`: code adapters for herdr (a private server under `/tmp`, one typed line per spawn, kept out of shell history) and rex (one session per agent on the owner's rex server, cleaned up on every path and on a signal). Conformance now types prompts with line breaks and control characters and requires exactly one persisted turn each.
+
+### Fixed
+- `handoff` close: `git add` the completed plan after `git mv`, so the close commit carries the close line instead of being refused by the guard.
+
+## 0.45.1 — 2026-12-13
+
+### Fixed
+- `zhrn check` drains large reports before it exits instead of cutting them at the pipe buffer.
+- Hooks and CI: the push URL fails closed, the live remote HEAD is read, and latency proofs are report-only on GitHub runners.
+
+## 0.45.0 — 2026-12-12
+
+### Added
 - `zhrn check risk|panel|proof|worktree`, `zhrn git scan|group`, `zhrn pr state` and `zhrn plan baseline`. They replace eight scripts: `risk-facts.sh`, `panel-merge.py`, `record-check.sh`, `readonly-worktree.sh`, `baseline.sh`, `pr-state.sh`, `scan-staged.sh` and `group-staged.sh`.
 - `zhrn plan guard --range <base>..<head> --no-proofs`: every structural rule, no proof re-execution. This repository's pre-push hook uses it for a branch other than the default one; pre-commit, a default-branch push and CI still re-execute. An older zhrn falls back to the full call.
 
