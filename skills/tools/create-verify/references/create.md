@@ -15,9 +15,9 @@ Answer each question from the codebase. Ask the owner only what the code cannot 
 Fix a checkout that does not build or start before you generate, or report precisely why it does not. The skill may create a missing asset that blocks startup but is irrelevant to the surface, provided it marks the asset as scaffolding and removes it in cleanup.
 
 ## 2. Write SKILL.md
-Frontmatter: `name: verify-<app>`; a `description` naming the app, the surface and when to use it; `metadata.version: "0.1.0"` and `metadata.internal: "true"`, so `npx skills add` never ships it. End the body with a `Defer to:` line naming `check`.
+Frontmatter: `name: verify-<app>`; a `description` under 200 characters naming the app, the surface and when to use it; `metadata.version: "0.1.0"` and `metadata.internal: "true"`, so `npx skills add` never ships it.
 
-Each section encodes the `check` skill's `check-exercise.md` steps 2–6 for this app, using real commands and handles from this repo:
+Each section encodes steps 2–6 of the installed `check` skill's `references/check-exercise.md` for this app, using real commands and handles from this repo:
 
 | Section | Holds | Right when |
 |---|---|---|

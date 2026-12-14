@@ -6,13 +6,13 @@ Collect these before evaluating rows. A command counts only when the repo define
 |---|---|---|
 | identity: what it is, languages, entrypoints | README, manifests (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile`, …) | PROJECT.md |
 | gates: test, types, lint, build, format | manifest scripts, Makefile targets, CI (`.github/workflows/`, `.gitlab-ci.yml`) | PROJECT.md, Gate Commands |
-| run: start command, readiness, ports, env | dev scripts, compose files, README quickstart | Exercise, verify skill |
+| run: start command, readiness, ports, env | dev scripts, compose files, README quickstart, the server source | Exercise, verify skill |
 | git | `git rev-parse --show-toplevel` | without git, `zhrn install --root <dir>` writes docs but no hooks, so plans run without the guard |
 | hooks | `core.hooksPath`, `.husky/`, `lefthook.yml`, `.pre-commit-config.yaml`, the hooks dir | predicts a `zhrn install` refusal |
 | tree | `git status --porcelain` | tell the owner that onboard's files will sit next to their uncommitted changes |
 
 ## Rows
-Rows run in this order. "Needs" lists the rows that must be ✓ before this one can be.
+Rows run in this order. "Needs" lists what must pass before the fix can run; the ✓ check itself never depends on another row.
 
 | Row | Scope | ✓ when | Fix | Needs |
 |---|---|---|---|---|
@@ -23,6 +23,6 @@ Rows run in this order. "Needs" lists the rows that must be ✓ before this one 
 | CLAUDE.md import | repo | there is no `CLAUDE.md`, or it contains `@AGENTS.md` | append `@AGENTS.md` | harness |
 | PROJECT.md | repo | no `<…>` remains in the What, gate-command or Architecture lines that a finding can answer | fill those lines; a gate kind with no tool gets `n/a`. Leave Who, Non-goals and the plan line for `brainstorm lock` | harness |
 | verify skill | repo | a `verify-*` project skill exists | run `create-verify` | skills, run finding |
-| Gate Commands | repo | `AGENTS.md` has the heading | append a ```bash block of the gates after the `ZHRN` block, each command under a `# <what>` comment line; `zhrn plan baseline` reads it | harness, gates finding |
-| Exercise | repo | `AGENTS.md` has the heading | append the start command, its readiness signal and the verify skill's path | run finding |
-| Unattended Shipping | repo | the heading is present, or the owner chose to leave it absent | append `Auto-merge: low-risk`, `High-risk paths:` (the CI, hook and installer paths found) and `Merge method:` (as the history shows) | owner chose auto-merge |
+| Gate Commands | repo | `AGENTS.md` has the heading | append `## Gate Commands` after the `ZHRN` block: a ```bash block, each command under a `# <what>` comment line; `zhrn plan baseline` reads it | harness, gates finding |
+| Exercise | repo | `AGENTS.md` has the heading | append `## Exercise`: the start command, its readiness signal, and the verify skill's path when that row is ✓ | run finding |
+| Unattended Shipping | repo | the heading is present, or absent by the owner's choice or the unattended default | append `## Unattended Shipping` with `Auto-merge: low-risk`, `High-risk paths:` (the CI, hook and installer paths found) and `Merge method:` (as the history shows) | owner chose auto-merge |

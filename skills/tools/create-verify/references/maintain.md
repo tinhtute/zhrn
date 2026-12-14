@@ -10,7 +10,7 @@ Never hide a regression by editing the docs.
 
 ## Pass
 1. **Index:** compare `features/README.md` with the sibling files. Fix entries that are missing, extra or dead.
-2. **Source wave:** run one read-only sub-agent (`scout` where installed) per feature file, all at once. Each one returns:
+2. **Source wave:** run one read-only sub-agent (`scout` where installed) per feature file, all at once. Brief each with the verify skill's path and its feature file, so recipes use the skill's own Launch and variables. Each one returns:
    - the feature summary;
    - its source entry points;
    - likely drift, with citations, or `none`;
@@ -28,6 +28,7 @@ Never hide a regression by editing the docs.
    - Wrong user-facing text: fix the map.
    - Working behavior the harness cannot drive: fix the harness.
    - Broken behavior in the app: report it.
+   - Behavior the map never promised and no spec covers: list it as an observation for the owner.
 
 ## Outcome
 Report one of:

@@ -11,7 +11,7 @@ metadata:
 ## Outcome Contract
 - Outcome: a consumer repository is ready for the lifecycle (`recall` → `brainstorm` → `work` → `check` → `git`), and the owner can see what changed and why.
 - Done when: every row in [references/rows.md](references/rows.md) is ✓, or is ✗ with a concrete `needs <action>`; a second run writes nothing.
-- Evidence: the final row table, plus `git status --porcelain` listing exactly the files onboard wrote.
+- Evidence: the final row table, `git status --porcelain`, and the hooks and git config `zhrn install` reported (they never show in porcelain).
 - Authorization: the owner reviews every write. So onboard commits nothing and runs no `git init` or `--force`. It edits a consumer file only by appending a missing line or section, or by filling a scaffold placeholder. It moves no hook zhrn did not write.
 
 ## Modes
@@ -29,9 +29,9 @@ The zhrn repository itself (its root holds `cli/src/installer/`) is the source, 
    - auto-merge, but only when `## Unattended Shipping` is absent. Leaving it absent means Land never auto-merges.
 
    With no one to ask, use repo only and leave Unattended Shipping absent.
-3. **Apply:** fix the ✗ rows in table order. A row whose dependency fails its ✓ check stays ✗ and names that dependency (repo only on a machine without `create-verify` → verify skill ✗ `needs: skills`). Keep going past failures.
+3. **Apply:** fix the ✗ rows in table order. A fix whose Needs row fails its ✓ check is not run: the row stays ✗ and names it (repo only on a machine without `create-verify` → verify skill ✗ `needs: skills`). Keep going past failures.
 4. **Prove:** evaluate every ✓ check again. Print `| Item | State | Evidence |`, then `git status --porcelain`, every `needs`, and the next step (`recall state`, then `brainstorm`).
 
-States: ✓ done; ✗ missing or failed, with the error or `needs <action>`; `–` skipped by scope, with the probe result; `?` the probe itself failed (offline, unauthenticated), which never triggers an install.
+States: ✓ the check passes, whatever the scope; ✗ missing or failed, with the error or `needs <action>`; `–` failing but skipped by scope; `?` the probe itself failed (offline, unauthenticated), which never triggers an install.
 
 Defer to: `create-verify` (the verify skill), `recall` (session start), `brainstorm` (first change), `git` (committing what onboard wrote).
