@@ -15,17 +15,7 @@ Start with [`AGENTS.md`](AGENTS.md), then [`.monows/WORKFLOW.md`](.monows/WORKFL
 Paste into the consumer repository's chat:
 
 ```text
-Goal: set up or refresh the zhrn harness in this git repo.
-Read: https://github.com/tinhtute/zhrn/blob/master/README.md, then this repo's AGENTS.md and .monows/WORKFLOW.md once they exist.
-Steps:
-1. Install the skills brainstorm, to-plan, work, check, handoff and recall (see README). If one is missing, report it and stop.
-2. Install or upgrade zhrn with scripts/install-zhrn.sh if it is missing or outdated.
-3. No .monows/WORKFLOW.md → zhrn install. Already installed, legacy .zharness/, or drift → zhrn update.
-4. Shortcut: the onboard skill does steps 2–3 plus agents, hooks, gates and a verify skill, and prints a ✓/✗ table.
-Rules:
-- Never hand-write AGENTS.md; zhrn install creates it. If a CLAUDE.md already exists, add the line @AGENTS.md.
-- Plans: small changes need none; multi-session work gets one .monows/plans/active/{slug}.md, moved to completed/ after verified handoff.
-- check and Land need the zhrn binary and stop without it.
+Read https://raw.githubusercontent.com/tinhtute/zhrn/master/llm.txt and follow its setup instructions.
 ```
 
 ## Install zhrn
