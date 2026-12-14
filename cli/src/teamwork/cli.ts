@@ -5,8 +5,14 @@ import { MockTeamworkRuntime } from './mock'
 import { PiTeamworkRuntime } from './pi'
 import type { TeamworkRuntime } from './types'
 
+/** The --runtime values conformance accepts; tests/unit/runtime/registry.test.ts keeps them in step with runtimes.json. */
+export const TEAMWORK_RUNTIMES = ['mock', 'pi'] as const
+
+const runtimeChoice = (separator: string): string => TEAMWORK_RUNTIMES.join(separator)
+const runtimeList = (): string => `${TEAMWORK_RUNTIMES.slice(0, -1).join(', ')} or ${TEAMWORK_RUNTIMES[TEAMWORK_RUNTIMES.length - 1]}`
+
 function usage(): string {
-  return `usage: zhrn teamwork conformance --runtime mock|pi [--pi-bin <path>] [--cwd <dir>]
+  return `usage: zhrn teamwork conformance --runtime ${runtimeChoice('|')} [--pi-bin <path>] [--cwd <dir>]
 
 Runs the runtime-conformance exercise and prints JSON evidence.
 exit: 0 ok, 1 conformance failure, 2 usage, 3 internal error
@@ -50,7 +56,7 @@ export async function runTeamworkCli(args: string[]): Promise<number> {
   if (runtimeName === 'mock') runtime = new MockTeamworkRuntime()
   else if (runtimeName === 'pi') runtime = new PiTeamworkRuntime({ piBin })
   else {
-    process.stderr.write(`error: --runtime must be mock or pi\n`)
+    process.stderr.write(`error: --runtime must be ${runtimeList()}\n`)
     return 2
   }
   if (!existsSync(cwd) || !statSync(cwd).isDirectory()) {

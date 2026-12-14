@@ -61,7 +61,7 @@ lane: high-risk
   - new: `cli/src/runtime/` (profile loader, `detect`), the `zhrn runtime detect` CLI
   - docs: `skills/stages/work/references/work-swarm.md`, `skills/poteto/playbooks/{swarm,teamwork}.md`
 - phase_slug: `profile`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: `cli/src/runtime/`, `cli/src/cli.ts` dispatch, `cli/tests/unit/runtime/`, `skills/stages/work/references/work-swarm.md`, `skills/poteto/playbooks/swarm.md`, `skills/poteto/playbooks/teamwork.md` | avoided: `cli/src/installer/**`, `scripts/ci/**`, `cli/src/teamwork/pi.ts`
   - escalate_when: the profile cannot state T3's PR wait or read-only behaviour without contradicting `ship.md` Land or the AGENTS.md merge method (owner decision); or adding `zhrn runtime` slows `zhrn plan` dispatch
@@ -95,11 +95,17 @@ lane: high-risk
 - 2026-12-14T04:25:11Z — profile — decision — spike: herdr 0.9.5 runs headless. An isolated `herdr server` under a short `XDG_CONFIG_HOME` in `/tmp` accepted `workspace create --no-focus`, `pane run`, `pane read` and `workspace close`, and `herdr server stop` left no process. A long socket path fails with a sun_path length error.
 - 2026-12-14T04:25:11Z — profile — decision — spike: `rex new … --json -- sh -c …` returned session and block ids. `rex send -b` delivered a line and `rex capture -b` showed the reply. `rex block inspect <block> --json` returned rc 0 while live and rc 3 after `rex kill`, and `rex ls` was empty afterwards.
 
+- 2026-12-14T04:25:47Z — profile — start — phase profile from f170f3f; executed in-session, no sub-agents (three small tasks with disjoint files)
+- 2026-12-14T04:25:47Z — profile — decision — baseline: f170f3f phase proofs rc=2 at plan new (tests absent); recorded by zhrn plan new as base rc=2
+- 2026-12-14T04:31:25Z — profile/T1 — done — `cd cli && bun test tests/unit/runtime/profile.test.ts tests/unit/runtime/detect.test.ts` rc=0 (11 pass); red first: both files failed with Cannot find module src/runtime/profile. Changed `cli/src/runtime/{runtimes.json,profile.ts,detect.ts,cli.ts}`, `cli/src/cli.ts` (lazy `runtime` branch after `plan`), `cli/tests/fixtures/stub-agent`. Compiled `bun build --compile` binary embeds the JSON (`zhrn runtime detect` from `/`). Env markers: T3/Claude from this session, HERDR_PANE_ID and HERDR_ENV from a live herdr pane, PI_SESSION_ID from pi 1.10.0 `bash.js`, CODEX_SESSION_ID from codex 0.177.4 binary strings (not live-verified). tested source f170f3f + dirty diff sha256 81bbabfae5cb; stop_if: not matched
+- 2026-12-14T04:31:25Z — profile/T2 — done — `cd cli && bun test tests/unit/runtime/registry.test.ts` rc=0 (3 pass); red first: unhandled error, `TEAMWORK_RUNTIMES` not exported. Mutation: rex flipped to `kind: code` failed the parity test, restored. `cli/src/teamwork/cli.ts` now derives usage and the refusal from `TEAMWORK_RUNTIMES`; the existing `tests/unit/cli.test.ts` message stays byte-identical. tested source f170f3f + dirty diff sha256 81bbabfae5cb; stop_if: not matched
+- 2026-12-14T04:31:25Z — profile/T3 — done — the three greps + `bash scripts/ci/validate-skills.sh` (23 valid) + `cd cli && umask 022 && bun test` rc=0 (808 pass, 1 skip, 0 fail); typecheck 0 errors. Pointers added to `work-swarm.md` (Models per role, Fan out), `swarm.md` step 3, `teamwork.md` Runtime adapter; no host rule removed, the Claude and pi asides stay as those profiles' values. tested source f170f3f + dirty diff sha256 81bbabfae5cb; stop_if: not matched
+- 2026-12-14T04:31:25Z — profile — decision — escalate_when not matched: T3 pr_wait (`watch_pull_request`, then end the turn, no merge decision) adds a host wait and leaves ship.md Land's merge rules alone; `zhrn plan` dispatch is unchanged because `runtime` loads lazily after the `plan` branch
 ## Validation
 
 ## Current State and Next Action
-- active_phase: none
-- lifecycle_status: planned
+- active_phase: profile
+- lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: work full phase profile
+- exact_next_action: independent check gate on phase profile (high-risk), then zhrn plan gate profile

@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "runtimes": [
+    {
+      "name": "t3",
+      "axis": "host",
+      "kind": "profile",
+      "detect": [{ "env": "CLAUDE_CODE_ENTRYPOINT", "equals": "t3-code" }, { "env": "T3CODE_THREAD_ID" }],
+      "ops": {
+        "spawn": "same provider and model with no extra settings: native Agent with run_in_background: false; another provider, a user-asked setting, a separate checkout or a background child: delegate_task with role and target.model",
+        "send": "SendMessage to a native agent; a new delegate_task for a delegate review or re-check, never t3_thread_send",
+        "inspect": "follow the delegate's next; judge by side effects (git, Log, PR); never poll task_status",
+        "stop": "task_cancel for a delegate run; never t3_thread_interrupt on a childThreadId",
+        "pickup": "a new delegate_task carrying the brief and the plan Log; SendMessage for a finished native agent",
+        "background": "delegate_task mode async; never a background native Agent",
+        "isolation": "delegate_task isolation: worktree; never create the child's checkout in the shell",
+        "read_only": "unsupported: delegate_task has a role but no agent type and no read-only enforcement; give read-only work to a native Agent of type scout, verifier or test-runner",
+        "tick": "schedule_task (interval at least 60000 ms); never sleep, Monitor or ScheduleWakeup to wait on a delegate",
+        "pr_wait": "watch_pull_request, then end the turn; a wake is not a merge decision; unwatch_pull_request before handback"
+      }
+    },
+    {
+      "name": "claude-code",
+      "axis": "host",
+      "kind": "profile",
+      "detect": [{ "env": "CLAUDECODE" }],
+      "ops": {
+        "spawn": "Agent with subagent_type set to the role's harness agent (agents/*.md) and an explicit model",
+        "send": "SendMessage to the agent's name or id",
+        "inspect": "judge by side effects (git, Log, PR); a --bg session: claude agents --json --all",
+        "stop": "TaskStop for a sub-agent; claude stop for a --bg session",
+        "pickup": "SendMessage to a finished agent; a fresh claude --bg --name session started from the plan Log",
+        "background": "Agent run_in_background: true",
+        "isolation": "Agent isolation: worktree",
+        "read_only": "harness agents whose tools exclude edits: scout, verifier, test-runner, architect",
+        "tick": "a fixed-interval /loop; CronList after a restart",
+        "pr_wait": "gh pr checks --watch --interval 30"
+      }
+    },
+    {
+      "name": "codex",
+      "axis": "host",
+      "kind": "profile",
+      "detect": [{ "env": "CODEX_SESSION_ID" }],
+      "ops": {
+        "spawn": "spawn_agent with an explicit model, then wait",
+        "send": "send_input to the agent id",
+        "inspect": "wait on the agent id; judge by side effects (git, Log, PR)",
+        "stop": "close_agent",
+        "pickup": "resume_agent",
+        "background": "spawn_agent returns at once; wait only when the next step needs the result",
+        "isolation": "unsupported: the controller creates a git worktree and names it as the agent's cwd in the brief",
+        "read_only": "unsupported: the sandbox mode is session-wide; state read-only in the brief",
+        "tick": "unsupported: the owner or an external scheduler re-prompts the session",
+        "pr_wait": "gh pr checks --watch --interval 30"
+      }
+    },
+    {
+      "name": "pi",
+      "axis": "host",
+      "kind": "code",
+      "detect": [{ "env": "PI_SESSION_ID" }],
+      "ops": {
+        "spawn": "zhrn teamwork runtime pi: pi --mode rpc --session-id <id> with the worktree as cwd",
+        "send": "an RPC prompt, steer or follow_up record",
+        "inspect": "RPC get_state plus the session file's persisted turns",
+        "stop": "RPC abort, then SIGTERM",
+        "pickup": "restart with the same --session-id and the pickup prompt",
+        "background": "the adapter host owns the process",
+        "isolation": "unsupported: the controller creates each worktree and starts the session with it as cwd",
+        "read_only": "unsupported: project trust only controls resource loading; it is not a sandbox",
+        "tick": "the controller or adapter host sends each tick",
+        "pr_wait": "gh pr checks --watch --interval 30"
+      }
+    },
+    {
+      "name": "rex",
+      "axis": "terminal",
+      "kind": "profile",
+      "detect": [{ "env": "REX_BLOCK" }, { "env": "REX_SERVER" }],
+      "ops": {
+        "spawn": "rex new <label> --cwd <dir> --json -- <agent command>",
+        "send": "rex send -b <block> <text>",
+        "inspect": "rex block inspect <block> --json: rc 0 live, rc 3 gone",
+        "stop": "rex kill <session>",
+        "pickup": "a new rex session running the agent's own resume command",
+        "background": "every rex session runs detached from the caller",
+        "isolation": "unsupported: --cwd only; the controller creates the worktree",
+        "read_only": "unsupported: a terminal grants the agent's own permissions",
+        "tick": "unsupported: the host session supplies the tick",
+        "pr_wait": "the host profile's pr_wait"
+      }
+    },
+    {
+      "name": "herdr",
+      "axis": "terminal",
+      "kind": "profile",
+      "detect": [{ "env": "HERDR_PANE_ID" }, { "env": "HERDR_ENV" }],
+      "ops": {
+        "spawn": "herdr workspace create --cwd <dir> --no-focus, then herdr pane run <pane> <agent command>, or herdr agent start --kind <kind> for a supported agent",
+        "send": "herdr pane run <pane> <text>",
+        "inspect": "herdr pane list and herdr pane read <pane>",
+        "stop": "herdr workspace close <workspace>",
+        "pickup": "a new workspace running the agent's own resume command",
+        "background": "every herdr workspace runs in the herdr server, detached from the caller",
+        "isolation": "unsupported: --cwd only; herdr worktree or the controller creates the worktree",
+        "read_only": "unsupported: a terminal grants the agent's own permissions",
+        "tick": "unsupported: the host session supplies the tick",
+        "pr_wait": "the host profile's pr_wait"
+      }
+    }
+  ]
+}
