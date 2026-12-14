@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+## 0.46.1 — 2026-12-14
+
 ### Fixed
 - `zhrn plan` accepts full Git SHA-256 commit ids (64 hex) alongside SHA-1 (40 hex) in `base:`, `v` judged SHA, `close:` and `baseline:` lines, so plans work in a SHA-256 repository. A new guard rule refuses a `v` or `close` line whose commit id is not in the plan base's object format.
+
+### Changed
+- Docs and diagrams: `cli/docs/CONTRACT.md` documents `check`, `git`, `pr`, `runtime`, `teamwork` and `plan log`/`baseline`; the architecture and workflow diagrams show the new verbs and the pre-push guard.
 
 ## 0.46.0 — 2026-12-14
 
