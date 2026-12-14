@@ -57,6 +57,12 @@ describe('baseFromLog', () => {
     const text = ['# demo', '', '## Notes', `- baseline: ${SHA} x rc=1`, '', '## Log', '- no baseline', ''].join('\n')
     expect(baseFromLog(text)).toEqual({ ok: false, reason: 'no-baseline' })
   })
+
+  test('a baseline needs a complete lowercase SHA-1 or SHA-256 id', () => {
+    for (const sha of ['a'.repeat(39), 'a'.repeat(41), 'a'.repeat(63), 'a'.repeat(65), 'A'.repeat(64)]) {
+      expect(baseFromLog(plan([`- baseline: ${sha} x rc=0`]))).toEqual({ ok: false, reason: 'no-baseline' })
+    }
+  })
 })
 
 // ── zhrn plan baseline (R15): replays the retired baseline script's goldens ──
@@ -317,6 +323,29 @@ describe('zhrn plan baseline: cases', () => {
 
   test('zhrn plan --help names baseline', () => {
     expect(PLAN_HELP).toContain('baseline [--list] [-- <cmd>...]')
+  })
+
+  test('SHA-256: baseline, base, gate and close keep the full Git commit id', () => {
+    const repo = tempDir('zhrn-baseline-')
+    git(repo, 'init', '-q', '--object-format=sha256')
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'init')
+    const sha = git(repo, 'rev-parse', 'HEAD')
+    expect(sha).toHaveLength(64)
+    const path = activePlan(repo, 'plan', '---\nzhrn-plan: 1\nlane: normal\nphase: main\np: main 1 output,unit\ttest -d .git\n---\n\n## Log\n')
+    const run = (...args: string[]) => spawnSync(process.execPath, [CLI, 'plan', ...args], { cwd: repo, env: env(), encoding: 'utf8' })
+    const result = baseline(repo, ['--', 'exit 3'])
+    expect(result.rc).toBe(0)
+    expect(result.stdout).toContain(`baseline: ${sha} exit 3 rc=3`)
+    expect(run('base').status).toBe(0)
+    const gate = ['gate', 'main', '--verdict', 'APPROVED', '--mode', 'gate', '--judge', 'same-session', '--judge-model', 'test']
+    expect(run(...gate, '--sha', sha.slice(0, 63)).status).toBe(2)
+    expect(run(...gate, '--sha', sha.slice(0, 40)).status).toBe(2)
+    expect(run(...gate, '--sha', sha).status).toBe(0)
+    expect(run('close').status).toBe(0)
+    const text = readFileSync(path, 'utf8')
+    expect(text).toContain(`base: ${sha} rc=3\n`)
+    expect(text).toContain(`v: main 1 APPROVED gate same-session test ${sha} `)
+    expect(text).toContain(`close: ${sha}\n`)
   })
 })
 

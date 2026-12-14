@@ -99,6 +99,13 @@ describe('checkBlock: what a verb could have produced', () => {
     expect(out[0]).toContain('demo base: changed')
   })
 
+  test('the guard refuses a truncated SHA-256 verdict even on a normal lane', () => {
+    const wide = HEAD.map((line) => line.replace(SHA, 'a'.repeat(64)))
+    const before = block(...wide, ...P)
+    expect(rules(before, block(...wide, ...P, V_OK))[0]).toContain('must match the plan base object format')
+    expect(rules(before, block(...wide, ...P, V_OK.replace(SHA, 'a'.repeat(64))))).toEqual([])
+  })
+
   test('base may be added from none only as baseFromLog plus its decision line', () => {
     const withoutBase = [HEAD[0]!, ...HEAD.slice(2)]
     const old = block(...withoutBase, ...P)
@@ -503,6 +510,11 @@ describe('checkOldShape: an unmigrated five-section plan is still guarded', () =
     expect(out[0]).toContain('R8: no judge_model: sub-bullet; no judged_sha: sub-bullet')
     const named = independent + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
     expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [named]))).toEqual([])
+    const upper = 'c'.repeat(64)
+    const range: JudgeRange = { lower: 'b'.repeat(64), upper, allow: ['opus'], inRange: (sha) => sha === upper }
+    const check = (id: string) => oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [named.replace(SHA, id)]), probe({ judgeRange: () => range }))
+    expect(check(upper)).toEqual([])
+    expect(check('a'.repeat(64))[0]).toContain('is not in the range')
   })
 
   test('R8: a judge_profile: sub-bullet must be a judgeProfiles id at the range base', () => {
