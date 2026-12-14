@@ -15,7 +15,7 @@ Answer each question from the codebase. Ask the owner only what the code cannot 
 Fix a checkout that does not build or start before you generate, or report precisely why it does not. The skill may create a missing asset that blocks startup but is irrelevant to the surface, provided it marks the asset as scaffolding and removes it in cleanup.
 
 ## 2. Write SKILL.md
-Frontmatter: `name: verify-<app>`; a `description` under 200 characters naming the app, the surface and when to use it; `metadata.version: "0.1.0"` and `metadata.internal: "true"`, so `npx skills add` never ships it.
+Frontmatter: `name: verify-<app>`; a `description` under 200 characters naming the app, the surface and when to use it; `metadata.version: "0.1.0"` and `metadata.internal: "true"`, so `npx skills add` never ships it. End the body with a `Defer to:` line. Backtick only skills under the project's `.claude/skills/`, since `validate-skill.sh` resolves backticked names there; name a global skill such as check in plain text.
 
 Each section encodes steps 2–6 of the installed `check` skill's `references/check-exercise.md` for this app, using real commands and handles from this repo:
 
@@ -24,7 +24,7 @@ Each section encodes steps 2–6 of the installed `check` skill's `references/ch
 | Launch | start command, readiness signal, teardown | it reaches a usable state from an empty data dir. For a short-lived CLI, Launch means build once, then run each drive in its own sandbox |
 | Doctor | one read-only check | it tells this run's instance and build apart from a stale or foreign one |
 | Drive | how to run a feature file's recipe | it uses stable handles (ARIA names, data attributes, prompt strings, routes), never coordinates |
-| Evidence | what to capture and where | the location is outside the work tree, e.g. `${XDG_STATE_HOME:-$HOME/.local/state}/verify-<app>/<run-id>/` |
+| Evidence | what to capture and where | the location is outside the work tree, e.g. `${XDG_STATE_HOME:-$HOME/.local/state}/verify-<app>/<run-id>/`; a throwaway run sets `XDG_STATE_HOME` |
 | Cleanup | how to stop what the run started | it stops by PID or process group (forking launchers such as `npm start` leave children behind), and never removes evidence |
 | Helpers | each script and its invocation | every script is executable and the body shows how to call it |
 
