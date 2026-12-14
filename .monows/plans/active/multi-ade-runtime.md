@@ -13,6 +13,7 @@ p: rex 1 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test
 v: profile 1 APPROVED gate independent opus f4057c5af37482be89bda2b940000d2d5477e2d9 3be00bdc3a42
 p: herdr 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/herdr.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts
 p: rex 2 output,unit,integration	cd cli && bun test tests/unit/teamwork/rex.test.ts	cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts	bash -c 'umask 022 && bash scripts/ci/test-zhrn-ts.sh' && bash scripts/ci/validate-skills.sh
+v: herdr 1 APPROVED gate independent opus 16f6b34a30bb634cf7f6c0ba986f2ab5cd8ae6c3 d599dfe6a124
 ---
 ---
 status: active
@@ -132,9 +133,23 @@ lane: high-risk
   - judge_model: opus
   - judged_sha: f4057c5af37482be89bda2b940000d2d5477e2d9
 
+- 2026-12-14T05:08:49Z — phase `herdr` — verdict: APPROVED — mode: gate
+  - `cd cli && bun test tests/unit/teamwork/herdr.test.ts` — pass (7 tests, 4 runs by the judge)
+  - `cd cli && bun test tests/unit/runtime/registry.test.ts tests/unit/cli.test.ts` — pass
+  - `cd cli && umask 022 && bun test` — pass (820 pass, 1 skip, 0 fail)
+  - scope: on target — herdr adapter, private server, fake herdr, --herdr-bin/--agent-cmd, herdr profile kind code; first judgment at 1d1ed5b APPROVE_WITH_REQUESTS (F1 major, F2–F6 minor), all fixed in 16f6b34
+  - proof_classes: unit, integration
+  - requirements: R5 met (herdr.test.ts hermetic conformance; live herdr 0.9.5 conformance ok:true and the exited-agent scenario as evidence)
+  - rollback_point: 748dd81
+  - requests: G1 herdr.ts:217 the signal handler's process.exit preempts an outer handler; G2 herdr.ts:238 a signal during the async finally can orphan the server; G3 herdr.ts:115 a send before the shell runs exec is untested; G4 fake-herdr:65 the 50 ms watcher poll may be slow on CI
+  - proof_gaps: live herdr is evidence, not a proof; signal handling with an outer handler untested; judge: independent is testimony
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 16f6b34a30bb634cf7f6c0ba986f2ab5cd8ae6c3
+
 ## Current State and Next Action
-- active_phase: herdr
+- active_phase: rex
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: profile gate requests F12, F13 (before the final rex gate); close needs a mode full independent line for every phase (final check full); `zhrn plan next` keeps naming profile until then
-- exact_next_action: independent check gate on phase herdr (high-risk), then zhrn plan gate herdr
+- open_items: herdr gate requests G1–G4 (minor); profile gate requests F12, F13 (before the final rex gate); close needs a mode full independent line for every phase (final check full); `zhrn plan next` keeps naming profile until then
+- exact_next_action: start phase rex: red rex.test.ts with tests/fixtures/fake-rex, then cli/src/teamwork/rex.ts and --rex-bin; close F12 and F13 before the rex gate
