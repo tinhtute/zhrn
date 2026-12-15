@@ -65,6 +65,8 @@
 # Exit codes: 0 ok; 1 check failed; 2 usage, or a check that needs zhrn plan.
 set -euo pipefail
 export LC_ALL=C
+# Run from a git hook, the scratch repositories must not write to the caller's.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CORPUS="$ROOT/cli/tests/fixtures/plan-corpus"
