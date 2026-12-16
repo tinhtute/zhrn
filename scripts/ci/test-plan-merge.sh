@@ -49,6 +49,7 @@ zhrn --version >/dev/null 2>&1 || cannot "the zhrn at $WORK/bin/zhrn does not ru
 zhrn plan --help >/dev/null 2>&1 || cannot "this zhrn has no 'plan' command"
 
 # Git that sees only what this script sets: no user config, no hooks, a fixed identity.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=plan-merge GIT_AUTHOR_EMAIL=plan-merge@example.invalid
 export GIT_COMMITTER_NAME=plan-merge GIT_COMMITTER_EMAIL=plan-merge@example.invalid
