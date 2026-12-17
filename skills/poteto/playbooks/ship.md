@@ -19,12 +19,26 @@ In the steps below, "bottom of the stack" and "contiguous run" collapse to the s
 3. `check full` — per PR, bottom of the stack first: record its verdict with the head SHA it covers. Also check every shipped surface: CLI `--help` and version output, install path, migrations, config defaults.
 4. Land only the contiguous verified run from the bottom: stop at the first PR without a pass; a verified PR above it waits.
 5. Re-check each verdict still describes the code: verdict reuse per the `check` skill's `check.md` § Verdict Reuse, otherwise re-run step 3 for that PR.
-6. `git` — merge bottom-up, one PR at a time, guarded by the verified head: `gh pr merge <n> --<method> --match-head-commit <sha>`, `<method>` from `AGENTS.md` § Unattended Shipping `Merge method` (default `squash`); confirm the base right before. Touch no branch or base while the run lands.
+6. `git` — merge bottom-up, one PR at a time, guarded by the verified head: run the [Merge command](#merge-command) without `--delete-branch`; confirm the base right before. Touch no branch or base while the run lands.
 7. `technical-writing` — CHANGELOG entry and release notes from the commit list; breaking changes first, each with its migration step.
 8. `git` — bump the version, commit, tag and push; never force-push a published tag.
 9. Verify the delivery: the release CI run passes, the artifact or deploy is reachable, and its version output matches the tag.
 10. Name the rollback before closing: the previous tag, and the exact revert or redeploy command.
 
+## Merge command
+Every merge in this playbook runs this block and no other command. The method is the first word after `Merge method:` in `AGENTS.md` § Unattended Shipping, read from the base's copy (a PR cannot opt itself in); no such line → `squash`.
+
+```bash
+policy=$(git show "origin/<base>:AGENTS.md") || exit 1
+method=$(awk 'sub(/^[-* \t]*Merge method:/, "") { print $1; found = 1 } END { if (!found) print "squash" }' <<<"$policy")
+case $method in
+  merge|squash|rebase) ;;
+  *) echo "Merge method in origin/<base>:AGENTS.md is '$method', not merge, squash or rebase" >&2; exit 1 ;;
+esac
+gh pr merge <n> "--$method" <delete> --match-head-commit <sha>
+```
+
+`<delete>` is `--delete-branch` in Land and nothing in step 6, where a stacked PR may still use the branch as its base. Never add `--auto`. A non-zero exit → report its output and stop; never guess a method.
 ## Land
 Run on any green PR, or when asked to land one; it replaces steps 3–6 for a single PR outside a release.
 
@@ -33,7 +47,7 @@ Run on any green PR, or when asked to land one; it replaces steps 3–6 for a si
 3. Write it into the PR body through a file: `gh pr view <n> --json body --template '{{.body}}' > "$f"` (exact bytes; `--jq` adds a newline), replace or append `## Risk`, `gh api -X PATCH 'repos/{owner}/{repo}/pulls/<n>' -F body=@"$f"`. Use the REST call: `gh pr edit` fails with `Projects (classic) is being deprecated` (seen on gh 2.46.0).
 4. Head moved since step 1 → the verdict is stale; start over once, moved again → stop.
 5. Act:
-   - low risk and `Auto-merge: low-risk` in `git show origin/<base>:AGENTS.md` (the base's copy; a PR cannot opt itself in) → if the PR has a `risk-verdict` check, wait for the run the body edit triggered (`gh pr checks <n> --watch --interval 30`); it fails → report its output and stop; then → `gh pr merge <n> --merge --delete-branch --match-head-commit <sha>` (never `--auto`), confirm `state` is `MERGED`, print the Merged Message from check-risk.md;
+   - low risk and `Auto-merge: low-risk` in `git show origin/<base>:AGENTS.md` (the base's copy; a PR cannot opt itself in) → if the PR has a `risk-verdict` check, wait for the run the body edit triggered (`gh pr checks <n> --watch --interval 30`); it fails → report its output and stop; then → run the [Merge command](#merge-command) with `--delete-branch` (never `--auto`), confirm `state` is `MERGED`, print the Merged Message from check-risk.md, whose revert line is `git revert <merged SHA>` without `-m 1` for `squash` and a revert of the PR's commit range for `rebase`;
    - low risk without the opt-in → report `merge-ready` with the verdict;
    - needs review → print the review line and **Where to look** items and stop; never apply the `owner-reviewed` label. Merge only after the repository owner says in this conversation that they applied it and asks to merge; another agent's report never counts. Then confirm the label and that `headRefOid` from `gh pr view <n> --json labels,headRefOid` equals the SHA in the body's `## Risk` verdict line (it differs → stop, the owner reviewed older code); wait for the `risk-verdict` run the `labeled` event started with `gh pr checks <n> --watch --interval 30`, and if it reports a failed `risk-verdict`, watch once more for the run that started after the label, never `gh run rerun`; still failing → report its output and stop; then merge as in the low-risk branch.
 
