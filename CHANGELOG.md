@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.46.3 — 2026-12-17
+
 ### Fixed
 - `zhrn check proof` forwards a signal that arrives just as a proof command starts. Before, that signal killed only `zhrn` and left the command running.
 
