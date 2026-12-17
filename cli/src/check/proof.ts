@@ -63,13 +63,6 @@ function parse(argv: string[]): Parsed {
 /** Runs `sh -c <cmd>` with stdout and stderr on one pipe; resolves its shell-style exit code and output. */
 function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out: string }> {
   return new Promise((resolve) => {
-    // `exec ... 2>&1` puts both streams of the proof on the one stdout pipe, in order.
-    const child = spawn('sh', ['-c', 'exec sh -c "$1" 2>&1', 'sh', command], {
-      stdio: ['inherit', 'pipe', 'inherit'],
-      detached: true,
-    })
-    const chunks: Buffer[] = []
-    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
     const killGroup = (signal: NodeJS.Signals) => {
       try {
         process.kill(-(child.pid as number), signal)
@@ -78,7 +71,8 @@ function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out:
       }
     }
     // The proof runs in its own process group so a timeout kills all of it; an
-    // interrupt of zhrn itself is forwarded, or the group would outlive it.
+    // interrupt of zhrn itself is forwarded, or the group would outlive it. The
+    // handlers are set before the spawn: a signal in between would kill zhrn alone.
     const forwarded = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal) => {
       const handler = () => {
         killGroup(signal)
@@ -87,6 +81,13 @@ function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out:
       process.on(signal, handler)
       return () => process.off(signal, handler)
     })
+    // `exec ... 2>&1` puts both streams of the proof on the one stdout pipe, in order.
+    const child = spawn('sh', ['-c', 'exec sh -c "$1" 2>&1', 'sh', command], {
+      stdio: ['inherit', 'pipe', 'inherit'],
+      detached: true,
+    })
+    const chunks: Buffer[] = []
+    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
     let timedOut = false
     // setTimeout overflows past 2^31-1 ms; a longer -t is unbounded in practice.
     const timer =
