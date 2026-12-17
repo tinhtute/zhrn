@@ -16,8 +16,12 @@ Diffs "<base>...<head>" (merge base to <head>) and prints:
                     "assertions_removed": [...], "assertions_changed": [...]},
    "ci_config_touched": bool, "manifest_or_lockfile_touched": bool}
 
-Lines are added plus deleted from --numstat; a binary file counts 0. Renames
-are split into delete plus add, so a moved file counts in full.
+Lines are added plus deleted from --numstat; a binary file counts 0. Binary means
+git finds a NUL byte near the start of the content, unless <base>'s
+.gitattributes or the user's core.attributesFile sets "diff" on the path; a
+"-diff" in any .gitattributes hides nothing. The machine's own
+.git/info/attributes and system gitattributes still apply. Renames are split
+into delete plus add, so a moved file counts in full.
 Excluded from counted_lines:
   docs        *.md, docs/** at any depth
   tests       tests/**, test/**, spec/**, __tests__/** at any depth; basename
@@ -49,7 +53,8 @@ ci_config_touched: .github/**, .gitlab-ci.yml, .circleci/**.
 manifest_or_lockfile_touched: a lockfile above or a manifest basename.
 
 These are facts, not a verdict. Exit codes: 0 facts printed; 2 usage error,
-unknown ref, no merge base, or git missing.
+unknown ref, no merge base, git missing, or a git diff that failed (no facts
+are printed; git older than 2.41 lacks --attr-source and always fails here).
 `
 
 const PREFIX = 'zhrn check risk'
@@ -57,23 +62,25 @@ const SIZE_LIMIT = 400
 
 class RiskError extends Error {}
 
-type Git = (args: string[], stdin?: Uint8Array) => { ok: boolean; out: string }
+type GitResult = { ok: boolean; out: string; err: string }
 
-function git(args: string[], stdin?: Uint8Array): { ok: boolean; out: string } {
+function git(args: string[], stdin?: Uint8Array, env?: Record<string, string>): GitResult {
   let result
   try {
     result = Bun.spawnSync(['git', ...args], {
       stdin: stdin ?? 'ignore',
       stdout: 'pipe',
-      stderr: 'ignore',
+      stderr: 'pipe',
+      env: { ...process.env, ...env },
     })
   } catch {
     throw new RiskError(`${PREFIX}: git not found`)
   }
-  return { ok: result.exitCode === 0, out: result.stdout ? result.stdout.toString() : '' }
+  return { ok: result.exitCode === 0, out: result.stdout.toString(), err: result.stderr.toString() }
 }
 
-const gitq: Git = (args, stdin) => git(['-c', 'core.quotepath=off', ...args], stdin)
+const gitq = (args: string[], stdin?: Uint8Array, env?: Record<string, string>): GitResult =>
+  git(['-c', 'core.quotepath=off', ...args], stdin, env)
 
 const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1)
 const anyGlob = (globs: string[], s: string): boolean => globs.some((g) => globMatches(g, s))
@@ -129,7 +136,8 @@ function zfields(out: string): string[] {
 
 /** The facts as the script prints them, with `hits` on its own line after always_review_hits. */
 export function riskFacts(baseRef: string, sha: string): string {
-  if (!git(['rev-parse', '--git-dir']).ok) throw new RiskError(`${PREFIX}: not a git repository`)
+  const gitDir = git(['rev-parse', '--absolute-git-dir'])
+  if (!gitDir.ok) throw new RiskError(`${PREFIX}: not a git repository`)
   for (const ref of [baseRef, sha]) {
     if (!git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).ok) throw new RiskError(`${PREFIX}: unknown commit: ${ref}`)
   }
@@ -142,17 +150,48 @@ export function riskFacts(baseRef: string, sha: string): string {
   const isExempt = (p: string): boolean => p !== 'AGENTS.md' && anyGlob(exempt, p)
 
   const range = `${baseRef}...${sha}`
-  const paths: string[] = []
-  const counts: number[] = []
-  for (const record of zfields(gitq(['diff', '--numstat', '-z', '--no-renames', range]).out)) {
-    const first = record.indexOf('\t')
-    const second = record.indexOf('\t', first + 1)
-    if (first < 0 || second < 0) continue
-    const add = record.slice(0, first)
-    const del = record.slice(first + 1, second)
-    paths.push(record.slice(second + 1))
-    counts.push((add === '-' ? 0 : Number(add)) + (del === '-' ? 0 : Number(del)))
+  // An index file that does not exist: with an index loaded, git may read a clean checked-out
+  // file instead of its blob, and a conversion attribute makes the two differ.
+  const noIndex = { GIT_INDEX_FILE: `${gitDir.out.trimEnd()}/zhrn-no-index` }
+  // `git <attrs> diff <args>`, or a RiskError: a failed diff must never read as an empty one.
+  const gitDiff = (attrs: string[], args: string[]): string => {
+    const result = gitq([...attrs, 'diff', ...args], undefined, noIndex)
+    if (!result.ok) throw new RiskError(`${PREFIX}: git diff ${args[0]} failed: ${result.err.split('\n')[0]}`)
+    return result.out
   }
+  // Every diff is read twice and the facts are merged: by content alone (the empty tree has no
+  // attributes, so no -diff hides text), and by the base's attributes (a trusted `diff` makes a
+  // NUL file text, a trusted textconv decodes a file), never the change's own. --text is no
+  // substitute: --numstat ignores it.
+  const emptyTree = git(['hash-object', '-t', 'tree', '--stdin']).out.trim() // per object format; stdin is empty
+  const byContent = ['-c', 'core.attributesFile=/dev/null', `--attr-source=${emptyTree}`]
+  const byBase = [`--attr-source=${baseRef}`]
+  // `a`, plus what only `b` has. Not a Set: two file names can decode to the same string.
+  const union = (a: string[], b: string[]): string[] => {
+    const rest = [...a]
+    const extra = b.filter((x) => {
+      const i = rest.indexOf(x)
+      if (i >= 0) rest.splice(i, 1)
+      return i < 0
+    })
+    return [...a, ...extra]
+  }
+  const numstat = (attrs: string[]): { path: string; count: number }[] => {
+    const records = []
+    for (const record of zfields(gitDiff(attrs, ['--numstat', '-z', '--no-renames', range]))) {
+      const first = record.indexOf('\t')
+      const second = record.indexOf('\t', first + 1)
+      if (first < 0 || second < 0) continue
+      const add = record.slice(0, first)
+      const del = record.slice(first + 1, second)
+      records.push({ path: record.slice(second + 1), count: (add === '-' ? 0 : Number(add)) + (del === '-' ? 0 : Number(del)) })
+    }
+    return records
+  }
+  // The larger count wins. Records pair by position: two file names can decode to the same string.
+  const baseRecords = numstat(byBase)
+  const files = numstat(byContent).map(({ path, count }, i) => ({ path, count: Math.max(count, baseRecords[i]?.count ?? 0) }))
+  const paths = files.map((f) => f.path)
 
   const generated = new Set<string>()
   if (paths.length > 0) {
@@ -171,8 +210,7 @@ export function riskFacts(baseRef: string, sha: string): string {
   const reviewHits: string[] = []
   let ci = false
   let manifest = false
-  paths.forEach((p, i) => {
-    const n = counts[i] as number
+  files.forEach(({ path: p, count: n }) => {
     if (isDoc(p) || isTest(p) || isLockfile(p) || isGenerated(p)) {
       excluded += n
       excludedPaths.push(p)
@@ -184,51 +222,57 @@ export function riskFacts(baseRef: string, sha: string): string {
   })
 
   // Test files deleted outright; this diff keeps rename detection, so a rename stays R.
-  const removed: string[] = []
-  const del = zfields(gitq(['diff', '--name-status', '-z', '--diff-filter=D', range]).out)
-  for (let i = 0; i + 1 < del.length; i += 2) {
-    const p = del[i + 1] as string
-    if (del[i] === 'D' && isTest(p)) removed.push(p)
+  const removedTests = (attrs: string[]): string[] => {
+    const del = zfields(gitDiff(attrs, ['--name-status', '-z', '--diff-filter=D', range]))
+    return del.filter((p, i) => i % 2 === 1 && del[i - 1] === 'D' && isTest(p))
   }
+  const removed = union(removedTests(byContent), removedTests(byBase))
 
-  const markers: string[] = []
-  let asserts: string[] = []
-  const changed: string[] = []
-  let allAdd = 0
-  let allDel = 0
-  for (const file of paths) {
-    if (isDoc(file)) continue
-    let line = 0
-    let hunk = false
-    let aAdd = 0
-    let aDel = 0
-    const out = gitq(['diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', range, '--', `:(literal)${file}`]).out
-    const lines = out.split('\n')
-    lines.pop() // `read` drops a final line with no newline; git ends with one
-    for (const l of lines) {
-      if (l.startsWith('@@ ')) {
-        hunk = true
-        const after = l.slice(l.indexOf('+') + 1)
-        line = Number.parseInt(after.split(/[, ]/)[0] ?? '', 10) || 0
-      } else if (l.startsWith('+')) {
-        if (!hunk) continue
-        const text = l.slice(1)
-        if (MARKER.test(text) || TRIVIAL.test(text)) markers.push(`${file}:${line}: ${text}`)
-        if (ASSERT.test(text)) aAdd++
-        line++
-      } else if (l.startsWith('-')) {
-        if (!hunk) continue
-        if (ASSERT.test(l.slice(1))) aDel++
+  const patchFacts = (attrs: string[]): { markers: string[]; asserts: string[]; changed: string[] } => {
+    const markers: string[] = []
+    const asserts: string[] = []
+    const changed: string[] = []
+    let allAdd = 0
+    let allDel = 0
+    for (const file of paths) {
+      if (isDoc(file)) continue
+      let line = 0
+      let hunk = false
+      let aAdd = 0
+      let aDel = 0
+      const out = gitDiff(attrs, ['-U0', '--no-renames', '--no-color', '--no-ext-diff', range, '--', `:(literal)${file}`])
+      const lines = out.split('\n')
+      lines.pop() // `read` drops a final line with no newline; git ends with one
+      for (const l of lines) {
+        if (l.startsWith('@@ ')) {
+          hunk = true
+          const after = l.slice(l.indexOf('+') + 1)
+          line = Number.parseInt(after.split(/[, ]/)[0] ?? '', 10) || 0
+        } else if (l.startsWith('+')) {
+          if (!hunk) continue
+          const text = l.slice(1)
+          if (MARKER.test(text) || TRIVIAL.test(text)) markers.push(`${file}:${line}: ${text}`)
+          if (ASSERT.test(text)) aAdd++
+          line++
+        } else if (l.startsWith('-')) {
+          if (!hunk) continue
+          if (ASSERT.test(l.slice(1))) aDel++
+        }
       }
+      if (aDel > aAdd) asserts.push(`${file}: -${aDel - aAdd}`)
+      const changedN = Math.min(aDel, aAdd)
+      if (changedN > 0) changed.push(`${file}: ${changedN}`)
+      allAdd += aAdd
+      allDel += aDel
     }
-    if (aDel > aAdd) asserts.push(`${file}: -${aDel - aAdd}`)
-    const changedN = Math.min(aDel, aAdd)
-    if (changedN > 0) changed.push(`${file}: ${changedN}`)
-    allAdd += aAdd
-    allDel += aDel
+    // Assertions moved between files are a refactor: report only a net loss.
+    return { markers, asserts: allDel > allAdd ? asserts : [], changed }
   }
-  // Assertions moved between files are a refactor: report only a net loss.
-  if (!(allDel > allAdd)) asserts = []
+  const content = patchFacts(byContent)
+  const trusted = patchFacts(byBase)
+  const markers = union(content.markers, trusted.markers)
+  const asserts = union(content.asserts, trusted.asserts)
+  const changed = union(content.changed, trusted.changed)
 
   const hits: string[] = []
   if (counted > SIZE_LIMIT) hits.push('size')

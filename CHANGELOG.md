@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+- `zhrn check risk` exits 2 and prints no facts when any of its `git diff` calls fails (for example a broken `diff.orderFile`); it printed all-clear facts before.
+- `zhrn check risk` no longer lets a `-diff` or `binary` attribute in any `.gitattributes` hide a change from the size and test facts. A binary file (a NUL byte near its start) still counts 0, unless the base's `.gitattributes` or the user's `core.attributesFile` sets `diff` on it; a `diff` that only the change sets no longer counts. Needs git 2.41 or newer; an older git exits 2, which makes the verdict needs-review.
+
+### Changed
+- This repository's Always-review and High-risk path lists cover `cli/src/check/**`, `cli/src/plan/**`, `cli/src/paths/**` and `skills/poteto/**`.
+
 ## 0.46.1 — 2026-12-14
 
 ### Fixed

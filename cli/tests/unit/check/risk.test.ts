@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { exemptGlobs, raiseLane, reviewGlobs } from '../../../src/plan/guard'
 import { CLI_ROOT, FIXTURES, dropHits, replayEnv, zhrnCheckRisk } from './replay'
 
 // Golden parity for `zhrn check risk` against the retired risk-facts script's recipe cases
@@ -151,6 +152,275 @@ describe('zhrn check risk: hits and the R1 Always-review line', () => {
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
+  }, 20000)
+})
+
+const REPO_AGENTS = readFileSync(join(CLI_ROOT, '..', 'AGENTS.md'), 'utf8')
+const lines = (n: number, text = ''): string => Array.from({ length: n }, (_, i) => `${text}${i}\n`).join('')
+
+/** Commit `baseFiles` on main and `headFiles` on change (left checked out), then run `body`. */
+function withChange(baseFiles: Record<string, string>, headFiles: Record<string, string>, body: (repo: string, tmp: string) => void) {
+  const { tmp, repo } = sandbox()
+  try {
+    g(repo, 'init', '-q', '-b', 'main')
+    for (const [p, text] of Object.entries(baseFiles)) writeFile(repo, p, text)
+    g(repo, 'add', '-A')
+    g(repo, 'commit', '-q', '-m', 'base')
+    g(repo, 'checkout', '-q', '-b', 'change')
+    for (const [p, text] of Object.entries(headFiles)) writeFile(repo, p, text)
+    g(repo, 'add', '-A')
+    g(repo, 'commit', '-q', '-m', 'change')
+    body(repo, tmp)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
+function factsOf(repo: string, env = replayEnv()) {
+  const got = zhrnCheckRisk(['main', 'change'], repo, env)
+  expect(got.stderr).toBe('')
+  expect(got.rc).toBe(0)
+  return JSON.parse(got.stdout)
+}
+
+describe('this repo AGENTS.md as the base policy covers the risk gate, the plan guard, the path parser and poteto', () => {
+  const lane = (path: string, policy: string) => raiseLane('normal', [path], reviewGlobs([policy]), exemptGlobs([policy]))
+  const GATED = ['cli/src/check/risk.ts', 'cli/src/plan/guard.ts', 'cli/src/paths/index.ts', 'skills/poteto/SKILL.md', 'skills/poteto/playbooks/ship.md']
+
+  for (const path of GATED) {
+    test(`${path}: check risk hits always_review and the guard lane is high-risk`, () => {
+      withChange({ 'AGENTS.md': REPO_AGENTS, [path]: 'old\n' }, { [path]: 'new\n' }, (repo) => {
+        const facts = factsOf(repo)
+        expect(facts.always_review_hits).toEqual([path])
+        expect(facts.hits).toEqual(['always_review'])
+      })
+      expect(lane(path, REPO_AGENTS)).toBe('high-risk')
+    }, 20000)
+  }
+
+  test('control: neighbours of the gated paths and an exempt path stay clear', () => {
+    for (const path of ['cli/src/git/scan.ts', 'cli/src/planner.ts', 'skills/tools/git/SKILL.md', 'cli/package.json']) {
+      withChange({ 'AGENTS.md': REPO_AGENTS, [path]: 'old\n' }, { [path]: 'new\n' }, (repo) => expect(factsOf(repo).hits, path).toEqual([]))
+      expect(lane(path, REPO_AGENTS), path).toBe('normal')
+    }
+  }, 20000)
+
+  test('the policy is the base copy: a head that drops it still hits, a head that adds it does not yet', () => {
+    const path = 'cli/src/check/risk.ts'
+    const bare = '# Agents\n'
+    withChange({ 'AGENTS.md': REPO_AGENTS }, { 'AGENTS.md': bare, [path]: 'new\n' }, (repo) =>
+      expect(factsOf(repo).always_review_hits).toEqual(['AGENTS.md', path]))
+    withChange({ 'AGENTS.md': bare }, { 'AGENTS.md': REPO_AGENTS, [path]: 'new\n' }, (repo) =>
+      expect(factsOf(repo).always_review_hits).toEqual(['AGENTS.md']))
+  }, 20000)
+})
+
+describe('zhrn check risk fails closed when a git diff fails', () => {
+  const change = (body: (repo: string, tmp: string) => void) => withChange({ 'AGENTS.md': '# Agents\n' }, { 'src/a.ts': lines(3000) }, body)
+
+  test('a broken diff.orderFile exits 2 with no facts; a valid one prints them', () => {
+    change((repo, tmp) => {
+      g(repo, 'config', 'diff.orderFile', join(tmp, 'missing'))
+      const got = zhrnCheckRisk(['main', 'change'], repo, replayEnv())
+      expect(got.rc).toBe(2)
+      expect(got.stdout).toBe('')
+      expect(got.stderr).toContain('zhrn check risk: git diff --numstat failed: fatal:')
+      writeFile(tmp, 'order', '*.ts\n')
+      g(repo, 'config', 'diff.orderFile', join(tmp, 'order'))
+      expect(factsOf(repo).hits).toEqual(['size'])
+    })
+  }, 20000)
+
+  // orderFile breaks the first diff only; the shim fails one diff at a time, after partial output.
+  for (const [name, flag] of [['numstat', '--numstat'], ['deleted files', '--name-status'], ['per-file patch', '-U0']] as const) {
+    test(`a failure of the ${name} diff alone exits 2 with no facts`, () => {
+      change((repo, tmp) => {
+        const real = Bun.which('git') as string
+        const shim = (fail: string) => {
+          writeFile(tmp, 'bin/git', `#!/bin/sh\nfor a in "$@"; do [ "$a" = "${fail}" ] && { "${real}" "$@"; echo "fatal: shim" >&2; exit 128; }; done\nexec "${real}" "$@"\n`)
+          spawnSync('chmod', ['+x', join(tmp, 'bin/git')])
+        }
+        const env = replayEnv({ PATH: `${join(tmp, 'bin')}:${process.env.PATH}` })
+        shim('--no-such-flag')
+        expect(factsOf(repo, env).hits).toEqual(['size'])
+        shim(flag)
+        const got = zhrnCheckRisk(['main', 'change'], repo, env)
+        expect(got.rc).toBe(2)
+        expect(got.stdout).toBe('')
+        expect(got.stderr).toBe(`zhrn check risk: git diff ${flag} failed: fatal: shim\n`)
+      })
+    }, 20000)
+  }
+})
+
+describe('zhrn check risk ignores .gitattributes when it decides what is binary', () => {
+  const BASE = { 'AGENTS.md': '# Agents\n', 'src/big.ts': 'old\n' }
+
+  for (const [name, path, attr] of [
+    ['-diff', '.gitattributes', '*.ts -diff\n'],
+    ['the binary macro', '.gitattributes', '*.ts binary\n'],
+    ['a nested file', 'src/.gitattributes', '* -diff\n'],
+  ] as const) {
+    test(`${name} in the change does not hide a 3000-line change from size`, () => {
+      withChange(BASE, { [path]: attr, 'src/big.ts': lines(3000) }, (repo) => {
+        const facts = factsOf(repo)
+        expect(facts.counted_lines).toBe(3002) // 3000 added, 1 deleted, 1 attribute line
+        expect(facts.hits).toEqual(['size'])
+      })
+    }, 20000)
+  }
+
+  test('-diff already on the base does not hide it either', () => {
+    withChange({ ...BASE, '.gitattributes': '*.ts -diff\n' }, { 'src/big.ts': lines(3000) }, (repo) => expect(factsOf(repo).counted_lines).toBe(3001))
+  }, 20000)
+
+  test('-diff in the user attributes file does not hide it either', () => {
+    withChange(BASE, { 'src/big.ts': lines(3000) }, (repo, tmp) => {
+      writeFile(tmp, 'attrs', '*.ts -diff\n')
+      g(repo, 'config', 'core.attributesFile', join(tmp, 'attrs'))
+      expect(factsOf(repo).counted_lines).toBe(3001)
+    })
+  }, 20000)
+
+  test('-diff does not hide a skip marker or a removed assertion', () => {
+    const skip = `test${'.skip'}('a', () => {})\n`
+    withChange({ ...BASE, 'tests/a.test.ts': `${'expect'}(1).toBe(1)\n` }, { '.gitattributes': '*.ts -diff\n', 'tests/a.test.ts': skip }, (repo) => {
+      const facts = factsOf(repo)
+      expect(facts.test_changes.skip_markers_added).toEqual([`tests/a.test.ts:1: ${skip.trimEnd()}`])
+      expect(facts.test_changes.assertions_removed).toEqual(['tests/a.test.ts: -1'])
+      expect(facts.hits).toEqual(['tests'])
+    })
+  }, 20000)
+
+  for (const [where, head] of [['', {}], [', even when the change unsets it', { '.gitattributes': '*.ts -diff\n' }]] as const) {
+    test(`a diff attribute on the base still makes a NUL file count and its markers show${where}`, () => {
+      const skip = `it${'.skip'}('a', () => {})\n`
+      withChange({ ...BASE, '.gitattributes': '*.ts diff\n' }, { ...head, 'src/big.ts': `// \0\n${skip}${lines(2998)}` }, (repo) => {
+        const facts = factsOf(repo)
+        expect(facts.counted_lines).toBe('.gitattributes' in head ? 3003 : 3001)
+        expect(facts.test_changes.skip_markers_added).toEqual([`src/big.ts:2: ${skip.trimEnd()}`])
+        expect(facts.hits).toEqual(['size', 'tests'])
+      })
+    }, 20000)
+  }
+
+  test('a textconv driver on the base still shows the markers of a NUL file, which counts 0', () => {
+    const skip = `it${'.skip'}('a', () => {})`
+    const before = { ...BASE, '.gitattributes': '*.ts diff=nul\n', 'tests/a.test.ts': '// \0\nexpect(1).toBe(1)\n' }
+    withChange(before, { 'tests/a.test.ts': `// \0\n${skip}\n` }, (repo) => {
+      g(repo, 'config', 'diff.nul.textconv', "tr -d '\\000' <")
+      const facts = factsOf(repo)
+      expect(facts.counted_lines + facts.excluded_lines).toBe(0)
+      expect(facts.test_changes.skip_markers_added).toEqual([`tests/a.test.ts:2: ${skip}`])
+      expect(facts.test_changes.assertions_removed).toEqual(['tests/a.test.ts: -1'])
+      expect(facts.hits).toEqual(['tests'])
+    })
+  }, 20000)
+
+  // rot13 stands for an encoded text file: its raw lines count, only the textconv shows the marker.
+  for (const binary of [false, true]) {
+    test(`a textconv driver on the base still shows the markers of an encoded text file${binary ? ', binary=true' : ''}`, () => {
+      const rot13 = (s: string) => s.replace(/[a-z]/gi, (c) => String.fromCharCode(c.charCodeAt(0) + (c.toLowerCase() < 'n' ? 13 : -13)))
+      const skip = `it${'.skip'}('a', () => {})`
+      const before = { ...BASE, '.gitattributes': '*.enc diff=rot\n', 'tests/a.test.ts.enc': rot13('expect(1).toBe(1)\n') }
+      withChange(before, { 'tests/a.test.ts.enc': rot13(`${skip}\n`) }, (repo) => {
+        g(repo, 'config', 'diff.rot.textconv', 'tr A-Za-z N-ZA-Mn-za-m <')
+        if (binary) g(repo, 'config', 'diff.rot.binary', 'true')
+        const facts = factsOf(repo)
+        expect(facts.counted_lines + facts.excluded_lines).toBe(2)
+        expect(facts.test_changes.skip_markers_added).toEqual([`tests/a.test.ts.enc:1: ${skip}`])
+        expect(facts.test_changes.assertions_removed).toEqual(['tests/a.test.ts.enc: -1'])
+        expect(facts.hits).toEqual(['tests'])
+      })
+    }, 20000)
+  }
+
+  test('a test file the base marks -diff, renamed with new line ends, is still listed as removed', () => {
+    const before = { ...BASE, '.gitattributes': '*.ts -diff\n', 'tests/a.test.ts': lines(50) }
+    withChange(before, { 'tests/b.test.ts': lines(50).replaceAll('\n', '\r\n') }, (repo) => {
+      g(repo, 'rm', '-q', 'tests/a.test.ts')
+      g(repo, 'commit', '-q', '-m', 'rename')
+      const facts = factsOf(repo)
+      expect(facts.test_changes.removed_files).toEqual(['tests/a.test.ts'])
+      expect(facts.hits).toEqual(['tests'])
+    })
+  }, 20000)
+
+  // With a gitlink in the diff git loads the index, and may then read a clean checked-out file
+  // instead of its blob. Such a file differs from the blob when an attribute converts it.
+  const checkedOutWithGitlink = (repo: string, attributes?: string) => {
+    if (attributes) writeFile(repo, '.gitattributes', attributes)
+    if (attributes) g(repo, 'add', '.gitattributes')
+    g(repo, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`)
+    mkdirSync(join(repo, 'sub'))
+    g(repo, 'commit', '-q', '-m', 'gitlink')
+    rmSync(join(repo, 'src/big.ts'))
+    g(repo, 'checkout', '-q', '--', 'src/big.ts')
+    utimesSync(join(repo, 'src/big.ts'), 1e9, 1e9) // older than the index, so git trusts the file
+    g(repo, 'status')
+  }
+
+  test('a working-tree-encoding in the change does not hide a 3000-line change from size', () => {
+    withChange(BASE, { 'src/big.ts': lines(3000) }, (repo) => {
+      checkedOutWithGitlink(repo, '*.ts working-tree-encoding=UTF-16LE\n')
+      const facts = factsOf(repo)
+      expect(facts.counted_lines).toBe(3003) // as without the attribute: 3001 in big.ts, 1 each for .gitattributes and sub
+      expect(facts.hits).toEqual(['size'])
+    })
+  }, 20000)
+
+  test('control: eol=crlf on the base does not turn a one-line change into a size hit', () => {
+    const before = { ...BASE, '.gitattributes': '*.ts text eol=crlf\n', 'src/big.ts': lines(1000) }
+    withChange(before, { 'src/big.ts': lines(1000) + 'one more\n' }, (repo) => {
+      checkedOutWithGitlink(repo)
+      const facts = factsOf(repo)
+      expect(facts.counted_lines).toBe(2)
+      expect(facts.hits).toEqual([])
+    })
+  }, 20000)
+
+  test('two removed test files whose names decode to the same string are both listed', () => {
+    withChange(BASE, { 'src/a.ts': 'a\n' }, (repo) => {
+      const blob = spawnSync('git', ['-C', repo, 'rev-parse', 'main:AGENTS.md'], { env: replayEnv(), encoding: 'utf8' }).stdout.trim()
+      const entry = (name: number) => Buffer.concat([Buffer.from(`100644 ${blob}\ttests/`), Buffer.from([name]), Buffer.from('.test.ts\0')])
+      const input = Buffer.concat([entry(0xfe), entry(0xff)])
+      expect(spawnSync('git', ['-C', repo, 'update-index', '--add', '-z', '--index-info'], { env: replayEnv(), input }).status).toBe(0)
+      g(repo, 'commit', '-q', '-m', 'names')
+      g(repo, 'branch', '-f', 'main')
+      g(repo, 'read-tree', 'HEAD~1')
+      g(repo, 'commit', '-q', '-m', 'remove')
+      expect(factsOf(repo).test_changes.removed_files).toEqual(['tests/\ufffd.test.ts', 'tests/\ufffd.test.ts'])
+    })
+  }, 20000)
+
+  test('two file names that decode to the same string both count', () => {
+    withChange({ ...BASE, 'src/blob.ts': lines(3000) }, { 'src/big.ts': 'new\n' }, (repo) => {
+      // Invalid UTF-8 names go through the index: macOS file systems refuse them.
+      const index = (path: string, name: number) => {
+        const blob = spawnSync('git', ['-C', repo, 'rev-parse', `change:${path}`], { env: replayEnv(), encoding: 'utf8' }).stdout.trim()
+        return Buffer.concat([Buffer.from(`100644 ${blob}\tsrc/`), Buffer.from([name]), Buffer.from('.ts\0')])
+      }
+      const input = Buffer.concat([index('src/blob.ts', 0xfe), index('src/big.ts', 0xff)])
+      expect(spawnSync('git', ['-C', repo, 'update-index', '--add', '-z', '--index-info'], { env: replayEnv(), input }).status).toBe(0)
+      g(repo, 'commit', '-q', '-m', 'names')
+      const facts = factsOf(repo)
+      expect(facts.counted_lines).toBe(3003) // 3000 and 1 under the two names, 2 in src/big.ts
+      expect(facts.hits).toEqual(['size'])
+    })
+  }, 20000)
+
+  test('control: NUL content still counts 0, linguist-generated on the base still excludes', () => {
+    withChange(
+      { ...BASE, '.gitattributes': 'gen/** linguist-generated\n' },
+      { 'img.png': `\0${lines(3000)}`, 'gen/api.ts': lines(3000), 'src/big.ts': 'new\n' },
+      (repo) => {
+        const facts = factsOf(repo)
+        expect(facts.counted_lines).toBe(2)
+        expect(facts.excluded_lines).toBe(3000)
+        expect(facts.excluded_paths).toEqual(['gen/api.ts'])
+        expect(facts.hits).toEqual([])
+      },
+    )
   }, 20000)
 })
 
