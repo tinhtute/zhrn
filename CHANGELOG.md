@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+- `zhrn check risk` exits 2 and prints no facts when any of its `git diff` calls fails (for example a broken `diff.orderFile`); it printed all-clear facts before.
+- `zhrn check risk` no longer lets a `-diff` or `binary` attribute in any `.gitattributes` hide a change from the size and test facts. A binary file (a NUL byte near its start) still counts 0, unless the base's `.gitattributes` or the user's `core.attributesFile` sets `diff` on it; a `diff` that only the change sets no longer counts. Needs git 2.41 or newer; an older git exits 2, which makes the verdict needs-review.
+- `zhrn check risk` exempts a `package.json` on the Review-exempt list only for a proven version-only bump: the top-level `version` line alone changes, to a later semver, in valid JSON with no repeated key. A script, dependency or mixed edit, an added or deleted file, a mode change and a downgrade now need review, so a Dependabot PR that changes `package.json` does too. Lockfiles, the Dependabot config and other exempt paths are unchanged.
+
+### Changed
+- This repository's Always-review and High-risk path lists cover `cli/src/check/**`, `cli/src/plan/**`, `cli/src/paths/**` and `skills/poteto/**`.
+
 ## 0.46.1 — 2026-12-14
 
 ### Fixed

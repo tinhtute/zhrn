@@ -1,7 +1,7 @@
 # Playbook: check
 Durable `gate` runs automated checks and records the verdict in `## Validation`; `work` runs it after every phase. `full` includes the gate and adds the complete Security, Performance, Architecture, and Code Quality review, once, on the final phase of a plan whose lane requires it.
 ## Lane Matrix
-This table is the reference for lane → proof, review depth, and judge. The commit-time guard (`scripts/install-git-hooks.sh`) applies its own coded checks at the effective lane: a diff that touches an always-review path from [check-risk.md](check-risk.md) raises the declared lane to `high-risk` (R6); the guard does not read these rows, so a change here needs the same change in the guard.
+This table is the reference for lane → proof, review depth, and judge. The commit-time guard (`zhrn plan guard`, called by the hooks from `scripts/install-git-hooks.sh`) applies its own coded checks at the effective lane: a changed path that matches a built-in risky glob or an `AGENTS.md` `- High-risk paths:` glob raises the declared lane to `high-risk` (R6). Only an `AGENTS.md` that lists no high-risk path falls back to its `- Always-review paths:`, and a `- Review-exempt paths:` match never raises the lane (`AGENTS.md` itself is never exempt). Otherwise the `- Always-review paths:` line feeds only `zhrn check risk` and the Land verdict ([check-risk.md](check-risk.md)), not the lane. The guard does not read these rows, so a change here needs the same change in the guard.
 
 | Lane | Required proof | Final check mode | Review depth | Judge |
 |---|---|---|---|---|

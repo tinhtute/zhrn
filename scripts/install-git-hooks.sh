@@ -36,8 +36,10 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && git rev-parse --path-format=absolute --git-path 
 #       scripts/workflow/bun-hollow-tests.ts parses the range's test files with
 #       the TypeScript compiler from cli/; a range with test files but no bun,
 #       checker or typescript fails closed.
-#   SKILLS: changed skills/<category>/<name>/SKILL.md files pass
-#       scripts/ci/validate-skill.sh.
+#   SKILLS: every changed file named SKILL.md outside scripts/ci/fixtures/
+#       passes scripts/ci/validate-skill.sh as staged: the index is
+#       written to a temp dir and judged there, never the worktree file. A git
+#       or temp-dir failure refuses the commit.
 
 zhrn_plan_usable() {                   # 0 = zhrn on PATH answers `zhrn plan --help`
   command -v zhrn >/dev/null 2>&1 && zhrn plan --help >/dev/null 2>&1
@@ -279,33 +281,60 @@ zhrn_guard_staged_commit() {           # the staged pass of pre-commit and pre-m
   echo "✅ Commit guards passed"
 }
 
-zhrn_validate_staged_skills() {        # changed SKILL.md files in the index
-  local changed skill_file failed=0
-  changed=$(git diff --cached --name-only | grep -E '(^|/)skills/[^/]+/[^/]+/SKILL\.md$' || true)
-  if [ -z "$changed" ]; then
+zhrn_validate_staged_skills() (        # changed SKILL.md files in the index
+  # A subshell: its EXIT trap removes the temp dir on every path and leaves the
+  # hook wrapper's own trap alone.
+  local dir tree validator f failed=0 files=()
+  dir=$(mktemp -d) || { echo "❌ SKILL CHECK FAILED CLOSED: no temp dir; staged skills not validated"; exit 1; }
+  trap 'rm -rf "$dir"' EXIT
+  tree="$dir/tree"
+  git diff --cached --name-only -z --diff-filter=d > "$dir/changed" || {
+    echo "❌ SKILL CHECK FAILED CLOSED: git diff failed; staged skills not validated"; exit 1;
+  }
+  while IFS= read -r -d '' f; do
+    case "$f" in
+      scripts/ci/fixtures/*) ;;          # committed bad fixtures
+      SKILL.md|*/SKILL.md) files+=("$f") ;;
+    esac
+  done < "$dir/changed"
+  if [ "${#files[@]}" -eq 0 ]; then
     echo "✅ No skill files changed"
-    return 0
+    exit 0
   fi
-  while IFS= read -r skill_file; do
-    [ -f "$skill_file" ] || continue
-    echo "Checking: $skill_file"
-    if [ -f scripts/ci/validate-skill.sh ]; then
-      bash scripts/ci/validate-skill.sh "$skill_file" || { echo "❌ Validation failed: $skill_file"; failed=$((failed + 1)); }
+  # The whole index, because the validator reads sibling files and skills.
+  # core.symlinks=false writes a symlink as a plain file holding its target, so
+  # nothing outside the staged tree is read and a symlinked SKILL.md is refused.
+  # A sparse checkout needs the first form; an older git rejects that flag and
+  # writes skip-worktree entries anyway.
+  git -c core.symlinks=false -c core.autocrlf=false checkout-index -a --ignore-skip-worktree-bits --prefix="$tree/" 2>/dev/null ||
+    git -c core.symlinks=false -c core.autocrlf=false checkout-index -aq --prefix="$tree/" || {
+    echo "❌ SKILL CHECK FAILED CLOSED: cannot write out the index; staged skills not validated"; exit 1;
+  }
+  validator="$tree/scripts/ci/validate-skill.sh"
+  [ -f "$validator" ] || validator=scripts/ci/validate-skill.sh
+  for f in "${files[@]}"; do
+    echo "Checking: $f (staged)"
+    # The raw blob: checkout-index applies smudge filters and eol attributes.
+    git cat-file blob ":0:$f" > "$tree/$f" || {
+      echo "❌ SKILL CHECK FAILED CLOSED: cannot read staged $f"; exit 1;
+    }
+    if [ -f "$validator" ]; then
+      bash "$validator" "$tree/$f" || { echo "❌ Validation failed: $f (staged content; symlinks are not followed)"; failed=$((failed + 1)); }
     else
       # Fallback when the validator is absent: frontmatter only.
-      grep -q "^---" "$skill_file" || { echo "❌ Missing frontmatter: $skill_file"; failed=$((failed + 1)); }
-      grep -q "^name:" "$skill_file" || { echo "❌ Missing name: $skill_file"; failed=$((failed + 1)); }
-      grep -q "^description:" "$skill_file" || { echo "❌ Missing description: $skill_file"; failed=$((failed + 1)); }
+      grep -q "^---" "$tree/$f" || { echo "❌ Missing frontmatter: $f"; failed=$((failed + 1)); }
+      grep -q "^name:" "$tree/$f" || { echo "❌ Missing name: $f"; failed=$((failed + 1)); }
+      grep -q "^description:" "$tree/$f" || { echo "❌ Missing description: $f"; failed=$((failed + 1)); }
     fi
-  done <<< "$changed"
+  done
   if [ "$failed" -gt 0 ]; then
     echo ""
     echo "❌ $failed skill(s) failed validation"
     echo "Fix issues before committing"
-    return 1
+    exit 1
   fi
   echo "✅ All skills validated"
-}
+)
 # ZGUARD-CORE-END
 
 function show_usage() {

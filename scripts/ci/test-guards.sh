@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Fixture tests for the git hooks scripts/install-git-hooks.sh installs and for
 # the shell guards in its ZGUARD-CORE block: zhrn plan guard delegation (a stub
-# zhrn records its argv), the missing/too-old zhrn refusal, staged secrets, Bun
-# hollow tests, staleness, install/--force semantics. The plan rules themselves
-# live in zhrn plan guard; their fixtures are scripts/ci/test-plan-guard.sh.
+# zhrn records its argv), the missing/too-old zhrn refusal, staged secrets, staged
+# skills, Bun hollow tests, staleness, install/--force semantics. The plan rules
+# themselves live in zhrn plan guard; their fixtures are scripts/ci/test-plan-guard.sh.
 # Run: bash scripts/ci/test-guards.sh
 # shellcheck disable=SC2015,SC2016 # ok() never fails, so "A && ok || bad" is an if/else; backticks in fixtures are literal
 set -u
@@ -569,6 +569,140 @@ st_rc=$?
 	ok "STALE an edited wrapper is rejected with the re-install command" ||
 	bad "STALE an edited wrapper must be rejected (rc $st_rc)"
 rm -rf "$st"
+
+# SKILLS: the installed hooks judge every changed SKILL.md as staged, under any
+# skill root, with the real validator (a name mismatch is its error; the
+# frontmatter-only fallback cannot see one). TMPDIR is private to these runs, so
+# a leftover temp dir shows.
+sk=$(mktemp -d)
+mkdir -p "$sk/w/scripts/ci" "$sk/tmp"
+gfix "$sk/w"
+git -C "$sk/w" symbolic-ref HEAD refs/heads/master
+git -C "$sk/w" config core.hooksPath "$sk/w/.git/hooks"
+cp scripts/install-git-hooks.sh "$sk/w/scripts/"
+cp scripts/ci/validate-skill.sh "$sk/w/scripts/ci/"
+git -C "$sk/w" add -A && git -C "$sk/w" commit -qm "chore: seed"
+( cd "$sk/w" && bash scripts/install-git-hooks.sh ) >/dev/null 2>&1
+sk_run() { ( cd "$sk/w" && TMPDIR="$sk/tmp" PATH="$ZSTUB:$PATH" ZLOG="$sk/zlog" "$@" ) > "$sk/out" 2>&1; }
+sk_write() { # <SKILL.md path> <good|bad> [<extra body line>]
+	local n
+	n=$(basename "$(dirname "$1")")
+	[ "$2" = good ] || n=wrong-name
+	mkdir -p "$sk/w/$(dirname "$1")" && printf -- '---\nname: %s\ndescription: Fixture\n---\n\n%s\n' "$n" "${3:-Body}" > "$sk/w/$1"
+}
+sk_add() { git -C "$sk/w" add -f -- "$@"; }
+sk_reset() { git -C "$sk/w" reset -q --hard "$sk_seed" && git -C "$sk/w" clean -qfdx; }
+sk_refused() { # <label> <expected output> [<git args>]: the commit is refused for that reason; resets the fixture
+	local label="$1" want="$2" before rc
+	shift 2
+	[ "$#" -gt 0 ] || set -- commit -qm "feat: skill"
+	before=$(git -C "$sk/w" rev-parse HEAD)
+	sk_run git "$@"; rc=$?
+	[ "$rc" != 0 ] && [ "$(git -C "$sk/w" rev-parse HEAD)" = "$before" ] && grep -qF -- "$want" "$sk/out" &&
+		ok "SKILLS $label is refused" || bad "SKILLS $label must be refused with '$want': rc=$rc $(tail -3 "$sk/out")"
+	sk_reset
+}
+sk_accepted() { # <label> <expected output> [<git args>]: the commit lands; resets the fixture
+	local label="$1" want="$2" before rc
+	shift 2
+	[ "$#" -gt 0 ] || set -- commit -qm "feat: skill"
+	before=$(git -C "$sk/w" rev-parse HEAD)
+	sk_run git "$@"; rc=$?
+	[ "$rc" = 0 ] && [ "$(git -C "$sk/w" rev-parse HEAD)" != "$before" ] && grep -qF -- "$want" "$sk/out" &&
+		ok "SKILLS $label is accepted" || bad "SKILLS $label must be accepted with '$want': rc=$rc $(tail -3 "$sk/out")"
+	sk_reset
+}
+sk_seed=$(git -C "$sk/w" rev-parse HEAD)
+for f in skills/cat/one/SKILL.md skills/poteto/SKILL.md .claude/skills/one/SKILL.md skills/cat/kỹ-năng/SKILL.md; do
+	sk_write "$f" bad; sk_add "$f"; sk_write "$f" good
+	sk_refused "$f staged bad, worktree good" "they must match"
+	sk_write "$f" good; sk_add "$f"; sk_write "$f" bad
+	sk_accepted "$f staged good, worktree bad" "Checking: $f"
+done
+f=skills/cat/one/SKILL.md
+sk_write "$f" bad; sk_add "$f"; rm -f "$sk/w/$f"
+sk_refused "a bad staged skill absent from the worktree" "they must match"
+if command -v python3 >/dev/null 2>&1; then
+	sk_write "$f" good; mkdir -p "$sk/w/skills/cat/one/references"
+	printf '[x](../../two/SKILL.md)\n' > "$sk/w/skills/cat/one/references/a.md"
+	sk_add skills; printf 'clean\n' > "$sk/w/skills/cat/one/references/a.md"
+	sk_refused "a staged reference with an escaping link, worktree clean" "references/a.md:1 -> ../../two/SKILL.md"
+else
+	echo "  SKIP - SKILLS escaping-link fixture: python3 is missing"
+fi
+sk_write scripts/ci/fixtures/bad-skill/SKILL.md bad; sk_add scripts
+sk_accepted "the bad fixture under scripts/ci/fixtures/" "No skill files changed"
+sk_write skills/cat/one/NOT-SKILL.md bad; sk_add skills
+sk_accepted "a file only ending in SKILL.md" "No skill files changed"
+# A symlink to a valid skill outside the repository: reading through would pass.
+mkdir -p "$sk/out-of-tree/one" "$sk/w/skills/cat/one"
+printf -- '---\nname: one\ndescription: Fixture\n---\n' > "$sk/out-of-tree/one/SKILL.md"
+ln -s "$sk/out-of-tree/one/SKILL.md" "$sk/w/$f"; sk_add "$f"
+sk_refused "a symlinked SKILL.md" "Validation failed: $f"
+# The raw blob is judged: a smudge filter that repairs it, or CRLF conversion, changes nothing.
+git -C "$sk/w" config filter.repair.smudge "sed 's/wrong-name/one/'"
+printf '*.md filter=repair\n' > "$sk/w/.git/info/attributes"
+sk_write "$f" bad; sk_add "$f"
+sk_refused "a bad staged skill a smudge filter repairs" "they must match"
+: > "$sk/w/.git/info/attributes"
+git -C "$sk/w" config core.autocrlf true
+sk_write "$f" good; sk_add "$f" 2>/dev/null
+sk_accepted "a good staged skill with core.autocrlf=true" "Checking: $f"
+git -C "$sk/w" config --unset core.autocrlf
+# The staged validator wins over the worktree copy; with neither, the
+# frontmatter fallback reads the staged file too.
+sk_write "$f" good; printf 'echo staged validator; exit 1\n' > "$sk/w/scripts/ci/validate-skill.sh"; sk_add skills scripts
+cp scripts/ci/validate-skill.sh "$sk/w/scripts/ci/"
+sk_refused "a skill the staged validator rejects" "staged validator"
+git -C "$sk/w" rm -q scripts/ci/validate-skill.sh
+mkdir -p "$sk/w/skills/cat/one" && printf -- '---\nname: one\n---\n' > "$sk/w/$f"; sk_add "$f"; sk_write "$f" good
+sk_refused "a staged skill without a description, no validator" "Missing description: $f"
+# git commit <path> judges the temporary index git builds for it, not the real one.
+sk_write "$f" good; sk_write skills/poteto/SKILL.md good; sk_add skills
+git -C "$sk/w" commit -qm "feat: skills" --no-verify; sk_seed=$(git -C "$sk/w" rev-parse HEAD)
+sk_write "$f" good "Edited"; sk_write skills/poteto/SKILL.md bad; sk_add skills
+sk_accepted "git commit <path> beside another bad staged skill" "Checking: $f" commit -qm "feat: one" "$f"
+sk_write "$f" good 'Defer to: `two`'; sk_write skills/cat/two/SKILL.md good; sk_add skills
+sk_refused "git commit <path> deferring to a skill only the real index has" "non-existent skill(s): two" commit -qm "feat: one" "$f"
+git -C "$sk/w" rm -q "$f"
+sk_accepted "a deleted skill" "No skill files changed"
+git -C "$sk/w" mv skills/cat/one skills/cat/renamed
+sk_refused "a renamed skill whose name is now wrong" "Validation failed: skills/cat/renamed/SKILL.md"
+# Pre-merge-commit: a clean merge bringing in a bad skill.
+git -C "$sk/w" checkout -qb side
+sk_write skills/poteto/SKILL.md bad; sk_add skills; git -C "$sk/w" commit -qm "feat: bad" --no-verify
+git -C "$sk/w" checkout -q master
+sk_refused "a merge bringing in a bad skill" "they must match" merge -q --no-ff -m "chore: merge side" side
+# A sparse checkout: entries outside the cone are in the index, not the worktree.
+sk_write "$f" good 'Defer to: `poteto`'; sk_add skills
+git -C "$sk/w" sparse-checkout set --no-cone /scripts/ /skills/cat/ 2>/dev/null
+if [ ! -e "$sk/w/skills/poteto" ]; then
+	sk_accepted "a skill deferring to one outside the sparse checkout" "Checking: $f"
+	sk_refused "a merge bringing in a bad skill outside the sparse checkout" "they must match" merge -q --no-ff -m "chore: merge side" side
+else
+	echo "  SKIP - SKILLS sparse fixtures: this git made no sparse checkout"
+fi
+git -C "$sk/w" sparse-checkout disable 2>/dev/null
+# Fail closed: an index that cannot be written out (a lost blob), then a git diff
+# and a mktemp failure, called directly because an earlier guard trips on those first.
+printf 'lost\n' > "$sk/w/lost.txt"; sk_add lost.txt
+git -C "$sk/w" commit -qm "chore: lost" --no-verify; sk_lost=$(git -C "$sk/w" rev-parse HEAD:lost.txt)
+rm -f "$sk/w/.git/objects/${sk_lost%"${sk_lost#??}"}/${sk_lost#??}"
+sk_write "$f" good "Edited"; sk_add "$f"
+sk_refused "an index that cannot be written out" "SKILL CHECK FAILED CLOSED: cannot write out the index"
+sk_write "$f" bad; sk_add "$f"
+git -C "$sk/w" config diff.orderFile "$sk/missing"
+sk_run zhrn_validate_staged_skills && bad "SKILLS a git diff failure must fail closed" ||
+	{ grep -q "FAILED CLOSED: git diff failed" "$sk/out" && ok "SKILLS a git diff failure fails closed" ||
+		bad "SKILLS a git diff failure refused for the wrong reason: $(tail -3 "$sk/out")"; }
+git -C "$sk/w" config --unset diff.orderFile
+# shellcheck disable=SC2317,SC2329 # the guard calls this mktemp
+( mktemp() { return 1; }; sk_run zhrn_validate_staged_skills ) && bad "SKILLS a mktemp failure must fail closed" ||
+	{ grep -q "FAILED CLOSED: no temp dir" "$sk/out" && ok "SKILLS a mktemp failure fails closed" ||
+		bad "SKILLS a mktemp failure refused for the wrong reason: $(tail -3 "$sk/out")"; }
+[ -z "$(ls -A "$sk/tmp")" ] && ok "SKILLS no temp dir is left behind" ||
+	bad "SKILLS temp files left behind: $(ls -A "$sk/tmp")"
+rm -rf "$sk"
 
 # R7 for Bun tests (Q4/Q5/Q18): every staged range that adds a test()/it()
 # with no real assertion is rejected, plan or no plan. The checker parses with

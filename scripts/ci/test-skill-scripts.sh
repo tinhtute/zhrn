@@ -166,5 +166,221 @@ for want in "pr=? command=gh pr merge --merge && gh pr view 280" "pr=? command=g
 	case "$out" in *"signal: merge $want"*) ok "session-digest --signals merge $want" ;; *) bad "session-digest --signals merge $want: $out" ;; esac
 done
 
+# ── Commands and claims in the skill docs. The real bash blocks run, in throwaway
+# clones of local bare remotes only: no network protocol, no user Git config, stub gh.
+gitdoc="$root/skills/tools/git/references/workflow.md"
+shipdoc="$root/skills/poteto/playbooks/ship.md"
+docs="$tmp/docs"
+mkdir -p "$docs/bin"
+cat > "$docs/gitconfig" <<'CFG'
+[user]
+	name = fixture
+	email = fixture@example.invalid
+[init]
+	defaultBranch = main
+[pull]
+	ff = only
+CFG
+cat > "$docs/bin/gh" <<'GH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+GH
+cat > "$docs/reject" <<'HOOK'
+#!/usr/bin/env bash
+echo "fixture policy says no" >&2
+exit 1
+HOOK
+chmod +x "$docs/bin/gh" "$docs/reject"
+export GIT_CONFIG_GLOBAL="$docs/gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 LC_ALL=C GH_LOG="$docs/gh.log"
+unset TO_BRANCH
+
+has() { # <name> <text> <wanted substring>
+	case "$2" in *"$3"*) ok "$1" ;; *) bad "$1: no '$3' in: $2" ;; esac
+}
+lacks() { # <name> <text> <unwanted substring>; empty text proves nothing, so it fails
+	case "$2" in "") bad "$1: nothing to search" ;; *"$3"*) bad "$1: found '$3' in: $2" ;; *) ok "$1" ;; esac
+}
+same() { # <name> <got> <want>
+	if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: want '$3', got '$2'"; fi
+}
+flat() { tr -s ' \n' '  ' < "$1"; } # hard-wrapped prose as one line
+block() { # <doc> <heading prefix> <outfile>: the first bash block under that heading, or a failure
+	awk -v h="$2" 'index($0, h) == 1 { on = 1; next } on && /^#+ / && !code { exit }
+		on && /^```bash$/ { code = 1; next } code && /^```$/ { exit } code' "$1" > "$3"
+	if [ -s "$3" ]; then ok "${1##*/} has a bash block under '$2'"; else bad "${1##*/}: no bash block under '$2'"; echo 'echo "no block extracted" >&2; exit 99' > "$3"; fi
+}
+fill() { # <block> <outfile> <sed expression>: substitute the placeholders
+	sed "$3" "$1" > "$2"
+	if grep -qE '<[a-z]+>|\{[A-Z_]+\}' "$2"; then bad "unfilled placeholder in $2: $(cat "$2")"; fi
+}
+in_repo() { # <clone> <script>; runs nothing unless the clone is entered
+	: > "$GH_LOG"
+	run env PATH="$docs/bin:$PATH" bash -c 'cd "$1" && exec bash "$2"' _ "$1" "$2"
+}
+repo() { # <name>: $r/origin.git, and $r/work on `feature` with "pushed work" pushed and "local work" not
+	r="$docs/$1"
+	git init -q --bare "$r/origin.git"
+	git clone -q "$r/origin.git" "$r/seed" 2>/dev/null
+	(cd "$r/seed" && echo base > base.txt && git add base.txt && git commit -qm "base work" && git push -q origin HEAD:main)
+	git clone -q "$r/origin.git" "$r/work"
+	(cd "$r/work" && git checkout -qb feature && echo one > pushed.txt && git add pushed.txt && git commit -qm "pushed work" \
+		&& git push -q origin feature && echo two > local.txt && git add local.txt && git commit -qm "local work")
+}
+commit_on() { # <clone> <branch> <file> <text>: commit on origin's copy of the branch and push it
+	(cd "$1" && git fetch -q origin && git checkout -q -B "$2" "origin/$2" && echo "$4" > "$3" && git add "$3" && git commit -qm "other $3" && git push -q origin "$2")
+}
+tip() { git -C "$1" rev-parse --verify -q "refs/heads/$2" || echo none; }
+
+# git workflow.md `pr`: a failed fetch or push stops before anything describes the remote branch
+# shellcheck disable=SC2016 # literal Markdown heading
+block "$gitdoc" '### `pr`' "$docs/pr.sh"
+has "workflow pr block is the push block" "$(cat "$docs/pr.sh")" "git push"
+pr_stops() { # <name> <git's own error>
+	if [ "$rc" -ne 0 ] && [ "$rc" -ne 99 ]; then ok "workflow pr $1: stops (rc=$rc)"; else bad "workflow pr $1: rc=$rc: $out"; fi
+	has "workflow pr $1: git's error is visible" "$out" "$2"
+	lacks "workflow pr $1: no log of the stale branch" "$out" "pushed work"
+	lacks "workflow pr $1: no diff of the stale branch" "$out" "pushed.txt"
+}
+repo pr-ok
+in_repo "$r/work" "$docs/pr.sh"
+expect "workflow pr success" 0
+has "workflow pr success: prints the remote log" "$out" "local work"
+has "workflow pr success: prints the remote diff" "$out" "local.txt"
+same "workflow pr success: remote has the branch" "$(tip "$r/origin.git" feature)" "$(tip "$r/work" feature)"
+repo pr-reject
+cp "$docs/reject" "$r/origin.git/hooks/pre-receive"
+in_repo "$r/work" "$docs/pr.sh"
+pr_stops "rejected push" "fixture policy says no"
+repo pr-nonff
+commit_on "$r/seed" feature other.txt theirs
+in_repo "$r/work" "$docs/pr.sh"
+pr_stops "non-fast-forward push" "non-fast-forward"
+repo pr-nofetch
+git -C "$r/work" remote set-url --push origin "$r/origin.git"
+git -C "$r/work" remote set-url origin "$r/gone.git"
+before=$(tip "$r/origin.git" feature)
+in_repo "$r/work" "$docs/pr.sh"
+pr_stops "failed fetch" "gone.git"
+same "workflow pr failed fetch: nothing pushed" "$(tip "$r/origin.git" feature)" "$before"
+
+# git workflow.md `merge`: only a merge the remote accepted exits 0
+# shellcheck disable=SC2016 # literal Markdown heading
+block "$gitdoc" '### `merge`' "$docs/merge.tpl"
+fill "$docs/merge.tpl" "$docs/merge.sh" 's/{TO_BRANCH}/main/g; s/{FROM_BRANCH}/feature/g'
+merge_stops() { # <name> <git's own error> <branch that must not move> <its tip before>
+	if [ "$rc" -ne 0 ] && [ "$rc" -ne 99 ]; then ok "workflow merge $1: stops (rc=$rc)"; else bad "workflow merge $1: rc=$rc: $out"; fi
+	has "workflow merge $1: git's error is visible" "$out" "$2"
+	same "workflow merge $1: local $3 not merged into" "$(tip "$r/work" "$3")" "$4"
+	same "workflow merge $1: remote main unchanged" "$(tip "$r/origin.git" main)" "$remote"
+}
+repo merge-ok
+in_repo "$r/work" "$docs/merge.sh"
+expect "workflow merge success" 0
+same "workflow merge success: remote main has the merge" "$(git -C "$r/origin.git" log -1 --format=%s main)" "merge: feature into main"
+repo merge-nofetch
+git -C "$r/work" remote set-url --push origin "$r/origin.git"
+git -C "$r/work" remote set-url origin "$r/gone.git"
+remote=$(tip "$r/origin.git" main)
+in_repo "$r/work" "$docs/merge.sh"
+merge_stops "failed fetch" "gone.git" main "$remote"
+repo merge-nocheckout
+commit_on "$r/seed" main base.txt theirs
+git -C "$r/work" fetch -q origin
+git -C "$r/work" branch -q -f main origin/main
+echo dirty > "$r/work/base.txt"
+remote=$(tip "$r/origin.git" main)
+before=$(tip "$r/work" feature)
+in_repo "$r/work" "$docs/merge.sh"
+merge_stops "failed checkout" "would be overwritten by checkout" feature "$before"
+repo merge-nopull
+commit_on "$r/seed" main theirs.txt theirs
+(cd "$r/work" && git checkout -q main && echo ours > ours.txt && git add ours.txt && git commit -qm "ours" && git checkout -q feature)
+remote=$(tip "$r/origin.git" main)
+before=$(tip "$r/work" main)
+in_repo "$r/work" "$docs/merge.sh"
+merge_stops "failed pull" "Not possible to fast-forward" main "$before"
+repo merge-conflict
+commit_on "$r/seed" main pushed.txt theirs
+remote=$(tip "$r/origin.git" main)
+in_repo "$r/work" "$docs/merge.sh"
+merge_stops "conflict" "CONFLICT" main "$remote"
+repo merge-reject
+cp "$docs/reject" "$r/origin.git/hooks/pre-receive"
+remote=$(tip "$r/origin.git" main)
+in_repo "$r/work" "$docs/merge.sh"
+if [ "$rc" -ne 0 ] && [ "$rc" -ne 99 ]; then ok "workflow merge rejected push: stops (rc=$rc)"; else bad "workflow merge rejected push: rc=$rc: $out"; fi
+has "workflow merge rejected push: git's error is visible" "$out" "fixture policy says no"
+same "workflow merge rejected push: remote main unchanged" "$(tip "$r/origin.git" main)" "$remote"
+run grep -nE 'git (add|stage) +(-A|--all|-u|\.)([^[:alnum:]_/.-]|$)' "$gitdoc"
+expect "workflow.md has no blanket git add" 1
+
+# ship.md: one merge command, whose method is the base branch's `Merge method`
+block "$shipdoc" '## Merge command' "$docs/ship.tpl"
+sha=0123456789abcdef0123456789abcdef01234567
+repo ship
+policy() { # <branch> [AGENTS.md line]: a base branch on the remote
+	(cd "$r/seed" && git checkout -q -B "$1" origin/main && printf '%s\n' "# AGENTS.md" "## Unattended Shipping" "- Auto-merge: low-risk" "${@:2}" > AGENTS.md \
+		&& git add AGENTS.md && git commit -qm "policy $1" && git push -q origin "$1")
+}
+(cd "$r/seed" && git fetch -q origin)
+policy b-merge "- Merge method: merge"
+policy b-squash "- Merge method: squash"
+policy b-rebase "- Merge method: rebase"
+# shellcheck disable=SC2016 # literal backticks, as in this repository's own line
+policy b-annotated '- Merge method: merge (the repo disables GitHub auto-merge, so wait for green with `gh pr checks --watch`, never `gh pr merge --auto`)'
+policy b-none
+policy b-invalid "- Merge method: octopus"
+policy b-near "- Merge method: merge-commit"
+policy b-empty "- Merge method:"
+policy b-twice "- Merge method: merge" "- Merge method: squash"
+# The PR branch says rebase in its own AGENTS.md, committed and checked out: the base must win.
+(cd "$r/work" && git fetch -q origin && printf '%s\n' "- Merge method: rebase" > AGENTS.md && git add AGENTS.md && git commit -qm "PR opts itself in")
+ship() { # <base> <delete flag or empty>
+	fill "$docs/ship.tpl" "$docs/ship.sh" "s/<base>/$1/g; s/<n>/42/g; s/<sha>/$sha/g; s/<delete>/$2/g"
+	in_repo "$r/work" "$docs/ship.sh"
+}
+for c in b-merge:merge b-squash:squash b-rebase:rebase b-annotated:merge b-none:squash; do
+	ship "${c%%:*}" --delete-branch
+	expect "ship merge, base ${c%%:*}" 0
+	same "ship merge, base ${c%%:*}: gh argv in Land" "$(cat "$GH_LOG")" "pr merge 42 --${c#*:} --delete-branch --match-head-commit $sha"
+done
+ship b-merge ""
+same "ship merge: gh argv in step 6" "$(cat "$GH_LOG")" "pr merge 42 --merge --match-head-commit $sha"
+for c in "b-invalid:'octopus'" "b-near:'merge-commit'" "b-empty:''" "b-twice:not merge, squash or rebase" "b-gone:b-gone" "main:AGENTS.md"; do
+	ship "${c%%:*}" --delete-branch
+	expect "ship merge, base ${c%%:*}: stops" 1
+	has "ship merge, base ${c%%:*}: says why" "$out" "${c#*:}"
+	same "ship merge, base ${c%%:*}: gh never ran" "$(cat "$GH_LOG")" ""
+done
+commit_on "$r/seed" b-merge AGENTS.md "- Merge method: squash" # changed on the remote only: the clone's origin/b-merge is stale
+ship b-merge ""
+same "ship merge: a stale origin/<base> is refreshed first" "$(cat "$GH_LOG")" "pr merge 42 --squash --match-head-commit $sha"
+git -C "$r/work" remote set-url origin "$r/gone.git"
+ship b-merge ""
+expect "ship merge, failed fetch: stops" 1
+same "ship merge, failed fetch: gh never ran" "$(cat "$GH_LOG")" ""
+ship_text=$(flat "$shipdoc")
+lacks "ship.md hard-codes no merge method" "$ship_text" "gh pr merge <n> --"
+same "ship.md defines one merge command" "$(grep -c 'gh pr merge <n>' "$shipdoc")" 1
+same "ship.md step 6 and Land both use it" "$(grep -cE '^(6\.|   - low risk and).*\(#merge-command\)' "$shipdoc")" 2
+lacks "ship.md merge block has no --auto" "$(cat "$docs/ship.tpl")" "--auto"
+# shellcheck disable=SC2016 # literal Markdown code spans
+has "ship.md gives the squash revert line" "$ship_text" '`git revert <merged SHA>` without `-m 1` for `squash`'
+
+# Claims about zhrn plan. The behaviour is tested in cli/tests/unit/plan: select.test.ts
+# (R15, several active plans) and guard.test.ts (R6, which paths raise the lane).
+# shellcheck disable=SC2016 # literal Markdown code spans
+{
+	retro_text=$(flat "$root/skills/stages/retro/references/retro.md")
+	lacks "retro.md drops the one-active-plan claim" "$retro_text" "guard allows one"
+	has "retro.md: several active plans need --plan" "$retro_text" 'Several plans may be active; when more than one is, `zhrn plan` needs `--plan <slug>`'
+	check_text=$(flat "$root/skills/stages/check/references/check.md")
+	lacks "check.md: an always-review path alone raises no lane" "$check_text" "touches an always-review path"
+	has "check.md: High-risk paths raise the lane" "$check_text" 'an `AGENTS.md` `- High-risk paths:` glob raises the declared lane to `high-risk`'
+	has "check.md: Always-review is only the fallback" "$check_text" 'Only an `AGENTS.md` that lists no high-risk path falls back to its `- Always-review paths:`'
+	has "check.md: Review-exempt never raises" "$check_text" 'a `- Review-exempt paths:` match never raises the lane'
+	has "check.md: the guard needs the same change" "$check_text" "a change here needs the same change in the guard"
+}
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

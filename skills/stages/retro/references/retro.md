@@ -105,8 +105,8 @@ Pick the mode from the finding, not from preference:
   change, or a mechanical rule nobody has accepted yet. Copy
   `harness-improvement.md` (next to this file) to
   `.monows/plans/active/harness-improvement-{slug}.md`, make the one change, record
-  native proof, and leave `Decision: pending fresh rerun`. If another plan is
-  already active, ask before creating a second one — the repo guard allows one.
+  native proof, and leave `Decision: pending fresh rerun`. Several plans
+  may be active; when more than one is, `zhrn plan` needs `--plan <slug>`.
   A new skill, script, or global rule is built the way `codify.md` §§ 3–4 says.
 - **human** — the fix needs authority, access, or a policy call you lack. Say
   what and who; change nothing.
