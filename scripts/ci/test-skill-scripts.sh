@@ -352,6 +352,13 @@ for c in "b-invalid:'octopus'" "b-near:'merge-commit'" "b-empty:''" "b-twice:not
 	has "ship merge, base ${c%%:*}: says why" "$out" "${c#*:}"
 	same "ship merge, base ${c%%:*}: gh never ran" "$(cat "$GH_LOG")" ""
 done
+commit_on "$r/seed" b-merge AGENTS.md "- Merge method: squash" # changed on the remote only: the clone's origin/b-merge is stale
+ship b-merge ""
+same "ship merge: a stale origin/<base> is refreshed first" "$(cat "$GH_LOG")" "pr merge 42 --squash --match-head-commit $sha"
+git -C "$r/work" remote set-url origin "$r/gone.git"
+ship b-merge ""
+expect "ship merge, failed fetch: stops" 1
+same "ship merge, failed fetch: gh never ran" "$(cat "$GH_LOG")" ""
 ship_text=$(flat "$shipdoc")
 lacks "ship.md hard-codes no merge method" "$ship_text" "gh pr merge <n> --"
 same "ship.md defines one merge command" "$(grep -c 'gh pr merge <n>' "$shipdoc")" 1

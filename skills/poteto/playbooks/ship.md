@@ -26,9 +26,10 @@ In the steps below, "bottom of the stack" and "contiguous run" collapse to the s
 10. Name the rollback before closing: the previous tag, and the exact revert or redeploy command.
 
 ## Merge command
-Every merge in this playbook runs this block and no other command. The method is the first word after `Merge method:` in `AGENTS.md` § Unattended Shipping, read from the base's copy (a PR cannot opt itself in); no such line → `squash`.
+Every merge in this playbook runs this block and no other command. The method is the first word after `Merge method:` in `AGENTS.md` § Unattended Shipping, read from the base's freshly fetched copy (a PR cannot opt itself in); no such line → `squash`, no `AGENTS.md` on the base → stop.
 
 ```bash
+git fetch -q origin "<base>" || exit 1
 policy=$(git show "origin/<base>:AGENTS.md") || exit 1
 method=$(awk 'sub(/^[-* \t]*Merge method:/, "") { print $1; found = 1 } END { if (!found) print "squash" }' <<<"$policy")
 case $method in

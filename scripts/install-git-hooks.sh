@@ -36,8 +36,8 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && git rev-parse --path-format=absolute --git-path 
 #       scripts/workflow/bun-hollow-tests.ts parses the range's test files with
 #       the TypeScript compiler from cli/; a range with test files but no bun,
 #       checker or typescript fails closed.
-#   SKILLS: every changed SKILL.md outside scripts/ci/fixtures/ (the CI
-#       selector) passes scripts/ci/validate-skill.sh as staged: the index is
+#   SKILLS: every changed file named SKILL.md outside scripts/ci/fixtures/
+#       passes scripts/ci/validate-skill.sh as staged: the index is
 #       written to a temp dir and judged there, never the worktree file. A git
 #       or temp-dir failure refuses the commit.
 
@@ -306,14 +306,18 @@ zhrn_validate_staged_skills() (        # changed SKILL.md files in the index
   # nothing outside the staged tree is read and a symlinked SKILL.md is refused.
   # A sparse checkout needs the first form; an older git rejects that flag and
   # writes skip-worktree entries anyway.
-  git -c core.symlinks=false checkout-index -a --ignore-skip-worktree-bits --prefix="$tree/" 2>/dev/null ||
-    git -c core.symlinks=false checkout-index -aq --prefix="$tree/" || {
+  git -c core.symlinks=false -c core.autocrlf=false checkout-index -a --ignore-skip-worktree-bits --prefix="$tree/" 2>/dev/null ||
+    git -c core.symlinks=false -c core.autocrlf=false checkout-index -aq --prefix="$tree/" || {
     echo "❌ SKILL CHECK FAILED CLOSED: cannot write out the index; staged skills not validated"; exit 1;
   }
   validator="$tree/scripts/ci/validate-skill.sh"
   [ -f "$validator" ] || validator=scripts/ci/validate-skill.sh
   for f in "${files[@]}"; do
     echo "Checking: $f (staged)"
+    # The raw blob: checkout-index applies smudge filters and eol attributes.
+    git cat-file blob ":0:$f" > "$tree/$f" || {
+      echo "❌ SKILL CHECK FAILED CLOSED: cannot read staged $f"; exit 1;
+    }
     if [ -f "$validator" ]; then
       bash "$validator" "$tree/$f" || { echo "❌ Validation failed: $f (staged content; symlinks are not followed)"; failed=$((failed + 1)); }
     else

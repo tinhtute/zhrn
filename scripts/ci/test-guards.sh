@@ -639,6 +639,16 @@ mkdir -p "$sk/out-of-tree/one" "$sk/w/skills/cat/one"
 printf -- '---\nname: one\ndescription: Fixture\n---\n' > "$sk/out-of-tree/one/SKILL.md"
 ln -s "$sk/out-of-tree/one/SKILL.md" "$sk/w/$f"; sk_add "$f"
 sk_refused "a symlinked SKILL.md" "Validation failed: $f"
+# The raw blob is judged: a smudge filter that repairs it, or CRLF conversion, changes nothing.
+git -C "$sk/w" config filter.repair.smudge "sed 's/wrong-name/one/'"
+printf '*.md filter=repair\n' > "$sk/w/.git/info/attributes"
+sk_write "$f" bad; sk_add "$f"
+sk_refused "a bad staged skill a smudge filter repairs" "they must match"
+: > "$sk/w/.git/info/attributes"
+git -C "$sk/w" config core.autocrlf true
+sk_write "$f" good; sk_add "$f" 2>/dev/null
+sk_accepted "a good staged skill with core.autocrlf=true" "Checking: $f"
+git -C "$sk/w" config --unset core.autocrlf
 # The staged validator wins over the worktree copy; with neither, the
 # frontmatter fallback reads the staged file too.
 sk_write "$f" good; printf 'echo staged validator; exit 1\n' > "$sk/w/scripts/ci/validate-skill.sh"; sk_add skills scripts
