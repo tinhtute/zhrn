@@ -34,7 +34,11 @@ always_review_hits: changed paths matching AGENTS.md itself or a glob on a
 Review-exempt paths: changed paths matching a glob on a "- Review-exempt
   paths:" line of <base>:AGENTS.md are left out of always_review_hits,
   ci_config_touched and manifest_or_lockfile_touched. Read from <base>, so a
-  PR cannot exempt itself; AGENTS.md itself is never exempt.
+  PR cannot exempt itself; AGENTS.md itself is never exempt. A package.json is
+  left out only when the diff proves a version-only bump: the file stays a
+  regular file of the same mode, only the top-level "version" line changes, and
+  it goes from one semver to a later one. Any other change to it, and JSON that
+  is invalid or repeats a key, is not exempt.
 hits: the check-risk.md § Checks rows the facts trigger, in this order:
   "size" when counted_lines > 400; "always_review" when always_review_hits is
   non-empty or ci_config_touched or manifest_or_lockfile_touched is true;
@@ -53,8 +57,9 @@ ci_config_touched: .github/**, .gitlab-ci.yml, .circleci/**.
 manifest_or_lockfile_touched: a lockfile above or a manifest basename.
 
 These are facts, not a verdict. Exit codes: 0 facts printed; 2 usage error,
-unknown ref, no merge base, git missing, or a git diff that failed (no facts
-are printed; git older than 2.41 lacks --attr-source and always fails here).
+unknown ref, no merge base, git missing, or a git diff or file read that failed
+(no facts are printed; git older than 2.41 lacks --attr-source and always fails
+here).
 `
 
 const PREFIX = 'zhrn check risk'
@@ -62,7 +67,7 @@ const SIZE_LIMIT = 400
 
 class RiskError extends Error {}
 
-type GitResult = { ok: boolean; out: string; err: string }
+type GitResult = { ok: boolean; out: string; err: string; bytes: Uint8Array }
 
 function git(args: string[], stdin?: Uint8Array, env?: Record<string, string>): GitResult {
   let result
@@ -76,7 +81,7 @@ function git(args: string[], stdin?: Uint8Array, env?: Record<string, string>): 
   } catch {
     throw new RiskError(`${PREFIX}: git not found`)
   }
-  return { ok: result.exitCode === 0, out: result.stdout.toString(), err: result.stderr.toString() }
+  return { ok: result.exitCode === 0, out: result.stdout.toString(), err: result.stderr.toString(), bytes: result.stdout }
 }
 
 const gitq = (args: string[], stdin?: Uint8Array, env?: Record<string, string>): GitResult =>
@@ -134,6 +139,42 @@ function zfields(out: string): string[] {
   return fields
 }
 
+// Semver 2.0.0. Numbers stop at 15 digits: Bun.semver.order misorders longer ones.
+const NUM = '(?:0|[1-9][0-9]{0,14})'
+const PRE = `(?:${NUM}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`
+const SEMVER = new RegExp(`^${NUM}\\.${NUM}\\.${NUM}(?:-${PRE}(?:\\.${PRE})*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$`)
+const VERSION_LINE = /^([ \t]*"version"[ \t]*:[ \t]*")([^"\\]*)("[ \t]*,?[ \t]*\r?)$/
+
+/** The top-level version of a JSON text; throws when the JSON is invalid or repeats a key. */
+function topVersion(text: string): unknown {
+  const value = JSON.parse(text)
+  // The text without its whitespace must be what the value prints as. JSON.parse keeps the last of
+  // two equal keys, so a repeated key (also one spelled with an escape) makes the two differ.
+  if (text.replace(/("(?:[^"\\]|\\.)*")|[ \t\r\n]+/g, '$1') !== JSON.stringify(value)) throw new Error('ambiguous JSON')
+  return value.version
+}
+
+/** Whether two package.json files differ only in a top-level "version" that goes up; any doubt is false. */
+function isVersionBump(before: Uint8Array, after: Uint8Array): boolean {
+  try {
+    const [a, b] = [before, after].map((bytes) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)) as [string, string]
+    const [aLines, bLines] = [a.split('\n'), b.split('\n')]
+    const changed = aLines.flatMap((line, i) => (line === bLines[i] ? [] : [i]))
+    if (aLines.length !== bLines.length || changed.length !== 1) return false
+    const from = VERSION_LINE.exec(aLines[changed[0] as number] as string)
+    const to = VERSION_LINE.exec(bLines[changed[0] as number] as string)
+    if (from === null || to === null || from[1] !== to[1] || from[3] !== to[3]) return false
+    const [old, next] = [from[2] as string, to[2] as string]
+    // The one changed string is the top-level version only if both files parse to it.
+    if (topVersion(a) !== old || topVersion(b) !== next) return false
+    // Build metadata has no precedence, and Bun.semver.order misorders some of it ("+-"), so it goes first.
+    const order = Bun.semver.order(old.replace(/\+.*/, ''), next.replace(/\+.*/, ''))
+    return SEMVER.test(old) && SEMVER.test(next) && order < 0
+  } catch {
+    return false
+  }
+}
+
 /** The facts as the script prints them, with `hits` on its own line after always_review_hits. */
 export function riskFacts(baseRef: string, sha: string): string {
   const gitDir = git(['rev-parse', '--absolute-git-dir'])
@@ -147,7 +188,6 @@ export function riskFacts(baseRef: string, sha: string): string {
   const lists = pathLists(agents.ok ? agents.out : '')
   const globs = ['AGENTS.md', ...lists['Always-review']]
   const exempt = lists['Review-exempt']
-  const isExempt = (p: string): boolean => p !== 'AGENTS.md' && anyGlob(exempt, p)
 
   const range = `${baseRef}...${sha}`
   // An index file that does not exist: with an index loaded, git may read a clean checked-out
@@ -159,6 +199,22 @@ export function riskFacts(baseRef: string, sha: string): string {
     if (!result.ok) throw new RiskError(`${PREFIX}: git diff ${args[0]} failed: ${result.err.split('\n')[0]}`)
     return result.out
   }
+  // The two committed blobs the range compares at `p`, read raw: no attribute or textconv applies.
+  const isVersionOnly = (p: string): boolean => {
+    const f = zfields(gitDiff([], ['--raw', '-z', '--no-abbrev', '--no-renames', range]))
+    const records = f.filter((_, i) => i % 2 === 0 && f[i + 1] === p)
+    if (records.length !== 1) return false // two file names can decode to the same string
+    const [oldMode, mode, oldBlob, blob, status] = (records[0] as string).slice(1).split(' ') as [string, string, string, string, string]
+    if (status !== 'M' || oldMode !== mode || !mode.startsWith('100')) return false
+    const read = (oid: string): Uint8Array => {
+      const result = git(['cat-file', 'blob', oid])
+      if (!result.ok) throw new RiskError(`${PREFIX}: git cat-file ${oid} failed: ${result.err.split('\n')[0]}`)
+      return result.bytes
+    }
+    return isVersionBump(read(oldBlob), read(blob))
+  }
+  const isExempt = (p: string): boolean =>
+    p !== 'AGENTS.md' && anyGlob(exempt, p) && (base(p) !== 'package.json' || isVersionOnly(p))
   // Every diff is read twice and the facts are merged: by content alone (the empty tree has no
   // attributes, so no -diff hides text), and by the base's attributes (a trusted `diff` makes a
   // NUL file text, a trusted textconv decodes a file), never the change's own. --text is no
