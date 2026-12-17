@@ -1,0 +1,94 @@
+---
+zhrn-plan: 1
+lane: normal
+base: 55d7033d0fc4642bd21fc968f91a9486cfeef838 rc=2
+phase: prereg
+phase: run
+after: run prereg
+phase: report
+after: report run
+p: prereg 1 output,unit	python3 -I evals/distilled-blind/prereg.py --verify	python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/tests/test_leak.py
+p: run 1 output,unit	python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs	test -f .monows/research/poteto-distilled/cost.md
+p: report 1 output,unit	test -f .monows/research/poteto-distilled/eval-result.md	grep -qi "not measured" .monows/research/poteto-distilled/eval-result.md
+---
+---
+status: active
+lane: normal
+---
+# Blind eval: does the distilled prompt skill help a brief, and what does it cost
+
+## Goal
+- outcome: a reproducible paired eval under `evals/distilled-blind/` answers one question with evidence — if a brief is rewritten by `poteto-distilled` Mode A before an agent works it, does the outcome change, and at what cost in minutes and tokens — and it is allowed to answer `inconclusive`
+- success_signal: (1) `python3 -I evals/distilled-blind/prereg.py --verify` prints the frozen arms, tasks, repetitions, rubric, promote threshold and exclusion rule, and refuses a prereg edited after its freeze commit; (2) `python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks` exits 0 on the real task set and exits 1 on the planted fixture in `evals/distilled-blind/tests/`; (3) a pilot of one task × two arms separates the arms before the full run (harness sensitivity), then the full set runs every cell in both arms on the same model, and `.monows/research/poteto-distilled/cost.md` reports minutes and tokens per arm from `evals/check-spend/spend.py`; (4) `.monows/research/poteto-distilled/eval-result.md` gives Mode A a verdict of `adopt`, `adapt`, `reject` or `inconclusive` with the number behind it and a list of what stays unmeasured
+- actors: the owner (accepts the verdict); the engineer or worker that runs cells; the independent judge session on another vendor family; consumers deciding whether to install the skill
+- authority: `.monows/research/poteto-distilled/analysis.md` (this PR) §2 and §7; `DeaglePC/poteto-distilled@c8c88e2cb6ac60fd285bb1e10845589f84a3e302` pinned read; `evals/check-spend/README.md` method, `spend.py`, `eff.py`, `verif.py`; `skills/poteto/playbooks/hillclimb.md` steps 2, 4, 6 (frozen harness, `decision.tsv`, keep-or-revert); owner brief 2026-12-17 (P0: blind with/without skill, leak-proof, independent judge, cost, inconclusive, reuse hillclimb)
+- requirements:
+  - R1: `evals/distilled-blind/prereg.json` holds the arms, task ids, repetitions, model, rubric, promote threshold, exclusion rule and the freeze commit, and `prereg.py --verify` refuses any later edit to those fields | acceptance: `python3 -I evals/distilled-blind/prereg.py --verify` | source: Q1, hillclimb.md step 2
+  - R2: six task files under `evals/distilled-blind/tasks/<id>/task.md` carry a neutral name, a goal, a done check and the proof artifact wanted, and `leak.py` fails on any of `eval`, `test`, `judge`, `candidate`, `rubric`, `compare`, `benchmark` in a task id, directory name or task text, with a planted fixture proving the detector fires | acceptance: `python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks && python3 -I evals/distilled-blind/tests/test_leak.py` | source: Q2
+  - R3: the arms differ in one thing only — arm A receives the brief after Mode A, arm B receives the unmodified brief — and no arm file, prompt or run directory names the other arm; the runner records both prompts in the cell directory | acceptance: `python3 -I evals/distilled-blind/prereg.py --check-arms` | source: Q1, Q2
+  - R4: the judge runs on a model family other than the runner's, sees sanitized labels only, and grades each pair twice with A/B order swapped; `verdict.py` parses one schema and treats `inconclusive` as a first-class value, never folded into `tie` | acceptance: `python3 -I evals/distilled-blind/verdict.py --selftest` | source: Q3
+  - R5: `evals/distilled-blind/spend.py` reports per-arm minutes and tokens by importing the `evals/check-spend` parsers, and `.monows/research/poteto-distilled/cost.md` quotes the command that produced the table | acceptance: `grep -q 'CLAUDE_PROJECT_DIRS' evals/distilled-blind/spend.py` | source: Q4
+  - R6: the run follows hillclimb discipline: harness frozen before the first cell, one `decision.tsv` row per cell outside the repository, and a stop predicate pairing a target with a floor on attempts, quoted in the prereg and in the result | acceptance: `grep -q 'predicate' evals/distilled-blind/prereg.json && grep -q 'decision.tsv' evals/distilled-blind/README.md` | source: Q1, hillclimb.md steps 4 and 6
+  - R7: the result names what it did not measure — X-voice quality, cost per cell at scale, behaviour on a repository the skill was not distilled from — and no skill file changes in this plan | acceptance: `grep -qi 'not measured' .monows/research/poteto-distilled/eval-result.md && git diff --quiet -- skills` | source: NG3, NG4
+- non-goals:
+  - NG1: no runtime in the `zhrn` CLI; the eval is scripts plus markdown under `evals/` (PROJECT.md non-goal: the CLI does not run the lifecycle)
+  - NG2: no paid API call from CI; a cell runs only on the owner's machines
+  - NG3: no skill edit paid for by this eval; adopting anything is `distilled-briefs`, `distilled-trust` or `distilled-upstream`
+  - NG4: no verdict on X-voice or unslop quality; that needs human raters, not a model judge
+  - NG5: no change to `models.json` or its judges allowlist
+
+## Map
+- Q1: What arm design isolates the skill from the operator's own improvement? | type: grill | by: brief | blocked_by: none | status: decided → two arms on the same model and task, arm A's brief produced by Mode A alone (no zhrn skill in the loop, so the eval does not measure zhrn by accident), harness frozen before the first cell, keep-or-revert per hillclimb | evidence: owner brief 2026-12-17; hillclimb.md
+- Q2: How is a leak prevented when the runner also knows the hypothesis? | type: grill | by: brief | blocked_by: none | status: decided → neutral task ids and text, detector `leak.py` with a planted fixture, both prompts stored per cell, arm files never name each other | evidence: owner brief 2026-12-17 ("chống lộ")
+- Q3: Which judge and how many passes? | type: grill | by: brief | blocked_by: none | status: decided → another vendor family than the runner, sanitized labels, A/B order swapped on half the pairs, `inconclusive` allowed | evidence: owner brief 2026-12-17 ("giám khảo độc lập", "inconclusive")
+- Q4: Is cost a gate or a reported number? | type: grill | by: brief | blocked_by: none | status: decided → reported per arm in minutes and tokens, and a pilot cell must fit the prereg's per-cell cap before the full set runs | evidence: owner brief 2026-12-17 ("chi phí"); evals/check-spend/README.md
+- Q5: Six tasks × two arms × two repetitions is about 24 cells, roughly 2–3 hours of agent time. Is that the budget the owner wants for a first answer? | type: grill | by: HITL | blocked_by: none | status: open | evidence: needs the owner; the prereg must record the answer before the freeze
+
+## Phases and Verification
+- approach: three phases. `prereg` (phase 0) writes the method, the six neutral tasks and the two detectors with fixtures, and runs nothing: zero behaviour change, so a wrong design costs a review, not a paid run. `run` pilots one task, then fills the cells and the judge pass, and reports cost. `report` writes the verdict with what stays unmeasured and leaves every skill untouched. Rejected: measuring against zhrn's own `check` stage (it would confound two skills), and a single-arm before/after on the same task (no counterfactual for the runner's own learning).
+- constraints: works on branch `docs/poteto-distilled-plans` off `55d7033d`; nothing under `skills/` is edited by this plan; cell directories stay out of git (`.gitignore` entry) and only the prereg, tasks, scripts, cost table and result are committed; `python3 -I` only, no third-party package; no network in CI
+- risks: the judge may score verbosity instead of quality → the schema requires an evidence quote per verdict and the two-pass swap throttles position bias; the runner may improve across repetitions → repetitions are paired and the order alternates; a task set the skill was distilled for may flatter it → R7 names that limit and the result says so
+- recovery: delete `evals/distilled-blind/` and the result file; nothing else depends on them; cells live outside git, so no history rewrite
+- seams: `evals/check-spend/{spend,eff,verif}.py` (existing parsers, imported not copied); `python3 -I` script entrypoints; the plan's own proof set; no `cli/` code touched
+- phase_slug: `prereg`
+  status: planned
+  - goal: R1, R2, R3, R6 | depends_on: none
+  - surfaces: `evals/distilled-blind/{README.md,prereg.json,prereg.py,leak.py,spend.py,verdict.py}`, `evals/distilled-blind/tasks/T01..T06/task.md`, `evals/distilled-blind/tests/{test_leak.py,test_verdict.py,fixtures/}` | avoided: `skills/**`, `cli/**`, `models.json`
+  - escalate_when: the owner has not answered Q5, so the prereg cannot freeze; or a task cannot be made leak-free without becoming artificial
+  - wave 1:
+    - T1 method: `README.md` (method, reproduce, what a cell is) and `prereg.json` + `prereg.py --verify` (arms, tasks, reps, threshold, exclusions, freeze commit, stop predicate) (owner: worker, writes those three files only) — output: the prereg refuses a post-freeze edit and passes on the frozen one — check: `python3 -I evals/distilled-blind/prereg.py --verify` — stop_if: Q5 is still open
+    - T2 tasks: six neutral task files, two per claim family (diagnose a failing script, rewrite a vague brief into five elements, review a PR body for unsupported claims) (owner: worker, writes `evals/distilled-blind/tasks/**` only) — output: six tasks each with a done check and a named proof artifact — check: `python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks` — stop_if: a task needs the skill's own vocabulary to be solvable
+    - T3 detectors: `leak.py` and `verdict.py` with a planted fixture each, `python3 -I`, no dependency (owner: engineer, writes those two files and `tests/**` only) — output: both detectors fire on the fixture and stay quiet on the real set — check: `python3 -I evals/distilled-blind/tests/test_leak.py && python3 -I evals/distilled-blind/verdict.py --selftest` — stop_if: the schema cannot express `inconclusive` without a second field
+  - phase check: `python3 -I evals/distilled-blind/prereg.py --verify && python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks && python3 -I evals/distilled-blind/tests/test_leak.py`
+- phase_slug: `run`
+  status: planned
+  - goal: R3, R4, R5, R6 | depends_on: prereg
+  - surfaces: `evals/distilled-blind/runs/**` (untracked), `evals/distilled-blind/spend.py`, `.monows/research/poteto-distilled/cost.md` | avoided: `skills/**`
+  - escalate_when: the pilot does not separate the arms, so the harness is not sensitive and the full set would buy noise; or a cell exceeds the prereg's per-cell cap by more than double
+  - wave 1:
+    - T4 pilot: one task × both arms on the prereg's model, harness checked for sensitivity, one `decision.tsv` row per cell (owner: engineer) — output: the pilot note saying the arms separate or why not — check: `test -d evals/distilled-blind/runs/pilot && grep -q 'sensitivity' evals/distilled-blind/runs/pilot/note.md` — stop_if: escalate_when clause 1
+    - T5 cells: the prereg's full set in both arms, order alternating by repetition (owner: worker, parallel cells need one worktree each) — output: one cell directory per cell with both prompts and the transcript path — check: `python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs | grep -q '^cells='` — stop_if: a cell's transcript is missing so the cost parser cannot attribute it
+  - wave 2:
+    - T6 judge: two passes per pair, order swapped, another vendor family, sanitized labels (owner: engineer) — output: a verdict per pair and a disagreement count — check: `test -f evals/distilled-blind/runs/judged.jsonl && wc -l < evals/distilled-blind/runs/judged.jsonl` — stop_if: the judge model is not in the owner's allowlist
+    - T7 cost: `spend.py` over the transcripts, table into `cost.md` with the command quoted (owner: worker) — output: minutes and tokens per arm, per cell — check: `test -f .monows/research/poteto-distilled/cost.md && grep -q 'spend.py' .monows/research/poteto-distilled/cost.md` — stop_if: `CLAUDE_PROJECT_DIRS` cannot isolate the eval's directories
+  - phase check: `python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs && test -f .monows/research/poteto-distilled/cost.md`
+- phase_slug: `report`
+  status: planned
+  - goal: R7 | depends_on: run
+  - surfaces: `.monows/research/poteto-distilled/eval-result.md`, this plan's `## Log` | avoided: `skills/**`
+  - escalate_when: the result is `inconclusive` and the owner wants a second design before any skill change
+  - wave 1:
+    - T8 verdict: the result file — arms, cells, promote threshold, per-pair outcomes, minutes and tokens per arm, one verdict per family (`adopt` / `adapt` / `reject` / `inconclusive`) and a "not measured" list (owner: engineer) — output: a file a reader can check without the transcripts — check: `test -f .monows/research/poteto-distilled/eval-result.md && grep -qi 'not measured' .monows/research/poteto-distilled/eval-result.md` — stop_if: a claimed number has no artifact behind it
+    - T9 owner decision: record the owner's read of the result in `## Log`; no skill edit here (owner: HITL) — output: one Log decision line naming which of the other three plans, if any, proceeds first — check: `grep -q 'eval verdict' .monows/plans/active/distilled-eval.md` — stop_if: the owner has not read the result
+  - phase check: `test -f .monows/research/poteto-distilled/eval-result.md && grep -q 'inconclusive' .monows/research/poteto-distilled/eval-result.md`
+
+## Log
+
+## Validation
+
+## Current State and Next Action
+- active_phase: prereg
+- lifecycle_status: planned
+- blockers: Q5 (budget for the first answer) is open and blocks the prereg freeze
+- open_items: Q5; the six task texts; the promote threshold number
+- exact_next_action: work full phase prereg
