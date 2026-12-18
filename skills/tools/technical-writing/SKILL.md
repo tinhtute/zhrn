@@ -11,7 +11,7 @@ Defer to: `git` for commit messages and the PR template; the pointer rule its se
 
 Rule IDs (`P1`, `C3`) are stable so a review can cite them: never renumber, and a removed rule leaves a gap.
 
-Both jobs change wording, never meaning. Keep every fact, caveat, number, citation, link, code span and heading. Source text missing → ask for it and stop. Return the final prose only; explain changes only when asked.
+Every job changes wording, never meaning. Keep every fact, caveat, number, citation, link, code span and heading. Source text missing → ask for it and stop. Return the final prose only; explain changes only when asked.
 ## Polish a draft
 Edit lightly: cut filler and repetition, fix rhythm within a paragraph, and keep the outline and the author's voice. Restructure sections only when asked.
 
@@ -29,7 +29,7 @@ Input: the commit list since the last tag (`git log --oneline <tag>..HEAD`) and 
 - **C2.** Breaking changes first. Each entry states what changed and the exact migration step the user runs.
 - **C3.** Write the user-visible effect, not the commit subject. Combine the commits behind one change into one entry; drop CI-only and chore commits unless users see the effect.
 - **C4.** Add only changes the commits show; an unclear commit → read its diff, not guess.
-- **C5.** Release notes: the same entries, shortest form, breaking changes on top, in the release-note shape (E1-E5).
+- **C5.** Release notes: the same entries, shortest form, breaking changes on top, in the release-note shape of [references/technical-writing.md](references/technical-writing.md), which follows its pointer rule (E1-E5).
 
 ## PR body, release note and handoff
 A PR body, a release note or a handoff: read [references/technical-writing.md](references/technical-writing.md) now; it holds one shape for each and the pointer rule they share.
