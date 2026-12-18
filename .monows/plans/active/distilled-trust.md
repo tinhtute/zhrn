@@ -11,6 +11,9 @@ p: layers 1 output,unit,integration	bash scripts/ci/test-guards.sh	grep -c "^[0-
 p: trm 1 output,unit,integration	grep -c "^### L[1-5]" skills/stages/work/references/work-swarm.md	grep -qi degrade skills/stages/check/references/check-risk.md	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
 p: caps 1 output,unit,integration	grep -qi "feature map" skills/stages/check/references/check-exercise.md	grep -qi "three concurrent" skills/stages/work/references/work-swarm.md	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
 p: caps 2 output,unit,integration	grep -qi "feature map" skills/stages/check/references/check-exercise.md	grep -qi "five concurrent" skills/stages/work/references/work-swarm.md	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
+v: layers 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 4a595ad54400
+v: trm 1 APPROVED full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 62afaba7f714
+v: caps 1 APPROVED full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 171dbae9d7a6
 ---
 ---
 status: active
@@ -55,7 +58,7 @@ lane: high-risk
 - recovery: `git revert` the phase; the guard fixture is additive; no plan under `completed/` is touched
 - seams: `scripts/ci/test-guards.sh` (existing fixture harness), `cli/src/plan/guard.ts` lane and path rules (read, not edited), `skills/stages/retro/references/encoding-invariants.md`, `work-swarm.md`, `work.md`, `check-risk.md`, `check-exercise.md`
 - phase_slug: `layers`
-  status: in-progress
+  status: checked
   - goal: R1, R2, R6 | depends_on: none
   - surfaces: `skills/stages/retro/references/encoding-invariants.md`, `scripts/ci/test-guards.sh`, `scripts/ci/fixtures/**` (one new fixture) | avoided: `cli/src/plan/guard.ts` unless the fixture shows the rule is absent, `AGENTS.md`
   - escalate_when: the fixture needs a guard change in `cli/src/plan/guard.ts`, which turns this into a separate high-risk change
@@ -64,7 +67,7 @@ lane: high-risk
     - T2 self-grant fixture: a staged fixture that lowers `lane:` and one that adds a `Review-exempt paths:` line without an owner Log line, both expected refused (owner: engineer, writes `scripts/ci/test-guards.sh` and `scripts/ci/fixtures/**` only) — output: both refusals pass as expected — check: `bash scripts/ci/test-guards.sh` — stop_if: escalate_when fires
   - phase check: `bash scripts/ci/test-guards.sh && bash scripts/ci/validate-skills.sh`
 - phase_slug: `trm`
-  status: planned
+  status: checked
   - goal: R3, R4, R5 | depends_on: layers
   - surfaces: `skills/stages/work/references/{work-swarm.md,work-bounded.md,work-full.md,work.md}`, `skills/stages/check/references/check-risk.md` | avoided: `skills/poteto/**`, `AGENTS.md`
   - escalate_when: the ladder's entry conditions cannot be stated without a number the owner has to choose (width, wave size)
@@ -75,7 +78,7 @@ lane: high-risk
     - T5 TRM: `work-bounded.md`, `work-full.md` and `work.md` read TRM from evidence (tests exist, harness reproduces, gate green) and name the setting in `## Log` (owner: worker, writes those three files only) — output: three one-paragraph rules, no new field — check: `grep -qi 'TRM' skills/stages/work/references/work-bounded.md && grep -qi 'TRM' skills/stages/work/references/work-full.md` — stop_if: the rule needs a frontmatter key
   - phase check: `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh && cd cli && bun test`
 - phase_slug: `caps`
-  status: planned
+  status: checked
   - goal: R7, R8 | depends_on: trm
   - surfaces: `skills/stages/work/references/work-swarm.md` (width paragraph), `skills/poteto/playbooks/teamwork.md` (pointer only), `skills/stages/check/references/check-exercise.md` | avoided: `agents/**`, `models.json`, `AGENTS.md`
   - escalate_when: Q7 is still open, since the number is the owner's
@@ -88,12 +91,57 @@ lane: high-risk
 - 2026-12-18T02:35:00Z — layers — decision — owner 2026-12-18: the escalate_when on cli/src/plan/guard.ts is answered: a guard change is allowed inside this plan when the self-grant fixture shows the rule is absent, red test first, reviewed by the independent verifier
 - 2026-12-18T02:35:15Z — layers — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/trust, stuck-after 90 minutes
 - 2026-12-18T02:44:46Z — caps — decision — lead choice, can be undone: R8 "the coordinator is the only committer" reads as the only committer to the integration target (the main checkout and the plan Log); each writer commits only on its own worktree branch, which keeps work-swarm.md Integrate and the teamwork PR-owner rule consistent
+- 2026-12-18T03:00:46Z — layers — decision — baseline: 05aff7a923832837bc97fd3a50c06a83b9371d20 bash scripts/ci/test-guards.sh rc=0
+- 2026-12-18T03:00:47Z — layers — done — T1-T2 by one engineer (opus), branch wave/trust, commit 36e3dc3, merged at 05aff7a; lead re-ran on the combined tree: test-guards.sh rc=0 (139 passed), validate-skills.sh rc=0, bun test 0 fail under umask 022, test-zhrn-ts.sh rc=0; red first: three SELF-GRANT cases in test-guards.sh passed where a refusal was expected; surfaces include cli/src/plan/guard.ts per the owner decision; PASS
+- 2026-12-18T03:00:47Z — trm — done — T3-T5 by one engineer (opus), branch wave/trust, commit 6003d01, merged at 05aff7a; lead re-ran: validate-skills.sh rc=0, test-skill-scripts.sh rc=0 (133 passed); PASS (DESIGN deviation): any needs-review degrades an L4 or L5 run one level
+- 2026-12-18T03:00:47Z — caps — done — T6-T7 by one engineer (opus), branch wave/trust, commit 34ba948, merged at 05aff7a; lead re-ran: validate-skills.sh rc=0, test-skill-scripts.sh rc=0; PASS (DESIGN deviation): the feature-map rule sits in check-exercise.md Report because a verify skill replaces steps 2-6
+- 2026-12-18T03:19:25Z — layers — decision — lead 2026-12-18, the owner has not confirmed: after the independent verifier returned REQUEST_CHANGES at 05aff7a, the SELF-GRANT rule is tightened and widened. (1) An owner line approves only a glob it names exactly as "approve Review-exempt <glob>", never by substring. (2) An AGENTS.md that the base does not have is not a widening and passes; a range guard still sees a delete and re-add. (3) Removing an entry from High-risk paths or Always-review paths needs the same owner line, worded "approve removing <glob> from <list>", since it is the same self-grant. Undo: revert the fix commit on wave/trust
+- 2026-12-18T03:44:10Z — layers — done — verifier blocker answered by the same engineer (opus), branch wave/trust, commits 995b4cc and 65177a1, merged at 56a2808; lead re-ran on the combined tree under umask 022: test-guards.sh rc=0 (148 passed), test-plan-guard.sh with --trailer and --range rc=0, bun test 0 fail, test-zhrn-ts.sh rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0; red first: test-guards.sh 139 passed and 9 failed before the fix; PASS
 
 ## Validation
 
+- 2026-12-18T03:44:10Z — phase `layers` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `bash scripts/ci/test-guards.sh` — exit 0, "guards: 148 passed, 0 failed"
+  - `grep -c "^[0-9]\." skills/stages/retro/references/encoding-invariants.md` — exit 0, prints 12 (5 on the base, so the count alone does not prove seven layers; the verifier read lines 12-18)
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - scope: on target — cli/src/plan/guard.ts changed under the owner decision in the Log; cli/tests/unit/plan/guard.test.ts carries the red test
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (seven layers at skills/stages/retro/references/encoding-invariants.md:12; the acceptance command as the plan writes it has a doubled backslash and exits 1) | R2 met ("none yet" stated) | R6 met for this repository's AGENTS.md (a Review-exempt entry or a High-risk or Always-review removal without the exact owner line is refused; a lowered lane is refused by the older rule)
+  - rollback_point: bf39de2ccdc399f8b95dedff917157a276e2da59
+  - requests: 1. cli/src/plan/guard.ts:134 — on a policy with no High-risk line, adding one drops the Always-review fallback and passes with no owner line (not reachable with this AGENTS.md); 2. the tightened approval rule rests on a lead decision the owner has not confirmed (Log 2026-12-18T03:19:25Z); 3. cli/src/plan/guard.ts:829 — "I do not approve Review-exempt <glob>" approves; 4. cli/src/plan/guard.ts:853 — a trailing period, a comma list or a capital "Approve" refuses a real approval; 5. cli/src/plan/guard.ts:868 — a tightening edit is refused as a removal; 6. cli/src/plan/guard.ts:346 — a lane raise and an owner-approved lowering are both refused, stricter than the plan text
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-trust) judged in a read-only worktree and a throwaway repository, and the guard cannot prove it; owner approval is a declared line any writer can add; the rule is not live in this repository's hook until a zhrn release carrying it is on PATH; the F11 lane effect was read, not run
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 56a280893ec0517c768eb03e20858f920ba5dd2b
+- 2026-12-18T03:44:10Z — phase `trm` — verdict: APPROVED — mode: full
+  - `grep -c "^### L[1-5]" skills/stages/work/references/work-swarm.md` — exit 0, prints 5 (exit 1 on the base)
+  - `grep -qi degrade skills/stages/check/references/check-risk.md` — exit 0 (exit 1 on the base)
+  - `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - scope: on target — five reference files
+  - proof_classes: output, unit, integration
+  - requirements: R3 met (five levels) | R4 met (one degrade trigger per level after 65177a1) | R5 met (brief depth from TRM in work-bounded.md and work-full.md)
+  - rollback_point: bf39de2ccdc399f8b95dedff917157a276e2da59
+  - requests: none blocking; minor: skills/stages/work/references/work-swarm.md:36 lists only the Supervisor trigger for L5 while skills/stages/check/references/check-risk.md:21 says "L4 or L5"; any needs-review degrades an L4 run, and most surfaces here are always-review
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-trust) judged in a read-only worktree and a throwaway repository, and the guard cannot prove it
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 56a280893ec0517c768eb03e20858f920ba5dd2b
+- 2026-12-18T03:44:10Z — phase `caps` — verdict: APPROVED — mode: full
+  - `grep -qi "feature map" skills/stages/check/references/check-exercise.md` — exit 0 (exit 1 on the base)
+  - `grep -qi "five concurrent" skills/stages/work/references/work-swarm.md` — exit 0 (exit 1 on the base)
+  - `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - scope: on target — check-exercise.md, work-swarm.md and a pointer in teamwork.md
+  - proof_classes: output, unit, integration
+  - requirements: R7 met (skills/stages/check/references/check-exercise.md:29, in Report, as the Log deviation records) | R8 met (five concurrent writers; teamwork.md points and does not restate)
+  - rollback_point: bf39de2ccdc399f8b95dedff917157a276e2da59
+  - requests: none; proof set 2 applies, since the owner changed the width from three to five
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-trust) judged in a read-only worktree and a throwaway repository, and the guard cannot prove it
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 56a280893ec0517c768eb03e20858f920ba5dd2b
 ## Current State and Next Action
-- active_phase: layers
+- active_phase: caps
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: whether `AGENTS.md` needs a one-line pointer to the ladder
-- exact_next_action: work full phase layers
+- open_items: the six requests on the layers Validation entry, first the High-risk line added to a policy that has none (cli/src/plan/guard.ts:134); the owner has not confirmed the lead's approval-rule decision; the new rule is live in the hook only after a zhrn release carries it; whether `AGENTS.md` needs a one-line pointer to the ladder
+- exact_next_action: handoff closes the plan after the owner reads the open items
