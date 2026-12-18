@@ -62,6 +62,11 @@ id that does not name the arm:
 | `prompt.md` | the full runner prompt: `runner_prompt` filled with the brief |
 | `out/` | the files the task asks to hand back |
 
+`{out_dir}` and the cell's working directory are neutral paths outside this
+repository (for example `/tmp/w-<id>/`), with no leak word in the path; the
+handed-back files are copied into `runs/<cell>/out/` after the cell ends, so
+no runner prompt carries `evals/distilled-blind/`.
+
 For arm A the Mode A transform prompt and its session's transcript directory
 are stored too (`transform.md`, `transform_project_dir` in `cell.json`), so
 both prompts of the cell can be read back. `runs/key.json` maps each pair's X/Y

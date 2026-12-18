@@ -8,7 +8,12 @@ discarded; each cell's transcripts are then walked one by one.
 Each cell directory runs/<cell>/cell.json names its arm and its transcript
 directory under ~/.claude/projects:
 
-  {"cell": "c-1f3a", "task": "T01", "rep": 1, "arm": "A", "project_dir": "-tmp-cell-1f3a"}
+  {"cell": "c-1f3a", "task": "T01", "rep": 1, "arm": "A", "project_dir": "-tmp-cell-1f3a",
+   "transform_project_dir": "-tmp-mode-1f3a"}
+
+transform_project_dir (arm A only) is the Mode A session's transcript
+directory; its minutes and tokens count toward the cell, so arm A's cost
+includes the rewrite.
 
 When CLAUDE_PROJECT_DIRS is set (comma-separated transcript directory
 names, as in check-spend), only cells whose project_dir is listed count,
@@ -73,6 +78,8 @@ def main(argv):
     print('cell\ttask\trep\tarm\tminutes\tctx_tokens\tout_tokens\ttranscripts')
     for name, c in cells:
         files = sorted(glob.glob(os.path.join(root, c.get('project_dir', ''), '*.jsonl')))
+        if c.get('transform_project_dir'):
+            files += sorted(glob.glob(os.path.join(root, c['transform_project_dir'], '*.jsonl')))
         store = collections.defaultdict(lambda: [0, 0, 0.0])
         for f in files:
             sp.walk(f, store, 'main')
