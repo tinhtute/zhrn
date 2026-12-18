@@ -13,8 +13,9 @@
 //       (not under --range --no-proofs, the pre-push form; CI and --staged always re-run)
 //   R4  the lane's proof classes are all declared     R6  an always-review path raises the lane
 //   R7  a proof that cannot fail is refused           R8  high-risk or mode full names its judge
-//   R6 SELF-GRANT  a new Review-exempt entry, or an entry removed from High-risk or Always-review paths,
-//                  in AGENTS.md needs an owner decision line naming that exact glob in a plan ## Log
+//   R6 SELF-GRANT  a new Review-exempt entry, or an entry removed from High-risk or Always-review paths
+//                  (a High-risk line added where none was drops each Always-review glob it omits),
+//                  in AGENTS.md needs an owner decision line that is exactly the approval of that glob
 //   H3  mode full forbids a same-session judge
 // Nothing read from the environment relaxes a rule here. ZHRN_DEFAULT_BRANCH
 // only names the branch a range forks from; the pre-push hook also reads it to
@@ -825,9 +826,21 @@ function logLines(text: string): string[] {
   return lines.slice(start + 1, end === -1 ? lines.length : end)
 }
 
-/** True when the token sequence holds phrase, each word a whole whitespace- or backtick-delimited token. */
-function namesExactly(tokens: string[], phrase: string[]): boolean {
-  return tokens.some((_, i) => phrase.every((word, j) => tokens[i + j] === word))
+/** The owner's text of an owner decision line: what follows "owner <date>:". */
+const OWNER_TEXT = /— decision — owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
+
+/**
+ * The owner text as whitespace- or backtick-delimited tokens, one trailing period dropped. An approval
+ * is the whole text, so words before "approve" or after the phrase never approve.
+ */
+function ownerTokens(line: string): string[] {
+  const text = OWNER_TEXT.exec(line)?.[1] ?? ''
+  return text.replace(/\.$/, '').split(/[\s`]+/).filter((t) => t !== '')
+}
+
+/** A removal that tightens: the head of the same list holds <prefix>/** and glob starts with <prefix>/. */
+function broaderIn(list: string[], glob: string): boolean {
+  return list.some((g) => g !== glob && g.endsWith('/**') && glob.startsWith(g.slice(0, -2)))
 }
 
 /**
@@ -836,7 +849,12 @@ function namesExactly(tokens: string[], phrase: string[]): boolean {
  *   a glob added to Review-exempt paths      "approve Review-exempt <glob>"
  *   a glob removed from High-risk paths      "approve removing <glob> from High-risk paths"
  *   a glob removed from Always-review paths  "approve removing <glob> from Always-review paths"
- * <glob> is a whole whitespace- or backtick-delimited token equal to the glob; nothing else approves.
+ * The phrase is the whole owner text after "owner <date>:", one phrase per line, with <glob> a whole
+ * whitespace- or backtick-delimited token equal to the glob and one trailing period allowed; nothing
+ * else approves. A High-risk line that goes from absent or empty to non-empty ends the fallback to
+ * Always-review, so each base Always-review glob the new list omits counts as removed from High-risk.
+ * A removal that tightens needs no line: an Always-review glob the head High-risk list holds, or a
+ * glob whose list now holds a strictly broader <prefix>/** (scripts/ci/** -> scripts/**).
  * The line is declared, not proven: it says who approved, and the guard checks it is there. Read only
  * when the diff touches AGENTS.md. An AGENTS.md absent at the base widens nothing, so a first add
  * passes; the limit: a staged delete then re-add passes the re-add, while a range guard still
@@ -847,14 +865,14 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
   if (baseText === null) return []
   const before = pathLists(baseText)
   const after = pathLists((await readBlob(deps, head, 'AGENTS.md')) ?? '')
-  const tokens: string[][] = []
+  const texts: string[][] = []
   for (const plan of plans) {
     const old = new Set(logLines((await readOld(deps, base, plan)) ?? ''))
     for (const line of logLines((await readBlob(deps, head, plan.path)) ?? '')) {
-      if (!old.has(line) && OWNER_DECISION.test(line)) tokens.push(line.split(/[\s`]+/).filter((t) => t !== ''))
+      if (!old.has(line) && OWNER_DECISION.test(line)) texts.push(ownerTokens(line))
     }
   }
-  const approved = (phrase: string[]): boolean => tokens.some((t) => namesExactly(t, phrase))
+  const approved = (phrase: string[]): boolean => texts.some((t) => t.length === phrase.length && phrase.every((word, i) => t[i] === word))
   const refusals: Refusal[] = []
   for (const glob of new Set(after['Review-exempt'].filter((g) => !before['Review-exempt'].includes(g)))) {
     const phrase = ['approve', 'Review-exempt', glob]
@@ -865,8 +883,11 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
       next: 'drop ' + glob + ' from AGENTS.md, or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
     })
   }
+  const fallbackEnds = before['High-risk'].length === 0 && after['High-risk'].length > 0
   for (const list of ['High-risk', 'Always-review'] as const) {
-    for (const glob of new Set(before[list].filter((g) => !after[list].includes(g)))) {
+    const was = list === 'High-risk' && fallbackEnds ? before['Always-review'] : before[list]
+    for (const glob of new Set(was.filter((g) => !after[list].includes(g)))) {
+      if (broaderIn(after[list], glob) || (list === 'Always-review' && after['High-risk'].includes(glob))) continue
       const phrase = ['approve', 'removing', glob, 'from', list, 'paths']
       if (approved(phrase)) continue
       refusals.push({
