@@ -85,13 +85,13 @@ result file.
 
 ```bash
 cd evals/distilled-blind
-python3 -I prereg.py --verify                 # frozen fields; non-zero after any edit
+python3 -I prereg.py --verify --expect <frozen_sha256 from the plan Log>   # non-zero after any edit
 python3 -I prereg.py --check-arms             # the arms differ in one field only
 python3 -I leak.py tasks                      # 0 on the real tasks
 python3 -I tests/test_leak.py                 # leak.py fires on the planted fixture
 python3 -I tests/test_verdict.py              # verdict.py on good and planted-bad runs
 python3 -I verdict.py --selftest
-python3 -I verdict.py --summary runs          # cells=, pair outcomes, verdict
+python3 -I verdict.py --summary runs --expect <frozen_sha256>   # refuses partial data; cells=, pairs, verdict
 CLAUDE_PROJECT_DIRS=<dir>,<dir> python3 -I spend.py runs   # minutes and tokens per arm
 ```
 
@@ -103,6 +103,19 @@ that; `prereg.py --record-commit` writes that commit's SHA into
 must stay reachable: a squash or a rebase of the branch orphans the SHA and
 `--verify` then fails. A re-freeze before the run phase repeats the two steps;
 after the first cell, the frozen block is not edited.
+
+**The external anchor.** `prereg.py` hashes itself, so an edited
+`prereg.py` that rewrites the hashes, or a full re-freeze, still passes a
+bare `--verify`. Only `--verify --expect <frozen_sha256>`, with the hash the
+lead records in the plan Log, catches that; `verdict.py --summary` requires
+`--expect` and runs that check before it computes anything. `--verify` also
+checks that the threshold and stop-predicate prose states the same numbers as
+`threshold.pairs` and `threshold.min_arm_a_wins`.
+
+**What the hash covers.** The `frozen` block and the bytes of `prereg.py`,
+`leak.py`, `verdict.py`, `spend.py` and the three task files. Not
+`README.md`, and not `pending.judge`: naming the judge does not break the
+freeze, so it goes in its own commit and in the plan Log.
 
 ## Limits
 
