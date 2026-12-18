@@ -87,6 +87,7 @@ lane: high-risk
 ## Log
 - 2026-12-18T02:35:00Z — layers — decision — owner 2026-12-18: the escalate_when on cli/src/plan/guard.ts is answered: a guard change is allowed inside this plan when the self-grant fixture shows the rule is absent, red test first, reviewed by the independent verifier
 - 2026-12-18T02:35:15Z — layers — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/trust, stuck-after 90 minutes
+- 2026-12-18T02:44:46Z — caps — decision — lead choice, can be undone: R8 "the coordinator is the only committer" reads as the only committer to the integration target (the main checkout and the plan Log); each writer commits only on its own worktree branch, which keeps work-swarm.md Integrate and the teamwork PR-owner rule consistent
 
 ## Validation
 

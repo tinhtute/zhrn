@@ -10,6 +10,7 @@ after: report run
 p: prereg 1 output,unit	python3 -I evals/distilled-blind/prereg.py --verify	python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/tests/test_leak.py
 p: run 1 output,unit	python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs	test -f .monows/research/poteto-distilled/cost.md
 p: report 1 output,unit	test -f .monows/research/poteto-distilled/eval-result.md	grep -qi "not measured" .monows/research/poteto-distilled/eval-result.md
+v: prereg 1 APPROVED gate same-session fable 6eb835ee37b7545e1469055deb46d59870da1c6e ad518fb959fd
 ---
 ---
 status: active
@@ -51,7 +52,7 @@ lane: normal
 - recovery: delete `evals/distilled-blind/` and the result file; nothing else depends on them; cells live outside git, so no history rewrite
 - seams: `evals/check-spend/{spend,eff,verif}.py` (existing parsers, imported not copied); `python3 -I` script entrypoints; the plan's own proof set; no `cli/` code touched
 - phase_slug: `prereg`
-  status: in-progress
+  status: checked
   - goal: R1, R2, R3, R6 | depends_on: none
   - surfaces: `evals/distilled-blind/{README.md,prereg.json,prereg.py,leak.py,spend.py,verdict.py}`, `evals/distilled-blind/tasks/T01..T03/task.md`, `evals/distilled-blind/tests/{test_leak.py,test_verdict.py,fixtures/}` | avoided: `skills/**`, `cli/**`, `models.json`
   - escalate_when: the owner has not answered Q5, so the prereg cannot freeze; or a task cannot be made leak-free without becoming artificial
@@ -85,12 +86,28 @@ lane: normal
 ## Log
 - 2026-12-18T02:35:00Z — prereg — decision — owner 2026-12-18: prereg numbers are runner model opus, promote when arm A wins at least 5 of 6 pairs with both judge passes agreeing, else inconclusive, per-cell cap 20 minutes; this run stops after prereg, since models.json judges hold no other vendor family and the owner has not named a judge
 - 2026-12-18T02:35:15Z — prereg — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/eval, stuck-after 90 minutes
+- 2026-12-18T02:40:36Z — prereg — decision — lead choice, can be undone before the run phase by a re-freeze: the exclusion rule drops no cell; an infrastructure failure is re-run once in a fresh worktree, a second failure scores its pair inconclusive; a cell over the 20-minute cap is judged and flagged, over 40 minutes escalates. The owner has not confirmed it. runs/ is ignored by evals/distilled-blind/.gitignore because the root .gitignore is outside the phase surfaces
+- 2026-12-18T02:47:17Z — prereg — decision — baseline: 6eb835ee37b7545e1469055deb46d59870da1c6e python3 -I evals/distilled-blind/prereg.py --verify rc=0
+- 2026-12-18T02:47:17Z — prereg — done — T1-T3 by one engineer (opus), branch wave/eval, commits 6aa5e6a (freeze), f8bd777, 6eb835e, fast-forwarded into the main checkout at 6eb835ee37b7545e1469055deb46d59870da1c6e with a clean tracked tree apart from plan files; checks: prereg.py --verify rc=0, leak.py tasks rc=0, leak.py on the leaky fixture rc=1, test_leak.py rc=0, verdict.py --selftest rc=0, prereg.py --check-arms rc=0; red first: test_leak.py failed 5 of 6 before leak.py existed; surfaces: evals/distilled-blind/** only; stop_if: not matched; PASS (DESIGN deviation): two freeze commits, runs/ ignored by a local .gitignore
 
 ## Validation
+- 2026-12-18T02:47:17Z — phase `prereg` — verdict: APPROVED — mode: gate
+  - `python3 -I evals/distilled-blind/prereg.py --verify` — exit 0, prints the frozen fields, "prereg: verified"
+  - `python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks` — exit 0, "leak: 0 finding(s)"
+  - `python3 -I evals/distilled-blind/tests/test_leak.py` — exit 0, "test_leak: 0 failed"
+  - scope: on target — only evals/distilled-blind/** changed; no file under skills/
+  - proof_classes: output, unit
+  - requirements: R1 met (prereg.py --verify) | R2 met (leak.py, test_leak.py; three tasks per the owner's 2026-12-18 answer) | R3 partial (→ run) | R6 partial (→ run)
+  - rollback_point: 7b01a2f0f206534695dc2f6db1050a9cc1493811
+  - requests: none
+  - not_independently_verified: the neutrality of the three task texts beyond the leak detector's word list; the exclusion rule is a lead choice the owner has not confirmed
+  - judge: same-session
+  - judge_model: claude-fable-5-2
+  - judged_sha: 6eb835ee37b7545e1469055deb46d59870da1c6e
 
 ## Current State and Next Action
-- active_phase: prereg
+- active_phase: run
 - lifecycle_status: in-progress
-- blockers: none
-- open_items: the three task texts
-- exact_next_action: work full phase prereg
+- blockers: phase `run` waits on the owner: name a judge on a vendor family other than the runner's (models.json judges hold none), and confirm or replace the lead's exclusion rule
+- open_items: the judge; the exclusion rule
+- exact_next_action: ask the owner for the judge, then work full phase run

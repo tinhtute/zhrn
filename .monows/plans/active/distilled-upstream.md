@@ -93,6 +93,7 @@ lane: high-risk
 
 ## Log
 - 2026-12-18T02:35:15Z — pin — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/upstream, stuck-after 90 minutes
+- 2026-12-18T02:40:15Z — pin — decision — lead re-brief after BLOCKED (spec), choices that can be undone: (1) the michael-denyer/pstack-claude row cites MIT, Copyright (c) 2026 Lauren Tan and Michael Denyer, commit 903e738, version 0.9.101, read by the lead from the public LICENSE and commit on 2026-12-18; (2) test-notice-pin.sh reads "commit absent from the tracked tree" as: each path a row names is tracked, and each adapted file has a row whose commit field is a sha or the words "not recorded"; (3) R3 is checked with the pathspec :!.monows/plans because the plan quotes the string; (4) the ledger keeps one row per upstream sha, and a sha with mixed NOTICE verdicts is adapt with the rejected part named in the reason; the date column is the date read
 
 ## Validation
 
