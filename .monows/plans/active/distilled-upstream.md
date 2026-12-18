@@ -104,6 +104,7 @@ lane: high-risk
 - 2026-12-18T03:00:46Z — cap — done — caps in validate-skills.sh by one engineer (opus), branch wave/upstream, commit 4e9623a, merged at 6d22b78; lead re-ran: validate-skills.sh rc=0 (25 skills valid); engineer reports soft-cap fixture rc=0 with a warning at 119 lines and hard-cap fixture rc=1 at 169 lines, both rc=0 before the change; PASS
 - 2026-12-18T03:00:46Z — dry-run — done — print-only intake script by one engineer (opus), branch wave/upstream, commit 5aa6672, merged at 6d22b78; lead re-ran: upstream-intake.py --dry-run rc=0 with no tracked change, --apply rc=3; PASS (DESIGN deviation): offline, it lists files whose cited commit is not the pin and reads no network
 - 2026-12-18T03:07:28Z — dry-run — decision — lead 2026-12-18, the owner has not confirmed: R5 and T6 are read as offline. upstream-intake.py reads no network and compares each NOTICE row's cited commit or version with the pin, not file content, so "behind the pin" is a proposal to review, not proof of drift. Undo: fetch upstream in a later plan and compare content. Found by the independent verifier as F12 at 6d22b78
+- 2026-12-18T04:46:08Z — dry-run — decision — owner 2026-12-18: confirms the lead decision of 2026-12-18T03:07:28Z, R5 and T6 are read as offline
 
 ## Validation
 

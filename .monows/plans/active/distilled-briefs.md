@@ -92,6 +92,7 @@ lane: high-risk
 - 2026-12-18T03:00:47Z — guard — done — T7-T8 by one engineer (opus), branch wave/briefs, commit 909f41c, merged at bf39de2; lead re-ran: the skills-ci.yml and AGENTS.md greps rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0, cd cli && bun test 0 fail under umask 022 (one base failure under umask 002, baseline.test.ts:308); PASS
 - 2026-12-18T03:07:43Z — b-evidence — decision — lead 2026-12-18, the owner has not confirmed: T6 wins over the phase line `avoided: scripts/ci/**`. T6 and R8 require scripts/ci/test-writing-rules.sh and its fixtures, so the avoided line is read as covering existing scripts only. Found by the independent verifier as F4 at bf39de2
 - 2026-12-18T03:22:51Z — b-evidence — done — verifier requests answered by the same engineer (opus), branch wave/briefs, commits 6c08e27 and 49e76b2, merged at 9bbcc2d; lead re-ran on the combined tree: test-brief-card.sh rc=0, test-writing-rules.sh rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0; each bad fixture now fails on its own rule (E1 to E4); PASS
+- 2026-12-18T04:46:08Z — b-evidence — decision — owner 2026-12-18: confirms the lead decision of 2026-12-18T03:07:43Z, T6 wins over the phase line avoided: scripts/ci/**
 
 ## Validation
 
