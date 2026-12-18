@@ -826,8 +826,8 @@ function logLines(text: string): string[] {
   return lines.slice(start + 1, end === -1 ? lines.length : end)
 }
 
-/** The owner's text of an owner decision line: what follows "owner <date>:". */
-const OWNER_TEXT = /— decision — owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
+/** The owner's text of an owner decision line: what follows the line's own "decision — owner <date>:" marker. */
+const OWNER_TEXT = /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — \S+ — decision — owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
 
 /**
  * The owner text as whitespace- or backtick-delimited tokens, one trailing period dropped. An approval
@@ -838,9 +838,9 @@ function ownerTokens(line: string): string[] {
   return text.replace(/\.$/, '').split(/[\s`]+/).filter((t) => t !== '')
 }
 
-/** A removal that tightens: the head of the same list holds <prefix>/** and glob starts with <prefix>/. */
+/** A removal that tightens: the head of the same list holds <prefix>/**, <prefix> has no glob metacharacter, and glob starts with <prefix>/. */
 function broaderIn(list: string[], glob: string): boolean {
-  return list.some((g) => g !== glob && g.endsWith('/**') && glob.startsWith(g.slice(0, -2)))
+  return list.some((g) => g !== glob && g.endsWith('/**') && !/[[*?]/.test(g.slice(0, -3)) && glob.startsWith(g.slice(0, -2)))
 }
 
 /**
@@ -853,8 +853,9 @@ function broaderIn(list: string[], glob: string): boolean {
  * whitespace- or backtick-delimited token equal to the glob and one trailing period allowed; nothing
  * else approves. A High-risk line that goes from absent or empty to non-empty ends the fallback to
  * Always-review, so each base Always-review glob the new list omits counts as removed from High-risk.
- * A removal that tightens needs no line: an Always-review glob the head High-risk list holds, or a
- * glob whose list now holds a strictly broader <prefix>/** (scripts/ci/** -> scripts/**).
+ * A removal that tightens needs no line: a glob whose same list now holds a strictly broader
+ * <prefix>/** (scripts/ci/** -> scripts/**), <prefix> free of [, * and ?. Moving a glob from
+ * Always-review to High-risk is a removal: zhrn check risk reads only Always-review.
  * The line is declared, not proven: it says who approved, and the guard checks it is there. Read only
  * when the diff touches AGENTS.md. An AGENTS.md absent at the base widens nothing, so a first add
  * passes; the limit: a staged delete then re-add passes the re-add, while a range guard still
@@ -887,7 +888,7 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
   for (const list of ['High-risk', 'Always-review'] as const) {
     const was = list === 'High-risk' && fallbackEnds ? before['Always-review'] : before[list]
     for (const glob of new Set(was.filter((g) => !after[list].includes(g)))) {
-      if (broaderIn(after[list], glob) || (list === 'Always-review' && after['High-risk'].includes(glob))) continue
+      if (broaderIn(after[list], glob)) continue
       const phrase = ['approve', 'removing', glob, 'from', list, 'paths']
       if (approved(phrase)) continue
       refusals.push({
