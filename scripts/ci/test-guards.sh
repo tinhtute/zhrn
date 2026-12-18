@@ -991,6 +991,49 @@ else
 	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Always-review: R6 SELF-GRANT: removes AGENTS.md from Always-review paths' "$tmp/sg.out" &&
 		ok "SELF-GRANT shrinking Always-review paths without an owner line is refused" ||
 		bad "SELF-GRANT shrinking Always-review paths must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# The approval phrase starts the owner text; one trailing period after the glob is read.
+	sg_try 'scripts/ci/**' 'I do not approve Review-exempt scripts/ci/**'; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: R6 SELF-GRANT: adds scripts/ci/\*\* to' "$tmp/sg.out" &&
+		ok "SELF-GRANT an owner line with words before approve does not approve" ||
+		bad "SELF-GRANT words before approve must not approve: rc=$rc $(tail -3 "$tmp/sg.out")"
+	sg_try 'scripts/ci/**' 'approve Review-exempt scripts/ci/**.'; rc=$?
+	[ "$rc" = 0 ] && git -C "$sg" diff --cached -- AGENTS.md | grep -q '^+- Review-exempt paths: .*scripts/ci/\*\*' &&
+		ok "SELF-GRANT one trailing period after the approved glob still approves" ||
+		bad "SELF-GRANT a trailing period must still approve: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# Tightening is not a removal: Always-review drops a glob High-risk keeps; a list swaps a glob for <prefix>/**.
+	git -C "$sg" reset -q --hard "$sgbase"
+	sed -e 's|^- Always-review paths: .*$|- Always-review paths: scripts/**, AGENTS.md|' -e 's|^- High-risk paths: .*$|- High-risk paths: scripts/**|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 0 ] && git -C "$sg" diff --cached -- AGENTS.md | grep -q '^+- High-risk paths: scripts/\*\*$' &&
+		ok "SELF-GRANT swapping scripts/ci/** for the broader scripts/** passes" ||
+		bad "SELF-GRANT a strictly broader glob must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
+	git -C "$sg" reset -q --hard "$sgbase"
+	sed -e 's|^- High-risk paths: .*$|- High-risk paths: scripts/c*|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md High-risk: R6 SELF-GRANT: removes scripts/ci/\*\* from High-risk paths' "$tmp/sg.out" &&
+		ok "SELF-GRANT a swap to a glob not of the form <prefix>/** is refused" ||
+		bad "SELF-GRANT a non-prefix swap must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# A High-risk line added where none was drops the Always-review fallback: each glob it omits is removed.
+	sgh="$tmp/sg-high"; mkdir -p "$sgh/.monows/plans/active"; gfix "$sgh"
+	cat "$SGFIX/AGENTS-nohigh.md" > "$sgh/AGENTS.md"
+	cat "$SGFIX/plan.md" > "$sgh/$sgplan"
+	git -C "$sgh" add -A && git -C "$sgh" commit -qm "chore: seed"
+	printf '%s\n' '- High-risk paths: nothing/matches' >> "$sgh/AGENTS.md"
+	git -C "$sgh" add -A
+	( cd "$sgh" && bun "$SGCLI" plan guard --staged ) > "$tmp/sg.out" 2>&1; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md High-risk: R6 SELF-GRANT: removes scripts/ci/\*\* from High-risk paths' "$tmp/sg.out" &&
+		grep -q '^refused: AGENTS.md High-risk: R6 SELF-GRANT: removes AGENTS.md from High-risk paths' "$tmp/sg.out" &&
+		ok "SELF-GRANT a new High-risk line that omits Always-review globs is refused" ||
+		bad "SELF-GRANT a new High-risk line must count omitted Always-review globs as removed: rc=$rc $(tail -3 "$tmp/sg.out")"
+	printf '%s\n' "- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve removing scripts/ci/** from High-risk paths" \
+		"- 2026-12-18T00:01:01Z — build — decision — owner 2026-12-18: approve removing AGENTS.md from High-risk paths" >> "$sgh/$sgplan"
+	git -C "$sgh" add -A
+	( cd "$sgh" && bun "$SGCLI" plan guard --staged ) > "$tmp/sg.out" 2>&1; rc=$?
+	[ "$rc" = 0 ] && git -C "$sgh" diff --cached -- AGENTS.md | grep -q '^+- High-risk paths: nothing/matches' &&
+		ok "SELF-GRANT a new High-risk line with the owner's removal lines passes" ||
+		bad "SELF-GRANT an owner-approved new High-risk line must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
 	# An AGENTS.md absent at the base widens nothing: a first add passes, unborn HEAD or not.
 	for sgfirst in unborn history; do
 		sgf="$tmp/sg-$sgfirst"; mkdir -p "$sgf"; gfix "$sgf"

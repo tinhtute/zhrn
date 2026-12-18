@@ -801,6 +801,61 @@ describe('runGuard', () => {
     expect((await r.guard('--staged')).code).toBe(0)
   })
 
+  test('R6 SELF-GRANT: a new High-risk list removes what it drops from Always-review; the phrase starts the owner text; a strictly broader glob tightens', async () => {
+    const r = repo()
+    const LOG = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
+    const says = (...texts: string[]): string => texts.map((t) => '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: ' + t + '\n').join('')
+    const put = (text: string): void => {
+      writeFileSync(join(r.dir, 'AGENTS.md'), text)
+      r.git('add', 'AGENTS.md')
+    }
+    const withOwner = (...texts: string[]): void => r.plan(planText(...HEAD, ...OKP) + LOG + says(...texts))
+    const code = async (): Promise<{ code: number; err: string }> => r.guard('--staged')
+    const ALWAYS = '- Always-review paths: scripts/ci/**, AGENTS.md\n'
+    const EXEMPT = '- Review-exempt paths: cli/package.json\n'
+    for (const baseHigh of ['', '- High-risk paths:\n']) {
+      put(ALWAYS + baseHigh + EXEMPT)
+      withOwner()
+      r.git('commit', '-q', '-m', 'docs: seed ' + baseHigh.length)
+      put(ALWAYS + '- High-risk paths: nothing/matches\n' + EXEMPT)
+      const added = await code()
+      expect(added.code).toBe(1)
+      expect(added.err).toContain('removes scripts/ci/** from High-risk paths')
+      expect(added.err).toContain('removes AGENTS.md from High-risk paths')
+      withOwner('approve removing scripts/ci/** from High-risk paths')
+      expect((await code()).code).toBe(1)
+      withOwner('approve removing scripts/ci/** from High-risk paths', 'approve removing AGENTS.md from High-risk paths')
+      expect((await code()).code).toBe(0)
+      withOwner()
+      put(ALWAYS + '- High-risk paths: scripts/ci/**, AGENTS.md\n' + EXEMPT)
+      expect((await code()).code).toBe(0)
+      put(ALWAYS + baseHigh + EXEMPT)
+    }
+    const HIGH = '- High-risk paths: scripts/ci/**, cli/src/plan/**\n'
+    put(ALWAYS + HIGH + EXEMPT)
+    withOwner()
+    r.git('commit', '-q', '-m', 'docs: high')
+    const WIDE = '- Review-exempt paths: cli/package.json, scripts/ci/**\n'
+    for (const text of ['I do not approve Review-exempt scripts/ci/**', 'approve Review-exempt scripts/ci/** and **', 'approve Review-exempt scripts/ci/**..']) {
+      put(ALWAYS + HIGH + WIDE)
+      withOwner(text)
+      expect((await code()).code).toBe(1)
+    }
+    withOwner('approve Review-exempt scripts/ci/**.')
+    expect((await code()).code).toBe(0)
+    withOwner()
+    put('- Always-review paths: AGENTS.md\n' + HIGH + EXEMPT)
+    expect((await code()).code).toBe(0)
+    put('- Always-review paths: scripts/**, AGENTS.md\n- High-risk paths: scripts/**, cli/**\n' + EXEMPT)
+    expect((await code()).code).toBe(0)
+    put(ALWAYS + '- High-risk paths: scripts/c*, cli/src/plan/**\n' + EXEMPT)
+    const narrower = await code()
+    expect(narrower.code).toBe(1)
+    expect(narrower.err).toContain('removes scripts/ci/** from High-risk paths')
+    put(ALWAYS + '- High-risk paths: scripts/ci/*, cli/src/plan/**\n' + EXEMPT)
+    expect((await code()).code).toBe(1)
+  })
+
   test('R6 SELF-GRANT: a first AGENTS.md on an unborn HEAD passes', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'zhrn-guard-unborn-'))
     const env: Record<string, string | undefined> = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1' }
