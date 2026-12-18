@@ -69,9 +69,26 @@ no runner prompt carries `evals/distilled-blind/`.
 
 For arm A the Mode A transform prompt and its session's transcript directory
 are stored too (`transform.md`, `transform_project_dir` in `cell.json`), so
-both prompts of the cell can be read back. `runs/key.json` maps each pair's X/Y
-labels to arms and never reaches the judge; `runs/judged.jsonl` holds one
-line per judge pass.
+both prompts of the cell can be read back. `runs/key.json` never reaches the
+judge; `runs/judged.jsonl` holds one line per judge pass.
+
+### key.json
+
+One entry per pair. Each pass names the cell behind each label and that
+cell's arm; pass 2 swaps the cells of pass 1:
+
+```json
+{"p01": {"task": "T01", "rep": 1,
+         "1": {"X": {"cell": "c-01", "arm": "A"}, "Y": {"cell": "c-02", "arm": "B"}},
+         "2": {"X": {"cell": "c-02", "arm": "B"}, "Y": {"cell": "c-01", "arm": "A"}}}}
+```
+
+`verdict.py` does not trust the arm in the key alone. It refuses (exit 1,
+`verdict=refused`) unless every named cell exists as `runs/<cell>/cell.json`,
+that file's `task`, `rep` and `arm` equal the entry's `task`, `rep` and the
+label's `arm`, each pass names one arm-A and one arm-B cell, and every cell is
+named exactly once per pass. A key whose arms are all inverted, or one that
+maps labels to arms without naming cells, is refused.
 
 ## decision.tsv
 

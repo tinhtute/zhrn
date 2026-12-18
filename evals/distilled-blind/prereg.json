@@ -82,16 +82,16 @@
     "decision_log": "decision.tsv in the session scratchpad, outside the repository: one row per cell",
     "harness_files": {
       "prereg.py": "7257972c271d7ec1627e4b12485c43044264e8afe89ced3538a746fc96dd6dee",
-      "leak.py": "0230893d5e144d226ea940ea71961d78ac561968816d53238fd34d85871507b0",
-      "verdict.py": "a6ec305f406bcbfe83a4211f0f01d598885a11625ce8430ef49edb51e7de697a",
+      "leak.py": "4044a7e592c6a1c64a266da0c626c3a3d8708d7de0d67201b1ab56457d70abdc",
+      "verdict.py": "841821c3f39073c2dbba8370e101c9a74aebe6b15e34d234bc57dc75b5a7f6e1",
       "spend.py": "90942ade6e919703a573581f4d304b5c312661e1828cc584de237b4e4abe2f76",
       "tasks/T01/task.md": "8847cbb302635128fb1c40c576597afbd0d881991e611d5e9d1a2c454f0d482a",
       "tasks/T02/task.md": "1bf8f91777a0f1f61255d2576b7096e7b142d49a124a12b3c72276c62bacc023",
       "tasks/T03/task.md": "fbd6afe2f128af323a9e5f4085af7497e43a9a9e8fb7b584fa717699b483de55"
     }
   },
-  "frozen_sha256": "13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e",
-  "freeze_commit": "073a7a881e9ea035fec7b359b0872b739e13431f",
+  "frozen_sha256": "7592cd80ca0bb518bff81d07a0d4bfda6d82934a5df640908687dcef2d6c3152",
+  "freeze_commit": "",
   "pending": {
     "judge": {
       "family": null,
