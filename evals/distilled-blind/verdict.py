@@ -14,17 +14,26 @@ inconclusive: both passes must agree after unmapping; a disagreement, a
 missing pass or an inconclusive pass makes the pair inconclusive, never a tie.
 The overall verdict is promote or inconclusive, by the prereg threshold.
 
+Before it computes anything, --summary runs prereg.py --verify --expect SHA256
+(the frozen_sha256 recorded outside this directory, in the plan Log) and
+refuses when the freeze fails. It then refuses unless the runs directory holds
+exactly the frozen cells (tasks x repetitions x arms, one cell.json each) and
+key.json covers exactly the frozen tasks x repetitions, one pair each.
+
 Usage:
   python3 -I verdict.py --selftest
-  python3 -I verdict.py --summary <runs-dir>
-Exit: 0 ok, 1 schema or key error, 2 usage error.
+  python3 -I verdict.py --summary <runs-dir> --expect SHA256
+Exit: 0 ok, 1 refused (freeze, coverage, schema or key error), 2 usage error.
 """
 import json
 import os
+import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PREREG = os.path.join(HERE, 'prereg.json')
+PREREG_PY = os.path.join(HERE, 'prereg.py')
 JUDGE_VALUES = ('X', 'Y', 'tie', 'inconclusive')
 PAIR_VALUES = ('A', 'B', 'tie', 'inconclusive')
 VERDICTS = ('promote', 'inconclusive')
@@ -108,6 +117,51 @@ def threshold():
     return t['pairs'], t['min_arm_a_wins']
 
 
+def expected(fr):
+    """Frozen design: the set of (task, rep) pairs and of (task, rep, arm) cells."""
+    tasks = [t['id'] for t in fr['tasks']]
+    reps = range(1, fr['repetitions'] + 1)
+    arms = [a['id'] for a in fr['arms']]
+    pairs = {(t, r) for t in tasks for r in reps}
+    return pairs, {(t, r, a) for (t, r) in pairs for a in arms}
+
+
+def cell_errors(cells, want):
+    """cells: list of (name, (task, rep, arm)); want: the frozen cell set."""
+    errs = []
+    got = [c for _, c in cells]
+    for c in sorted(set(got)):
+        if got.count(c) > 1:
+            errs.append('cell %s recorded %d times' % (c, got.count(c)))
+    for name, c in cells:
+        if c not in want:
+            errs.append('cell %s is %s, not in the frozen design' % (name, c))
+    for c in sorted(want - set(got)):
+        errs.append('cell %s is missing' % (c,))
+    return errs
+
+
+def key_errors(key, want_pairs):
+    errs = []
+    got = []
+    for pair, k in sorted(key.items()):
+        got.append((k.get('task'), k.get('rep')))
+    for p in sorted(set(got), key=str):
+        if got.count(p) > 1:
+            errs.append('key labels %d pairs as %s' % (got.count(p), p))
+        if p not in want_pairs:
+            errs.append('key pair %s is not in the frozen design' % (p,))
+    for p in sorted(want_pairs - set(got)):
+        errs.append('key has no pair for %s' % (p,))
+    return errs
+
+
+def freeze_ok(expect):
+    p = subprocess.run([sys.executable, '-I', PREREG_PY, '--verify', '--expect', expect],
+                       capture_output=True, text=True)
+    return p.returncode == 0, p.stderr.strip()
+
+
 def read_jsonl(path):
     rows = []
     with open(path, encoding='utf-8') as f:
@@ -120,20 +174,36 @@ def read_jsonl(path):
     return rows
 
 
-def summary(runs):
+def refuse(msgs):
+    for m in msgs:
+        print('REFUSED: ' + m, file=sys.stderr)
+    print('verdict=refused')
+    return 1
+
+
+def summary(runs, expect):
     if not os.path.isdir(runs):
         print('verdict: no runs directory: %s' % runs, file=sys.stderr)
         return 2
-    cells = {}
+    ok, err = freeze_ok(expect)
+    if not ok:
+        return refuse(['the prereg freeze does not verify against --expect'] + err.splitlines())
+    with open(PREREG, encoding='utf-8') as f:
+        fr = json.load(f)['frozen']
+    want_pairs, want_cells = expected(fr)
+    cells = []
     for name in sorted(os.listdir(runs)):
         cj = os.path.join(runs, name, 'cell.json')
         if os.path.isfile(cj):
             with open(cj, encoding='utf-8') as f:
                 c = json.load(f)
-            cells[name] = c.get('arm', '?')
+            cells.append((name, (c.get('task'), c.get('rep'), c.get('arm'))))
     print('cells=%d' % len(cells))
-    for arm in sorted(set(cells.values())):
-        print('cells_%s=%d' % (arm, sum(1 for a in cells.values() if a == arm)))
+    for arm in sorted({c[2] for _, c in cells}, key=str):
+        print('cells_%s=%d' % (arm, sum(1 for _, c in cells if c[2] == arm)))
+    errs = cell_errors(cells, want_cells)
+    if errs:
+        return refuse(['the runs directory does not hold the %d frozen cells' % len(want_cells)] + errs)
     jp, kp = os.path.join(runs, 'judged.jsonl'), os.path.join(runs, 'key.json')
     if not (os.path.isfile(jp) and os.path.isfile(kp)):
         print('judged=0')
@@ -142,11 +212,16 @@ def summary(runs):
         rows = read_jsonl(jp)
         with open(kp, encoding='utf-8') as f:
             key = json.load(f)
+        errs = key_errors(key, want_pairs)
+        if errs:
+            return refuse(['key.json does not cover the %d frozen pairs' % len(want_pairs)] + errs)
         res, disagree = outcomes(rows, key)
     except (SchemaError, ValueError, KeyError) as e:
-        print('verdict: schema error: %s' % e, file=sys.stderr)
-        return 1
-    pairs_total, min_wins = threshold()
+        return refuse(['schema error: %s' % e])
+    t = fr['threshold']
+    pairs_total, min_wins = t['pairs'], t['min_arm_a_wins']
+    if pairs_total != len(want_pairs):
+        return refuse(['threshold.pairs %d is not the %d frozen pairs' % (pairs_total, len(want_pairs))])
     v, wins = overall(res, pairs_total, min_wins)
     print('judged=%d' % len(rows))
     for pair, o in res.items():
@@ -205,6 +280,16 @@ def selftest():
     expect('5 A wins of 5 judged pairs misses the floor', overall(six(['A'] * 5), 6, 5), ('inconclusive', 5))
     expect('B winning every pair is still inconclusive', overall(six(['B'] * 6), 6, 5), ('inconclusive', 0))
     expect('prereg threshold is 5 of 6', threshold(), (6, 5))
+    fr = {'tasks': [{'id': 'T01'}, {'id': 'T02'}], 'repetitions': 1, 'arms': [{'id': 'A'}, {'id': 'B'}]}
+    wp, wc = expected(fr)
+    full = [('c%d' % i, c) for i, c in enumerate(sorted(wc))]
+    expect('a full cell set passes', cell_errors(full, wc), [])
+    expect('no cells is refused', bool(cell_errors([], wc)), True)
+    expect('a missing cell is refused', bool(cell_errors(full[1:], wc)), True)
+    expect('a duplicated cell is refused', bool(cell_errors(full[1:] + full[2:3], wc)), True)
+    expect('a full key passes', key_errors({'p1': {'task': 'T01', 'rep': 1}, 'p2': {'task': 'T02', 'rep': 1}}, wp), [])
+    expect('a key with every pair on one task is refused',
+           bool(key_errors({'p1': {'task': 'T01', 'rep': 1}, 'p2': {'task': 'T01', 'rep': 1}}, wp)), True)
     print('selftest: %d failed' % len(fails))
     return 1 if fails else 0
 
@@ -212,9 +297,9 @@ def selftest():
 def main(argv):
     if argv[1:] == ['--selftest']:
         return selftest()
-    if len(argv) == 3 and argv[1] == '--summary':
-        return summary(argv[2])
-    print('usage: python3 -I verdict.py --selftest | --summary <runs-dir>', file=sys.stderr)
+    if len(argv) == 5 and argv[1] == '--summary' and argv[3] == '--expect' and re.fullmatch(r'[0-9a-f]{64}', argv[4]):
+        return summary(argv[2], argv[4])
+    print('usage: python3 -I verdict.py --selftest | --summary <runs-dir> --expect SHA256', file=sys.stderr)
     return 2
 
 

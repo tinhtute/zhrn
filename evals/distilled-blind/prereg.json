@@ -81,21 +81,23 @@
     "pilot": "one task x both arms before the full set; the pilot must separate the arms (harness sensitivity) and fit the per-cell cap, or the run phase escalates; pilot cells are not counted in the 12",
     "decision_log": "decision.tsv in the session scratchpad, outside the repository: one row per cell",
     "harness_files": {
-      "prereg.py": "8d2f66758a593d9dd26592e56b76c5be64687ec9b4899ef6807480eeb8c7fecc",
-      "leak.py": "a832aa9d950a0730ba944e9dc74e5d3beb56220509e7f91428996d9b455b5277",
-      "verdict.py": "58ea7e49f124fd377e2423801411a2ae7df676157481b12e4e3f01d886be580b",
+      "prereg.py": "7257972c271d7ec1627e4b12485c43044264e8afe89ced3538a746fc96dd6dee",
+      "leak.py": "0230893d5e144d226ea940ea71961d78ac561968816d53238fd34d85871507b0",
+      "verdict.py": "a6ec305f406bcbfe83a4211f0f01d598885a11625ce8430ef49edb51e7de697a",
+      "spend.py": "90942ade6e919703a573581f4d304b5c312661e1828cc584de237b4e4abe2f76",
       "tasks/T01/task.md": "8847cbb302635128fb1c40c576597afbd0d881991e611d5e9d1a2c454f0d482a",
       "tasks/T02/task.md": "1bf8f91777a0f1f61255d2576b7096e7b142d49a124a12b3c72276c62bacc023",
       "tasks/T03/task.md": "fbd6afe2f128af323a9e5f4085af7497e43a9a9e8fb7b584fa717699b483de55"
     }
   },
-  "frozen_sha256": "819da05b1843469861e1e1a641fa3d743c9fdeba0c45b7b24e6fa0a170814886",
-  "freeze_commit": "6aa5e6a02f574fc759286c552ba8343b1d769fae",
+  "frozen_sha256": "13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e",
+  "freeze_commit": "",
   "pending": {
     "judge": {
       "family": null,
       "status": "unset: pending the owner; must be set before the first judge pass",
-      "constraint": "a vendor family other than the runner's"
+      "constraint": "a vendor family other than the runner's",
+      "note": "outside frozen_sha256 on purpose: naming the judge does not break the freeze; name it in its own commit and record it in the plan Log before the first judge pass"
     }
   }
 }

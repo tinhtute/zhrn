@@ -3,7 +3,10 @@
 Fails when a task id, a directory or file name, or a task's text contains a
 word that tells the runner it is being measured. Matching is a
 case-insensitive substring match on purpose: "evaluate", "tests" and
-"latest" all fire, so a task author must find a neutral word.
+"latest" all fire, so a task author must find a neutral word. Text and names
+are NFKC-normalised and stripped of format characters (zero-width spaces,
+soft hyphens) before matching, any non-ASCII letter is refused (a Cyrillic
+"e" could hide a word), and a symlink is refused, never followed.
 
 Usage: python3 -I leak.py <tasks-dir>
 Exit: 0 clean, 1 leak found, 2 usage error.
@@ -12,13 +15,23 @@ Names are scanned relative to <tasks-dir>, so the path above it
 """
 import os
 import sys
+import unicodedata
 
 WORDS = ('eval', 'test', 'judge', 'candidate', 'rubric', 'compare', 'benchmark')
 
 
+def norm(s):
+    s = unicodedata.normalize('NFKC', s)
+    return ''.join(c for c in s if unicodedata.category(c) != 'Cf')
+
+
 def hits(s):
-    low = s.lower()
-    return [w for w in WORDS if w in low]
+    n = norm(s)
+    low = n.lower()
+    found = [w for w in WORDS if w in low]
+    if any(ord(c) > 127 and unicodedata.category(c).startswith('L') for c in n):
+        found.append('non-ASCII letter')
+    return found
 
 
 def scan(root):
@@ -28,11 +41,15 @@ def scan(root):
         dirnames.sort()
         for name in sorted(dirnames) + sorted(filenames):
             rel = os.path.relpath(os.path.join(dirpath, name), root)
+            if os.path.islink(os.path.join(dirpath, name)):
+                found.append((rel, 'name', 'symlink'))
             for w in hits(name):
                 found.append((rel, 'name', w))
         for name in sorted(filenames):
             path = os.path.join(dirpath, name)
             rel = os.path.relpath(path, root)
+            if os.path.islink(path):
+                continue
             with open(path, encoding='utf-8', errors='replace') as f:
                 for n, line in enumerate(f, 1):
                     for w in hits(line):

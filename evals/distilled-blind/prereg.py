@@ -6,8 +6,10 @@ file). Outside it: frozen_sha256 (the hash of the block), freeze_commit (the
 commit that first carried the block) and pending (the judge, not yet named).
 
 Usage:
-  python3 -I prereg.py --verify       print the frozen fields; exit 1 if any was
-                                      edited after the freeze commit
+  python3 -I prereg.py --verify [--expect SHA256]
+                                      print the frozen fields; exit 1 if any was
+                                      edited after the freeze commit, or if the
+                                      recorded frozen_sha256 is not SHA256
   python3 -I prereg.py --check-arms   exit 1 unless the arms differ in one field only
   python3 -I prereg.py --freeze       hash the harness files and the block, clear
                                       freeze_commit (commit the result next)
@@ -16,6 +18,10 @@ Usage:
                                       the block (commit the result next)
 A re-freeze (before the run phase only) is --freeze, commit, --record-commit,
 commit; the old freeze stays in history.
+
+Limit: prereg.py hashes itself, so an edited prereg.py that also rewrites the
+hashes, or a deliberate re-freeze, passes a bare --verify. Only --expect with
+the frozen_sha256 recorded outside this directory (the plan Log) catches it.
 """
 import hashlib
 import json
@@ -26,9 +32,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PREREG = os.path.join(HERE, 'prereg.json')
-# Files whose bytes are part of the freeze. spend.py and README.md are left
-# out: they report cost and explain the method, they do not decide a cell.
-HARNESS = ['prereg.py', 'leak.py', 'verdict.py',
+# Files whose bytes are part of the freeze. README.md is left out: it explains
+# the method and decides nothing.
+HARNESS = ['prereg.py', 'leak.py', 'verdict.py', 'spend.py',
            'tasks/T01/task.md', 'tasks/T02/task.md', 'tasks/T03/task.md']
 PRINT = ['arms', 'arm_rule', 'tasks', 'repetitions', 'cells', 'order', 'model',
          'cap_minutes_per_cell', 'rubric', 'judge_protocol', 'threshold',
@@ -68,10 +74,31 @@ def save(p):
         f.write(json.dumps(p, indent=2, ensure_ascii=False) + '\n')
 
 
-def verify():
+def rule_errors(fr):
+    """The numbers and the prose that states them must agree."""
+    errs = []
+    t = fr.get('threshold', {})
+    pairs, wins = t.get('pairs'), t.get('min_arm_a_wins')
+    phrase = 'at least %s of %s pairs' % (wins, pairs)
+    if phrase not in t.get('rule', ''):
+        errs.append('threshold.rule does not say "%s"' % phrase)
+    if phrase not in fr.get('stop_predicate', {}).get('target', ''):
+        errs.append('stop_predicate.target does not say "%s"' % phrase)
+    n_tasks, reps = len(fr.get('tasks', [])), fr.get('repetitions')
+    if pairs != n_tasks * (reps or 0):
+        errs.append('threshold.pairs %s is not tasks x repetitions (%s x %s)' % (pairs, n_tasks, reps))
+    if fr.get('cells') != 2 * (pairs or 0):
+        errs.append('cells %s is not 2 arms x %s pairs' % (fr.get('cells'), pairs))
+    return errs
+
+
+def verify(expect=None):
     p = load()
     fr = p['frozen']
-    errs = []
+    errs = rule_errors(fr)
+    if expect is not None and expect != p.get('frozen_sha256'):
+        errs.append('frozen_sha256 %s is not the expected %s (recorded outside this directory)'
+                    % ((p.get('frozen_sha256') or '')[:12], expect[:12]))
     h = canon(fr)
     if not p.get('frozen_sha256'):
         errs.append('not frozen: frozen_sha256 is empty (run --freeze)')
@@ -109,7 +136,7 @@ def verify():
                     errs.append('frozen block differs from the one at freeze_commit %s' % c[:12])
     for k in PRINT:
         print('%s: %s' % (k, json.dumps(fr.get(k), ensure_ascii=False)))
-    print('judge (pending, not frozen): %s' % json.dumps(p.get('pending', {}).get('judge'), ensure_ascii=False))
+    print('judge (pending, outside frozen_sha256): %s' % json.dumps(p.get('pending', {}).get('judge'), ensure_ascii=False))
     print('frozen_sha256: %s' % p.get('frozen_sha256'))
     print('freeze_commit: %s' % c)
     for e in errs:
@@ -198,8 +225,10 @@ def record_commit():
 
 def main(argv):
     cmds = {'--verify': verify, '--check-arms': check_arms, '--freeze': freeze, '--record-commit': record_commit}
+    if len(argv) == 4 and argv[1] == '--verify' and argv[2] == '--expect' and re.fullmatch(r'[0-9a-f]{64}', argv[3]):
+        return verify(argv[3])
     if len(argv) != 2 or argv[1] not in cmds:
-        print('usage: python3 -I prereg.py --verify | --check-arms | --freeze | --record-commit', file=sys.stderr)
+        print('usage: python3 -I prereg.py --verify [--expect SHA256] | --check-arms | --freeze | --record-commit', file=sys.stderr)
         return 2
     return cmds[argv[1]]()
 

@@ -32,6 +32,15 @@ def main():
     expect('text leak is reported (judge in T09/task.md)', 'T09/task.md' in out and 'judge' in out, out)
     expect('directory-name leak is reported (candidate-2)', 'candidate-2' in out and 'candidate' in out, out)
 
+    rc, out = run(os.path.join(FIX, 'leaky-unicode'))
+    expect('unicode fixture exits 1', rc == 1, out)
+    expect('zero-width split word is found (T21)', 'T21/task.md:3 (text): judge' in out, out)
+    expect('fullwidth word folds under NFKC (T22)', 'T22/task.md:3 (text): judge' in out, out)
+    expect('non-ASCII letter is refused (T23)', 'T23/task.md:3 (text): non-ASCII letter' in out, out)
+
+    rc, out = run(os.path.join(FIX, 'leaky-link'))
+    expect('symlink fixture exits 1', rc == 1 and 'T31/task.md (name): symlink' in out, out)
+
     rc, out = run(os.path.join(FIX, 'clean'))
     expect('clean fixture exits 0', rc == 0, out)
 
