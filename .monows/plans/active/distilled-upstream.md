@@ -13,6 +13,10 @@ p: pin 1 output,unit,integration	bash scripts/ci/test-notice-pin.sh	bash scripts
 p: cursor 1 output,unit,integration	python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md	git diff --quiet -- skills	bash scripts/ci/validate-skills.sh
 p: cap 1 output,unit,integration	bash scripts/ci/validate-skills.sh	bash scripts/ci/test-skill-scripts.sh	python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md
 p: dry-run 1 output,unit,integration	python3 -I scripts/ci/upstream-intake.py --dry-run	bash scripts/ci/validate-skills.sh	bash scripts/ci/test-skill-scripts.sh
+v: pin 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab77772332347938939b025fadc0c 69ee3b5f0dd5
+v: cursor 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab77772332347938939b025fadc0c 067e36a9b25a
+v: cap 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab77772332347938939b025fadc0c a8aba2923ba0
+v: dry-run 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab77772332347938939b025fadc0c 1104bc8588a6
 ---
 ---
 status: active
@@ -56,7 +60,7 @@ lane: high-risk
 - recovery: `git revert` the phase; new scripts are additive; `NOTICE.md` edits are appended rows, so a revert is clean
 - seams: `scripts/ci/validate-skills.sh` (existing walk over every tracked SKILL.md), `scripts/ci/test-skill-scripts.sh` (existing pattern), `skills/poteto/NOTICE.md` tables, `.monows/research/poteto-distilled/` (new directory, documents only)
 - phase_slug: `pin`
-  status: in-progress
+  status: checked
   - goal: R1 | depends_on: none
   - surfaces: `skills/poteto/NOTICE.md`, `scripts/ci/test-notice-pin.sh` (new) | avoided: any upstream file content, `skills/poteto/playbooks/**`
   - escalate_when: an adapted file cannot name a commit because it was written from a talk rather than a file — that row must then say so instead of citing a sha
@@ -65,7 +69,7 @@ lane: high-risk
     - T2 checker: `test-notice-pin.sh` reads the rows, lists tracked files under `skills/`, and fails on an adapted file with no row or a row citing a commit absent from the tree (owner: engineer, writes that script only) — output: pass on the shipped NOTICE, fail on a fixture that drops a row — check: `bash scripts/ci/test-notice-pin.sh` — stop_if: the NOTICE table shape changes in the same PR
   - phase check: `bash scripts/ci/test-notice-pin.sh && bash scripts/ci/validate-skills.sh`
 - phase_slug: `cursor`
-  status: planned
+  status: checked
   - goal: R2, R3, R7, R8 | depends_on: pin
   - surfaces: `.monows/research/poteto-distilled/{upstream-cursor.md,README.md}`, `scripts/ci/upstream-ledger.py` (new) | avoided: `NOTICE.md`, `cli/**`
   - escalate_when: the ledger's first rows cannot be filled from the commits `NOTICE.md` already cites
@@ -74,7 +78,7 @@ lane: high-risk
     - T4 checker and read order: `upstream-ledger.py --check` (duplicate sha, missing verdict, malformed date) and the README paragraph that says grep the sha before reading upstream and revert a port with `git revert` (owner: engineer, writes `scripts/ci/upstream-ledger.py` and the README only) — output: the checker refuses a planted duplicate — check: `python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md && grep -qi 'grep' .monows/research/poteto-distilled/README.md` — stop_if: the checker needs YAML parsing
   - phase check: `python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md && git diff --quiet -- skills`
 - phase_slug: `cap`
-  status: planned
+  status: checked
   - goal: R4 | depends_on: cursor
   - surfaces: `scripts/ci/validate-skills.sh`, `scripts/ci/fixtures/**` (two fixtures: one over the soft cap, one over the hard cap) | avoided: any existing SKILL.md unless one already exceeds the soft cap, which is then named in the PR
   - escalate_when: Q3 is open, since both numbers are the owner's
@@ -82,7 +86,7 @@ lane: high-risk
     - T5 caps: a rendered-line count per SKILL.md, warn above the soft cap and fail above the hard cap, with the numbers in the script header (owner: engineer, writes `validate-skills.sh` and two fixtures only) — output: two fixtures behave as specified, the tree still passes — check: `bash scripts/ci/validate-skills.sh` — stop_if: Q3 open
   - phase check: `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh`
 - phase_slug: `dry-run`
-  status: planned
+  status: checked
   - goal: R5, R6 | depends_on: cap
   - surfaces: `scripts/ci/upstream-intake.py` (new), `.monows/research/poteto-distilled/README.md` | avoided: `NOTICE.md`, `skills/**`, CI workflows
   - escalate_when: Q6 is open, since the script's home is the owner's call
@@ -94,12 +98,70 @@ lane: high-risk
 ## Log
 - 2026-12-18T02:35:15Z — pin — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/upstream, stuck-after 90 minutes
 - 2026-12-18T02:40:15Z — pin — decision — lead re-brief after BLOCKED (spec), choices that can be undone: (1) the michael-denyer/pstack-claude row cites MIT, Copyright (c) 2026 Lauren Tan and Michael Denyer, commit 903e738, version 0.9.101, read by the lead from the public LICENSE and commit on 2026-12-18; (2) test-notice-pin.sh reads "commit absent from the tracked tree" as: each path a row names is tracked, and each adapted file has a row whose commit field is a sha or the words "not recorded"; (3) R3 is checked with the pathspec :!.monows/plans because the plan quotes the string; (4) the ledger keeps one row per upstream sha, and a sha with mixed NOTICE verdicts is adapt with the rejected part named in the reason; the date column is the date read
+- 2026-12-18T02:59:38Z — pin — decision — baseline: 05aff7a923832837bc97fd3a50c06a83b9371d20 bash scripts/ci/test-notice-pin.sh rc=0
+- 2026-12-18T03:00:46Z — pin — done — T1-T2 by one engineer (opus), branch wave/upstream, commits 28fe206 and 5fe0e2a, merged at 6d22b78; lead re-ran on the combined tree: test-notice-pin.sh rc=0 (20 adapted files), validate-skills.sh rc=0, test-skill-scripts.sh rc=0 (133 passed); red first: test-notice-pin.sh rc=1 with 24 problems before the NOTICE edits; surfaces: skills/poteto/NOTICE.md, scripts/ci/test-notice-pin.sh, scripts/ci/fixtures/notice-pin/**; stop_if: not matched; PASS
+- 2026-12-18T03:00:46Z — cursor — done — ledger, README and checker by one engineer (opus), branch wave/upstream, commit 80109a2, merged at 6d22b78; lead re-ran: upstream-ledger.py --check rc=0 (13 rows), duplicate-sha fixture rc=1; surfaces: .monows/research/poteto-distilled/**, scripts/ci/upstream-ledger.py, fixtures; PASS (DESIGN deviation): the ledger seeds only upstream shas, not this repository's own commits
+- 2026-12-18T03:00:46Z — cap — done — caps in validate-skills.sh by one engineer (opus), branch wave/upstream, commit 4e9623a, merged at 6d22b78; lead re-ran: validate-skills.sh rc=0 (25 skills valid); engineer reports soft-cap fixture rc=0 with a warning at 119 lines and hard-cap fixture rc=1 at 169 lines, both rc=0 before the change; PASS
+- 2026-12-18T03:00:46Z — dry-run — done — print-only intake script by one engineer (opus), branch wave/upstream, commit 5aa6672, merged at 6d22b78; lead re-ran: upstream-intake.py --dry-run rc=0 with no tracked change, --apply rc=3; PASS (DESIGN deviation): offline, it lists files whose cited commit is not the pin and reads no network
+- 2026-12-18T03:07:28Z — dry-run — decision — lead 2026-12-18, the owner has not confirmed: R5 and T6 are read as offline. upstream-intake.py reads no network and compares each NOTICE row's cited commit or version with the pin, not file content, so "behind the pin" is a proposal to review, not proof of drift. Undo: fetch upstream in a later plan and compare content. Found by the independent verifier as F12 at 6d22b78
 
 ## Validation
 
+- 2026-12-18T03:18:31Z — phase `pin` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/test-notice-pin.sh` — exit 0, "20 adapted paths, each named by a clause with a complete row; fixtures refused"
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - `bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - scope: on target — NOTICE rows completed in place as T1 requires; fixtures under scripts/ci/fixtures/notice-pin/ sit beside the script
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (test-notice-pin.sh; seven fixtures refused)
+  - rollback_point: b31ea42be97de97e7aa48bd458092f8d45e501f0
+  - requests: none blocking; minor: a field-less row for a path outside the checked prefixes passes (scripts/ci/test-notice-pin.sh:110); a clause containing "its" borrows the first clause's fields (scripts/ci/test-notice-pin.sh:83); two rows say "version not recorded" (skills/poteto/NOTICE.md:13)
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-upstream) judged in a read-only worktree, and the guard cannot prove it; upstream license text and the 2026-12-18 read of 903e738 were not re-checked offline
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 9eb467cd0c0ab77772332347938939b025fadc0c
+- 2026-12-18T03:18:31Z — phase `cursor` — verdict: APPROVED — mode: full
+  - `python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md` — exit 0, 13 rows, no duplicate sha, every row has a verdict
+  - `python3 -I scripts/ci/upstream-ledger.py --selftest` — exit 0, 6 ledger fixtures refused for their reason
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - scope: on target — ledger, README, checker and its fixtures; `git diff --quiet -- skills` exit 0 at the judged commit (working tree only)
+  - proof_classes: output, unit, integration
+  - requirements: R2 met (upstream-ledger.py --check and --selftest) | R3 met as amended by the Log (the grep excludes .monows/plans) | R7 met (revert paragraph) | R8 met (grep-first paragraph)
+  - rollback_point: b31ea42be97de97e7aa48bd458092f8d45e501f0
+  - requests: none blocking; minor: a row with no leading pipe is skipped (scripts/ci/upstream-ledger.py:50); a second table in the ledger file is read as ledger rows and fails closed (scripts/ci/upstream-ledger.py:59); --selftest is on no p: line or workflow
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-upstream) judged in a read-only worktree, and the guard cannot prove it
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 9eb467cd0c0ab77772332347938939b025fadc0c
+- 2026-12-18T03:18:31Z — phase `cap` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid", no cap warning
+  - `bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - `python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md` — exit 0, 13 rows, no duplicate sha, every row has a verdict
+  - scope: on target — scripts/ci/validate-skills.sh and two fixtures
+  - proof_classes: output, unit, integration
+  - requirements: R4 met (100 lines pass silently, 101 and 160 warn with exit 0, 161 fails with exit 1; the largest real skill is 82 lines)
+  - rollback_point: b31ea42be97de97e7aa48bd458092f8d45e501f0
+  - requests: none
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-upstream) judged in a read-only worktree, and the guard cannot prove it
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 9eb467cd0c0ab77772332347938939b025fadc0c
+- 2026-12-18T03:18:31Z — phase `dry-run` — verdict: APPROVED — mode: full
+  - `python3 -I scripts/ci/upstream-intake.py --dry-run` — exit 0, "20 adapted paths, 12 behind the pin. A port is a planned change: no file was changed."
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - `bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - scope: on target — scripts/ci/upstream-intake.py; no workflow references it
+  - proof_classes: output, unit, integration
+  - requirements: R5 met as amended by the Log decision of 2026-12-18 (offline: it compares cited commits with the pin, not file content; the owner has not confirmed) | R6 met (--apply exits 3)
+  - rollback_point: b31ea42be97de97e7aa48bd458092f8d45e501f0
+  - requests: none blocking; minor: "at pin" is decided by the version string alone (scripts/ci/upstream-intake.py:107); the new local guards are not declared in AGENTS.md Gate Commands
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-upstream) judged in a read-only worktree, and the guard cannot prove it; the R5 amendment was uncommitted at the judged commit
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 9eb467cd0c0ab77772332347938939b025fadc0c
 ## Current State and Next Action
-- active_phase: pin
+- active_phase: dry-run
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: whether the ledger seeds from `NOTICE.md` rows that predate the 0.15.51 pin
-- exact_next_action: work full phase pin
+- open_items: the owner has not confirmed the lead's spec choices in the Log (offline R5, the R3 exclusion, the ledger seed, "not recorded" wording); no NOTICE row for 5505f07 or 025c593, whose messages record no upstream sha; the new local guards are not declared in AGENTS.md Gate Commands
+- exact_next_action: handoff closes the plan after the owner reads the open items
