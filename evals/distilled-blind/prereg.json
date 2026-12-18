@@ -58,7 +58,7 @@
     },
     "judge_protocol": {
       "family": "a vendor family other than the runner's; named in pending.judge, not frozen here",
-      "labels": "the judge sees X and Y only; arms, cell ids and prompts are hidden; runs/key.json maps labels back and never reaches the judge",
+      "labels": "the judge sees X and Y only; arms, cell ids and prompts are hidden; runs/key.json names the cell and arm behind each label, is checked against each cell.json, and never reaches the judge",
       "passes": 2,
       "swap": "pass 2 swaps the X/Y labels of pass 1",
       "schema": "one JSON line per pass in runs/judged.jsonl: {pair, pass, verdict: X|Y|tie|inconclusive, evidence}; parsed by verdict.py"
@@ -82,16 +82,16 @@
     "decision_log": "decision.tsv in the session scratchpad, outside the repository: one row per cell",
     "harness_files": {
       "prereg.py": "7257972c271d7ec1627e4b12485c43044264e8afe89ced3538a746fc96dd6dee",
-      "leak.py": "0230893d5e144d226ea940ea71961d78ac561968816d53238fd34d85871507b0",
-      "verdict.py": "a6ec305f406bcbfe83a4211f0f01d598885a11625ce8430ef49edb51e7de697a",
+      "leak.py": "4044a7e592c6a1c64a266da0c626c3a3d8708d7de0d67201b1ab56457d70abdc",
+      "verdict.py": "699e4e1ec38270819d4753592bd249a16275be4484c6b3f4716eb3fc85f4e93f",
       "spend.py": "90942ade6e919703a573581f4d304b5c312661e1828cc584de237b4e4abe2f76",
       "tasks/T01/task.md": "8847cbb302635128fb1c40c576597afbd0d881991e611d5e9d1a2c454f0d482a",
       "tasks/T02/task.md": "1bf8f91777a0f1f61255d2576b7096e7b142d49a124a12b3c72276c62bacc023",
       "tasks/T03/task.md": "fbd6afe2f128af323a9e5f4085af7497e43a9a9e8fb7b584fa717699b483de55"
     }
   },
-  "frozen_sha256": "13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e",
-  "freeze_commit": "073a7a881e9ea035fec7b359b0872b739e13431f",
+  "frozen_sha256": "1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8",
+  "freeze_commit": "9fd4b2972e8c11f29b6e0552408fb67e3c335fa0",
   "pending": {
     "judge": {
       "family": null,

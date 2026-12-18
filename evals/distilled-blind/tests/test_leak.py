@@ -37,6 +37,9 @@ def main():
     expect('zero-width split word is found (T21)', 'T21/task.md:3 (text): judge' in out, out)
     expect('fullwidth word folds under NFKC (T22)', 'T22/task.md:3 (text): judge' in out, out)
     expect('non-ASCII letter is refused (T23)', 'T23/task.md:3 (text): non-ASCII letter' in out, out)
+    for t, mark in (('T24', 'U+034F'), ('T25', 'U+FE0F'), ('T26', 'U+0336')):
+        expect('word split by %s is found (%s)' % (mark, t), '%s/task.md:3 (text): judge' % t in out, out)
+        expect('%s is reported as a hidden character (%s)' % (mark, t), '%s/task.md:3 (text): hidden character' % t in out, out)
 
     rc, out = run(os.path.join(FIX, 'leaky-link'))
     expect('symlink fixture exits 1', rc == 1 and 'T31/task.md (name): symlink' in out, out)

@@ -4,9 +4,11 @@ Fails when a task id, a directory or file name, or a task's text contains a
 word that tells the runner it is being measured. Matching is a
 case-insensitive substring match on purpose: "evaluate", "tests" and
 "latest" all fire, so a task author must find a neutral word. Text and names
-are NFKC-normalised and stripped of format characters (zero-width spaces,
-soft hyphens) before matching, any non-ASCII letter is refused (a Cyrillic
-"e" could hide a word), and a symlink is refused, never followed.
+are NFKC-normalised and stripped of every character of Unicode category Mn,
+Me and Cf (combining marks, variation selectors, zero-width spaces, soft
+hyphens) before matching, and any such character is itself reported as a
+"hidden character"; any non-ASCII letter is refused (a Cyrillic "e" could
+hide a word), and a symlink is refused, never followed.
 
 Usage: python3 -I leak.py <tasks-dir>
 Exit: 0 clean, 1 leak found, 2 usage error.
@@ -20,9 +22,12 @@ import unicodedata
 WORDS = ('eval', 'test', 'judge', 'candidate', 'rubric', 'compare', 'benchmark')
 
 
+HIDDEN = ('Mn', 'Me', 'Cf')  # combining marks and format characters can split a word
+
+
 def norm(s):
     s = unicodedata.normalize('NFKC', s)
-    return ''.join(c for c in s if unicodedata.category(c) != 'Cf')
+    return ''.join(c for c in s if unicodedata.category(c) not in HIDDEN)
 
 
 def hits(s):
@@ -31,6 +36,8 @@ def hits(s):
     found = [w for w in WORDS if w in low]
     if any(ord(c) > 127 and unicodedata.category(c).startswith('L') for c in n):
         found.append('non-ASCII letter')
+    if any(unicodedata.category(c) in HIDDEN for c in unicodedata.normalize('NFKC', s)):
+        found.append('hidden character')
     return found
 
 
