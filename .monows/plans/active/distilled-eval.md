@@ -51,7 +51,7 @@ lane: normal
 - recovery: delete `evals/distilled-blind/` and the result file; nothing else depends on them; cells live outside git, so no history rewrite
 - seams: `evals/check-spend/{spend,eff,verif}.py` (existing parsers, imported not copied); `python3 -I` script entrypoints; the plan's own proof set; no `cli/` code touched
 - phase_slug: `prereg`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R6 | depends_on: none
   - surfaces: `evals/distilled-blind/{README.md,prereg.json,prereg.py,leak.py,spend.py,verdict.py}`, `evals/distilled-blind/tasks/T01..T03/task.md`, `evals/distilled-blind/tests/{test_leak.py,test_verdict.py,fixtures/}` | avoided: `skills/**`, `cli/**`, `models.json`
   - escalate_when: the owner has not answered Q5, so the prereg cannot freeze; or a task cannot be made leak-free without becoming artificial
@@ -83,12 +83,14 @@ lane: normal
   - phase check: `test -f .monows/research/poteto-distilled/eval-result.md && grep -q 'inconclusive' .monows/research/poteto-distilled/eval-result.md`
 
 ## Log
+- 2026-12-18T02:35:00Z — prereg — decision — owner 2026-12-18: prereg numbers are runner model opus, promote when arm A wins at least 5 of 6 pairs with both judge passes agreeing, else inconclusive, per-cell cap 20 minutes; this run stops after prereg, since models.json judges hold no other vendor family and the owner has not named a judge
+- 2026-12-18T02:35:15Z — prereg — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/eval, stuck-after 90 minutes
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: prereg
-- lifecycle_status: planned
+- lifecycle_status: in-progress
 - blockers: none
-- open_items: the three task texts; the promote threshold number
+- open_items: the three task texts
 - exact_next_action: work full phase prereg

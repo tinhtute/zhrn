@@ -10,6 +10,7 @@ after: caps trm
 p: layers 1 output,unit,integration	bash scripts/ci/test-guards.sh	grep -c "^[0-9]\." skills/stages/retro/references/encoding-invariants.md	bash scripts/ci/validate-skills.sh
 p: trm 1 output,unit,integration	grep -c "^### L[1-5]" skills/stages/work/references/work-swarm.md	grep -qi degrade skills/stages/check/references/check-risk.md	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
 p: caps 1 output,unit,integration	grep -qi "feature map" skills/stages/check/references/check-exercise.md	grep -qi "three concurrent" skills/stages/work/references/work-swarm.md	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
+p: caps 2 output,unit,integration	grep -qi "feature map" skills/stages/check/references/check-exercise.md	grep -qi "five concurrent" skills/stages/work/references/work-swarm.md	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
 ---
 ---
 status: active
@@ -30,7 +31,7 @@ lane: high-risk
   - R5: `work-bounded.md` and `work-full.md` pick brief depth from TRM — low: one task, one surface, check after each step; medium: wave with a verifier; high: unattended with a stop predicate — and a plan records the chosen setting in its `## Log`, not in a new field | acceptance: `grep -qi 'TRM' skills/stages/work/references/work-bounded.md && grep -qi 'TRM' skills/stages/work/references/work-full.md` | source: Q4
   - R6: no agent may raise its own level, lower its plan's lane, or add a path to `Review-exempt paths:`; a staged change that does either without an owner approval line in the plan's `## Log` is refused by the guard, with a fixture proving the refusal | acceptance: `bash scripts/ci/test-guards.sh` | source: Q5
   - R7: `skills/stages/check/references/check-exercise.md` requires a runtime change's exercise to cite the feature-map entry it proves, so a status claim cannot skip the map | acceptance: `grep -qi 'feature map' skills/stages/check/references/check-exercise.md` | source: Q6
-  - R8: parallel width is bounded in one place: at most three concurrent writers per wave, one worktree each, and the coordinator is the only committer — stated in `work-swarm.md` and pointed at from `skills/poteto/playbooks/teamwork.md` rather than restated | acceptance: `grep -qi 'three concurrent' skills/stages/work/references/work-swarm.md && grep -qi 'work-swarm' skills/poteto/playbooks/teamwork.md` | source: Q7
+  - R8: parallel width is bounded in one place: at most five concurrent writers per wave, one worktree each, and the coordinator is the only committer — stated in `work-swarm.md` and pointed at from `skills/poteto/playbooks/teamwork.md` rather than restated | acceptance: `grep -qi 'five concurrent' skills/stages/work/references/work-swarm.md && grep -qi 'work-swarm' skills/poteto/playbooks/teamwork.md` | source: Q7
 - non-goals:
   - NG1: no runtime enforcement in the CLI beyond the existing plan guard; the ladder is text plus guard fixtures
   - NG2: no new `## Log` field, no state file, no task database
@@ -45,7 +46,7 @@ lane: high-risk
 - Q4: Is TRM a new field or a reading of existing evidence? | type: grill | by: brief | blocked_by: none | status: decided → a reading: tests exist, the harness reproduces, the gate is green; the plan's `## Log` names the setting, no new frontmatter | evidence: PROJECT.md "no task database"; brainstorm-lock.md skeleton
 - Q5: How is "no self-granted permission" enforced without a new subsystem? | type: grill | by: brief | blocked_by: none | status: decided → the existing plan guard plus one fixture: a diff that lowers `lane:` or adds a `Review-exempt paths:` entry must carry an owner approval line in `## Log` | evidence: guard.ts lane rules; AGENTS.md Unattended Shipping
 - Q6: Does the feature map become a requirement for every runtime change? | type: grill | by: brief | blocked_by: none | status: decided → only where one exists: the exercise cites the entry it proves, and its absence is reported rather than invented | evidence: skills/tools/create-verify/references/feature-map.md
-- Q7: Is three concurrent writers a real ceiling or an arbitrary number? | type: grill | by: HITL | blocked_by: none | status: open | evidence: needs the owner; `sub-lead` caps spawn depth, not width
+- Q7: Is three concurrent writers a real ceiling or an arbitrary number? | type: grill | by: HITL | blocked_by: none | status: decided → the ceiling is five concurrent writers per wave, the owner's number; R8, T6 and the `caps` proof say five | evidence: user 2026-12-18
 
 ## Phases and Verification
 - approach: three phases. `layers` encodes where rules live and ships the guard fixture for the no-self-grant rule; `trm` writes the trust ladder, the TRM reading and the degradation triggers into the work and check references; `caps` bounds parallel width, points `teamwork.md` at it and requires the feature-map citation in an exercise. Rejected: a new `autonomy.md` reference (a fourth copy of rules the stage files already own) and a CLI check for lane changes (the plan guard already sees the diff).
@@ -54,7 +55,7 @@ lane: high-risk
 - recovery: `git revert` the phase; the guard fixture is additive; no plan under `completed/` is touched
 - seams: `scripts/ci/test-guards.sh` (existing fixture harness), `cli/src/plan/guard.ts` lane and path rules (read, not edited), `skills/stages/retro/references/encoding-invariants.md`, `work-swarm.md`, `work.md`, `check-risk.md`, `check-exercise.md`
 - phase_slug: `layers`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R6 | depends_on: none
   - surfaces: `skills/stages/retro/references/encoding-invariants.md`, `scripts/ci/test-guards.sh`, `scripts/ci/fixtures/**` (one new fixture) | avoided: `cli/src/plan/guard.ts` unless the fixture shows the rule is absent, `AGENTS.md`
   - escalate_when: the fixture needs a guard change in `cli/src/plan/guard.ts`, which turns this into a separate high-risk change
@@ -79,17 +80,19 @@ lane: high-risk
   - surfaces: `skills/stages/work/references/work-swarm.md` (width paragraph), `skills/poteto/playbooks/teamwork.md` (pointer only), `skills/stages/check/references/check-exercise.md` | avoided: `agents/**`, `models.json`, `AGENTS.md`
   - escalate_when: Q7 is still open, since the number is the owner's
   - wave 1:
-    - T6 width: one paragraph bounding a wave to three concurrent writers, one worktree each, coordinator the only committer, and a pointer from `teamwork.md` (owner: worker, writes those two files only) — output: the rule in one place, one pointer — check: `grep -qi 'three concurrent' skills/stages/work/references/work-swarm.md && grep -qi 'work-swarm' skills/poteto/playbooks/teamwork.md` — stop_if: Q7 open
+    - T6 width: one paragraph bounding a wave to five concurrent writers, one worktree each, coordinator the only committer, and a pointer from `teamwork.md` (owner: worker, writes those two files only) — output: the rule in one place, one pointer — check: `grep -qi 'five concurrent' skills/stages/work/references/work-swarm.md && grep -qi 'work-swarm' skills/poteto/playbooks/teamwork.md` — stop_if: Q7 open
     - T7 exercise: the exercise cites the feature-map entry it proves, or says the map has none for that surface (owner: engineer, writes `check-exercise.md` only) — output: one added line in the evidence step — check: `grep -qi 'feature map' skills/stages/check/references/check-exercise.md` — stop_if: create-verify's feature map format changes in the same PR
   - phase check: `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh && cd cli && bun test`
 
 ## Log
+- 2026-12-18T02:35:00Z — layers — decision — owner 2026-12-18: the escalate_when on cli/src/plan/guard.ts is answered: a guard change is allowed inside this plan when the self-grant fixture shows the rule is absent, red test first, reviewed by the independent verifier
+- 2026-12-18T02:35:15Z — layers — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/trust, stuck-after 90 minutes
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: layers
-- lifecycle_status: planned
-- blockers: Q7 (parallel width number) blocks the last phase only
-- open_items: Q7; whether `AGENTS.md` needs a one-line pointer to the ladder
+- lifecycle_status: in-progress
+- blockers: none
+- open_items: whether `AGENTS.md` needs a one-line pointer to the ladder
 - exact_next_action: work full phase layers

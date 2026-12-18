@@ -44,10 +44,10 @@ lane: high-risk
 ## Map
 - Q1: Is a per-file license row needed when every upstream file is MIT? | type: grill | by: brief | blocked_by: none | status: decided → yes: MIT still requires the copyright notice to travel, and this repository already appends a copyright line in `NOTICE.md` for some rows but not all | evidence: skills/poteto/NOTICE.md; LICENSE
 - Q2: Cursor file or committed ledger? | type: grill | by: brief | blocked_by: none | status: decided → committed markdown ledger: PROJECT.md forbids parallel control-plane state, and a ledger row is reviewable in the same diff as the port | evidence: .monows/PROJECT.md; analysis.md §5.3
-- Q3: What are the two length caps? | type: grill | by: HITL | blocked_by: none | status: open | evidence: needs the owner; the spine skills are already held to 30 rendered lines by convention, other skills have no number
+- Q3: What are the two length caps? | type: grill | by: HITL | blocked_by: none | status: decided → soft cap 100 and hard cap 160 rendered lines | evidence: user 2026-12-18
 - Q4: Does the intake script fetch upstream at all? | type: grill | by: brief | blocked_by: none | status: decided → it may read upstream only when a person runs it with network, and it never writes; `--dry-run` is the only mode that exists | evidence: owner brief 2026-12-17 ("review/rollback không tự chạy")
 - Q5: How does a bad port get undone? | type: grill | by: brief | blocked_by: none | status: decided → `git revert` of the port commit, with the ledger keeping both rows so the next reader sees why it went | evidence: PROJECT.md non-goal on fabricated history
-- Q6: Do the new scripts live in `scripts/ci/` if CI does not run them? | type: grill | by: HITL | blocked_by: none | status: open | evidence: needs the owner; `scripts/ci/**` is read by the always-review list even for a local-only script
+- Q6: Do the new scripts live in `scripts/ci/` if CI does not run them? | type: grill | by: HITL | blocked_by: none | status: decided → under `scripts/ci/`, as the proofs already name | evidence: user 2026-12-18
 
 ## Phases and Verification
 - approach: four phases. `pin` makes the existing NOTICE auditable with a script that fails on a missing row. `cursor` adds the committed ledger and its checker. `cap` adds the two length caps to the existing skill validator. `dry-run` adds the intake script that prints and refuses to apply. Rejected: extending `NOTICE.md` into the ledger (one file would carry a pin and an unbounded history) and putting the intake in CI (NG1).
@@ -56,7 +56,7 @@ lane: high-risk
 - recovery: `git revert` the phase; new scripts are additive; `NOTICE.md` edits are appended rows, so a revert is clean
 - seams: `scripts/ci/validate-skills.sh` (existing walk over every tracked SKILL.md), `scripts/ci/test-skill-scripts.sh` (existing pattern), `skills/poteto/NOTICE.md` tables, `.monows/research/poteto-distilled/` (new directory, documents only)
 - phase_slug: `pin`
-  status: planned
+  status: in-progress
   - goal: R1 | depends_on: none
   - surfaces: `skills/poteto/NOTICE.md`, `scripts/ci/test-notice-pin.sh` (new) | avoided: any upstream file content, `skills/poteto/playbooks/**`
   - escalate_when: an adapted file cannot name a commit because it was written from a talk rather than a file — that row must then say so instead of citing a sha
@@ -92,12 +92,13 @@ lane: high-risk
   - phase check: `python3 -I scripts/ci/upstream-intake.py --dry-run && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh`
 
 ## Log
+- 2026-12-18T02:35:15Z — pin — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/upstream, stuck-after 90 minutes
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: pin
-- lifecycle_status: planned
-- blockers: Q3 (two length numbers) blocks `cap`; Q6 (script home) blocks `dry-run`
-- open_items: Q3, Q6; whether the ledger seeds from `NOTICE.md` rows that predate the 0.15.51 pin
+- lifecycle_status: in-progress
+- blockers: none
+- open_items: whether the ledger seeds from `NOTICE.md` rows that predate the 0.15.51 pin
 - exact_next_action: work full phase pin

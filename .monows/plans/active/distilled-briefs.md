@@ -42,7 +42,7 @@ lane: high-risk
 - Q2: Where does the card get read in the lifecycle? | type: grill | by: brief | blocked_by: none | status: decided → `brainstorm-lock.md` step 4, the one step that already asks the boundary questions | evidence: brainstorm-lock.md step 4
 - Q3: What does "có bằng chứng" mean for prose, in one rule? | type: grill | by: brief | blocked_by: none | status: decided → every claim carries a pointer, and a number without an artifact is refused | evidence: analysis.md §5.2; `check.md` proof classes
 - Q4: Does the release note belong to `ship.md` or to `technical-writing`? | type: grill | by: brief | blocked_by: none | status: decided → the shape lives in `technical-writing`; `ship.md` only points at it, so a consumer without `ship` still gets the shape | evidence: skills/stages/README.md (ship is an add-on playbook, not a stage)
-- Q5: Do the two new `scripts/ci/` guards belong in `skills-ci.yml` as new jobs, or inside `test-skill-scripts.sh`? | type: grill | by: HITL | blocked_by: none | status: open | evidence: needs the owner; `scripts/ci/**` is an always-review path
+- Q5: Do the two new `scripts/ci/` guards belong in `skills-ci.yml` as new jobs, or inside `test-skill-scripts.sh`? | type: grill | by: HITL | blocked_by: none | status: decided → steps in `skills-ci.yml`, as R8 and T7 already state | evidence: user 2026-12-18
 
 ## Phases and Verification
 - approach: three phases. `a-brief` ships the card and its two wiring greps plus the first guard; `b-evidence` ships the three shapes and the second guard; `guard` wires both into CI, runs the gates and re-reads the diff for a rule that is stated twice. Rejected: putting the card in `brainstorm-lock.md` itself (it would grow a stage reference that every lock reads) and editing `in-your-own-words` (NG2).
@@ -51,7 +51,7 @@ lane: high-risk
 - recovery: `git revert` the phase's commits; both guards are additive files, so a revert restores the prior CI exactly
 - seams: `scripts/ci/validate-skills.sh` (existing, frontmatter only), `scripts/ci/test-skill-scripts.sh` (existing pattern), `.github/workflows/skills-ci.yml` (job list), the router row in `skills/poteto/SKILL.md`, `brainstorm-lock.md` step 4
 - phase_slug: `a-brief`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4, R8 | depends_on: none
   - surfaces: `skills/poteto/references/brief.md` (new), `skills/poteto/SKILL.md`, `skills/stages/brainstorm/references/brainstorm-lock.md`, `scripts/ci/test-brief-card.sh` (new) | avoided: `skills/reason/in-your-own-words/**`, `skills/poteto/playbooks/**`
   - escalate_when: the router row cannot be added without exceeding the router's shape, or `brainstorm-lock.md` step 4 has no room for one more name
@@ -82,12 +82,13 @@ lane: high-risk
   - phase check: `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh && cd cli && bun test`
 
 ## Log
+- 2026-12-18T02:35:15Z — a-brief — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/briefs, stuck-after 90 minutes
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: a-brief
-- lifecycle_status: planned
-- blockers: Q5 (how the two new guards enter CI) blocks the last phase; the first two phases can run
-- open_items: Q5; the exact pointer format for a handoff line
+- lifecycle_status: in-progress
+- blockers: none
+- open_items: the exact pointer format for a handoff line
 - exact_next_action: work full phase a-brief
