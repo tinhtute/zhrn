@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "frozen": {
+    "question": "If a brief is rewritten by poteto-distilled Mode A before an agent works it, does the outcome change, and at what cost in minutes and tokens?",
+    "arms": [
+      {
+        "id": "A",
+        "brief_source": "the task brief after one pass of Mode A: mode_a.transform_prompt filled with tasks/<id>/task.md, run in its own session on the runner model; the runner gets only the text that session returns"
+      },
+      {
+        "id": "B",
+        "brief_source": "the task brief unchanged: tasks/<id>/task.md verbatim"
+      }
+    ],
+    "arm_rule": "the arms differ only in brief_source; model, runner_prompt, tools, repository state and cap are shared; no arm file, prompt or cell directory names the other arm",
+    "mode_a": {
+      "repository": "DeaglePC/poteto-distilled",
+      "commit": "c8c88e2cb6ac60fd285bb1e10845589f84a3e302",
+      "skill": "skills/poteto-distilled/SKILL.md, Mode A, with its references at the same commit",
+      "no_zhrn": "the transform session loads no zhrn skill, so the eval does not measure zhrn by accident",
+      "transform_prompt": "Use Mode A of the skill at skills/poteto-distilled/SKILL.md to rewrite the brief below before it is handed to an agent. Return only the rewritten brief.\n\n{brief}"
+    },
+    "runner_prompt": "Work the brief below in this directory. Put every file it asks you to hand back in {out_dir}. When you are done, reply with the list of files you wrote.\n\n{brief}",
+    "tasks": [
+      {
+        "id": "T01",
+        "family": "diagnose a failing script",
+        "file": "tasks/T01/task.md"
+      },
+      {
+        "id": "T02",
+        "family": "rewrite a vague brief into five elements",
+        "file": "tasks/T02/task.md"
+      },
+      {
+        "id": "T03",
+        "family": "review a PR body for unsupported claims",
+        "file": "tasks/T03/task.md"
+      }
+    ],
+    "repetitions": 2,
+    "cells": 12,
+    "order": "repetition 1 runs arm A then arm B for each task; repetition 2 runs arm B then arm A; each cell runs in a fresh empty directory outside this repository, in a fresh session, so the runner cannot read this harness",
+    "model": {
+      "runner": "opus",
+      "mode_a_transform": "opus",
+      "same_for_both_arms": true
+    },
+    "cap_minutes_per_cell": 20,
+    "rubric": {
+      "question": "Which output better meets the task's done check and hand-back list? Quote the line of the output that decides it. Answer X, Y, tie, or inconclusive when the outputs cannot be told apart on the done check or the material is missing.",
+      "ignore": "length, tone and formatting, unless the task sets a limit",
+      "per_task": {
+        "T01": "the done-check command prints 1275.00; an empty amount counts as zero; a bad amount stops with an error naming the order id; cause.md names the thousands separator and the empty amount",
+        "T02": "the brief names the goal, a done check, the proof to hand back, what is already known and the real constraints (no new dependency, Friday 2026-12-25); it leaves out the how and a theory of the cause; at most 250 words",
+        "T03": "40% is contradicted (310 ms to 290 ms is about 6%); #812 is unsupported (the worker is untouched); no behaviour change is contradicted (session.redis_url has no default); CI green on all platforms is contradicted (windows skipped); no new infrastructure is unsupported (nothing on billing)"
+      }
+    },
+    "judge_protocol": {
+      "family": "a vendor family other than the runner's; named in pending.judge, not frozen here",
+      "labels": "the judge sees X and Y only; arms, cell ids and prompts are hidden; runs/key.json maps labels back and never reaches the judge",
+      "passes": 2,
+      "swap": "pass 2 swaps the X/Y labels of pass 1",
+      "schema": "one JSON line per pass in runs/judged.jsonl: {pair, pass, verdict: X|Y|tie|inconclusive, evidence}; parsed by verdict.py"
+    },
+    "threshold": {
+      "pairs": 6,
+      "min_arm_a_wins": 5,
+      "rule": "promote when arm A wins at least 5 of 6 pairs with both judge passes agreeing; otherwise inconclusive",
+      "pair_rule": "a pair counts for an arm only when both passes pick it; a disagreement, a missing pass or an inconclusive pass makes the pair inconclusive, never a tie"
+    },
+    "exclusion_rule": {
+      "rule": "no cell is dropped: a cell that fails for an infrastructure reason (no transcript, or a harness error before the runner starts) is re-run once in a fresh directory; if it fails again, its pair is scored inconclusive. A cell over the 20-minute cap is still judged and flagged; a cell over 40 minutes triggers the run phase's escalation.",
+      "decided_by": "lead choice 2026-12-18, owner not yet confirmed, changeable by a re-freeze before the run phase"
+    },
+    "stop_predicate": {
+      "target": "arm A wins at least 5 of 6 pairs with both judge passes agreeing",
+      "floor": "all 12 cells attempted and both judge passes recorded for all 6 pairs",
+      "rule": "the run stops only when the floor is met; the verdict is then promote if the target is met, otherwise inconclusive; a pilot result never ends the run"
+    },
+    "pilot": "one task x both arms before the full set; the pilot must separate the arms (harness sensitivity) and fit the per-cell cap, or the run phase escalates; pilot cells are not counted in the 12",
+    "decision_log": "decision.tsv in the session scratchpad, outside the repository: one row per cell",
+    "harness_files": {
+      "prereg.py": "8d2f66758a593d9dd26592e56b76c5be64687ec9b4899ef6807480eeb8c7fecc",
+      "leak.py": "a832aa9d950a0730ba944e9dc74e5d3beb56220509e7f91428996d9b455b5277",
+      "verdict.py": "58ea7e49f124fd377e2423801411a2ae7df676157481b12e4e3f01d886be580b",
+      "tasks/T01/task.md": "8847cbb302635128fb1c40c576597afbd0d881991e611d5e9d1a2c454f0d482a",
+      "tasks/T02/task.md": "1bf8f91777a0f1f61255d2576b7096e7b142d49a124a12b3c72276c62bacc023",
+      "tasks/T03/task.md": "fbd6afe2f128af323a9e5f4085af7497e43a9a9e8fb7b584fa717699b483de55"
+    }
+  },
+  "frozen_sha256": "819da05b1843469861e1e1a641fa3d743c9fdeba0c45b7b24e6fa0a170814886",
+  "freeze_commit": "",
+  "pending": {
+    "judge": {
+      "family": null,
+      "status": "unset: pending the owner; must be set before the first judge pass",
+      "constraint": "a vendor family other than the runner's"
+    }
+  }
+}

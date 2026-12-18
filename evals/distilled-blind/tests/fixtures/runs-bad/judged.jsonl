@@ -1,0 +1,12 @@
+{"pair":"p01","pass":1,"verdict":"X","evidence":"prints 1275.00"}
+{"pair":"p01","pass":2,"verdict":"Y","evidence":"prints 1275.00"}
+{"pair":"p02","pass":1,"verdict":"Y","evidence":"prints 1275.00"}
+{"pair":"p02","pass":2,"verdict":"draw","evidence":"planted: draw is not a verdict value"}
+{"pair":"p03","pass":1,"verdict":"X","evidence":"prints 1275.00"}
+{"pair":"p03","pass":2,"verdict":"Y","evidence":"prints 1275.00"}
+{"pair":"p04","pass":1,"verdict":"Y","evidence":"prints 1275.00"}
+{"pair":"p04","pass":2,"verdict":"X","evidence":"prints 1275.00"}
+{"pair":"p05","pass":1,"verdict":"X","evidence":"prints 1275.00"}
+{"pair":"p05","pass":2,"verdict":"Y","evidence":"prints 1275.00"}
+{"pair":"p06","pass":1,"verdict":"Y","evidence":"prints 1275.00"}
+{"pair":"p06","pass":2,"verdict":"Y","evidence":"prints 1275.00"}
