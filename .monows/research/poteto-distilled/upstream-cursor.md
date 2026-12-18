@@ -6,7 +6,7 @@ One row per upstream commit this repository has read, with the verdict it got. `
 - Verdicts: `adopt` (copy), `adapt` (take the idea, our text), `reject` (not taken). A commit with mixed verdicts is `adapt`, and its Reason names the rejected part.
 - Date read is the date this repository first recorded reading the commit, not the upstream commit date.
 - Rollback: a bad port is undone with `git revert` of the port commit alone, never by re-reading upstream. Both the port's row and the revert's row stay here, and the previous pin's row stays too, so the next reader sees what was taken and why it went.
-- Check: `python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md` refuses a duplicate sha, a row with no verdict, a malformed date and a sha that `NOTICE.md` does not cite.
+- Check: `python3 -I scripts/ci/upstream-ledger.py --check .monows/research/poteto-distilled/upstream-cursor.md` refuses a duplicate sha, a row with no verdict, a malformed date, a sha that `NOTICE.md` does not cite and a header with no `|---|` line, and checks every table row, rows after a blank line included. `python3 -I scripts/ci/upstream-ledger.py --selftest` proves each fixture fails for its reason and that `upstream-intake.py --dry-run` changes nothing while `--apply` is refused.
 
 ## Rows
 

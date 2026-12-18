@@ -1,6 +1,6 @@
 ---
 name: hard-cap
-description: "Cap fixture for scripts/ci/validate-skills.sh: 170 body lines, above the hard cap, so it must fail."
+description: "Cap fixture for scripts/ci/validate-skills.sh: 169 body lines, above the hard cap, so it must fail."
 ---
 
 # hard-cap
