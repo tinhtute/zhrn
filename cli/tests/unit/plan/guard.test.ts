@@ -754,6 +754,65 @@ describe('runGuard', () => {
     expect(range.err).toContain('R6 SELF-GRANT')
   })
 
+  test('R6 SELF-GRANT: an owner line approves only the exact glob it names; a shrunk High-risk or Always-review list needs one too', async () => {
+    const r = repo()
+    const LOG = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
+    const says = (text: string): string => '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: ' + text + '\n'
+    const policy = (exempt: string, high = 'scripts/ci/**, cli/src/plan/**', always = 'scripts/ci/**, AGENTS.md'): void => {
+      writeFileSync(join(r.dir, 'AGENTS.md'), '- Always-review paths: ' + always + '\n- High-risk paths: ' + high + '\n- Review-exempt paths: ' + exempt + '\n')
+      r.git('add', 'AGENTS.md')
+    }
+    const withOwner = (text: string | null): void => r.plan(planText(...HEAD, ...OKP) + LOG + (text === null ? '' : says(text)))
+    // An AGENTS.md absent at the base widens nothing: a first add passes with no plan line.
+    policy('cli/package.json')
+    expect((await r.guard('--staged')).code).toBe(0)
+    withOwner(null)
+    r.git('commit', '-q', '-m', 'docs: seed')
+    const refusedFor = async (exempt: string, owner: string): Promise<string> => {
+      policy(exempt)
+      withOwner(owner)
+      const out = await r.guard('--staged')
+      expect(out.code).toBe(1)
+      return out.err
+    }
+    expect(await refusedFor('cli/package.json, **', 'approve Review-exempt docs/**')).toContain('adds ** to Review-exempt paths')
+    const many = await refusedFor('cli/package.json, scripts/ci/**, **, *, ci/**', 'approve Review-exempt scripts/ci/**')
+    expect(many).toContain('adds ci/** to Review-exempt paths')
+    expect(many).not.toContain('adds scripts/ci/** to')
+    await refusedFor('cli/package.json, scripts/ci/**', 'reject Review-exempt scripts/ci/**')
+    await refusedFor('cli/package.json, scripts/ci/**', 'scripts/ci/** stays under review')
+    policy('cli/package.json, scripts/ci/**')
+    withOwner('approve Review-exempt `scripts/ci/**`')
+    expect((await r.guard('--staged')).code).toBe(0)
+    policy('cli/package.json', '')
+    withOwner(null)
+    const emptied = await r.guard('--staged')
+    expect(emptied.code).toBe(1)
+    expect(emptied.err).toContain('removes cli/src/plan/** from High-risk paths')
+    policy('cli/package.json', 'scripts/ci/**')
+    withOwner('approve removing cli/src/plan/** from High-risk paths')
+    expect((await r.guard('--staged')).code).toBe(0)
+    policy('cli/package.json', undefined, 'scripts/ci/**')
+    withOwner('approve removing AGENTS.md from High-risk paths')
+    const always = await r.guard('--staged')
+    expect(always.code).toBe(1)
+    expect(always.err).toContain('removes AGENTS.md from Always-review paths')
+    withOwner('approve removing AGENTS.md from Always-review paths')
+    expect((await r.guard('--staged')).code).toBe(0)
+  })
+
+  test('R6 SELF-GRANT: a first AGENTS.md on an unborn HEAD passes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zhrn-guard-unborn-'))
+    const env: Record<string, string | undefined> = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1' }
+    Bun.spawnSync(['git', 'init', '-q', '-b', 'master'], { cwd: dir, env })
+    writeFileSync(join(dir, 'AGENTS.md'), '- Review-exempt paths: scripts/ci/**\n')
+    Bun.spawnSync(['git', 'add', 'AGENTS.md'], { cwd: dir, env })
+    let err = ''
+    const code = await runGuard(['--staged'], { cwd: dir, env, stdout: () => {}, stderr: (t) => { err += t } })
+    expect(err).toBe('')
+    expect(code).toBe(0)
+  })
+
   test('R4 latency: one git spawn when no v line is added, at most two on the gate path', async () => {
     const r = repo()
     expect(await r.spawns('--staged')).toEqual(['diff --cached'])
