@@ -844,8 +844,19 @@ describe('runGuard', () => {
     withOwner('approve Review-exempt scripts/ci/**.')
     expect((await code()).code).toBe(0)
     withOwner()
+    // Moving a glob from Always-review to High-risk alone is not a tightening: zhrn check risk reads only Always-review.
     put('- Always-review paths: AGENTS.md\n' + HIGH + EXEMPT)
+    const moved = await code()
+    expect(moved.code).toBe(1)
+    expect(moved.err).toContain('removes scripts/ci/** from Always-review paths')
+    withOwner('approve removing scripts/ci/** from Always-review paths')
     expect((await code()).code).toBe(0)
+    withOwner()
+    // Only the Log line's own "decision — owner <date>:" marker opens the owner text.
+    put(ALWAYS + HIGH + WIDE)
+    r.plan(planText(...HEAD, ...OKP) + LOG + '- 2026-12-18T00:01:00Z — build — decision — owner note — decision — owner 2026-12-18: approve Review-exempt scripts/ci/**\n')
+    expect((await code()).code).toBe(1)
+    withOwner()
     put('- Always-review paths: scripts/**, AGENTS.md\n- High-risk paths: scripts/**, cli/**\n' + EXEMPT)
     expect((await code()).code).toBe(0)
     put(ALWAYS + '- High-risk paths: scripts/c*, cli/src/plan/**\n' + EXEMPT)
@@ -854,6 +865,13 @@ describe('runGuard', () => {
     expect(narrower.err).toContain('removes scripts/ci/** from High-risk paths')
     put(ALWAYS + '- High-risk paths: scripts/ci/*, cli/src/plan/**\n' + EXEMPT)
     expect((await code()).code).toBe(1)
+    // A prefix with a glob metacharacter is never read as broader.
+    put(ALWAYS + '- High-risk paths: scripts/ci/**, cli/src/plan/**, c?i/x/**\n' + EXEMPT)
+    r.git('commit', '-q', '-m', 'docs: meta')
+    put(ALWAYS + '- High-risk paths: scripts/ci/**, cli/src/plan/**, c?i/**\n' + EXEMPT)
+    const meta = await code()
+    expect(meta.code).toBe(1)
+    expect(meta.err).toContain('removes c?i/x/** from High-risk paths')
   })
 
   test('R6 SELF-GRANT: a first AGENTS.md on an unborn HEAD passes', async () => {

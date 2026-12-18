@@ -991,6 +991,23 @@ else
 	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Always-review: R6 SELF-GRANT: removes AGENTS.md from Always-review paths' "$tmp/sg.out" &&
 		ok "SELF-GRANT shrinking Always-review paths without an owner line is refused" ||
 		bad "SELF-GRANT shrinking Always-review paths must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# Moving a glob from Always-review to High-risk is a removal: zhrn check risk reads only Always-review.
+	git -C "$sg" reset -q --hard "$sgbase"
+	sed 's|^- Always-review paths: .*$|- Always-review paths: AGENTS.md|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Always-review: R6 SELF-GRANT: removes scripts/ci/\*\* from Always-review paths' "$tmp/sg.out" &&
+		ok "SELF-GRANT dropping an Always-review glob that High-risk still holds is refused" ||
+		bad "SELF-GRANT an Always-review removal High-risk still holds must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# Only the Log line's own marker opens the owner text: an embedded second marker approves nothing.
+	sg_try 'scripts/ci/**' 'x'
+	git -C "$sg" checkout -q -- "$sgplan"
+	printf '%s\n' "- 2026-12-18T00:01:00Z — build — decision — owner note — decision — owner 2026-12-18: approve Review-exempt scripts/ci/**" >> "$sg/$sgplan"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: R6 SELF-GRANT: adds scripts/ci/\*\* to' "$tmp/sg.out" &&
+		ok "SELF-GRANT an undated owner line embedding a second marker does not approve" ||
+		bad "SELF-GRANT an embedded owner marker must not approve: rc=$rc $(tail -3 "$tmp/sg.out")"
 	# The approval phrase starts the owner text; one trailing period after the glob is read.
 	sg_try 'scripts/ci/**' 'I do not approve Review-exempt scripts/ci/**'; rc=$?
 	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: R6 SELF-GRANT: adds scripts/ci/\*\* to' "$tmp/sg.out" &&
