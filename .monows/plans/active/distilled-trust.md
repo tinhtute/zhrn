@@ -14,6 +14,7 @@ p: caps 2 output,unit,integration	grep -qi "feature map" skills/stages/check/ref
 v: layers 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 4a595ad54400
 v: trm 1 APPROVED full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 62afaba7f714
 v: caps 1 APPROVED full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 171dbae9d7a6
+v: layers 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 1d4cf58cb88d972a9ed8abebac4698805d3ebfe7 4a595ad54400
 ---
 ---
 status: active
@@ -97,6 +98,7 @@ lane: high-risk
 - 2026-12-18T03:00:47Z — caps — done — T6-T7 by one engineer (opus), branch wave/trust, commit 34ba948, merged at 05aff7a; lead re-ran: validate-skills.sh rc=0, test-skill-scripts.sh rc=0; PASS (DESIGN deviation): the feature-map rule sits in check-exercise.md Report because a verify skill replaces steps 2-6
 - 2026-12-18T03:19:25Z — layers — decision — lead 2026-12-18, the owner has not confirmed: after the independent verifier returned REQUEST_CHANGES at 05aff7a, the SELF-GRANT rule is tightened and widened. (1) An owner line approves only a glob it names exactly as "approve Review-exempt <glob>", never by substring. (2) An AGENTS.md that the base does not have is not a widening and passes; a range guard still sees a delete and re-add. (3) Removing an entry from High-risk paths or Always-review paths needs the same owner line, worded "approve removing <glob> from <list>", since it is the same self-grant. Undo: revert the fix commit on wave/trust
 - 2026-12-18T03:44:10Z — layers — done — verifier blocker answered by the same engineer (opus), branch wave/trust, commits 995b4cc and 65177a1, merged at 56a2808; lead re-ran on the combined tree under umask 022: test-guards.sh rc=0 (148 passed), test-plan-guard.sh with --trailer and --range rc=0, bun test 0 fail, test-zhrn-ts.sh rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0; red first: test-guards.sh 139 passed and 9 failed before the fix; PASS
+- 2026-12-18T04:46:08Z — layers — decision — owner 2026-12-18: confirms the lead decision of 2026-12-18T03:19:25Z (exact-token approval; an AGENTS.md absent at the base passes; a removal from High-risk or Always-review paths needs an owner line), and asks for one more fix round on cli/src/plan/guard.ts before a release carries the rule: a High-risk line added to a policy that has none, a negated approval line, and a tightening edit refused as a removal
 
 ## Validation
 
@@ -139,9 +141,22 @@ lane: high-risk
   - judge: independent
   - judge_model: claude-fable-5-2
   - judged_sha: 56a280893ec0517c768eb03e20858f920ba5dd2b
+- 2026-12-18T05:18:27Z — phase `layers` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `bash scripts/ci/test-guards.sh` — exit 0, "guards: 156 passed, 0 failed" (153 passed, 3 failed with guard.ts from 9300126)
+  - `grep -c "^[0-9]\." skills/stages/retro/references/encoding-invariants.md` — exit 0, prints 12 (the verifier read lines 12-18 for the seven layers in the first round)
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - scope: on target — the delta 56a2808..1d4cf58 for this plan is cli/src/plan/guard.ts, cli/tests/unit/plan/guard.test.ts, scripts/ci/test-guards.sh and one fixture, under the owner decisions in the Log
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (unchanged since the first entry) | R2 met (unchanged) | R6 met (a High-risk line added to a policy that has none, a negated or embedded approval, and every removal from Always-review without the exact owner line are refused; a strictly broader literal <prefix>/** in the same list passes; 75 guard probes by the verifier, 0 mismatches)
+  - rollback_point: bf39de2ccdc399f8b95dedff917157a276e2da59
+  - requests: 1. cli/src/plan/guard.ts:843 — a prefix that opens an extglob group counts as broader, so `@(a/b)x` replaced by `@(a/**` passes with no owner line (needs an extglob entry in the base list; this repository has none); add "(" to the metacharacter class; 2. cli/src/plan/guard.ts:838 — a period followed by a trailing space refuses a real approval, left open on purpose; 3. cli/src/plan/guard.ts:346 — a lane raise and an owner-approved lowering are both refused, stricter than the plan text; 4. the comma list, a capital "Approve" and a glob with a space fail closed and were not re-run
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-trust) judged the delta 9300126..779a6c5 in a read-only worktree and throwaway repositories over four rounds, and the guard cannot prove it; owner approval is a declared line any writer can add, the guard checks its form only; the owner confirmation Log line of 2026-12-18T04:46:08Z was uncommitted at the judged SHA and is committed with this entry; the rule is not live in this repository's hook until a zhrn release carrying it is on PATH; the metacharacter rule has no red control in the suite
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 1d4cf58cb88d972a9ed8abebac4698805d3ebfe7
 ## Current State and Next Action
 - active_phase: caps
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: the six requests on the layers Validation entry, first the High-risk line added to a policy that has none (cli/src/plan/guard.ts:134); the owner has not confirmed the lead's approval-rule decision; the new rule is live in the hook only after a zhrn release carries it; whether `AGENTS.md` needs a one-line pointer to the ladder
+- open_items: the four requests on the latest layers Validation entry, first the extglob prefix (cli/src/plan/guard.ts:843); the new rule is live in the hook only after a zhrn release carries it; whether `AGENTS.md` needs a one-line pointer to the ladder
 - exact_next_action: handoff closes the plan after the owner reads the open items
