@@ -42,27 +42,29 @@ tracked=$(git ls-files)
 
 resolves() { # <token>: a tracked file, a suffix of one, or a tracked directory
   local t=${1%/}
-  printf '%s\n' "$tracked" | awk -v t="$t" '
+  awk -v t="$t" '
     $0 == t || substr($0, length($0) - length(t)) == "/" t || index($0, t "/") == 1 || index($0, "/" t "/") { found = 1; exit }
-    END { exit !found }'
+    END { exit !found }' <<<"$tracked"
 }
 
 check() { # <NOTICE.md>: prints each problem, returns 1 if any
   local notice=$1 bad=0 rows path token row tok
   rows=$(awk '/^## /{exit} NF' "$notice")
   while IFS='|' read -r path token; do
-    if ! printf '%s\n' "$tracked" | grep -qxF "$path"; then
+    if ! grep -qxF "$path" <<<"$tracked"; then
       echo "❌ adapted file is not tracked: $path"; bad=1
     fi
-    row=$(printf '%s\n' "$rows" | grep -F "\`$token\`" || true)
+    row=$(grep -F "\`$token\`" <<<"$rows" || true)
     if [ -z "$row" ]; then
       echo "❌ adapted file has no NOTICE row: $path (\`$token\`)"; bad=1; continue
     fi
-    printf '%s\n' "$row" | grep -qE '`[0-9a-f]{7,40}`|not recorded' || { echo "❌ row for $path names no commit (sha or \"not recorded\")"; bad=1; }
-    printf '%s\n' "$row" | grep -qE '[0-9]+\.[0-9]+\.[0-9]+|version not recorded' || { echo "❌ row for $path names no version"; bad=1; }
-    printf '%s\n' "$row" | grep -qw 'MIT' || { echo "❌ row for $path names no license"; bad=1; }
-    printf '%s\n' "$row" | grep -q 'Copyright' || { echo "❌ row for $path names no copyright holder"; bad=1; }
+    # shellcheck disable=SC2016 # literal backticks
+    grep -qE '`[0-9a-f]{7,40}`|not recorded' <<<"$row" || { echo "❌ row for $path names no commit (sha or \"not recorded\")"; bad=1; }
+    grep -qE '[0-9]+\.[0-9]+\.[0-9]+|version not recorded' <<<"$row" || { echo "❌ row for $path names no version"; bad=1; }
+    grep -qw 'MIT' <<<"$row" || { echo "❌ row for $path names no license"; bad=1; }
+    grep -q 'Copyright' <<<"$row" || { echo "❌ row for $path names no copyright holder"; bad=1; }
   done <<<"$ADAPTED"
+  # shellcheck disable=SC2016 # literal backticks
   while IFS= read -r tok; do
     case " $UPSTREAM_PATHS " in *" $tok "*) continue ;; esac
     resolves "$tok" || { echo "❌ NOTICE row names a path that is not tracked: $tok"; bad=1; }
