@@ -68,8 +68,10 @@ fi
 
 failed=()
 for f in "${files[@]}"; do
-  bash scripts/ci/validate-skill.sh "$f" || failed+=("$f")
-  cap "$f" || failed+=("$f")
+  ok=1
+  bash scripts/ci/validate-skill.sh "$f" || ok=0
+  cap "$f" || ok=0
+  [ "$ok" -eq 1 ] || failed+=("$f")
 done
 
 echo ""

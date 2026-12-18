@@ -1,6 +1,6 @@
 ---
 name: soft-cap
-description: "Cap fixture for scripts/ci/validate-skills.sh: 120 body lines, above the soft cap, so it must warn and pass."
+description: "Cap fixture for scripts/ci/validate-skills.sh: 119 body lines, above the soft cap, so it must warn and pass."
 ---
 
 # soft-cap
