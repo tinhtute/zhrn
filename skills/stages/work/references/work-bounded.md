@@ -1,6 +1,8 @@
 # Playbook: work (bounded mode)
 Loaded by [work.md](work.md) for `bounded`.
 
+**TRM.** Bounded mode is the low setting of task-relevant maturity (TRM): one task, one surface, the check run after each step. TRM is read from evidence, never declared: tests exist for the surface, the harness reproduces the behavior, and the gate is green. A task cannot ask for a higher setting on its own; missing evidence means low.
+
 **Zero-write rule:** bounded/simple mode creates no plans, reports, changesets, or markdown artifacts and never edits an active plan. Evidence: the diff plus captured proof in the response, with the delivery state stated as implemented or locally verified; commit and later states run only through `git` on the owner's explicit request.
 
 1. **Scope** — name the files to change and the one command that proves the change. No known check → stop and route to `brainstorm`.
