@@ -18,22 +18,22 @@ Degrade: a failed gate (a `REQUEST_CHANGES` or `BLOCKED` line), a `stop_if` or `
 ### L2 one to three agents
 - Entry: an L1 `done` in this plan, and tasks the plan marks independent whose write sets are disjoint (§ Separate before spawning).
 - Leaves behind: a `done` per worker naming its model, branch and commit SHA, and the combined tree that passed the phase check (§ Integrate step 5).
-- Degrade: a write-set collision, or a unit that exhausts its retries → L1.
+- Degrade: a unit that exhausts its retries → L1.
 
 ### L3 continuous cleanup
 - Entry: an L2 wave whose combined tree passed the phase check, and a rerunnable script that does or checks the cleanup.
 - Leaves behind: each cleanup change committed with that script's output, and a gate line for the phase that is approvable on its current proof set.
-- Degrade: a cleanup change that fails the script or touches an always-review path → L2.
+- Degrade: a cleanup change that fails the script → L2.
 
 ### L4 parallel or unattended
 - Entry: an approvable gate line on an earlier phase run at L2 or L3, and a stop predicate: every task carries `stop_if` and the phase carries `escalate_when`.
 - Leaves behind: an independent gate on each phase it ran, and a risk verdict per PR (`check-risk.md`).
-- Degrade: a needs-review or fail-closed risk verdict → L3 (`check-risk.md` § Degrade).
+- Degrade: a needs-review risk verdict, a fail-closed one included → L3 (`check-risk.md` § Degrade).
 
 ### L5 an always-on team
 - Entry: an L4 phase gated by an independent judge, a plan `## Standing Orders` section, and one canary unit taken end to end (`teamwork` step 2), started on the owner's request.
 - Leaves behind: the coordinator's tick entries and the Supervisor's reports in `## Log`.
-- Degrade: a Supervisor report of an overridden disagreement or a dead coordinator → L4, and the owner decides whether the team restarts.
+- Degrade: a Supervisor report of an overridden disagreement → L4, and the owner decides whether the team restarts.
 
 ## Width
 A wave runs at most five concurrent writers, one worktree each; read-only workers do not count. The coordinator is the only committer to the integration target; each writer commits only on its own worktree branch. More independent tasks than five wait for a slot rather than widening the wave. The cap bounds every wave; L2's one to three agents sit inside it, and only a run at L4 or above uses the rest.
