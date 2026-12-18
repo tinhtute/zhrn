@@ -10,6 +10,9 @@ after: guard a-brief,b-evidence
 p: a-brief 1 output,unit,integration	test -f skills/poteto/references/brief.md && bash scripts/ci/test-brief-card.sh	bash scripts/ci/validate-skills.sh	bash scripts/ci/test-skill-scripts.sh
 p: b-evidence 1 output,unit,integration	bash scripts/ci/test-writing-rules.sh	grep -q technical-writing skills/poteto/playbooks/ship.md && grep -q technical-writing skills/stages/handoff/references/handoff.md	bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh
 p: guard 1 output,unit,integration	grep -q test-brief-card.sh .github/workflows/skills-ci.yml && grep -q test-brief-card.sh AGENTS.md	bash scripts/ci/validate-skills.sh	bash scripts/ci/test-skill-scripts.sh
+v: a-brief 1 APPROVED full independent claude-fable-5-2 9bbcc2da3166dd1f33d244250e1a0058b38ba399 bc7b84380a02
+v: b-evidence 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 9bbcc2da3166dd1f33d244250e1a0058b38ba399 21e3509171e5
+v: guard 1 APPROVED full independent claude-fable-5-2 9bbcc2da3166dd1f33d244250e1a0058b38ba399 b55f20ae4efa
 ---
 ---
 status: active
@@ -51,7 +54,7 @@ lane: high-risk
 - recovery: `git revert` the phase's commits; both guards are additive files, so a revert restores the prior CI exactly
 - seams: `scripts/ci/validate-skills.sh` (existing, frontmatter only), `scripts/ci/test-skill-scripts.sh` (existing pattern), `.github/workflows/skills-ci.yml` (job list), the router row in `skills/poteto/SKILL.md`, `brainstorm-lock.md` step 4
 - phase_slug: `a-brief`
-  status: in-progress
+  status: checked
   - goal: R1, R2, R3, R4, R8 | depends_on: none
   - surfaces: `skills/poteto/references/brief.md` (new), `skills/poteto/SKILL.md`, `skills/stages/brainstorm/references/brainstorm-lock.md`, `scripts/ci/test-brief-card.sh` (new) | avoided: `skills/reason/in-your-own-words/**`, `skills/poteto/playbooks/**`
   - escalate_when: the router row cannot be added without exceeding the router's shape, or `brainstorm-lock.md` step 4 has no room for one more name
@@ -61,7 +64,7 @@ lane: high-risk
     - T3 guard: `scripts/ci/test-brief-card.sh` with a positive run and a negative fixture missing the done-check line (owner: engineer, writes that script and its fixture under `scripts/ci/fixtures/` only) — output: both runs behave as R8 says — check: `bash scripts/ci/test-brief-card.sh` — stop_if: the fixture directory pattern would collide with `bad-skill/`
   - phase check: `bash scripts/ci/test-brief-card.sh && bash scripts/ci/validate-skills.sh`
 - phase_slug: `b-evidence`
-  status: planned
+  status: checked
   - goal: R5, R6, R7 | depends_on: a-brief
   - surfaces: `skills/tools/technical-writing/SKILL.md`, `skills/tools/technical-writing/references/technical-writing.md` (and one companion if the shapes belong there), `skills/poteto/playbooks/ship.md`, `skills/stages/handoff/references/handoff.md` | avoided: `skills/poteto/references/brief.md`, `scripts/ci/**`
   - escalate_when: the three shapes do not fit the existing reference without a restructure of `technical-writing`
@@ -72,7 +75,7 @@ lane: high-risk
     - T6 guard: `scripts/ci/test-writing-rules.sh` with a positive run and a negative fixture PR body carrying a number and no artifact (owner: engineer, writes the script and its fixtures only) — output: the negative fixture fails the run — check: `bash scripts/ci/test-writing-rules.sh` — stop_if: the checker cannot tell a number from a version string without a second rule
   - phase check: `bash scripts/ci/test-writing-rules.sh && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh`
 - phase_slug: `guard`
-  status: planned
+  status: checked
   - goal: R8 | depends_on: a-brief, b-evidence
   - surfaces: `.github/workflows/skills-ci.yml`, `AGENTS.md` (Gate Commands list), `cli/tests/` only if a projection test needs the new file | avoided: `cli/src/**`
   - escalate_when: Q5 is still open, since the wiring into CI depends on the answer
@@ -83,12 +86,57 @@ lane: high-risk
 
 ## Log
 - 2026-12-18T02:35:15Z — a-brief — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/briefs, stuck-after 90 minutes
+- 2026-12-18T02:59:38Z — a-brief — decision — baseline: 05aff7a923832837bc97fd3a50c06a83b9371d20 bash scripts/ci/test-brief-card.sh rc=0
+- 2026-12-18T03:00:46Z — a-brief — done — T1-T3 by one engineer (opus), branch wave/briefs, commit 98bbc60, merged at bf39de2; lead re-ran on the combined tree: test-brief-card.sh rc=0, missing-done-check fixture rc=1, validate-skills.sh rc=0, test-skill-scripts.sh rc=0; red first: test-brief-card.sh rc=1 before the card existed; PASS (DESIGN deviation): the wiring line sits in brainstorm-lock.md, which brainstorm.md loads before step 4
+- 2026-12-18T03:00:46Z — b-evidence — done — T4-T6 by one engineer (opus), branch wave/briefs, commit 0b5f4b4, merged at bf39de2; lead re-ran: test-writing-rules.sh rc=0, the bad number fixture rc=1 (bad-pr-body-number.md at 0b5f4b4, replaced by bad-e2-number.md in 6c08e27), pointer greps rc=0; PASS (DESIGN deviation): T6 writes scripts/ci/test-writing-rules.sh although the phase lists scripts/ci/** as avoided; the PR body shape reuses the git skill template
+- 2026-12-18T03:00:47Z — guard — done — T7-T8 by one engineer (opus), branch wave/briefs, commit 909f41c, merged at bf39de2; lead re-ran: the skills-ci.yml and AGENTS.md greps rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0, cd cli && bun test 0 fail under umask 022 (one base failure under umask 002, baseline.test.ts:308); PASS
+- 2026-12-18T03:07:43Z — b-evidence — decision — lead 2026-12-18, the owner has not confirmed: T6 wins over the phase line `avoided: scripts/ci/**`. T6 and R8 require scripts/ci/test-writing-rules.sh and its fixtures, so the avoided line is read as covering existing scripts only. Found by the independent verifier as F4 at bf39de2
+- 2026-12-18T03:22:51Z — b-evidence — done — verifier requests answered by the same engineer (opus), branch wave/briefs, commits 6c08e27 and 49e76b2, merged at 9bbcc2d; lead re-ran on the combined tree: test-brief-card.sh rc=0, test-writing-rules.sh rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0; each bad fixture now fails on its own rule (E1 to E4); PASS
 
 ## Validation
 
+- 2026-12-18T03:22:51Z — phase `a-brief` — verdict: APPROVED — mode: full
+  - `test -f skills/poteto/references/brief.md && bash scripts/ci/test-brief-card.sh` — exit 0; the card passes and its negative fixture and mutations are refused
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - `bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - scope: on target — the wiring line sits in brainstorm-lock.md, which brainstorm.md loads before step 4 (Log deviation, accepted by the verifier)
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (test-brief-card.sh) | R2 met (the card is 29 lines) | R3 met (router row) | R4 met (brainstorm-lock.md line) | R8 partial (→ guard)
+  - rollback_point: 6d22b7808cf4997dbd80b8535d1e49979b70ae11
+  - requests: none blocking; minor: an Exception weakened after its anchor phrase, an inverted strip bullet and a sixth element row still pass (scripts/ci/test-brief-card.sh:1)
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-briefs) judged in a read-only worktree, and the guard cannot prove it; `cd cli && bun test` exits 1 on this machine under umask 0002 (tests/unit/plan/baseline.test.ts:308, the same on the base) and exits 0 under umask 022, and the delta touches no cli/ file
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 9bbcc2da3166dd1f33d244250e1a0058b38ba399
+- 2026-12-18T03:22:51Z — phase `b-evidence` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `bash scripts/ci/test-writing-rules.sh` — exit 0; the rules pass, every bad fixture fails on its own rule, every mutated rules copy is refused
+  - `grep -q technical-writing skills/poteto/playbooks/ship.md && grep -q technical-writing skills/stages/handoff/references/handoff.md` — exit 0
+  - `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - scope: drift — T6 writes scripts/ci/test-writing-rules.sh although the phase lists scripts/ci/** as avoided; the lead logged T6 wins, and the owner has not confirmed
+  - proof_classes: output, unit, integration
+  - requirements: R5 met (test-writing-rules.sh) | R6 met (number, first-person and named-person lines fail on E2, E3, E4) | R7 met (pointers in ship.md and handoff.md)
+  - rollback_point: 6d22b7808cf4997dbd80b8535d1e49979b70ae11
+  - requests: 1. skills/tools/technical-writing/SKILL.md:14 — "Every job ... keep every ... number" contradicts E1 for the third job; 2. scripts/ci/test-writing-rules.sh:51 — a rule that keeps its anchor words and adds except/unless still passes; 3. scripts/ci/test-writing-rules.sh:1 — the E2 heuristic refuses "step 4", "Python 3" and a date beside a path; no caller runs the body check on a real PR body yet; 4. the owner confirms or replaces the T6 decision
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-briefs) judged in a read-only worktree, and the guard cannot prove it; `cd cli && bun test` exits 1 on this machine under umask 0002 (tests/unit/plan/baseline.test.ts:308, the same on the base) and exits 0 under umask 022, and the delta touches no cli/ file
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 9bbcc2da3166dd1f33d244250e1a0058b38ba399
+- 2026-12-18T03:22:51Z — phase `guard` — verdict: APPROVED — mode: full
+  - `grep -q test-brief-card.sh .github/workflows/skills-ci.yml && grep -q test-brief-card.sh AGENTS.md` — exit 0
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - `bash scripts/ci/test-skill-scripts.sh` — exit 0, "133 passed, 0 failed"
+  - scope: on target — two steps in skills-ci.yml job validate-skills and one Gate Commands line in AGENTS.md
+  - proof_classes: output, unit, integration
+  - requirements: R8 met (both guards wired; the checkout stays untouched after they run)
+  - rollback_point: 6d22b7808cf4997dbd80b8535d1e49979b70ae11
+  - requests: none
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-briefs) judged in a read-only worktree, and the guard cannot prove it; `cd cli && bun test` exits 1 on this machine under umask 0002 (tests/unit/plan/baseline.test.ts:308, the same on the base) and exits 0 under umask 022, and the delta touches no cli/ file; no real run of skills-ci.yml was observed, since nothing is pushed
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 9bbcc2da3166dd1f33d244250e1a0058b38ba399
 ## Current State and Next Action
-- active_phase: a-brief
+- active_phase: guard
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: the exact pointer format for a handoff line
-- exact_next_action: work full phase a-brief
+- open_items: the four requests on the b-evidence Validation entry; the owner has not confirmed that T6 wins over the avoided line; no run of skills-ci.yml has been observed, since nothing is pushed
+- exact_next_action: handoff closes the plan after the owner reads the open items
