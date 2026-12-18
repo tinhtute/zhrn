@@ -55,7 +55,8 @@ def main():
     for name, why, reason in (('runs-oldkey', 'key maps labels to arms without naming cells', 'must be {"cell"'),
                               ('runs-inverted', 'key flips every label arm against cell.json', 'but its cell.json says'),
                               ('runs-strrep', 'a cell.json rep is a string', 'rep an integer'),
-                              ('runs-listkey', 'a key entry is a list', 'key p01 is not an object')):
+                              ('runs-listkey', 'a key entry is a list', 'key p01 is not an object'),
+                              ('runs-listarm', 'a cell.json arm is a list', 'rep an integer')):
         rc, out = run(VERDICT, '--summary', os.path.join(FIX, name), '--expect', H)
         expect('%s (%s) is refused cleanly, for that reason' % (name, why),
                rc == 1 and 'verdict=refused' in out and reason in out

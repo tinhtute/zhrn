@@ -141,3 +141,9 @@ freeze, so it goes in its own commit and in the plan Log.
 - The tasks were written for this eval; the result says nothing about a
   repository the skill was not distilled from, X-voice quality or cost at
   scale.
+- `verdict.py` binds each key label to a real cell, but it cannot tell which
+  cell the judge actually saw as X. A key that swaps the whole X and Y
+  entries (cell and arm together) in both passes still passes every check
+  and flips every outcome; `key.json` and `cell.json` alone cannot detect
+  it. Only a record of what the judge was shown, kept apart from the key,
+  would.

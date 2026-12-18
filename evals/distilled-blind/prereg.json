@@ -58,7 +58,7 @@
     },
     "judge_protocol": {
       "family": "a vendor family other than the runner's; named in pending.judge, not frozen here",
-      "labels": "the judge sees X and Y only; arms, cell ids and prompts are hidden; runs/key.json maps labels back and never reaches the judge",
+      "labels": "the judge sees X and Y only; arms, cell ids and prompts are hidden; runs/key.json names the cell and arm behind each label, is checked against each cell.json, and never reaches the judge",
       "passes": 2,
       "swap": "pass 2 swaps the X/Y labels of pass 1",
       "schema": "one JSON line per pass in runs/judged.jsonl: {pair, pass, verdict: X|Y|tie|inconclusive, evidence}; parsed by verdict.py"
@@ -83,15 +83,15 @@
     "harness_files": {
       "prereg.py": "7257972c271d7ec1627e4b12485c43044264e8afe89ced3538a746fc96dd6dee",
       "leak.py": "4044a7e592c6a1c64a266da0c626c3a3d8708d7de0d67201b1ab56457d70abdc",
-      "verdict.py": "841821c3f39073c2dbba8370e101c9a74aebe6b15e34d234bc57dc75b5a7f6e1",
+      "verdict.py": "699e4e1ec38270819d4753592bd249a16275be4484c6b3f4716eb3fc85f4e93f",
       "spend.py": "90942ade6e919703a573581f4d304b5c312661e1828cc584de237b4e4abe2f76",
       "tasks/T01/task.md": "8847cbb302635128fb1c40c576597afbd0d881991e611d5e9d1a2c454f0d482a",
       "tasks/T02/task.md": "1bf8f91777a0f1f61255d2576b7096e7b142d49a124a12b3c72276c62bacc023",
       "tasks/T03/task.md": "fbd6afe2f128af323a9e5f4085af7497e43a9a9e8fb7b584fa717699b483de55"
     }
   },
-  "frozen_sha256": "7592cd80ca0bb518bff81d07a0d4bfda6d82934a5df640908687dcef2d6c3152",
-  "freeze_commit": "b207b5d96a4e9132532a50cbea97c79f623699d2",
+  "frozen_sha256": "1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8",
+  "freeze_commit": "",
   "pending": {
     "judge": {
       "family": null,

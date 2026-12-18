@@ -279,7 +279,10 @@ def summary(runs, expect):
                 return refuse(['%s: not JSON (%s)' % (cj, e)])
             if not isinstance(c, dict):
                 return refuse(['%s is not an object' % cj])
-            cells.append((name, (c.get('task'), c.get('rep'), c.get('arm'))))
+            t = (c.get('task'), c.get('rep'), c.get('arm'))
+            if not (isinstance(t[0], str) and is_int(t[1]) and isinstance(t[2], str)):
+                return refuse(['cell %s: task and arm must be strings and rep an integer, got %r' % (name, t)])
+            cells.append((name, t))
     print('cells=%d' % len(cells))
     for arm in sorted({c[2] for _, c in cells}, key=str):
         print('cells_%s=%d' % (arm, sum(1 for _, c in cells if c[2] == arm)))
