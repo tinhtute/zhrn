@@ -581,7 +581,7 @@ gfix "$sk/w"
 git -C "$sk/w" symbolic-ref HEAD refs/heads/master
 git -C "$sk/w" config core.hooksPath "$sk/w/.git/hooks"
 cp scripts/install-git-hooks.sh "$sk/w/scripts/"
-cp scripts/ci/validate-skill.sh "$sk/w/scripts/ci/"
+cp scripts/ci/validate-skill.sh "$sk/w/scripts/ci/" && chmod u+w "$sk/w/scripts/ci/validate-skill.sh"
 git -C "$sk/w" add -A && git -C "$sk/w" commit -qm "chore: seed"
 ( cd "$sk/w" && bash scripts/install-git-hooks.sh ) >/dev/null 2>&1
 sk_run() { ( cd "$sk/w" && TMPDIR="$sk/tmp" PATH="$ZSTUB:$PATH" ZLOG="$sk/zlog" "$@" ) > "$sk/out" 2>&1; }
@@ -906,8 +906,9 @@ if ! command -v bun >/dev/null 2>&1; then
 else
 	mkdir -p "$sg/.monows/plans/active"
 	gfix "$sg"
-	cp "$SGFIX/AGENTS.md" "$sg/AGENTS.md"
-	cp "$SGFIX/plan.md" "$sg/$sgplan"
+	# cat, not cp: a copy must be writable even from a read-only checkout.
+	cat "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
+	cat "$SGFIX/plan.md" > "$sg/$sgplan"
 	git -C "$sg" add -A && git -C "$sg" commit -qm "chore: seed"
 	sed 's/^lane: high-risk$/lane: normal/' "$SGFIX/plan.md" > "$sg/$sgplan"
 	git -C "$sg" add -A
@@ -933,13 +934,17 @@ else
 	sg_owner 'scripts/ci/**'
 	git -C "$sg" add -A
 	sgg --staged; rc=$?
-	[ "$rc" = 0 ] && ok "SELF-GRANT the same entry with an owner decision line in the same change passes" ||
+	[ "$rc" = 0 ] && git -C "$sg" diff --cached -- AGENTS.md | grep -q '^+- Review-exempt paths: .*scripts/ci/\*\*' &&
+		git -C "$sg" diff --cached -- "$sgplan" | grep -q '^+.* decision — owner .*approve Review-exempt scripts/ci/\*\*' &&
+		ok "SELF-GRANT the same entry with an owner decision line in the same change passes" ||
 		bad "SELF-GRANT an owner-approved Review-exempt entry must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
 	git -C "$sg" reset -q --hard
 	printf '\nA prose line that widens nothing.\n' >> "$sg/AGENTS.md"
 	git -C "$sg" add -A
 	sgg --staged; rc=$?
-	[ "$rc" = 0 ] && ok "SELF-GRANT an AGENTS.md edit that adds no Review-exempt entry passes" ||
+	[ "$rc" = 0 ] && git -C "$sg" diff --cached --name-only | grep -qx AGENTS.md &&
+		git -C "$sg" diff --cached -- AGENTS.md | grep -q '^+A prose line that widens nothing' &&
+		ok "SELF-GRANT an AGENTS.md edit that adds no Review-exempt entry passes" ||
 		bad "SELF-GRANT an AGENTS.md edit without a new entry must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
 	git -C "$sg" reset -q --hard
 	sgbase=$(git -C "$sg" rev-parse HEAD)
@@ -949,6 +954,54 @@ else
 	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: ' "$tmp/sg.out" &&
 		ok "SELF-GRANT a committed range that adds a Review-exempt entry is refused" ||
 		bad "SELF-GRANT a range adding a Review-exempt entry must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# An owner line approves only "approve Review-exempt <glob>" with <glob> a whole token.
+	sg_try() { # <Review-exempt addition> <owner text>: stage both, run the staged guard
+		git -C "$sg" reset -q --hard "$sgbase"
+		sed "s|^\(- Review-exempt paths: .*\)$|\1, $1|" "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
+		printf '%s\n' "- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: $2" >> "$sg/$sgplan"
+		git -C "$sg" add -A
+		sgg --staged
+	}
+	for sgcase in '**|approve Review-exempt docs/**|\*\*' 'scripts/ci/**, **, *, ci/**|approve Review-exempt scripts/ci/**|ci/\*\*' \
+		'scripts/ci/**|reject Review-exempt scripts/ci/**|scripts/ci/\*\*' 'scripts/ci/**|scripts/ci/** stays under review|scripts/ci/\*\*'; do
+		sgadd=${sgcase%%|*}; sgrest=${sgcase#*|}; sgsay=${sgrest%%|*}; sgre=${sgrest#*|}
+		sg_try "$sgadd" "$sgsay"; rc=$?
+		[ "$rc" = 1 ] && grep -q "^refused: AGENTS.md Review-exempt: R6 SELF-GRANT: adds $sgre to Review-exempt paths" "$tmp/sg.out" &&
+			ok "SELF-GRANT adding [$sgadd] is refused under the owner line [$sgsay]" ||
+			bad "SELF-GRANT adding [$sgadd] under [$sgsay] must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	done
+	# Shrinking High-risk or Always-review paths needs "approve removing <glob> from <list> paths".
+	git -C "$sg" reset -q --hard "$sgbase"
+	sed 's|^- High-risk paths: .*$|- High-risk paths:|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md High-risk: R6 SELF-GRANT: removes scripts/ci/\*\* from High-risk paths' "$tmp/sg.out" &&
+		ok "SELF-GRANT emptying High-risk paths without an owner line is refused" ||
+		bad "SELF-GRANT emptying High-risk paths must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	printf '%s\n' "- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve removing scripts/ci/** from High-risk paths" >> "$sg/$sgplan"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 0 ] && git -C "$sg" diff --cached -- AGENTS.md | grep -q '^-- High-risk paths: scripts/ci/\*\*' &&
+		ok "SELF-GRANT emptying High-risk paths with the owner's removal line passes" ||
+		bad "SELF-GRANT an owner-approved High-risk removal must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
+	git -C "$sg" reset -q --hard "$sgbase"
+	sed 's|^- Always-review paths: .*$|- Always-review paths: scripts/ci/**|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Always-review: R6 SELF-GRANT: removes AGENTS.md from Always-review paths' "$tmp/sg.out" &&
+		ok "SELF-GRANT shrinking Always-review paths without an owner line is refused" ||
+		bad "SELF-GRANT shrinking Always-review paths must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# An AGENTS.md absent at the base widens nothing: a first add passes, unborn HEAD or not.
+	for sgfirst in unborn history; do
+		sgf="$tmp/sg-$sgfirst"; mkdir -p "$sgf"; gfix "$sgf"
+		[ "$sgfirst" = history ] && git -C "$sgf" commit -q --allow-empty -m "chore: seed"
+		sed 's|^\(- Review-exempt paths: .*\)$|\1, scripts/ci/**|' "$SGFIX/AGENTS.md" > "$sgf/AGENTS.md"
+		git -C "$sgf" add AGENTS.md
+		( cd "$sgf" && bun "$SGCLI" plan guard --staged ) > "$tmp/sg.out" 2>&1; rc=$?
+		[ "$rc" = 0 ] && git -C "$sgf" diff --cached --name-only | grep -qx AGENTS.md &&
+			ok "SELF-GRANT a first AGENTS.md ($sgfirst) is not a widening" ||
+			bad "SELF-GRANT a first AGENTS.md ($sgfirst) must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
+	done
 fi
 
 # TRIP: each validator has a committed bad fixture that must make it fail.
