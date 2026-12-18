@@ -11,6 +11,9 @@ p: prereg 1 output,unit	python3 -I evals/distilled-blind/prereg.py --verify	pyth
 p: run 1 output,unit	python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs	test -f .monows/research/poteto-distilled/cost.md
 p: report 1 output,unit	test -f .monows/research/poteto-distilled/eval-result.md	grep -qi "not measured" .monows/research/poteto-distilled/eval-result.md
 v: prereg 1 APPROVED gate same-session fable 6eb835ee37b7545e1469055deb46d59870da1c6e ad518fb959fd
+p: prereg 2 output,unit,integration	git diff --quiet 073a7a881e9ea035fec7b359b0872b739e13431f -- evals/distilled-blind/prereg.py evals/distilled-blind/verdict.py evals/distilled-blind/leak.py evals/distilled-blind/spend.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/prereg.py --verify --expect 13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e	python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/tests/test_leak.py	python3 -I evals/distilled-blind/tests/test_verdict.py
+p: run 2 output,unit,integration	git diff --quiet 073a7a881e9ea035fec7b359b0872b739e13431f -- evals/distilled-blind/prereg.py evals/distilled-blind/verdict.py evals/distilled-blind/leak.py evals/distilled-blind/spend.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs --expect 13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e	test -f .monows/research/poteto-distilled/cost.md
+v: prereg 2 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 6db73af736cbd90dd5c7a2d5d456f07d3c30ada8 0d8da868c44e
 ---
 ---
 status: active
@@ -89,6 +92,7 @@ lane: normal
 - 2026-12-18T02:40:36Z — prereg — decision — lead choice, can be undone before the run phase by a re-freeze: the exclusion rule drops no cell; an infrastructure failure is re-run once in a fresh worktree, a second failure scores its pair inconclusive; a cell over the 20-minute cap is judged and flagged, over 40 minutes escalates. The owner has not confirmed it. runs/ is ignored by evals/distilled-blind/.gitignore because the root .gitignore is outside the phase surfaces
 - 2026-12-18T02:47:17Z — prereg — decision — baseline: 6eb835ee37b7545e1469055deb46d59870da1c6e python3 -I evals/distilled-blind/prereg.py --verify rc=0
 - 2026-12-18T02:47:17Z — prereg — done — T1-T3 by one engineer (opus), branch wave/eval, commits 6aa5e6a (freeze), f8bd777, 6eb835e, fast-forwarded into the main checkout at 6eb835ee37b7545e1469055deb46d59870da1c6e with a clean tracked tree apart from plan files; checks: prereg.py --verify rc=0, leak.py tasks rc=0, leak.py on the leaky fixture rc=1, test_leak.py rc=0, verdict.py --selftest rc=0, prereg.py --check-arms rc=0; red first: test_leak.py failed 5 of 6 before leak.py existed; surfaces: evals/distilled-blind/** only; stop_if: not matched; PASS (DESIGN deviation): two freeze commits, runs/ ignored by a local .gitignore
+- 2026-12-18T04:10:56Z — prereg — decision — lead 2026-12-18: the independent verifier returned REQUEST_CHANGES on prereg at ab6ee37 (verdict.py promoted with no cells; a re-freeze passed --verify), so the freeze is replaced before any run. The freeze now in force: frozen_sha256 13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e, freeze_commit 073a7a881e9ea035fec7b359b0872b739e13431f. This line is the anchor outside evals/distilled-blind: verify and verdict take --expect with this hash. The numbers from 2026-12-18T02:35:00Z are unchanged
 
 ## Validation
 - 2026-12-18T02:47:17Z — phase `prereg` — verdict: APPROVED — mode: gate
@@ -105,9 +109,24 @@ lane: normal
   - judge_model: claude-fable-5-2
   - judged_sha: 6eb835ee37b7545e1469055deb46d59870da1c6e
 
+- 2026-12-18T04:10:56Z — phase `prereg` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `git diff --quiet 073a7a881e9ea035fec7b359b0872b739e13431f -- evals/distilled-blind/prereg.py evals/distilled-blind/verdict.py evals/distilled-blind/leak.py evals/distilled-blind/spend.py evals/distilled-blind/tasks` — exit 0 (exit 1 on a tree with an edited checker, per the verifier)
+  - `python3 -I evals/distilled-blind/prereg.py --verify --expect 13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e` — exit 0, "prereg: verified" (exit 1 with another hash)
+  - `python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks` — exit 0, "leak: 0 finding(s)"
+  - `python3 -I evals/distilled-blind/tests/test_leak.py` — exit 0, "test_leak: 0 failed"
+  - `python3 -I evals/distilled-blind/tests/test_verdict.py` — exit 0, "test_verdict: 0 failed"
+  - scope: on target — only evals/distilled-blind/** changed; no file under skills/
+  - proof_classes: output, unit, integration (test_verdict.py runs verdict.py and the freeze check end to end on the fixtures)
+  - requirements: R1 met (the freeze of 073a7a8, anchored by the Log line of 2026-12-18 and the first proof) | R2 met (leak.py, test_leak.py; three tasks per the owner's 2026-12-18 answer) | R3 partial (→ run) | R6 partial (→ run)
+  - rollback_point: 7b01a2f0f206534695dc2f6db1050a9cc1493811
+  - requests: 1. evals/distilled-blind/leak.py:24 — a combining mark inside a word (U+034F, U+FE0F, U+0336) passes; the fix needs a third freeze; 2. evals/distilled-blind/verdict.py:206 — key.json is trusted, so an inverted label map flips every outcome (run phase); 3. evals/distilled-blind/prereg.json:94 — the judge choice is outside the hash; 4. evals/distilled-blind/prereg.json:45 — the runner model is the alias "opus"
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session (ver-eval) judged in a read-only worktree and a scratch clone; the verifier judged before the git diff proof was added to the p-lines at its own request; the anchor is only as safe as this plan file; the neutrality of the three task texts beyond the leak word list; the exclusion rule is a lead choice the owner has not confirmed
+  - judge: independent
+  - judge_model: claude-opus-5-5
+  - judged_sha: 6db73af736cbd90dd5c7a2d5d456f07d3c30ada8
 ## Current State and Next Action
 - active_phase: run
 - lifecycle_status: in-progress
 - blockers: phase `run` waits on the owner: name a judge on a vendor family other than the runner's (models.json judges hold none), and confirm or replace the lead's exclusion rule
-- open_items: the judge; the exclusion rule
+- open_items: the judge; the exclusion rule; the four requests on the second prereg Validation entry (a leak.py fix needs a third freeze before the run)
 - exact_next_action: ask the owner for the judge, then work full phase run
