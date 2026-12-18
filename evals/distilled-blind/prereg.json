@@ -91,7 +91,7 @@
     }
   },
   "frozen_sha256": "1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8",
-  "freeze_commit": "",
+  "freeze_commit": "9fd4b2972e8c11f29b6e0552408fb67e3c335fa0",
   "pending": {
     "judge": {
       "family": null,
