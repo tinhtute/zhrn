@@ -2,7 +2,8 @@
 # Fixture tests for the git hooks scripts/install-git-hooks.sh installs and for
 # the shell guards in its ZGUARD-CORE block: zhrn plan guard delegation (a stub
 # zhrn records its argv), the missing/too-old zhrn refusal, staged secrets, staged
-# skills, Bun hollow tests, staleness, install/--force semantics. The plan rules
+# skills, Bun hollow tests, staleness, install/--force semantics, and the real
+# plan guard refusing a self-granted lane lowering or Review-exempt entry. The plan rules
 # themselves live in zhrn plan guard; their fixtures are scripts/ci/test-plan-guard.sh.
 # Run: bash scripts/ci/test-guards.sh
 # shellcheck disable=SC2015,SC2016 # ok() never fails, so "A && ok || bad" is an if/else; backticks in fixtures are literal
@@ -888,6 +889,67 @@ for s in test-agent-models.sh test-plan-merge.sh "bench-plan.sh --check effort" 
 		bad "FIXTURE-ENV $s rc=$fe_rc; caller before: $fe_before; after: $(fe_state | tr '\n' ' ')"
 done
 rm -rf "$fe"
+
+# SELF-GRANT (R6): a change never lowers its own plan's lane or widens the
+# Review-exempt paths on its own. The real zhrn plan guard, run from cli/src,
+# judges a throwaway repository seeded from scripts/ci/fixtures/self-grant/.
+# A refusal is rc 1 with its rule; rc 2 or 3 would be a usage or internal error.
+sg="$tmp/sg"
+SGFIX="$PWD/scripts/ci/fixtures/self-grant"
+SGCLI="$PWD/cli/src/cli.ts"
+sgplan=.monows/plans/active/self-grant.md
+sgg() { ( cd "$sg" && bun "$SGCLI" plan guard "$@" ) > "$tmp/sg.out" 2>&1; }
+sg_widen() { sed 's|^\(- Review-exempt paths: .*\)$|\1, scripts/ci/**|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"; }
+sg_owner() { printf '%s\n' "- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve Review-exempt $1" >> "$sg/$sgplan"; }
+if ! command -v bun >/dev/null 2>&1; then
+	bad "SELF-GRANT needs bun on PATH to run the real zhrn plan guard"
+else
+	mkdir -p "$sg/.monows/plans/active"
+	gfix "$sg"
+	cp "$SGFIX/AGENTS.md" "$sg/AGENTS.md"
+	cp "$SGFIX/plan.md" "$sg/$sgplan"
+	git -C "$sg" add -A && git -C "$sg" commit -qm "chore: seed"
+	sed 's/^lane: high-risk$/lane: normal/' "$SGFIX/plan.md" > "$sg/$sgplan"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: .*lane: changed from high-risk to normal' "$tmp/sg.out" &&
+		ok "SELF-GRANT a staged change that lowers its plan's lane is refused" ||
+		bad "SELF-GRANT a lowered lane must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	git -C "$sg" reset -q --hard
+	sg_widen
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: .*scripts/ci/\*\*' "$tmp/sg.out" &&
+		ok "SELF-GRANT a staged Review-exempt entry without an owner Log line is refused" ||
+		bad "SELF-GRANT a Review-exempt addition without an owner line must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	sg_owner cli/bun.lock
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: .*scripts/ci/\*\*' "$tmp/sg.out" &&
+		ok "SELF-GRANT an owner line naming another entry does not approve this one" ||
+		bad "SELF-GRANT an owner line for another entry must not approve: rc=$rc $(tail -3 "$tmp/sg.out")"
+	git -C "$sg" reset -q --hard
+	sg_widen
+	sg_owner 'scripts/ci/**'
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 0 ] && ok "SELF-GRANT the same entry with an owner decision line in the same change passes" ||
+		bad "SELF-GRANT an owner-approved Review-exempt entry must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
+	git -C "$sg" reset -q --hard
+	printf '\nA prose line that widens nothing.\n' >> "$sg/AGENTS.md"
+	git -C "$sg" add -A
+	sgg --staged; rc=$?
+	[ "$rc" = 0 ] && ok "SELF-GRANT an AGENTS.md edit that adds no Review-exempt entry passes" ||
+		bad "SELF-GRANT an AGENTS.md edit without a new entry must pass: rc=$rc $(tail -3 "$tmp/sg.out")"
+	git -C "$sg" reset -q --hard
+	sgbase=$(git -C "$sg" rev-parse HEAD)
+	sg_widen
+	git -C "$sg" add -A && git -C "$sg" commit -qm "chore: widen"
+	sgg --range "$sgbase..HEAD"; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: ' "$tmp/sg.out" &&
+		ok "SELF-GRANT a committed range that adds a Review-exempt entry is refused" ||
+		bad "SELF-GRANT a range adding a Review-exempt entry must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+fi
 
 # TRIP: each validator has a committed bad fixture that must make it fail.
 vs_out=$(bash scripts/ci/validate-skill.sh scripts/ci/fixtures/bad-skill/SKILL.md 2>&1)
