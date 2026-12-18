@@ -11,7 +11,7 @@ A pointer is one of three things: a path (`path` or `path:line` in the repositor
 - **E5.** Never write in someone else's voice: a quote is a link plus their exact words, never a paraphrase presented as theirs.
 
 ## PR body
-The sections are the `git` skill's PR template (`references/workflow.md`: Why, What changed, Scope, Blast Radius, Verification) and the `check` skill's `## Exercised` and `## Risk`; this shape adds only the pointer rule. A claim line says what changed, what was verified or exercised, or states a number, and carries a pointer (E1-E5). Not claim lines: a label (`**Where to look**`), a verdict or field line those templates define (`**Verdict:**`, `- Size:`, `- Tests: ok`, `- Try it:`), an explicit `none` or `nothing` line, and the intent prose under Why, Scope and Blast Radius, which E2-E5 still cover.
+The sections are the `git` skill's PR template (`references/workflow.md`: Why, What changed, Scope, Blast Radius, Verification) and the `check` skill's `## Exercised` and `## Risk`; this shape adds only the pointer rule. A claim line says what changed, what was verified or exercised, or states a number, and carries a pointer (E1-E5). Not claim lines: a label (`**Where to look**`), a verdict or field line those templates define (`**Verdict:**`, `**Revert:**`, `- Size:`, `- Tests: ok`, `- Try it:`), an explicit `none` or `nothing` line, and the intent prose under Why, Scope, Blast Radius and an optional Tradeoffs, which E2-E5 still cover.
 
 - Why: the plan path or the issue URL, when one exists.
 - What changed: the path that carries each change, or the PR or issue URL.

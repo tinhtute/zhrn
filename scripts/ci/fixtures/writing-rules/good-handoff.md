@@ -1,5 +1,5 @@
 ## Handoff
-- Phase a-brief is done: `zhrn plan status` → `a-brief done`.
+- Phase a-brief is done: `zhrn plan status --plan distilled-briefs` → its line reads `a-brief done`.
 - In progress: phase guard, defined in `.monows/plans/active/distilled-briefs.md`.
 - Blockers: none
-- Next action: `work full phase guard`, per `.monows/plans/active/distilled-briefs.md`.
+- Next action: rerun the phase guard proof, `bash scripts/ci/test-writing-rules.sh`, per `.monows/plans/active/distilled-briefs.md`.

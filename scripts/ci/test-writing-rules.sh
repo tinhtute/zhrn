@@ -12,13 +12,16 @@
 # With arguments: run the body check on exactly those files.
 #
 # The body check is a line heuristic, not a reader:
-#   E1  a claim line (not a heading, label, check-template field, verdict, or a
-#       "none"/"nothing" line; not intent prose under Why, Scope, Blast Radius)
+#   E1  a claim line (not a heading, a bold label, a check-template field line
+#       such as "- Tests:" or "- Try it:", a "**Verdict:**"/"**Revert:**" line,
+#       or a "none"/"nothing" line; not intent prose under Why, Scope, Blast
+#       Radius or Tradeoffs)
 #       needs a backticked path, a backticked command followed by its output
 #       (an arrow, "exit N" or "rc=N"), or a URL.
 #   E2  a digit left after removing URLs, code spans, dates, versions, #numbers,
 #       SHAs and identifiers such as R1 needs a command with output or a URL on
-#       the same line; a bare path is not enough.
+#       the same line; a bare path is not enough. Field and verdict lines
+#       skip E2 as well as E1.
 #   E3  a fixed list of first-person experience phrases fails outright.
 #   E4  a capitalised name or @handle followed by a reporting verb (said,
 #       confirmed, ...) needs a URL on the line.
@@ -117,7 +120,7 @@ def bare_number(s):
     t = URL.sub(" ", s)
     t = SPAN.sub(" ", t)
     t = re.sub(r"\d{4}-\d{2}-\d{2}", " ", t)              # dates
-    t = re.sub(r"\bv?\d+(\.\d+)+\b", " ", t)               # versions
+    t = re.sub(r"\b(v\d+(\.\d+)+|\d+\.\d+\.\d+)\b", " ", t)   # versions: v1.2 or 1.2.3, never 40.5
     t = re.sub(r"#\d+", " ", t)                            # PR and issue numbers
     t = re.sub(r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b", " ", t)  # SHAs
     t = re.sub(r"\b[A-Za-z][\w-]*\d[\w-]*\b", " ", t)      # ids: R1, E2, a-brief2
@@ -137,7 +140,7 @@ def check_body(path, text):
         ptr = url or cmd or any(is_path(x) for x in SPAN.findall(s))
         label = re.fullmatch(r"\*\*[^*]+\*\*(\s*\([^)]*\))?:?", s) is not None
         field = re.match(r"^\*\*(verdict|revert):\*\*", low) is not None or re.match(FIELDS, low) is not None
-        none = re.match(r"^- [^:]{1,40}:\s*\"?(none|nothing|n/a)\"?\.?$", low) is not None or low in ("- none", "- nothing")
+        none = re.match(r"^- [^:]{1,40}:\s*\"?(none|nothing)\"?\.?$", low) is not None or low in ("- none", "- nothing")
         exempt = label or field or none
         if FIRST.search(s):
             bad.append(f"{path}:{n}: E3: first-person experience claim; write the artifact instead: {s}")
