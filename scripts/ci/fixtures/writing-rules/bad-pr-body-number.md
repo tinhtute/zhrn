@@ -1,7 +1,5 @@
-Speed up plan selection for `cli/src/plan/select.ts`.
-
-## Changes
+## What changed
 - Rewrites the selector in `cli/src/plan/select.ts`.
 
-## Evidence
+## Verification
 - Cuts plan lookup time by 40%.

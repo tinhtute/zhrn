@@ -7,7 +7,7 @@ metadata:
 
 `technical-writing` does three jobs for the mono playbooks (`research`, `ship`), `learn` and `handoff`. Any other writing (UI copy, marketing, tone changes, Notion reports, prose from scratch) belongs to `write` from [monoclaudian](https://github.com/tinhtute/monoclaudian): use it when it is installed; otherwise say it is not installed and stop.
 
-Defer to: `git` for commit messages and for opening the PR; the PR body's evidence shape is the third job here.
+Defer to: `git` for commit messages and the PR template; the pointer rule its sections follow is the third job here.
 
 Rule IDs (`P1`, `C3`) are stable so a review can cite them: never renumber, and a removed rule leaves a gap.
 
@@ -32,4 +32,4 @@ Input: the commit list since the last tag (`git log --oneline <tag>..HEAD`) and 
 - **C5.** Release notes: the same entries, shortest form, breaking changes on top, in the release-note shape (E1-E5).
 
 ## PR body, release note and handoff
-A PR body, a release note or a handoff: read [references/technical-writing.md](references/technical-writing.md) now. It gives each one shape and requires a pointer per claim (a path, a command with its output, or a URL).
+A PR body, a release note or a handoff: read [references/technical-writing.md](references/technical-writing.md) now; it holds one shape for each and the pointer rule they share.

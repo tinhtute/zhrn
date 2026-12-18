@@ -26,4 +26,4 @@ Exception: keep the how for a low-TRM, high-risk step, where the worker has litt
 | known context | What have you already tried or seen, and where? |
 | real constraints | What must stay true no matter how this is built? |
 
-Ask only the rows that are missing, one question each, and keep the rest of the brief as written. A brief vague end to end is a `grill`, not a card repair.
+Ask only the rows that are missing, one question each, and keep the rest of the brief as written.

@@ -1,4 +1,5 @@
-Fix the merge method lookup in `skills/poteto/playbooks/ship.md`.
+## What changed
+- Fixes the merge method lookup in `skills/poteto/playbooks/ship.md`.
 
-## Evidence
+## Verification
 - Alice confirmed the squash path works.

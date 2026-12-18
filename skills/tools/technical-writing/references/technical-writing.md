@@ -11,15 +11,14 @@ A pointer is one of three things: a path (`path` or `path:line` in the repositor
 - **E5.** Never write in someone else's voice: a quote is a link plus their exact words, never a paraphrase presented as theirs.
 
 ## PR body
-The pointer rule (E1-E5) holds for every line except headings.
+The sections are the `git` skill's PR template (`references/workflow.md`: Why, What changed, Scope, Blast Radius, Verification) and the `check` skill's `## Exercised` and `## Risk`; this shape adds only the pointer rule: every line under them except a heading is a claim and carries a pointer (E1-E5).
 
-- Summary: one line, what changes and why, with the plan path or issue URL.
-- `## Changes`: one bullet per user-visible change, each with the path it touches.
-- `## Evidence`: one bullet per check run, as the command with its exit code and output tail, or the URL of the CI run or log file. Long logs go in a file or a PR comment, and the bullet links to it.
-- `## Exercised` and `## Risk` keep the shape the `check` skill gives them (`check-exercise.md`, `check-risk.md`); the pointer rule applies to their lines too.
+- Why: the plan path or the issue URL.
+- What changed: the path that carries each change.
+- Verification: each command with its exit code and output tail, or the URL of the CI run or log.
 
 ## Release note
 The entries C1-C5 produce, each ending with a pointer: the PR URL, or the commit range command and its output. A breaking change also points at its migration step's documentation path. A number about the release (speed, size, count) needs the artifact that measured it (E2); without one, state the change without the number.
 
 ## Handoff
-The continuity facts a handoff records (done, in progress, blockers, proof gaps, next action), one per line, each with a pointer: the plan path with the `## Log` or `## Validation` line, the command with its output, or a URL. A blocker names its unblock condition and points at the evidence of the block. The handoff lives in the plan and the reply, never in a second continuity file.
+The continuity facts a handoff records (done, in progress, blockers, proof gaps, next action), one per line, each with a pointer: the plan path with the `## Log` or `## Validation` line, the command with its output, or a URL. A blocker names its unblock condition and points at the evidence of the block.

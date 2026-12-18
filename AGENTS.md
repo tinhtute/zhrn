@@ -38,6 +38,9 @@ bash scripts/ci/test-guards.sh
 # [CI] Skill frontmatter (every tracked SKILL.md; warnings never fail) — .github/workflows/skills-ci.yml, job `validate-skills`, on every PR and on master pushes that touch a SKILL.md or skill script.
 bash scripts/ci/validate-skills.sh
 
+# [CI] Brief card and written-evidence guards (each also proves its negative fixtures fail) — .github/workflows/skills-ci.yml, job `validate-skills`
+bash scripts/ci/test-brief-card.sh && bash scripts/ci/test-writing-rules.sh
+
 # [CI] Skill script tests — .github/workflows/skills-ci.yml, job `skill-scripts` (`zhrn check|git|pr` are covered by `bun test` in cli-ci.yml's `build-test`)
 bash scripts/ci/test-skill-scripts.sh
 
