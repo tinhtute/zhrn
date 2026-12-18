@@ -13,6 +13,7 @@
 //       (not under --range --no-proofs, the pre-push form; CI and --staged always re-run)
 //   R4  the lane's proof classes are all declared     R6  an always-review path raises the lane
 //   R7  a proof that cannot fail is refused           R8  high-risk or mode full names its judge
+//   R6 SELF-GRANT  a new Review-exempt entry in AGENTS.md needs an owner decision line in a plan ## Log
 //   H3  mode full forbids a same-session judge
 // Nothing read from the environment relaxes a rule here. ZHRN_DEFAULT_BRANCH
 // only names the branch a range forks from; the pre-push hook also reads it to
@@ -811,10 +812,49 @@ interface Gate {
   judgeRange(): JudgeRange | string
 }
 
+/** A decision line the owner wrote through zhrn plan log: "- <stamp> — <phase> — decision — owner ...". */
+const OWNER_DECISION = /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — \S+ — decision — owner\b/
+
+/** The lines of a plan's ## Log section, up to the next ## heading. */
+function logLines(text: string): string[] {
+  const lines = text.split('\n')
+  const start = lines.indexOf('## Log')
+  if (start === -1) return []
+  const end = lines.findIndex((line, i) => i > start && line.startsWith('## '))
+  return lines.slice(start + 1, end === -1 ? lines.length : end)
+}
+
+/**
+ * R6 SELF-GRANT: an entry added to AGENTS.md's Review-exempt paths needs an owner decision line that
+ * names it, added to a plan's ## Log in the same diff. The line is declared, not proven: it says who
+ * approved, and the guard checks it is there. Read only when the diff touches AGENTS.md.
+ */
+async function exemptWidening(deps: GuardDeps, base: string, head: string, plans: ChangedPlan[]): Promise<Refusal[]> {
+  const before = new Set(exemptGlobs([(await readBlob(deps, base, 'AGENTS.md')) ?? '']))
+  const added = [...new Set(exemptGlobs([(await readBlob(deps, head, 'AGENTS.md')) ?? '']))].filter((g) => !before.has(g))
+  if (added.length === 0) return []
+  const approvals: string[] = []
+  for (const plan of plans) {
+    const old = new Set(logLines((await readOld(deps, base, plan)) ?? ''))
+    approvals.push(...logLines((await readBlob(deps, head, plan.path)) ?? '').filter((line) => !old.has(line) && OWNER_DECISION.test(line)))
+  }
+  return added
+    .filter((glob) => !approvals.some((line) => line.includes(glob)))
+    .map((glob) => ({
+      field: 'AGENTS.md Review-exempt',
+      rule: 'R6 SELF-GRANT: adds ' + glob + ' to Review-exempt paths without an owner decision line naming it in a plan ## Log in the same change',
+      next: 'drop ' + glob + ' from AGENTS.md, or the owner runs zhrn plan log <phase> decision "owner <date>: approve Review-exempt ' + glob + '"',
+    }))
+}
+
 async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
   const changed = changes(deps, base, head)
   const plans = changed.plans
-  if (plans.length === 0 && changed.deleted.length === 0) return EXIT.OK
+  const refusals: Refusal[] = changed.paths.includes('AGENTS.md') ? await exemptWidening(deps, base, head, plans) : []
+  if (plans.length === 0 && changed.deleted.length === 0) {
+    printRefusals(ctx, refusals)
+    return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
+  }
   const staged = head === INDEX
   const none = 'no judge range resolves for ' + base + '..' + (staged ? 'index' : head)
   const noFork = 'no default branch resolves (origin/HEAD, origin/master, origin/main; or name one in ZHRN_DEFAULT_BRANCH), so no judge range for HEAD..index'
@@ -884,7 +924,6 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     return text === null ? [] : text.split('\n').filter((l) => l.trim() !== '')
   })
 
-  const refusals: Refusal[] = []
   // A deleted plan with history is a removed block; the close move (completed/<slug>.md on the new side) is not.
   for (const path of changed.deleted) {
     const slug = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '')

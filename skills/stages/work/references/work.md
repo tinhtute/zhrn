@@ -9,6 +9,8 @@
 
 IF the mode is `bounded` → read [work-bounded.md](work-bounded.md) now and follow it.
 IF the mode is `full` → read [work-full.md](work-full.md) now and follow it.
+## Brief Depth
+Brief depth follows task-relevant maturity (TRM), read from evidence (tests exist, the harness reproduces, the gate is green), never from a new field: `bounded` is the low setting; `full` picks low, medium or high per [work-full.md](work-full.md) § Brief Depth From TRM and records it in the plan `## Log`.
 ## Memory
 Write `docs/memory/{id}.md` only for a fact correction (set the old file's `superseded_by`), a durable lesson, or a lasting owner preference. Never store secret values; record only that a secret exists, its scope, and where to fetch it.
 

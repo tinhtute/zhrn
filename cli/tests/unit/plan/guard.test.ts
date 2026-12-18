@@ -723,6 +723,37 @@ describe('runGuard', () => {
     expect(raised.err).toContain('high-risk')
   })
 
+  test('R6 SELF-GRANT: a Review-exempt entry needs an owner decision line naming it, added to a plan Log in the same diff', async () => {
+    const r = repo()
+    const LOG = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
+    const owner = (glob: string): string => '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve Review-exempt ' + glob + '\n'
+    const agents = (list: string): void => {
+      writeFileSync(join(r.dir, 'AGENTS.md'), '- Review-exempt paths: ' + list + '\n')
+      r.git('add', 'AGENTS.md')
+    }
+    agents('cli/package.json')
+    r.plan(planText(...HEAD, ...OKP) + LOG)
+    r.git('commit', '-q', '-m', 'docs: seed')
+    const seeded = r.git('rev-parse', 'HEAD')
+    agents('cli/package.json, scripts/ci/**')
+    const bare = await r.guard('--staged')
+    expect(bare.code).toBe(1)
+    expect(bare.err).toContain('refused: AGENTS.md Review-exempt: R6 SELF-GRANT: adds scripts/ci/**')
+    r.plan(planText(...HEAD, ...OKP) + LOG + owner('cli/bun.lock'))
+    expect((await r.guard('--staged')).code).toBe(1)
+    r.plan(planText(...HEAD, ...OKP) + LOG + owner('scripts/ci/**'))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.plan(planText(...HEAD, ...OKP) + LOG)
+    writeFileSync(join(r.dir, 'AGENTS.md'), '# policy\n- Review-exempt paths: cli/package.json\n')
+    r.git('add', 'AGENTS.md')
+    expect((await r.guard('--staged')).code).toBe(0)
+    agents('cli/package.json, scripts/ci/**')
+    r.git('commit', '-q', '-m', 'docs: widen')
+    const range = await r.guard('--range', seeded + '..HEAD')
+    expect(range.code).toBe(1)
+    expect(range.err).toContain('R6 SELF-GRANT')
+  })
+
   test('R4 latency: one git spawn when no v line is added, at most two on the gate path', async () => {
     const r = repo()
     expect(await r.spawns('--staged')).toEqual(['diff --cached'])
