@@ -35,6 +35,9 @@ Degrade: a failed gate (a `REQUEST_CHANGES` or `BLOCKED` line), a `stop_if` or `
 - Leaves behind: the coordinator's tick entries and the Supervisor's reports in `## Log`.
 - Degrade: a Supervisor report of an overridden disagreement or a dead coordinator → L4, and the owner decides whether the team restarts.
 
+## Width
+A wave runs at most five concurrent writers, one worktree each; read-only workers do not count. The coordinator is the only committer to the integration target; each writer commits only on its own worktree branch. More independent tasks than five wait for a slot rather than widening the wave. The cap bounds every wave; L2's one to three agents sit inside it, and only a run at L4 or above uses the rest.
+
 ## Separate before spawning
 Instructions are not concurrency control; a fence in the brief's prose is not a lock.
 
