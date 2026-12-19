@@ -27,3 +27,10 @@ Exception: keep the how for a low-TRM, high-risk step, where the worker has litt
 | real constraints | What must stay true no matter how this is built? |
 
 Ask only the rows that are missing, one question each, and keep the rest of the brief as written.
+
+## Example
+Request: "make the release script more reliable". It names no goal, done check or proof. The diagnosis questions get these answers, and the brief becomes:
+
+Goal: `scripts/release.sh` stops with a non-zero exit when the tag already exists, instead of overwriting it. Done when a second run with the same version exits non-zero and leaves the tag unchanged. Proof: `bash scripts/ci/test-release.sh` exits 0, with its tail pasted into the report. Known context: the last release overwrote a tag, and the script has no existence check. Constraints: no change to the version format, and `.github/**` stays untouched.
+
+The same proof line goes into the PR body, under the verification heading: `bash scripts/ci/test-release.sh` exit 0, plus the output tail. A reviewer re-runs that one command and needs nothing from the chat.

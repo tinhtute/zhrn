@@ -14,6 +14,17 @@
 
 `python3 -I scripts/ci/upstream-intake.py --dry-run` reads the pin and the per-file rows in `NOTICE.md` and the ledger, and prints each adapted file, the upstream commit it cites, whether that is behind the pin, and the verdict it would need. It reads no network, writes nothing, never edits `NOTICE.md`, and no CI job runs it. `--apply` is refused on purpose: a port is a planned change, applied by an agent under a plan and reviewed like any other diff.
 
+### What the dry run verifies offline
+- It verifies what the repository holds: that each adapted file's `NOTICE.md` row parses, that the cited upstream sha is behind the pin, and that the ledger has a row (and verdict) for it.
+- It cannot verify what only upstream holds. With no network it cannot fetch upstream, so it cannot confirm that a cited sha exists there, and it cannot diff an upstream commit against the local file.
+- A clean dry run therefore means the local records agree with each other. It does not mean the records match upstream.
+
+### A row with no known source commit
+Two ports record no upstream sha: `5505f07` ("port swarm, arena and interrogate rules from pstack") and `025c593` ("give each rule a stable ID").
+
+- The row says "upstream sha not recorded". A sha is never guessed or back-filled from a similar-looking commit.
+- Before any further port that touches such a file, the owner finds the source commit in the upstream repository and records it; until then the dry run treats the row as unverified.
+
 ## Rolling back a port
 
 Undo a bad port with `git revert` of the port commit alone, never by re-reading upstream. The previous pin stays in the ledger, and the revert adds its own row, so the history shows what was taken and why it went.
