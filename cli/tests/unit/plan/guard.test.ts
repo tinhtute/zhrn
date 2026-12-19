@@ -880,13 +880,14 @@ describe('runGuard', () => {
     expect(meta.code).toBe(1)
     expect(meta.err).toContain('removes c?i/x/** from High-risk paths')
     // An extglob or brace prefix is never read as broader either.
-    for (const prefix of ['+(scripts)', '@(a|b)', '!(x)', '{a,b}']) {
+    // The list splits on commas, so {a,b}/x/** is read as {a and b}/x/**: that case exercises the }.
+    for (const [prefix, removed] of [['+(scripts)', '+(scripts)'], ['@(a|b)', '@(a|b)'], ['!(x)', '!(x)'], ['{a,b}', 'b}']]) {
       put(ALWAYS + '- High-risk paths: scripts/ci/**, cli/src/plan/**, ' + prefix + '/x/**\n' + EXEMPT)
       r.git('commit', '-q', '-m', 'docs: ' + prefix)
       put(ALWAYS + '- High-risk paths: scripts/ci/**, cli/src/plan/**, ' + prefix + '/**\n' + EXEMPT)
       const ext = await code()
       expect(ext.code).toBe(1)
-      expect(ext.err).toContain('/x/** from High-risk paths')
+      expect(ext.err).toContain('removes ' + removed + '/x/** from High-risk paths')
     }
   })
 

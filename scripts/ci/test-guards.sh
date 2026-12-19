@@ -1044,14 +1044,16 @@ else
 		bad "SELF-GRANT a non-prefix swap must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
 	# An extglob or brace prefix is never read as broader: <prefix>/x/** -> <prefix>/** is a removal.
 	sg_high() { printf '%s\n' '- Always-review paths: scripts/ci/**, AGENTS.md' "- High-risk paths: scripts/ci/**, $1" '- Review-exempt paths: cli/package.json' > "$sg/AGENTS.md"; }
+	# The list splits on commas, so {a,b}/x/** is read as {a and b}/x/**: that case exercises the }.
 	for sgpre in '+(scripts)' '@(a|b)' '!(x)' '{a,b}'; do
+		case $sgpre in '{a,b}') sgrm='b}' ;; *) sgrm=$sgpre ;; esac
 		git -C "$sg" reset -q --hard "$sgbase"
 		sg_high "$sgpre/x/**"
 		git -C "$sg" add -A && git -C "$sg" commit -qm "chore: $sgpre"
 		sg_high "$sgpre/**"
 		git -C "$sg" add -A
 		sgg --staged; rc=$?
-		[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md High-risk: R6 SELF-GRANT: removes .*/x/\*\* from High-risk paths' "$tmp/sg.out" &&
+		[ "$rc" = 1 ] && grep -qF "refused: AGENTS.md High-risk: R6 SELF-GRANT: removes $sgrm/x/** from High-risk paths" "$tmp/sg.out" &&
 			ok "SELF-GRANT a swap to the extglob or brace prefix [$sgpre/**] is refused" ||
 			bad "SELF-GRANT an extglob or brace prefix [$sgpre/**] must not count as broader: rc=$rc $(tail -3 "$tmp/sg.out")"
 	done
