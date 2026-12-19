@@ -96,6 +96,8 @@ export interface RuleEnv {
   runProof(command: string): ProofResult
   /** Record lines (new shape) or entry texts (old shape) a merge parent already holds. */
   known: Set<string>
+  /** The same lines, one set per merge parent. Unset, known stands in as a single parent. */
+  parents?: Set<string>[]
   /** completed/<slug>.md while active/<slug>.md still exists: a copy, not a move. */
   activeCopy: boolean
   say(text: string): void
@@ -379,6 +381,35 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
 
   const addedSet = new Set<BlockRecord>(added)
 
+  // A set may not repeat an earlier one of its phase that an approvable line names, when a side of the diff (the old
+  // block, or a merge parent) holds that line without the set: phaseDone matches by hash, so that approval (inert
+  // below, or stale since an amend) would count for the new set unjudged. A side that holds both guarded them in its
+  // own commits; an approvable line this diff adds is on no side: on the current set it is judged and its proofs
+  // re-run below, and off it, it is committed by the time a later diff repeats the hash. A repeat no approval names
+  // is fine. zhrn plan amend (verbs.ts) compares the current set only, so the verb can write this line.
+  const sides = [oldLines, ...(env.parents ?? (env.known.size > 0 ? [env.known] : []))]
+  const repeatRefusal = (record: ProofSet): Refusal | null => {
+    const hash = proofSetHash(record)
+    const twin = next.records
+      .filter((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && r.seq < record.seq && proofSetHash(r) === hash)
+      .reduce<ProofSet | null>((low, r) => (low === null || r.seq < low.seq ? r : low), null)
+    if (twin === null) return null
+    const line = serializeRecord(record)
+    const naming = next.records.filter((r) => r.kind === 'v' && r.phase === record.phase && approvable(r.verdict) && r.proofHash === hash).map((r) => serializeRecord(r))
+    if (!sides.some((side) => !side.has(line) && naming.some((v) => side.has(v)))) return null
+    return {
+      field: recordLabel(record),
+      rule: 'proof set ' + record.phase + ' ' + record.seq + ' repeats ' + record.phase + ' ' + twin.seq + ', which a committed approvable line names; a new set must differ from every approved one',
+      next: undo + ', then change a proof command so that the set is new: zhrn plan amend ' + record.phase + ' --classes ' + record.classes.join(',') + " --proof '<cmd>'",
+    }
+  }
+  // MERGE: a set one parent brings is not added, yet another parent may hold an approval naming its hash.
+  for (const record of next.records) {
+    if (record.kind !== 'p' || addedSet.has(record)) continue
+    const repeat = repeatRefusal(record)
+    if (repeat !== null) refusals.push(repeat)
+  }
+
   for (const record of added) {
     const sha = record.kind === 'close' ? record.sha : record.kind === 'v' ? record.judgedSha : null
     if (sha !== null && next.base !== null && sha.length !== next.base.sha.length) {
@@ -390,20 +421,8 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       continue
     }
     if (record.kind === 'p') {
-      // A new set may not repeat an earlier one that a committed approvable line (or a merge parent's) names:
-      // phaseDone matches by hash, so that approval (inert below, or stale since an amend) would count for the new
-      // set unjudged. An approvable line this diff adds does not refuse it: on the current set it is judged and its
-      // proofs re-run below, and off it, it is committed by the time a later diff repeats the hash. A repeat no
-      // approval names is fine. zhrn plan amend (verbs.ts) compares the current set only, so the verb can write this line.
-      const hash = proofSetHash(record)
-      const twin = next.records.find((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && r.seq < record.seq && proofSetHash(r) === hash)
-      if (twin !== undefined && next.records.some((r) => r.kind === 'v' && r.phase === record.phase && approvable(r.verdict) && r.proofHash === hash && !addedSet.has(r))) {
-        refusals.push({
-          field: recordLabel(record),
-          rule: 'proof set ' + record.phase + ' ' + record.seq + ' repeats ' + record.phase + ' ' + twin.seq + ', which a committed approvable line names; a new set must differ from every approved one',
-          next: undo + ', then change a proof command so that the set is new: zhrn plan amend ' + record.phase + ' --classes ' + record.classes.join(',') + " --proof '<cmd>'",
-        })
-      }
+      const repeat = repeatRefusal(record)
+      if (repeat !== null) refusals.push(repeat)
       continue
     }
     if (record.kind !== 'v' || record.verdict === 'BLOCKED' || record.verdict === 'UNBLOCKED') continue
@@ -412,8 +431,11 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({ field: 'base', rule: 'a gate needs base: <sha> rc=<n>, which new or base writes', next: 'zhrn plan base --plan ' + slug })
       continue
     }
-    const set = next.records.find((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && proofSetHash(r) === record.proofHash)
-    if (set === undefined) {
+    // The highest-seq set with that hash: seq decides which set a line names, never file position.
+    const set = next.records
+      .filter((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && proofSetHash(r) === record.proofHash)
+      .reduce<ProofSet | null>((high, r) => (high === null || r.seq > high.seq ? r : high), null)
+    if (set === null) {
       refusals.push({ field, rule: 'proof hash ' + record.proofHash + ' names no proof set of phase ' + record.phase, next: gateCommand(record.phase, next.lane) })
       continue
     }
@@ -422,8 +444,9 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     if (approvable(record.verdict) && current !== null && proofSetHash(current) !== record.proofHash) {
       // Refused when a committed set (or a merge parent's) supersedes the one it names. Superseded only by sets this
       // diff adds (a range sees every commit's lines at once), the line is inert: not refused, not judged, its proofs
-      // not re-run (they may pin a tree the range has left). It can never count: once it is committed no new
-      // set may repeat the hash it names, so phaseDone finds no current set under it. Seq and added-or-not decide this, never file position.
+      // not re-run (they may pin a tree the range has left). It can never count: once it is committed, no diff and
+      // no merge may bring a set that repeats the hash it names (repeatRefusal), so phaseDone finds no current set under
+      // it. Seq and added-or-not decide this, never file position.
       if (!next.records.some((r) => r.kind === 'p' && r.phase === record.phase && r.seq > set.seq && !addedSet.has(r))) continue
       refusals.push({
         field,
@@ -960,12 +983,14 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       }
     }
     const known = new Set<string>()
+    const sides: Set<string>[] = []
     for (const parent of mergeParents()) {
       const theirs = await readOld(deps, parent, plan)
-      if (theirs === null) continue
-      const block = parseBlock(theirs)
-      if (block.ok) for (const record of block.block.records) known.add(serializeRecord(record))
-      else for (const entry of oldShapeEntries(theirs, '## Validation')) known.add(entry)
+      // A parent without the plan is still a side: it holds no line.
+      const block = theirs === null ? null : parseBlock(theirs)
+      const side = new Set(block === null || theirs === null ? [] : block.ok ? block.block.records.map((r) => serializeRecord(r)) : oldShapeEntries(theirs, '## Validation'))
+      for (const line of side) known.add(line)
+      sides.push(side)
     }
     // The lane and judge rules apply to judged lines only: a plan that adds none costs no further git read.
     const oldRecords = new Set(oldParsed !== null && oldParsed.ok ? oldParsed.block.records.map((r) => serializeRecord(r)) : [])
@@ -989,6 +1014,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       runProof: deps.runProof,
       skipProofs,
       known,
+      parents: sides,
       activeCopy: false,
       say: ctx.stdout,
     }
