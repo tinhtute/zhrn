@@ -356,6 +356,20 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({ field: recordLabel(record), rule: 'line changed or removed; ' + how, next: undo })
     }
   }
+  // MERGE: append-only holds per side. A hand-resolved merge that drops a parent's p or v line (say the set that
+  // superseded an approval) is refused like one that drops a committed line; the merge driver's union keeps them all.
+  const parentSides = env.parents ?? (env.known.size > 0 ? [env.known] : [])
+  const kept = new Set(next.records.map((r) => serializeRecord(r)))
+  const reported = new Set<string>()
+  for (const side of parentSides) {
+    for (const line of side) {
+      const held = /^([pv]): (\S+) (\d+)[ \t]/.exec(line)
+      if (held === null || kept.has(line) || oldLines.has(line) || reported.has(line)) continue
+      reported.add(line)
+      const how = held[1] === 'p' ? 'proof sets change only through amend, which appends' : 'committed lines are append-only'
+      refusals.push({ field: held[1] + ' ' + held[2] + ' ' + held[3], rule: 'line of a merge parent changed or removed; ' + how, next: undo })
+    }
+  }
 
   // Structure every verb keeps: a proof set per phase, seqs 1..n without a gap.
   for (const phase of next.phases) {
@@ -381,22 +395,27 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
 
   const addedSet = new Set<BlockRecord>(added)
 
-  // A set may not repeat an earlier one of its phase that an approvable line names, when a side of the diff (the old
-  // block, or a merge parent) holds that line without the set: phaseDone matches by hash, so that approval (inert
-  // below, or stale since an amend) would count for the new set unjudged. A side that holds both guarded them in its
-  // own commits; an approvable line this diff adds is on no side: on the current set it is judged and its proofs
-  // re-run below, and off it, it is committed by the time a later diff repeats the hash. A repeat no approval names
-  // is fine. zhrn plan amend (verbs.ts) compares the current set only, so the verb can write this line.
-  const sides = [oldLines, ...(env.parents ?? (env.known.size > 0 ? [env.known] : []))]
+  // The current set may not repeat an earlier one of its phase that the phase's last v line, an approvable one, names,
+  // when a side of the diff (the old block, or a merge parent) holds that line without the set: phaseDone matches by
+  // hash, so that approval (inert below, or stale since an amend) would count for the new set unjudged. A side that
+  // holds both guarded them in its own commits; an approvable line this diff adds is on no side: on the current set it
+  // is judged and its proofs re-run below, and off it, it is committed by the time a later diff repeats the hash.
+  // A repeat that is not the current set, or one named by a line that is not the last, is fine and stays fine: lines
+  // are append-only on every side and seqs only grow, so neither can become current or last later. So is a repeat no
+  // approval names. zhrn plan amend (verbs.ts) compares the current set only, so the verb can write this line.
+  const sides = [oldLines, ...parentSides]
   const repeatRefusal = (record: ProofSet): Refusal | null => {
+    if (currentProofSet(next, record.phase) !== record) return null
+    const last = lastVLine(next, record.phase)
     const hash = proofSetHash(record)
+    if (last === null || !approvable(last.verdict) || last.proofHash !== hash) return null
     const twin = next.records
       .filter((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && r.seq < record.seq && proofSetHash(r) === hash)
       .reduce<ProofSet | null>((low, r) => (low === null || r.seq < low.seq ? r : low), null)
     if (twin === null) return null
     const line = serializeRecord(record)
-    const naming = next.records.filter((r) => r.kind === 'v' && r.phase === record.phase && approvable(r.verdict) && r.proofHash === hash).map((r) => serializeRecord(r))
-    if (!sides.some((side) => !side.has(line) && naming.some((v) => side.has(v)))) return null
+    const naming = serializeRecord(last)
+    if (!sides.some((side) => !side.has(line) && side.has(naming))) return null
     return {
       field: recordLabel(record),
       rule: 'proof set ' + record.phase + ' ' + record.seq + ' repeats ' + record.phase + ' ' + twin.seq + ', which a committed approvable line names; a new set must differ from every approved one',
@@ -445,8 +464,9 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       // Refused when a committed set (or a merge parent's) supersedes the one it names. Superseded only by sets this
       // diff adds (a range sees every commit's lines at once), the line is inert: not refused, not judged, its proofs
       // not re-run (they may pin a tree the range has left). It can never count: once it is committed, no diff and
-      // no merge may bring a set that repeats the hash it names (repeatRefusal), so phaseDone finds no current set under
-      // it. Seq and added-or-not decide this, never file position.
+      // no merge may make a set that repeats the hash it names current while it is the last v line (repeatRefusal),
+      // and none may drop the set that superseded it (append-only on every side), so phaseDone finds no current set
+      // under it. Seq and added-or-not decide this, never file position.
       if (!next.records.some((r) => r.kind === 'p' && r.phase === record.phase && r.seq > set.seq && !addedSet.has(r))) continue
       refusals.push({
         field,
@@ -988,9 +1008,10 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       const theirs = await readOld(deps, parent, plan)
       // A parent without the plan is still a side: it holds no line.
       const block = theirs === null ? null : parseBlock(theirs)
-      const side = new Set(block === null || theirs === null ? [] : block.ok ? block.block.records.map((r) => serializeRecord(r)) : oldShapeEntries(theirs, '## Validation'))
-      for (const line of side) known.add(line)
-      sides.push(side)
+      // An old-shape parent's entries are known, but they are not record lines: its side of the block rules is empty.
+      const entries = block === null || theirs === null ? [] : block.ok ? block.block.records.map((r) => serializeRecord(r)) : oldShapeEntries(theirs, '## Validation')
+      for (const line of entries) known.add(line)
+      sides.push(new Set(block !== null && block.ok ? entries : []))
     }
     // The lane and judge rules apply to judged lines only: a plan that adds none costs no further git read.
     const oldRecords = new Set(oldParsed !== null && oldParsed.ok ? oldParsed.block.records.map((r) => serializeRecord(r)) : [])

@@ -700,6 +700,48 @@ describe('a superseded approvable line: inert when only added sets supersede it,
     expect(rules(block(...HEAD, A3, SHIP, v(1, HA), B, A, P4), block(...HEAD, A3, SHIP, v(1, HA), B, A, P4, P5))).toEqual([repeats(5, 1)])
   })
 
+  test('a merge keeps every p and v line of every parent: dropping one is refused like dropping a committed line', () => {
+    const x = [...HEAD, A, SHIP, v(1, HA), B]
+    const first = [...HEAD, A, SHIP]
+    const droppedSet = 'demo p build 2: line of a merge parent changed or removed; proof sets change only through amend, which appends'
+    const droppedLine = 'demo v build 1: line of a merge parent changed or removed; committed lines are append-only'
+    const sides = (): Probe => probe({ known: new Set(x), parents: [new Set(x)] })
+    // The superseding set dropped: the inert approval would be current again, unjudged.
+    const p = sides()
+    expect(rules(block(...first), block(...HEAD, A, SHIP, v(1, HA)), p)).toEqual([droppedSet])
+    expect(p.ran).toEqual([])
+    expect(rules(block(...first), block(...HEAD, A, SHIP, B), sides())).toEqual([droppedLine])
+    expect(rules(block(...first), block(...first), sides())).toEqual([droppedLine, droppedSet])
+    expect(rules(block(...first), block(...x), sides())).toEqual([])
+    // Octopus: each parent's lines are kept, and a line two sides hold is reported once.
+    const S2 = 'p: ship 2 output,unit\tbun test --x'
+    const y = [...HEAD, A, SHIP, S2]
+    const octopus = (): Probe => probe({ known: new Set([...x, ...y]), parents: [new Set(x), new Set(y)] })
+    expect(rules(block(...first), block(...x, S2), octopus())).toEqual([])
+    expect(rules(block(...first), block(...x), octopus())).toEqual(['demo p ship 2: line of a merge parent changed or removed; proof sets change only through amend, which appends'])
+    expect(rules(block(...x), block(...HEAD, A, SHIP, v(1, HA)), probe({ known: new Set(x), parents: [new Set(x)] }))).toEqual(['demo p build 2: line changed or removed; proof sets change only through amend, which appends'])
+  })
+
+  test('a merged repeat is refused only where the approval could count: the repeat is the current set and the approval the last v line', () => {
+    const A3 = 'p: build 3 output,unit\ttest -f nope'
+    const P4 = 'p: build 4 output,unit\ttest -f four'
+    const RC = v(2, H, 'REQUEST_CHANGES gate same-session m')
+    const merge = (first: string[], other: string[], next: string[]): string[] => rules(block(...first), block(...next), probe({ known: new Set(other), parents: [new Set(other)] }))
+    // y amended back to set 1's proofs and on to set 4: set 3 is not current, and never will be.
+    const x = [...HEAD, A, SHIP, v(1, HA)]
+    const y = [...HEAD, A, SHIP, B, A3, P4]
+    expect(merge(x, y, [...HEAD, A, SHIP, v(1, HA), B, A3, P4])).toEqual([])
+    expect(merge(y, x, [...HEAD, A, SHIP, v(1, HA), B, A3, P4])).toEqual([])
+    expect(merge(x, [...HEAD, A, SHIP, B, A3], [...HEAD, A, SHIP, v(1, HA), B, A3])).toEqual([repeats(3, 1)])
+    // A later REQUEST_CHANGES is the last v line, and stays it: the approval under it never counts again.
+    const xr = [...HEAD, A, SHIP, v(1, HA), B, RC]
+    const yr = [...HEAD, A, SHIP, B, A3]
+    expect(merge(xr, yr, [...HEAD, A, SHIP, v(1, HA), B, RC, A3])).toEqual([])
+    expect(merge(yr, xr, [...HEAD, A, SHIP, v(1, HA), B, RC, A3])).toEqual([])
+    expect(rules(block(...xr), block(...xr, A3))).toEqual([])
+    expect(rules(block(...xr, A3), block(...xr, A3, 'close: ' + SHA))[0]).toContain('phase build')
+  })
+
   test('a merge may not bring a repeated set together with an approval from a side that lacks it', () => {
     const A3 = 'p: build 3 output,unit\ttest -f nope'
     const S2 = 'p: ship 2 output,unit\tbun test --x'
@@ -890,6 +932,37 @@ describe('runGuard', () => {
       expect(merge.out).not.toContain('re-executing proof')
       r.git('merge', '--abort')
     }
+  })
+
+  test('a hand-resolved merge may not drop the set that superseded the other parent\'s inert approval', async () => {
+    const r = repo()
+    const HN = hash('output,unit', 'test -f nope.txt')
+    const P1 = 'p: build 1 output,unit\ttest -f nope.txt'
+    const PS = 'p: ship 1 output,unit\ttest -f README.md'
+    const P2 = 'p: build 2 output,unit\ttest -f README.md'
+    const c0 = [...HEAD, P1, PS]
+    r.plan(planText(...c0))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const V1 = 'v: build 1 APPROVED gate same-session not-a-judge ' + r.git('rev-parse', 'HEAD') + ' ' + HN
+    r.git('checkout', '-q', '-b', 'x')
+    r.plan(planText(...c0, V1, P2))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('commit', '-q', '-m', 'docs(plan): gate and amend')
+    r.git('checkout', '-q', 'master')
+    writeFileSync(join(r.dir, 'other.txt'), 'o\n')
+    r.git('add', 'other.txt')
+    r.git('commit', '-q', '-m', 'chore: other')
+    r.git('merge', '--no-commit', '--no-ff', 'x')
+    r.plan(planText(...c0, V1))
+    const dropped = await r.guard('--staged')
+    expect(dropped.code).toBe(1)
+    expect(dropped.err).toContain('refused: demo p build 2: line of a merge parent changed or removed; proof sets change only through amend, which appends')
+    expect(dropped.out).not.toContain('re-executing proof')
+    r.plan(planText(...c0, V1, P2))
+    const kept = await r.guard('--staged')
+    expect(kept.code).toBe(0)
+    expect(kept.out).not.toContain('re-executing proof')
   })
 
   test('--range --no-proofs still refuses a cannot-fail proof and a hand edit of a committed line', async () => {
