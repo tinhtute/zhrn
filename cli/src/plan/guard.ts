@@ -331,21 +331,6 @@ function profileRefusal(text: string, line: VLine, env: RuleEnv): Refusal | null
 }
 
 /**
- * The proof set that was current when an added v line arrived: the highest seq among the p lines of its phase
- * that are not added (committed, or a merge parent's: they precede every added line wherever the file puts
- * them) or that stand above the line. Null when no such set exists.
- */
-function setOnArrival(next: Block, line: VLine, added: Set<BlockRecord>): ProofSet | null {
-  const at = next.records.indexOf(line)
-  let arrival: ProofSet | null = null
-  next.records.forEach((r, i) => {
-    if (r.kind !== 'p' || r.phase !== line.phase || (added.has(r) && i > at)) return
-    if (arrival === null || r.seq > arrival.seq) arrival = r
-  })
-  return arrival
-}
-
-/**
  * Refusals for a block against the block it replaces (null: the plan is new).
  * Old lines are compared as serialised bytes; the grammar has one spelling per
  * block, so equal bytes and equal records are the same thing.
@@ -404,6 +389,23 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push(...closeRefusals(next))
       continue
     }
+    if (record.kind === 'p') {
+      // A new set may not repeat an earlier one that a committed approvable line (or a merge parent's) names:
+      // phaseDone matches by hash, so that approval (inert below, or stale since an amend) would count for the new
+      // set unjudged. An approvable line this diff adds does not refuse it: on the current set it is judged and its
+      // proofs re-run below, and off it, it is committed by the time a later diff repeats the hash. A repeat no
+      // approval names is fine. zhrn plan amend (verbs.ts) compares the current set only, so the verb can write this line.
+      const hash = proofSetHash(record)
+      const twin = next.records.find((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && r.seq < record.seq && proofSetHash(r) === hash)
+      if (twin !== undefined && next.records.some((r) => r.kind === 'v' && r.phase === record.phase && approvable(r.verdict) && r.proofHash === hash && !addedSet.has(r))) {
+        refusals.push({
+          field: recordLabel(record),
+          rule: 'proof set ' + record.phase + ' ' + record.seq + ' repeats ' + record.phase + ' ' + twin.seq + ', which a committed approvable line names; a new set must differ from every approved one',
+          next: undo + ', then change a proof command so that the set is new: zhrn plan amend ' + record.phase + ' --classes ' + record.classes.join(',') + " --proof '<cmd>'",
+        })
+      }
+      continue
+    }
     if (record.kind !== 'v' || record.verdict === 'BLOCKED' || record.verdict === 'UNBLOCKED') continue
     const field = recordLabel(record)
     if (next.base === null) {
@@ -418,12 +420,11 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     // A verb gates the current proof set only: an approvable line naming a superseded one is stale on arrival.
     const current = currentProofSet(next, record.phase)
     if (approvable(record.verdict) && current !== null && proofSetHash(current) !== record.proofHash) {
-      // Unless the amend came after it in the same diff (a range sees every commit's lines at once): then the
-      // line was on the current set when its verb wrote it, and is history now. It is not judged and its proofs
-      // are not re-run (they may pin a tree the range has left); phaseDone never counts it, as its hash is not
-      // the current set's. File position is read for this one question only; effect still comes from seq.
-      const arrival = setOnArrival(next, record, addedSet)
-      if (arrival !== null && proofSetHash(arrival) === record.proofHash) continue
+      // Refused when a committed set (or a merge parent's) supersedes the one it names. Superseded only by sets this
+      // diff adds (a range sees every commit's lines at once), the line is inert: not refused, not judged, its proofs
+      // not re-run (they may pin a tree the range has left). It can never count: once it is committed no new
+      // set may repeat the hash it names, so phaseDone finds no current set under it. Seq and added-or-not decide this, never file position.
+      if (!next.records.some((r) => r.kind === 'p' && r.phase === record.phase && r.seq > set.seq && !addedSet.has(r))) continue
       refusals.push({
         field,
         rule: 'proof hash ' + record.proofHash + ' names proof set ' + record.phase + ' ' + set.seq + ', superseded by ' + record.phase + ' ' + current.seq + '; an approvable line judges the current set',

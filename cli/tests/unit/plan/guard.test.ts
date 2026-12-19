@@ -604,13 +604,14 @@ function planText(...lines: string[]): string {
   return ['---', 'zhrn-plan: 1', ...lines, '---', '# demo', ''].join('\n')
 }
 
-describe('a superseded approvable line: history when the amend came later, stale when it came first', () => {
+describe('a superseded approvable line: inert when only added sets supersede it, stale when a committed one does', () => {
   const A = 'p: build 1 output,unit\ttest -f nope'
   const B = 'p: build 2 output,unit\tbun test'
   const HA = hash('output,unit', 'test -f nope')
   const SHIP = 'p: ship 1 output,unit\tbun test'
   const v = (seq: number, h: string, rest = 'APPROVED gate same-session m'): string => 'v: build ' + seq + ' ' + rest + ' ' + SHA + ' ' + h
   const stale = 'demo v build 1: proof hash ' + HA + ' names proof set build 1, superseded by build 2; an approvable line judges the current set'
+  const repeats = (seq: number, of: number): string => 'demo p build ' + seq + ': proof set build ' + seq + ' repeats build ' + of + ', which a committed approvable line names; a new set must differ from every approved one'
 
   test('a plan born with p1, v1, p2, v2 is accepted and only the current set is re-executed', () => {
     const p = probe()
@@ -618,35 +619,65 @@ describe('a superseded approvable line: history when the amend came later, stale
     expect(p.ran).toEqual(['bun test'])
   })
 
-  test('the history line is not judged at all: a lane raised to high-risk does not refuse its same-session judge', () => {
+  test('the inert line is not judged at all: a lane raised to high-risk does not refuse its same-session judge', () => {
     const p = probe({ raise: 'high-risk' })
     const next = block(...HEAD, A, SHIP, v(1, HA), 'p: build 2 output,unit,integration\tbun test', v(2, H3, 'APPROVED full independent opus'))
     expect(rules(null, next, p)).toEqual([])
     expect(p.ran).toEqual(['bun test'])
   })
 
-  test('a line appended after the newer set is stale on arrival, also when the plan is born with it', () => {
+  test('a line superseded by a committed set is stale on arrival, wherever the file puts it', () => {
+    const old = block(...HEAD, A, SHIP, B)
     const p = probe()
-    expect(rules(null, block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([stale])
+    expect(rules(old, block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([stale])
+    expect(rules(old, block(...HEAD, A, SHIP, v(1, HA), B), p)).toEqual([stale])
+    expect(rules(block(...HEAD, A, SHIP), block(...HEAD, A, SHIP, v(1, HA), B), probe({ known: new Set([B]) }))).toEqual([stale])
     expect(p.ran).toEqual([])
   })
 
-  test('a line written above a committed newer set is still stale: an old p line precedes every added line', () => {
-    const old = block(...HEAD, A, SHIP, B)
-    expect(rules(old, block(...HEAD, A, SHIP, v(1, HA), B))).toEqual([stale])
-  })
-
-  test('a line above every proof set of its phase is stale, not history', () => {
-    expect(rules(null, block(...HEAD, v(1, HA), A, SHIP, B))).toEqual([stale])
-  })
-
-  test('a line whose set is current again (amended back to the same proofs) is live and re-executed', () => {
+  test('file position decides nothing: superseded only by added sets, the line is inert in any order', () => {
     const p = probe()
-    expect(rules(null, block(...HEAD, A, SHIP, v(1, HA), B, 'p: build 3 output,unit\ttest -f nope'), p)).toEqual([])
-    expect(p.ran).toEqual(['test -f nope'])
+    expect(rules(null, block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([])
+    expect(rules(null, block(...HEAD, v(1, HA), A, SHIP, B), p)).toEqual([])
+    expect(rules(block(...HEAD, A, SHIP), block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([])
+    expect(p.ran).toEqual([])
   })
 
-  test('a history line never makes its phase done: a dependent after: gate and close are refused', () => {
+  test('a new proof set that repeats an approved earlier one is refused, so an inert or stale approval is never revived', () => {
+    const p = probe()
+    const one = [...HEAD, A, SHIP, v(1, HA), B]
+    expect(rules(null, block(...one), p)).toEqual([])
+    const two = [...one, 'p: build 3 output,unit\ttest -f nope']
+    expect(rules(block(...one), block(...two), p)).toEqual([repeats(3, 1)])
+    expect(p.ran).toEqual([])
+    // All in one diff the approval is on the current set again: live, so it is judged and its proofs are re-run.
+    expect(rules(null, block(...two), p)).toEqual([])
+    expect(p.ran).toEqual(['test -f nope'])
+    // Approved set 1, set 2, set 1 again, each its own commit: the last is refused.
+    const approved = [...HEAD, A, SHIP, v(1, HA)]
+    expect(rules(block(...approved, B), block(...approved, B, 'p: build 3 output,unit\ttest -f nope'))).toEqual([repeats(3, 1)])
+    // Classes are part of the hash, another phase is another namespace, and a committed repeat is not judged again.
+    expect(rules(block(...one), block(...one, 'p: build 3 output,unit,integration\ttest -f nope'))).toEqual([])
+    expect(rules(block(...one), block(...one, 'p: ship 2 output,unit\ttest -f nope'))).toEqual([])
+    expect(rules(block(...two), block(...two, 'p: build 4 output,unit\ttest -f other'))).toEqual([])
+  })
+
+  test('an amend back to a set no approvable line names is accepted, and its new approval is judged and re-executed', () => {
+    const rc = v(1, H, 'REQUEST_CHANGES gate same-session m')
+    const back = [...HEAD, A, SHIP, B, rc, 'p: build 3 output,unit\ttest -f nope']
+    const p = probe()
+    expect(rules(block(...HEAD, A, SHIP, B, rc), block(...back), p)).toEqual([])
+    expect(rules(block(...back), block(...back, v(2, HA)), p)).toEqual([])
+    expect(p.ran).toEqual(['test -f nope'])
+    // The amend back and its approval in one commit (the test-plan-guard.sh fixture): the added approval is live, not a reason to refuse.
+    expect(rules(block(...HEAD, A, SHIP, B, rc), block(...back, v(2, HA)), p)).toEqual([])
+    expect(p.ran).toEqual(['test -f nope', 'test -f nope'])
+    // Once approved, the same hash cannot come back a third time.
+    const again = [...back, v(2, HA), 'p: build 4 output,unit\tbun test']
+    expect(rules(block(...again), block(...again, 'p: build 5 output,unit\ttest -f nope'))).toEqual([repeats(5, 1)])
+  })
+
+  test('an inert line never makes its phase done: a dependent after: gate and close are refused', () => {
     const born = [...HEAD, A, SHIP, v(1, HA), B]
     const p = probe()
     expect(rules(null, block(...born, V_SHIP), p)).toEqual(['demo v ship 1: after: phase build is not done (its last v line must be approvable on its current proof set)'])
@@ -742,12 +773,12 @@ describe('runGuard', () => {
     expect(out.out).not.toContain('freeze.txt')
   })
 
-  test('a line stale on arrival is refused by --staged and by --range', async () => {
+  test('a line stale on arrival against a committed set is refused by --staged and by --range', async () => {
     const r = repo()
-    const base = r.git('rev-parse', 'HEAD')
     const amended = [...HEAD, ...OKP, 'p: build 2 output,unit\ttest -f README.md && test -f README.md']
     r.plan(planText(...amended))
     r.git('commit', '-q', '-m', 'docs(plan): new and amend')
+    const amend = r.git('rev-parse', 'HEAD')
     r.plan(planText(...amended, 'v: build 1 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + HOK))
     const refusal = 'refused: demo v build 1: proof hash ' + HOK + ' names proof set build 1, superseded by build 2; an approvable line judges the current set'
     const staged = await r.guard('--staged')
@@ -755,7 +786,7 @@ describe('runGuard', () => {
     expect(staged.err).toContain(refusal)
     expect(staged.out).not.toContain('re-executing proof')
     r.git('commit', '-q', '-m', 'docs(plan): stale gate')
-    const ranged = await r.guard('--range', base + '..HEAD')
+    const ranged = await r.guard('--range', amend + '..HEAD')
     expect(ranged.code).toBe(1)
     expect(ranged.err).toContain(refusal)
     expect(ranged.out).not.toContain('re-executing proof')
