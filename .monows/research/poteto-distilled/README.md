@@ -22,8 +22,8 @@
 ### A row with no known source commit
 Two ports record no upstream sha: `5505f07` ("port swarm, arena and interrogate rules from pstack") and `025c593` ("give each rule a stable ID").
 
-- The row says "upstream sha not recorded". A sha is never guessed or back-filled from a similar-looking commit.
-- Before any further port that touches such a file, the owner finds the source commit in the upstream repository and records it; until then the dry run treats the row as unverified.
+- Neither has a `NOTICE.md` row yet, so the dry run does not list them; a clean dry run says nothing about them.
+- A sha is never guessed or back-filled from a similar-looking commit. Before any further port that touches their files, the owner finds each source commit in the upstream repository and adds the row.
 
 ## Rolling back a port
 

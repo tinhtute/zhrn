@@ -36,9 +36,9 @@ Degrade: a failed gate (a `REQUEST_CHANGES` or `BLOCKED` line), a `stop_if` or `
 - Degrade: a Supervisor report of an overridden disagreement → L4, and the owner decides whether the team restarts.
 
 ### Example: one degrade
-A phase runs at L4 with three writers. Writer two opens a PR, and `zhrn check risk` returns `needs-review` for it.
+A phase runs at L4 with three writers. Writer two opens a PR whose `zhrn check risk` facts include an `always_review` hit, so its risk verdict is **needs-review**.
 
-1. The verdict is a failed gate for L4 (its degrade line above). The coordinator appends one `decision` to `## Log`: `degrade: L4 → L3: needs-review risk verdict`.
+1. That verdict is a failed gate for L4 (its degrade line above). The coordinator appends one `decision` to `## Log`: `degrade: L4 → L3: needs-review risk verdict`.
 2. The rest of the phase runs at L3. Land stops auto-merging: the flagged PR waits for the owner's review, and the PRs that follow wait for it too.
 3. The coordinator does not retry the verdict at L4 and no worker asks to go back up.
 4. The next phase reads its entry conditions again. If it needs L4, it needs a fresh approvable gate line and a stop predicate; the earlier `degrade` line does not carry over.

@@ -15,6 +15,7 @@ v: layers 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 56a280893ec0
 v: trm 1 APPROVED full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 62afaba7f714
 v: caps 1 APPROVED full independent claude-fable-5-2 56a280893ec0517c768eb03e20858f920ba5dd2b 171dbae9d7a6
 v: layers 2 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 1d4cf58cb88d972a9ed8abebac4698805d3ebfe7 4a595ad54400
+v: layers 3 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 05b75d9f9f45a2cee679c90e49c4c4bbd0b319cf 4a595ad54400
 ---
 ---
 status: active
@@ -154,9 +155,23 @@ lane: high-risk
   - judge: independent
   - judge_model: claude-fable-5-2
   - judged_sha: 1d4cf58cb88d972a9ed8abebac4698805d3ebfe7
+- 2026-12-19T12:05:22Z — phase `layers` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `bash scripts/ci/test-guards.sh` — exit 0, "guards: 164 passed, 0 failed" (7 of the 8 new cases fail with guard.ts from 4bfe5188; the two-periods case is a control)
+  - `grep -c "^[0-9]\." skills/stages/retro/references/encoding-invariants.md` — exit 0, prints 12 (the verifier read lines 12-18 for the seven layers)
+  - `bash scripts/ci/validate-skills.sh` — exit 0, "25 skill(s) valid"
+  - scope: on target — the delta 4bfe5188..05b75d9f for this plan is cli/src/plan/guard.ts, cli/tests/unit/plan/guard.test.ts, scripts/ci/test-guards.sh and the Current State line
+  - proof_classes: output, unit, integration
+  - requirements: R1 met (unchanged) | R2 met (unchanged) | R6 met (a prefix holding any of [ ] * ? ! + @ ( ) { } | never counts as broader; the exact phrase with one period then whitespace approves and two periods refuse; `bun test tests/unit/plan` 415 pass, 0 fail)
+  - rollback_point: 4bfe5188a50bde5de5bb599b4148008f9d2d5614
+  - requests: 1. .monows/plans/active/distilled-trust.md Current State said "CI-verified" with no CI run behind it (reworded after this entry); 2. the same line dropped the two open requests of the previous layers entry (restored after this entry); 3. `cd cli && bun test` exited 1 on cli/tests/unit/plan/migrate.test.ts:33 (a 5 s beforeAll timeout around reconstruct.sh, untouched by the delta, under load); re-run before merge; 4. the suite has no case for `@(a/b)x` replaced by `@(a/**` and no single-character control for "("; 5. no Log line records this fix round, which reverses a request recorded as left open on purpose; 6. backslash is outside the metacharacter class: sound by reading, not probed
+  - proof_gaps: judge: independent is testimony: a separate verifier agent session judged 4bfe5188..05b75d9f in a read-only worktree, with two guard.ts mutants in a scratch clone, and the guard cannot prove it; CI state was not read; the SELF-GRANT cases run `bun cli/src/cli.ts` from source, and the rule is not live in this repository's hook until a zhrn release after 0.46.3 is on PATH; owner approval is a declared line any writer can add
+  - judge: independent
+  - judge_model: claude-fable-5-2
+  - judged_sha: 05b75d9f9f45a2cee679c90e49c4c4bbd0b319cf
+
 ## Current State and Next Action
 - active_phase: caps
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: CI-verified (2026-12-19): the extglob/brace prefix and the period-then-whitespace approval are fixed, with cases in guard.test.ts and test-guards.sh. Owner-pending: SELF-GRANT is live in the hook only after a zhrn release carries it (CHANGELOG names the first release after 0.46.3); whether `AGENTS.md` needs a one-line pointer to the ladder
+- open_items: Verified locally, not yet in CI (2026-12-19): the extglob/brace prefix and the period-then-whitespace approval are fixed, with cases in guard.test.ts and test-guards.sh. Still open from the layers Validation entries: a lane raise and an owner-approved lowering are both refused (cli/src/plan/guard.ts:346); the comma list, a capital "Approve" and a glob with a space were not re-run; the requests on the 2026-12-19 layers entry. Owner-pending: SELF-GRANT is live in the hook only after a zhrn release carries it (CHANGELOG names the first release after 0.46.3); whether `AGENTS.md` needs a one-line pointer to the ladder
 - exact_next_action: handoff closes the plan after the owner reads the open items
