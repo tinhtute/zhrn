@@ -331,6 +331,21 @@ function profileRefusal(text: string, line: VLine, env: RuleEnv): Refusal | null
 }
 
 /**
+ * The proof set that was current when an added v line arrived: the highest seq among the p lines of its phase
+ * that are not added (committed, or a merge parent's: they precede every added line wherever the file puts
+ * them) or that stand above the line. Null when no such set exists.
+ */
+function setOnArrival(next: Block, line: VLine, added: Set<BlockRecord>): ProofSet | null {
+  const at = next.records.indexOf(line)
+  let arrival: ProofSet | null = null
+  next.records.forEach((r, i) => {
+    if (r.kind !== 'p' || r.phase !== line.phase || (added.has(r) && i > at)) return
+    if (arrival === null || r.seq > arrival.seq) arrival = r
+  })
+  return arrival
+}
+
+/**
  * Refusals for a block against the block it replaces (null: the plan is new).
  * Old lines are compared as serialised bytes; the grammar has one spelling per
  * block, so equal bytes and equal records are the same thing.
@@ -377,6 +392,8 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   }
   const ran = new Set<string>()
 
+  const addedSet = new Set<BlockRecord>(added)
+
   for (const record of added) {
     const sha = record.kind === 'close' ? record.sha : record.kind === 'v' ? record.judgedSha : null
     if (sha !== null && next.base !== null && sha.length !== next.base.sha.length) {
@@ -401,6 +418,12 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     // A verb gates the current proof set only: an approvable line naming a superseded one is stale on arrival.
     const current = currentProofSet(next, record.phase)
     if (approvable(record.verdict) && current !== null && proofSetHash(current) !== record.proofHash) {
+      // Unless the amend came after it in the same diff (a range sees every commit's lines at once): then the
+      // line was on the current set when its verb wrote it, and is history now. It is not judged and its proofs
+      // are not re-run (they may pin a tree the range has left); phaseDone never counts it, as its hash is not
+      // the current set's. File position is read for this one question only; effect still comes from seq.
+      const arrival = setOnArrival(next, record, addedSet)
+      if (arrival !== null && proofSetHash(arrival) === record.proofHash) continue
       refusals.push({
         field,
         rule: 'proof hash ' + record.proofHash + ' names proof set ' + record.phase + ' ' + set.seq + ', superseded by ' + record.phase + ' ' + current.seq + '; an approvable line judges the current set',

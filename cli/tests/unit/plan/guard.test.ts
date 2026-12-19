@@ -604,6 +604,57 @@ function planText(...lines: string[]): string {
   return ['---', 'zhrn-plan: 1', ...lines, '---', '# demo', ''].join('\n')
 }
 
+describe('a superseded approvable line: history when the amend came later, stale when it came first', () => {
+  const A = 'p: build 1 output,unit\ttest -f nope'
+  const B = 'p: build 2 output,unit\tbun test'
+  const HA = hash('output,unit', 'test -f nope')
+  const SHIP = 'p: ship 1 output,unit\tbun test'
+  const v = (seq: number, h: string, rest = 'APPROVED gate same-session m'): string => 'v: build ' + seq + ' ' + rest + ' ' + SHA + ' ' + h
+  const stale = 'demo v build 1: proof hash ' + HA + ' names proof set build 1, superseded by build 2; an approvable line judges the current set'
+
+  test('a plan born with p1, v1, p2, v2 is accepted and only the current set is re-executed', () => {
+    const p = probe()
+    expect(rules(null, block(...HEAD, A, SHIP, v(1, HA), B, v(2, H)), p)).toEqual([])
+    expect(p.ran).toEqual(['bun test'])
+  })
+
+  test('the history line is not judged at all: a lane raised to high-risk does not refuse its same-session judge', () => {
+    const p = probe({ raise: 'high-risk' })
+    const next = block(...HEAD, A, SHIP, v(1, HA), 'p: build 2 output,unit,integration\tbun test', v(2, H3, 'APPROVED full independent opus'))
+    expect(rules(null, next, p)).toEqual([])
+    expect(p.ran).toEqual(['bun test'])
+  })
+
+  test('a line appended after the newer set is stale on arrival, also when the plan is born with it', () => {
+    const p = probe()
+    expect(rules(null, block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([stale])
+    expect(p.ran).toEqual([])
+  })
+
+  test('a line written above a committed newer set is still stale: an old p line precedes every added line', () => {
+    const old = block(...HEAD, A, SHIP, B)
+    expect(rules(old, block(...HEAD, A, SHIP, v(1, HA), B))).toEqual([stale])
+  })
+
+  test('a line above every proof set of its phase is stale, not history', () => {
+    expect(rules(null, block(...HEAD, v(1, HA), A, SHIP, B))).toEqual([stale])
+  })
+
+  test('a line whose set is current again (amended back to the same proofs) is live and re-executed', () => {
+    const p = probe()
+    expect(rules(null, block(...HEAD, A, SHIP, v(1, HA), B, 'p: build 3 output,unit\ttest -f nope'), p)).toEqual([])
+    expect(p.ran).toEqual(['test -f nope'])
+  })
+
+  test('a history line never makes its phase done: a dependent after: gate and close are refused', () => {
+    const born = [...HEAD, A, SHIP, v(1, HA), B]
+    const p = probe()
+    expect(rules(null, block(...born, V_SHIP), p)).toEqual(['demo v ship 1: after: phase build is not done (its last v line must be approvable on its current proof set)'])
+    expect(p.ran).toEqual([])
+    expect(rules(null, block(...born, 'close: ' + SHA))[0]).toContain('phase build was approved on a proof set that has since been amended (stale)')
+  })
+})
+
 describe('runGuard', () => {
   const OKP = ['p: build 1 output,unit\ttest -f README.md', 'p: ship 1 output,unit\ttest -f README.md']
   const HOK = hash('output,unit', 'test -f README.md')
@@ -663,6 +714,64 @@ describe('runGuard', () => {
     expect(skipped.out).not.toContain('re-executing proof')
     expect((await r.guard('--range', range, '--bogus')).code).toBe(2)
     expect((await r.guard('--staged', '--no-proofs')).code).toBe(2)
+  })
+
+  test('--range accepts a born plan whose first approval was superseded later, and re-executes the current set only', async () => {
+    const r = repo()
+    const base = r.git('rev-parse', 'HEAD')
+    writeFileSync(join(r.dir, 'freeze.txt'), 'x\n')
+    r.git('add', 'freeze.txt')
+    const one = ['p: build 1 output,unit\ttest -f freeze.txt', OKP[1]!]
+    const lines = [...HEAD, ...one]
+    const step = async (line: string, message: string): Promise<void> => {
+      lines.push(line)
+      r.plan(planText(...lines))
+      expect((await r.guard('--staged')).code).toBe(0)
+      r.git('commit', '-q', '-m', message)
+    }
+    r.plan(planText(...lines))
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    await step('v: build 1 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + hash('output,unit', 'test -f freeze.txt'), 'docs(plan): gate 1')
+    r.git('rm', '-q', 'freeze.txt')
+    await step('p: build 2 output,unit\ttest -f README.md', 'docs(plan): amend')
+    await step('v: build 2 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + HOK, 'docs(plan): gate 2')
+    const out = await r.guard('--range', base + '..HEAD')
+    expect(out.err).toBe('')
+    expect(out.code).toBe(0)
+    expect(out.out).toContain('re-executing proof [v build 2]: test -f README.md')
+    expect(out.out).not.toContain('freeze.txt')
+  })
+
+  test('a line stale on arrival is refused by --staged and by --range', async () => {
+    const r = repo()
+    const base = r.git('rev-parse', 'HEAD')
+    const amended = [...HEAD, ...OKP, 'p: build 2 output,unit\ttest -f README.md && test -f README.md']
+    r.plan(planText(...amended))
+    r.git('commit', '-q', '-m', 'docs(plan): new and amend')
+    r.plan(planText(...amended, 'v: build 1 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + HOK))
+    const refusal = 'refused: demo v build 1: proof hash ' + HOK + ' names proof set build 1, superseded by build 2; an approvable line judges the current set'
+    const staged = await r.guard('--staged')
+    expect(staged.code).toBe(1)
+    expect(staged.err).toContain(refusal)
+    expect(staged.out).not.toContain('re-executing proof')
+    r.git('commit', '-q', '-m', 'docs(plan): stale gate')
+    const ranged = await r.guard('--range', base + '..HEAD')
+    expect(ranged.code).toBe(1)
+    expect(ranged.err).toContain(refusal)
+    expect(ranged.out).not.toContain('re-executing proof')
+  })
+
+  test('--range: a superseded approval does not open a dependent after: phase', async () => {
+    const r = repo()
+    const base = r.git('rev-parse', 'HEAD')
+    const head = r.git('rev-parse', 'HEAD')
+    const v = (phase: string): string => 'v: ' + phase + ' 1 APPROVED gate same-session m ' + head + ' ' + HOK
+    r.plan(planText(...HEAD, ...OKP, v('build'), 'p: build 2 output,unit\ttest -f README.md && test -f README.md', v('ship')))
+    r.git('commit', '-q', '-m', 'docs(plan): born')
+    const out = await r.guard('--range', base + '..HEAD')
+    expect(out.code).toBe(1)
+    expect(out.err).toContain('refused: demo v ship 1: after: phase build is not done')
+    expect(out.out).not.toContain('re-executing proof')
   })
 
   test('--range --no-proofs still refuses a cannot-fail proof and a hand edit of a committed line', async () => {
