@@ -843,6 +843,13 @@ describe('runGuard', () => {
     }
     withOwner('approve Review-exempt scripts/ci/**.')
     expect((await code()).code).toBe(0)
+    // Trailing whitespace after the one period still approves; two periods still refuse.
+    for (const text of ['approve Review-exempt scripts/ci/**. ', 'approve Review-exempt scripts/ci/**.  ', 'approve Review-exempt scripts/ci/**.\t']) {
+      withOwner(text)
+      expect((await code()).code).toBe(0)
+    }
+    withOwner('approve Review-exempt scripts/ci/**.. ')
+    expect((await code()).code).toBe(1)
     withOwner()
     // Moving a glob from Always-review to High-risk alone is not a tightening: zhrn check risk reads only Always-review.
     put('- Always-review paths: AGENTS.md\n' + HIGH + EXEMPT)
@@ -872,6 +879,15 @@ describe('runGuard', () => {
     const meta = await code()
     expect(meta.code).toBe(1)
     expect(meta.err).toContain('removes c?i/x/** from High-risk paths')
+    // An extglob or brace prefix is never read as broader either.
+    for (const prefix of ['+(scripts)', '@(a|b)', '!(x)', '{a,b}']) {
+      put(ALWAYS + '- High-risk paths: scripts/ci/**, cli/src/plan/**, ' + prefix + '/x/**\n' + EXEMPT)
+      r.git('commit', '-q', '-m', 'docs: ' + prefix)
+      put(ALWAYS + '- High-risk paths: scripts/ci/**, cli/src/plan/**, ' + prefix + '/**\n' + EXEMPT)
+      const ext = await code()
+      expect(ext.code).toBe(1)
+      expect(ext.err).toContain('/x/** from High-risk paths')
+    }
   })
 
   test('R6 SELF-GRANT: a first AGENTS.md on an unborn HEAD passes', async () => {

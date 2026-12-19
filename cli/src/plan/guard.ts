@@ -830,17 +830,17 @@ function logLines(text: string): string[] {
 const OWNER_TEXT = /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — \S+ — decision — owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
 
 /**
- * The owner text as whitespace- or backtick-delimited tokens, one trailing period dropped. An approval
+ * The owner text, trimmed, as whitespace- or backtick-delimited tokens, one trailing period dropped. An approval
  * is the whole text, so words before "approve" or after the phrase never approve.
  */
 function ownerTokens(line: string): string[] {
   const text = OWNER_TEXT.exec(line)?.[1] ?? ''
-  return text.replace(/\.$/, '').split(/[\s`]+/).filter((t) => t !== '')
+  return text.trim().replace(/\.$/, '').split(/[\s`]+/).filter((t) => t !== '')
 }
 
-/** A removal that tightens: the head of the same list holds <prefix>/**, <prefix> has no glob metacharacter, and glob starts with <prefix>/. */
+/** A removal that tightens: the head of the same list holds <prefix>/**, <prefix> has no glob, extglob or brace metacharacter ([ ] * ? ! + @ ( ) { } |), and glob starts with <prefix>/. */
 function broaderIn(list: string[], glob: string): boolean {
-  return list.some((g) => g !== glob && g.endsWith('/**') && !/[[*?]/.test(g.slice(0, -3)) && glob.startsWith(g.slice(0, -2)))
+  return list.some((g) => g !== glob && g.endsWith('/**') && !/[[\]*?!+@(){}|]/.test(g.slice(0, -3)) && glob.startsWith(g.slice(0, -2)))
 }
 
 /**
@@ -850,11 +850,11 @@ function broaderIn(list: string[], glob: string): boolean {
  *   a glob removed from High-risk paths      "approve removing <glob> from High-risk paths"
  *   a glob removed from Always-review paths  "approve removing <glob> from Always-review paths"
  * The phrase is the whole owner text after "owner <date>:", one phrase per line, with <glob> a whole
- * whitespace- or backtick-delimited token equal to the glob and one trailing period allowed; nothing
+ * whitespace- or backtick-delimited token equal to the glob and one trailing period (then any whitespace) allowed; nothing
  * else approves. A High-risk line that goes from absent or empty to non-empty ends the fallback to
  * Always-review, so each base Always-review glob the new list omits counts as removed from High-risk.
  * A removal that tightens needs no line: a glob whose same list now holds a strictly broader
- * <prefix>/** (scripts/ci/** -> scripts/**), <prefix> free of [, * and ?. Moving a glob from
+ * <prefix>/** (scripts/ci/** -> scripts/**), <prefix> free of [ ] * ? ! + @ ( ) { } |. Moving a glob from
  * Always-review to High-risk is a removal: zhrn check risk reads only Always-review.
  * The line is declared, not proven: it says who approved, and the guard checks it is there. Read only
  * when the diff touches AGENTS.md. An AGENTS.md absent at the base widens nothing, so a first add

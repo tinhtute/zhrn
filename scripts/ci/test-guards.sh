@@ -1017,6 +1017,16 @@ else
 	[ "$rc" = 0 ] && git -C "$sg" diff --cached -- AGENTS.md | grep -q '^+- Review-exempt paths: .*scripts/ci/\*\*' &&
 		ok "SELF-GRANT one trailing period after the approved glob still approves" ||
 		bad "SELF-GRANT a trailing period must still approve: rc=$rc $(tail -3 "$tmp/sg.out")"
+	for sgtail in ' ' '  ' "$(printf '\t')"; do
+		sg_try 'scripts/ci/**' "approve Review-exempt scripts/ci/**.$sgtail"; rc=$?
+		[ "$rc" = 0 ] &&
+			ok "SELF-GRANT a trailing period then whitespace still approves" ||
+			bad "SELF-GRANT a period then whitespace must still approve: rc=$rc $(tail -3 "$tmp/sg.out")"
+	done
+	sg_try 'scripts/ci/**' 'approve Review-exempt scripts/ci/**.. '; rc=$?
+	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md Review-exempt: R6 SELF-GRANT: adds scripts/ci/\*\* to' "$tmp/sg.out" &&
+		ok "SELF-GRANT two trailing periods then a space do not approve" ||
+		bad "SELF-GRANT two trailing periods must not approve: rc=$rc $(tail -3 "$tmp/sg.out")"
 	# Tightening is not a removal: Always-review drops a glob High-risk keeps; a list swaps a glob for <prefix>/**.
 	git -C "$sg" reset -q --hard "$sgbase"
 	sed -e 's|^- Always-review paths: .*$|- Always-review paths: scripts/**, AGENTS.md|' -e 's|^- High-risk paths: .*$|- High-risk paths: scripts/**|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"
@@ -1032,6 +1042,19 @@ else
 	[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md High-risk: R6 SELF-GRANT: removes scripts/ci/\*\* from High-risk paths' "$tmp/sg.out" &&
 		ok "SELF-GRANT a swap to a glob not of the form <prefix>/** is refused" ||
 		bad "SELF-GRANT a non-prefix swap must be refused: rc=$rc $(tail -3 "$tmp/sg.out")"
+	# An extglob or brace prefix is never read as broader: <prefix>/x/** -> <prefix>/** is a removal.
+	sg_high() { printf '%s\n' '- Always-review paths: scripts/ci/**, AGENTS.md' "- High-risk paths: scripts/ci/**, $1" '- Review-exempt paths: cli/package.json' > "$sg/AGENTS.md"; }
+	for sgpre in '+(scripts)' '@(a|b)' '!(x)' '{a,b}'; do
+		git -C "$sg" reset -q --hard "$sgbase"
+		sg_high "$sgpre/x/**"
+		git -C "$sg" add -A && git -C "$sg" commit -qm "chore: $sgpre"
+		sg_high "$sgpre/**"
+		git -C "$sg" add -A
+		sgg --staged; rc=$?
+		[ "$rc" = 1 ] && grep -q '^refused: AGENTS.md High-risk: R6 SELF-GRANT: removes .*/x/\*\* from High-risk paths' "$tmp/sg.out" &&
+			ok "SELF-GRANT a swap to the extglob or brace prefix [$sgpre/**] is refused" ||
+			bad "SELF-GRANT an extglob or brace prefix [$sgpre/**] must not count as broader: rc=$rc $(tail -3 "$tmp/sg.out")"
+	done
 	# A High-risk line added where none was drops the Always-review fallback: each glob it omits is removed.
 	sgh="$tmp/sg-high"; mkdir -p "$sgh/.monows/plans/active"; gfix "$sgh"
 	cat "$SGFIX/AGENTS-nohigh.md" > "$sgh/AGENTS.md"
