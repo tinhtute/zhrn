@@ -26,8 +26,11 @@ The PR body's `## Exercised` section, and the `output` proof of the check entry:
 
 - `<command>` → <observed result>
 - Failure case: `<command>` → <observed result>
+- Feature map: <feature ID and entry point> | none for this surface
 - Not exercised: <what, and why> (or "nothing")
 - Try it: `<commands a reviewer can paste>`
 ```
+
+The Feature map line cites the feature map entry the drive proved (its feature ID and entry point from the verify skill's `features/`), whichever recipe ran, or says the map has none for that surface; never invent an entry.
 
 One line per thing exercised, command and observation, no logs, never a real secret.

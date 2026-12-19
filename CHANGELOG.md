@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- `zhrn plan guard` refuses a self-grant: a change to `AGENTS.md` that adds a Review-exempt path, or removes a path from High-risk or Always-review, needs an owner `decision` line with the exact approval phrase in a plan `## Log` changed by the same diff. A removal that a strictly broader `<prefix>/**` covers needs no line; a prefix with any glob, extglob or brace metacharacter never counts as broader. The rule is enforced by the first zhrn release after 0.46.3; until then the installed hook does not run it.
+- Skills CI checks the brief card (`test-brief-card.sh`) and the writing rules (`test-writing-rules.sh`); `validate-skills.sh` warns on a `SKILL.md` over 100 lines and fails one over 160.
+- Skills: a trust ladder with degrade rules for swarm work, a brief card with a worked example, a `§ Degrade` section in the check-risk rubric, and an offline upstream intake dry run (`scripts/ci/upstream-*.py`).
+
 ### Fixed
 - `zhrn plan guard --range` no longer refuses an approval that a later amend in the same range superseded (a gate → amend → gate history in a plan born in the range). Such a line is inert: not judged, its proofs not re-run, and it never counts for `after:`, done or close. An approval superseded by an already committed set is still refused as stale.
 - `zhrn plan guard` refuses a proof set that repeats an earlier set's hash when the repeat becomes the phase's current set and the phase's last `v` line is an approval naming that hash, on any side of a merge, so an approval that was never judged cannot come back to life. The set a `v` line names is the highest-seq match, so file order never decides.

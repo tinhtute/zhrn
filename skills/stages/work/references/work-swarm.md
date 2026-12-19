@@ -5,6 +5,47 @@ Loaded by [work-full.md](work-full.md) step 4 when a wave runs tasks on sub-agen
 - Shape: **partition** (disjoint slices, all required), **race** (N workers on one identical brief; declare `first pass`, `rank all` or `best-of` before spawning), or **review panel** (read-only reviewers on one diff).
 - State the done predicate for the wave before spawning: what each worker returns and what the combined tree must pass.
 
+## Trust ladder
+How much a run may decide on its own. A level opens only when the artifact the level below it left behind exists in the plan `## Log` or in git; the ladder reads those artifacts and adds no gate of its own (the gates stay with the `check` stage). The coordinator records the level it runs at as a `decision` line in `## Log`; no agent raises its own level, and a worker never asks for a higher one in its report.
+
+Degrade: a failed gate (a `REQUEST_CHANGES` or `BLOCKED` line), a `stop_if` or `escalate_when` match, or the level's own trigger below drops the run one level for the rest of the phase. Log it as `decision` reading `degrade: L<n> → L<n-1>: <trigger>`; never retry at the same level. Only the next phase reads the entry conditions again.
+
+### L1 one agent
+- Entry: a task with a named check command (a phase task's `check:`, or a bounded scope's one command).
+- Leaves behind: a `done` naming that check, its result and the tested source.
+- Degrade: the same check fails twice without new evidence → there is no level below; log `blocked` and stop for the owner.
+
+### L2 one to three agents
+- Entry: an L1 `done` in this plan, and tasks the plan marks independent whose write sets are disjoint (§ Separate before spawning).
+- Leaves behind: a `done` per worker naming its model, branch and commit SHA, and the combined tree that passed the phase check (§ Integrate step 5).
+- Degrade: a unit that exhausts its retries → L1.
+
+### L3 continuous cleanup
+- Entry: an L2 wave whose combined tree passed the phase check, and a rerunnable script that does or checks the cleanup.
+- Leaves behind: each cleanup change committed with that script's output, and a gate line for the phase that is approvable on its current proof set.
+- Degrade: a cleanup change that fails the script → L2.
+
+### L4 parallel or unattended
+- Entry: an approvable gate line on an earlier phase run at L2 or L3, and a stop predicate: every task carries `stop_if` and the phase carries `escalate_when`.
+- Leaves behind: an independent gate on each phase it ran, and a risk verdict per PR (`check-risk.md`).
+- Degrade: a needs-review risk verdict, a fail-closed one included → L3 (`check-risk.md` § Degrade).
+
+### L5 an always-on team
+- Entry: an L4 phase gated by an independent judge, a plan `## Standing Orders` section, and one canary unit taken end to end (`teamwork` step 2), started on the owner's request.
+- Leaves behind: the coordinator's tick entries and the Supervisor's reports in `## Log`.
+- Degrade: a Supervisor report of an overridden disagreement → L4, and the owner decides whether the team restarts.
+
+### Example: one degrade
+A phase runs at L4 with three writers. Writer two opens a PR whose `zhrn check risk` facts include an `always_review` hit, so its risk verdict is **needs-review**.
+
+1. That verdict is a failed gate for L4 (its degrade line above). The coordinator appends one `decision` to `## Log`: `degrade: L4 → L3: needs-review risk verdict`.
+2. The rest of the phase runs at L3. Land stops auto-merging: the flagged PR waits for the owner's review, and the PRs that follow wait for it too.
+3. The coordinator does not retry the verdict at L4 and no worker asks to go back up.
+4. The next phase reads its entry conditions again. If it needs L4, it needs a fresh approvable gate line and a stop predicate; the earlier `degrade` line does not carry over.
+
+## Width
+A wave runs at most five concurrent writers, one worktree each; read-only workers do not count. The coordinator is the only committer to the integration target; each writer commits only on its own worktree branch. More independent tasks than five wait for a slot rather than widening the wave. The cap bounds every wave; L2's one to three agents sit inside it, and only a run at L4 or above uses the rest.
+
 ## Separate before spawning
 Instructions are not concurrency control; a fence in the brief's prose is not a lock.
 

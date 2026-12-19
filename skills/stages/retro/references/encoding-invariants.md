@@ -5,6 +5,25 @@ check enforces policy but does not create it.
 
 Follow `.monows/WORKFLOW.md` and the host-resolved `handoff` skill's absorb rules before
 editing. Do not invent product policy.
+## Where A Rule Lives
+A rule is encoded in one of seven layers. Invest in them in this order; a rule
+sits in the earliest layer that can hold it, and agent text comes last:
+
+1. **Codebase shape** — the structure leaves no place for the wrong thing. Example: the plan state is one frontmatter block with one spelling (`cli/src/plan/block.ts`), so no second state store exists to drift.
+2. **Static analysis** — a check reads the source without running it. Example: the typecheck in `bash scripts/ci/test-zhrn-ts.sh` and the frontmatter check in `bash scripts/ci/validate-skills.sh`.
+3. **Tests** — a fixture fails when the rule breaks. Example: `cli/tests/unit/plan/guard.test.ts` and the SELF-GRANT cases in `bash scripts/ci/test-guards.sh`.
+4. **Formal methods** — a model or proof covers every input. Example: none yet.
+5. **Runtime harness** — the environment refuses the action as it happens. Example: the pre-commit hook from `scripts/install-git-hooks.sh` runs `zhrn plan guard --staged` on every commit.
+6. **Feedback loop** — observed outcomes are replayed against the rule. Example: `(cd cli && bun tests/replay/risk-history.ts)` replays `zhrn check risk` against real-history goldens.
+7. **Agent text** — a reference, skill or `AGENTS.md` line an agent reads. Example: the auto-merge rule under Unattended Shipping in `AGENTS.md`, which no check enforces.
+
+A rule climbs from text toward code, never the reverse: once a layer above
+text enforces it, the text only points at that check. A rule that has arrived
+as advice twice and still has no script enforcing it is a defect: encode it
+with the steps below, or record why no layer above text can hold it.
+
+These layers say where a rule lives. The enforcement levels in § 5 say how far
+a check reaches (local, hook, CI, branch protection); declare both separately.
 ## 1. Establish Authority
 Locate an accepted document or explicit owner decision that says what must be
 true. Record its path and exact rule. Code organization, repeated patterns,

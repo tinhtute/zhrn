@@ -16,6 +16,10 @@ on:
       - "scripts/ci/fixtures/**"
       - "scripts/ci/bundle.pl"
       - "scripts/ci/test-skill-scripts.sh"
+      - "scripts/ci/test-brief-card.sh"
+      - "scripts/ci/test-writing-rules.sh"
+      - "skills/poteto/references/brief.md"
+      - "skills/tools/technical-writing/references/**"
       - "models.json"
       - "skills/**/scripts/**"
       - ".github/workflows/skills-ci.yml"
@@ -36,6 +40,12 @@ jobs:
             echo "::error::validate-skills.sh accepted scripts/ci/fixtures/bad-skill"
             exit 1
           fi
+
+      - name: Brief card guard (the card passes, its negative fixture fails)
+        run: bash scripts/ci/test-brief-card.sh
+
+      - name: Writing rules guard (the rules pass, every bad fixture fails)
+        run: bash scripts/ci/test-writing-rules.sh
 
       - name: Validation left the checkout untouched
         run: test -z "$(git status --porcelain --ignored)"

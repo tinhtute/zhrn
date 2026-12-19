@@ -13,7 +13,7 @@ This reference is read once per session, not per transition. Step 5 closes with 
 
 1. **Repository state** — `git status --short --branch`, recent `git log`, diff stats.
 2. **Plan state** — by section, never the whole file (slice as in `work-full.md` step 1): Current State and the `## Log`/`## Validation` tails. On Claude Code in Code Mode (`REPL` and `Poll` tools) or on pi in codemode (the `codemode` tool), read the plan once and return Current State and the `## Log`/`## Validation` tails in one script, filtered to them; otherwise slice by section. Stop on any status disagreement.
-3. **Continuity facts** — done, in progress, blockers with unblock conditions, proof gaps.
+3. **Continuity facts** — done, in progress, blockers with unblock conditions, proof gaps; write each with a pointer, per the `technical-writing` skill's handoff shape (`references/technical-writing.md`).
 4. **Incomplete handoff** — update Current State: honest status, `blockers:`, `open_items:`, one exact next action. The plan stays active.
 5. Close every cleanly checked phase:
    - Require: phase `checked`, prior phases `done`, latest Validation `APPROVED`/`APPROVE_WITH_REQUESTS` for this phase's work, and no open blocker or proof gap.

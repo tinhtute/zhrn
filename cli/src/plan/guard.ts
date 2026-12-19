@@ -13,6 +13,9 @@
 //       (not under --range --no-proofs, the pre-push form; CI and --staged always re-run)
 //   R4  the lane's proof classes are all declared     R6  an always-review path raises the lane
 //   R7  a proof that cannot fail is refused           R8  high-risk or mode full names its judge
+//   R6 SELF-GRANT  a new Review-exempt entry, or an entry removed from High-risk or Always-review paths
+//                  (a High-risk line added where none was drops each Always-review glob it omits),
+//                  in AGENTS.md needs an owner decision line that is exactly the approval of that glob
 //   H3  mode full forbids a same-session judge
 // Nothing read from the environment relaxes a rule here. ZHRN_DEFAULT_BRANCH
 // only names the branch a range forks from; the pre-push hook also reads it to
@@ -878,10 +881,101 @@ interface Gate {
   judgeRange(): JudgeRange | string
 }
 
+/** A decision line the owner wrote through zhrn plan log: "- <stamp> — <phase> — decision — owner ...". */
+const OWNER_DECISION = /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — \S+ — decision — owner\b/
+
+/** The lines of a plan's ## Log section, up to the next ## heading. */
+function logLines(text: string): string[] {
+  const lines = text.split('\n')
+  const start = lines.indexOf('## Log')
+  if (start === -1) return []
+  const end = lines.findIndex((line, i) => i > start && line.startsWith('## '))
+  return lines.slice(start + 1, end === -1 ? lines.length : end)
+}
+
+/** The owner's text of an owner decision line: what follows the line's own "decision — owner <date>:" marker. */
+const OWNER_TEXT = /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — \S+ — decision — owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
+
+/**
+ * The owner text, trimmed, as whitespace- or backtick-delimited tokens, one trailing period dropped. An approval
+ * is the whole text, so words before "approve" or after the phrase never approve.
+ */
+function ownerTokens(line: string): string[] {
+  const text = OWNER_TEXT.exec(line)?.[1] ?? ''
+  return text.trim().replace(/\.$/, '').split(/[\s`]+/).filter((t) => t !== '')
+}
+
+/** A removal that tightens: the head of the same list holds <prefix>/**, <prefix> has no glob, extglob or brace metacharacter ([ ] * ? ! + @ ( ) { } |), and glob starts with <prefix>/. */
+function broaderIn(list: string[], glob: string): boolean {
+  return list.some((g) => g !== glob && g.endsWith('/**') && !/[[\]*?!+@(){}|]/.test(g.slice(0, -3)) && glob.startsWith(g.slice(0, -2)))
+}
+
+/**
+ * R6 SELF-GRANT: a change that widens AGENTS.md's review exemptions needs the owner's approval of each
+ * glob, as a decision line added to a plan's ## Log in the same diff:
+ *   a glob added to Review-exempt paths      "approve Review-exempt <glob>"
+ *   a glob removed from High-risk paths      "approve removing <glob> from High-risk paths"
+ *   a glob removed from Always-review paths  "approve removing <glob> from Always-review paths"
+ * The phrase is the whole owner text after "owner <date>:", one phrase per line, with <glob> a whole
+ * whitespace- or backtick-delimited token equal to the glob and one trailing period (then any whitespace) allowed; nothing
+ * else approves. A High-risk line that goes from absent or empty to non-empty ends the fallback to
+ * Always-review, so each base Always-review glob the new list omits counts as removed from High-risk.
+ * A removal that tightens needs no line: a glob whose same list now holds a strictly broader
+ * <prefix>/** (scripts/ci/** -> scripts/**), <prefix> free of [ ] * ? ! + @ ( ) { } |. Moving a glob from
+ * Always-review to High-risk is a removal: zhrn check risk reads only Always-review.
+ * The line is declared, not proven: it says who approved, and the guard checks it is there. Read only
+ * when the diff touches AGENTS.md. An AGENTS.md absent at the base widens nothing, so a first add
+ * passes; the limit: a staged delete then re-add passes the re-add, while a range guard still
+ * compares the base and head across both.
+ */
+async function policyWidening(deps: GuardDeps, base: string, head: string, plans: ChangedPlan[]): Promise<Refusal[]> {
+  const baseText = await readBlob(deps, base, 'AGENTS.md')
+  if (baseText === null) return []
+  const before = pathLists(baseText)
+  const after = pathLists((await readBlob(deps, head, 'AGENTS.md')) ?? '')
+  const texts: string[][] = []
+  for (const plan of plans) {
+    const old = new Set(logLines((await readOld(deps, base, plan)) ?? ''))
+    for (const line of logLines((await readBlob(deps, head, plan.path)) ?? '')) {
+      if (!old.has(line) && OWNER_DECISION.test(line)) texts.push(ownerTokens(line))
+    }
+  }
+  const approved = (phrase: string[]): boolean => texts.some((t) => t.length === phrase.length && phrase.every((word, i) => t[i] === word))
+  const refusals: Refusal[] = []
+  for (const glob of new Set(after['Review-exempt'].filter((g) => !before['Review-exempt'].includes(g)))) {
+    const phrase = ['approve', 'Review-exempt', glob]
+    if (approved(phrase)) continue
+    refusals.push({
+      field: 'AGENTS.md Review-exempt',
+      rule: 'R6 SELF-GRANT: adds ' + glob + ' to Review-exempt paths without an owner decision line "' + phrase.join(' ') + '" in a plan ## Log in the same change',
+      next: 'drop ' + glob + ' from AGENTS.md, or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
+    })
+  }
+  const fallbackEnds = before['High-risk'].length === 0 && after['High-risk'].length > 0
+  for (const list of ['High-risk', 'Always-review'] as const) {
+    const was = list === 'High-risk' && fallbackEnds ? before['Always-review'] : before[list]
+    for (const glob of new Set(was.filter((g) => !after[list].includes(g)))) {
+      if (broaderIn(after[list], glob)) continue
+      const phrase = ['approve', 'removing', glob, 'from', list, 'paths']
+      if (approved(phrase)) continue
+      refusals.push({
+        field: 'AGENTS.md ' + list,
+        rule: 'R6 SELF-GRANT: removes ' + glob + ' from ' + list + ' paths without an owner decision line "' + phrase.join(' ') + '" in a plan ## Log in the same change',
+        next: 'restore ' + glob + ' to ' + list + ' paths in AGENTS.md, or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
+      })
+    }
+  }
+  return refusals
+}
+
 async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
   const changed = changes(deps, base, head)
   const plans = changed.plans
-  if (plans.length === 0 && changed.deleted.length === 0) return EXIT.OK
+  const refusals: Refusal[] = changed.paths.includes('AGENTS.md') ? await policyWidening(deps, base, head, plans) : []
+  if (plans.length === 0 && changed.deleted.length === 0) {
+    printRefusals(ctx, refusals)
+    return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
+  }
   const staged = head === INDEX
   const none = 'no judge range resolves for ' + base + '..' + (staged ? 'index' : head)
   const noFork = 'no default branch resolves (origin/HEAD, origin/master, origin/main; or name one in ZHRN_DEFAULT_BRANCH), so no judge range for HEAD..index'
@@ -951,7 +1045,6 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     return text === null ? [] : text.split('\n').filter((l) => l.trim() !== '')
   })
 
-  const refusals: Refusal[] = []
   // A deleted plan with history is a removed block; the close move (completed/<slug>.md on the new side) is not.
   for (const path of changed.deleted) {
     const slug = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '')
