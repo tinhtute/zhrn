@@ -604,6 +604,186 @@ function planText(...lines: string[]): string {
   return ['---', 'zhrn-plan: 1', ...lines, '---', '# demo', ''].join('\n')
 }
 
+describe('a superseded approvable line: inert when only added sets supersede it, stale when a committed one does', () => {
+  const A = 'p: build 1 output,unit\ttest -f nope'
+  const B = 'p: build 2 output,unit\tbun test'
+  const HA = hash('output,unit', 'test -f nope')
+  const SHIP = 'p: ship 1 output,unit\tbun test'
+  const v = (seq: number, h: string, rest = 'APPROVED gate same-session m'): string => 'v: build ' + seq + ' ' + rest + ' ' + SHA + ' ' + h
+  const stale = 'demo v build 1: proof hash ' + HA + ' names proof set build 1, superseded by build 2; an approvable line judges the current set'
+  const repeats = (seq: number, of: number): string => 'demo p build ' + seq + ': proof set build ' + seq + ' repeats build ' + of + ', which a committed approvable line names; a new set must differ from every approved one'
+
+  test('a plan born with p1, v1, p2, v2 is accepted and only the current set is re-executed', () => {
+    const p = probe()
+    expect(rules(null, block(...HEAD, A, SHIP, v(1, HA), B, v(2, H)), p)).toEqual([])
+    expect(p.ran).toEqual(['bun test'])
+  })
+
+  test('the inert line is not judged at all: a lane raised to high-risk does not refuse its same-session judge', () => {
+    const p = probe({ raise: 'high-risk' })
+    const next = block(...HEAD, A, SHIP, v(1, HA), 'p: build 2 output,unit,integration\tbun test', v(2, H3, 'APPROVED full independent opus'))
+    expect(rules(null, next, p)).toEqual([])
+    expect(p.ran).toEqual(['bun test'])
+  })
+
+  test('a line superseded by a committed set is stale on arrival, wherever the file puts it', () => {
+    const old = block(...HEAD, A, SHIP, B)
+    const p = probe()
+    expect(rules(old, block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([stale])
+    expect(rules(old, block(...HEAD, A, SHIP, v(1, HA), B), p)).toEqual([stale])
+    expect(rules(block(...HEAD, A, SHIP), block(...HEAD, A, SHIP, v(1, HA), B), probe({ known: new Set([B]) }))).toEqual([stale])
+    expect(p.ran).toEqual([])
+  })
+
+  test('file position decides nothing: superseded only by added sets, the line is inert in any order', () => {
+    const p = probe()
+    expect(rules(null, block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([])
+    expect(rules(null, block(...HEAD, v(1, HA), A, SHIP, B), p)).toEqual([])
+    expect(rules(block(...HEAD, A, SHIP), block(...HEAD, A, SHIP, B, v(1, HA)), p)).toEqual([])
+    expect(p.ran).toEqual([])
+  })
+
+  test('a new proof set that repeats an approved earlier one is refused, so an inert or stale approval is never revived', () => {
+    const p = probe()
+    const one = [...HEAD, A, SHIP, v(1, HA), B]
+    expect(rules(null, block(...one), p)).toEqual([])
+    const two = [...one, 'p: build 3 output,unit\ttest -f nope']
+    expect(rules(block(...one), block(...two), p)).toEqual([repeats(3, 1)])
+    expect(p.ran).toEqual([])
+    // All in one diff the approval is on the current set again: live, so it is judged and its proofs are re-run.
+    expect(rules(null, block(...two), p)).toEqual([])
+    expect(p.ran).toEqual(['test -f nope'])
+    // Approved set 1, set 2, set 1 again, each its own commit: the last is refused.
+    const approved = [...HEAD, A, SHIP, v(1, HA)]
+    expect(rules(block(...approved, B), block(...approved, B, 'p: build 3 output,unit\ttest -f nope'))).toEqual([repeats(3, 1)])
+    // Classes are part of the hash, another phase is another namespace, and a committed repeat is not judged again.
+    expect(rules(block(...one), block(...one, 'p: build 3 output,unit,integration\ttest -f nope'))).toEqual([])
+    expect(rules(block(...one), block(...one, 'p: ship 2 output,unit\ttest -f nope'))).toEqual([])
+    expect(rules(block(...two), block(...two, 'p: build 4 output,unit\ttest -f other'))).toEqual([])
+  })
+
+  test('an amend back to a set no approvable line names is accepted, and its new approval is judged and re-executed', () => {
+    const rc = v(1, H, 'REQUEST_CHANGES gate same-session m')
+    const back = [...HEAD, A, SHIP, B, rc, 'p: build 3 output,unit\ttest -f nope']
+    const p = probe()
+    expect(rules(block(...HEAD, A, SHIP, B, rc), block(...back), p)).toEqual([])
+    expect(rules(block(...back), block(...back, v(2, HA)), p)).toEqual([])
+    expect(p.ran).toEqual(['test -f nope'])
+    // The amend back and its approval in one commit (the test-plan-guard.sh fixture): the added approval is live, not a reason to refuse.
+    expect(rules(block(...HEAD, A, SHIP, B, rc), block(...back, v(2, HA)), p)).toEqual([])
+    expect(p.ran).toEqual(['test -f nope', 'test -f nope'])
+    // Once approved, the same hash cannot come back a third time.
+    const again = [...back, v(2, HA), 'p: build 4 output,unit\tbun test']
+    expect(rules(block(...again), block(...again, 'p: build 5 output,unit\ttest -f nope'))).toEqual([repeats(5, 1)])
+  })
+
+  test('an inert line never makes its phase done: a dependent after: gate and close are refused', () => {
+    const born = [...HEAD, A, SHIP, v(1, HA), B]
+    const p = probe()
+    expect(rules(null, block(...born, V_SHIP), p)).toEqual(['demo v ship 1: after: phase build is not done (its last v line must be approvable on its current proof set)'])
+    expect(p.ran).toEqual([])
+    expect(rules(null, block(...born, 'close: ' + SHA))[0]).toContain('phase build was approved on a proof set that has since been amended (stale)')
+  })
+
+  test('the set a line names is the highest-seq one with its hash, and a repeat names its lowest twin: file order decides neither', () => {
+    const A3 = 'p: build 3 output,unit\ttest -f nope'
+    const P4 = 'p: build 4 output,unit\ttest -f four'
+    const p = probe()
+    // Set 3 was current until this diff added set 4: the line is inert, wherever the file puts set 1.
+    const natural = rules(block(...HEAD, A, SHIP, B, A3), block(...HEAD, A, SHIP, B, A3, v(1, HA), P4), p)
+    const swapped = rules(block(...HEAD, A3, SHIP, B, A), block(...HEAD, A3, SHIP, B, A, v(1, HA), P4), p)
+    expect(natural).toEqual([])
+    expect(swapped).toEqual(natural)
+    expect(p.ran).toEqual([])
+    const P5 = 'p: build 5 output,unit\ttest -f nope'
+    expect(rules(block(...HEAD, A, SHIP, v(1, HA), B, A3, P4), block(...HEAD, A, SHIP, v(1, HA), B, A3, P4, P5))).toEqual([repeats(5, 1)])
+    expect(rules(block(...HEAD, A3, SHIP, v(1, HA), B, A, P4), block(...HEAD, A3, SHIP, v(1, HA), B, A, P4, P5))).toEqual([repeats(5, 1)])
+  })
+
+  test('a merge keeps every p and v line of every parent: dropping one is refused like dropping a committed line', () => {
+    const x = [...HEAD, A, SHIP, v(1, HA), B]
+    const first = [...HEAD, A, SHIP]
+    const droppedSet = 'demo p build 2: line of a merge parent changed or removed; proof sets change only through amend, which appends'
+    const droppedLine = 'demo v build 1: line of a merge parent changed or removed; committed lines are append-only'
+    const sides = (): Probe => probe({ known: new Set(x), parents: [new Set(x)] })
+    // The superseding set dropped: the inert approval would be current again, unjudged.
+    const p = sides()
+    expect(rules(block(...first), block(...HEAD, A, SHIP, v(1, HA)), p)).toEqual([droppedSet])
+    expect(p.ran).toEqual([])
+    expect(rules(block(...first), block(...HEAD, A, SHIP, B), sides())).toEqual([droppedLine])
+    expect(rules(block(...first), block(...first), sides())).toEqual([droppedLine, droppedSet])
+    expect(rules(block(...first), block(...x), sides())).toEqual([])
+    // Octopus: each parent's lines are kept, and a line two sides hold is reported once.
+    const S2 = 'p: ship 2 output,unit\tbun test --x'
+    const y = [...HEAD, A, SHIP, S2]
+    const octopus = (): Probe => probe({ known: new Set([...x, ...y]), parents: [new Set(x), new Set(y)] })
+    expect(rules(block(...first), block(...x, S2), octopus())).toEqual([])
+    expect(rules(block(...first), block(...x), octopus())).toEqual(['demo p ship 2: line of a merge parent changed or removed; proof sets change only through amend, which appends'])
+    expect(rules(block(...x), block(...HEAD, A, SHIP, v(1, HA)), probe({ known: new Set(x), parents: [new Set(x)] }))).toEqual(['demo p build 2: line changed or removed; proof sets change only through amend, which appends'])
+  })
+
+  test('a merged repeat is refused only where the approval could count: the repeat is the current set and the approval the last v line', () => {
+    const A3 = 'p: build 3 output,unit\ttest -f nope'
+    const P4 = 'p: build 4 output,unit\ttest -f four'
+    const RC = v(2, H, 'REQUEST_CHANGES gate same-session m')
+    const merge = (first: string[], other: string[], next: string[]): string[] => rules(block(...first), block(...next), probe({ known: new Set(other), parents: [new Set(other)] }))
+    // y amended back to set 1's proofs and on to set 4: set 3 is not current, and never will be.
+    const x = [...HEAD, A, SHIP, v(1, HA)]
+    const y = [...HEAD, A, SHIP, B, A3, P4]
+    expect(merge(x, y, [...HEAD, A, SHIP, v(1, HA), B, A3, P4])).toEqual([])
+    expect(merge(y, x, [...HEAD, A, SHIP, v(1, HA), B, A3, P4])).toEqual([])
+    expect(merge(x, [...HEAD, A, SHIP, B, A3], [...HEAD, A, SHIP, v(1, HA), B, A3])).toEqual([repeats(3, 1)])
+    // A later REQUEST_CHANGES is the last v line, and stays it: the approval under it never counts again.
+    const xr = [...HEAD, A, SHIP, v(1, HA), B, RC]
+    const yr = [...HEAD, A, SHIP, B, A3]
+    expect(merge(xr, yr, [...HEAD, A, SHIP, v(1, HA), B, RC, A3])).toEqual([])
+    expect(merge(yr, xr, [...HEAD, A, SHIP, v(1, HA), B, RC, A3])).toEqual([])
+    // The same on a plain diff, and for a BLOCKED or UNBLOCKED last line: the phase is not done, so nothing opens.
+    const BL = 'v: build 2 BLOCKED - - - - -'
+    const UB = 'v: build 3 UNBLOCKED - - - - -'
+    for (const [tail, ends] of [[[RC], 'REQUEST_CHANGES'], [[BL], 'BLOCKED'], [[BL, UB], 'UNBLOCKED']] as const) {
+      const before = [...HEAD, A, SHIP, v(1, HA), B, ...tail]
+      expect(rules(block(...before), block(...before, A3))).toEqual([])
+      const p = probe()
+      expect(rules(block(...before, A3), block(...before, A3, V_SHIP), p)).toEqual(['demo v ship 1: after: phase build is not done (its last v line must be approvable on its current proof set)'])
+      expect(p.ran).toEqual([])
+      expect(rules(block(...before, A3), block(...before, A3, 'close: ' + SHA))[0]).toBe('demo close: phase build ends on ' + ends + '; close needs a current APPROVED line for every phase')
+    }
+  })
+
+  test('a merge may not bring a repeated set together with an approval from a side that lacks it', () => {
+    const A3 = 'p: build 3 output,unit\ttest -f nope'
+    const S2 = 'p: ship 2 output,unit\tbun test --x'
+    const c0 = [...HEAD, A, SHIP, B]
+    // x holds the approval (inert there: committed together with set 2), y amends back to set 1's proofs.
+    const x = [...HEAD, A, SHIP, v(1, HA), B]
+    const y = [...HEAD, A, SHIP, B, A3]
+    const merged = [...HEAD, A, SHIP, v(1, HA), B, A3]
+    for (const [first, other] of [[x, y], [y, x]] as const) {
+      const p = probe({ known: new Set(other) })
+      expect(rules(block(...first), block(...merged), p)).toEqual([repeats(3, 1)])
+      expect(p.ran).toEqual([])
+      const q = probe({ known: new Set(other), parents: [new Set(other)] })
+      expect(rules(block(...first), block(...merged), q)).toEqual([repeats(3, 1)])
+    }
+    // Octopus: the first parent holds neither line. Each parent is its own side; their union would hide the gap.
+    const octopus = probe({ known: new Set([...x, ...y]), parents: [new Set(x), new Set(y)] })
+    expect(rules(block(...c0), block(...merged), octopus)).toEqual([repeats(3, 1)])
+    // Hand-built sides: the parent brings only the approval, or only the repeat.
+    expect(rules(block(...y), block(...merged), probe({ known: new Set([v(1, HA)]) }))).toEqual([repeats(3, 1)])
+    expect(rules(block(...x), block(...merged), probe({ known: new Set([A3]) }))).toEqual([repeats(3, 1)])
+    // One side holds the repeat and the approval judged on it, the other neither: accepted, and nothing is re-run.
+    const judged = [...HEAD, A, SHIP, B, A3, v(1, HA)]
+    const plain = [...HEAD, A, SHIP, B, S2]
+    const both = [...HEAD, A, SHIP, B, A3, v(1, HA), S2]
+    for (const [first, other] of [[judged, plain], [plain, judged]] as const) {
+      const p = probe({ known: new Set(other), parents: [new Set(other)] })
+      expect(rules(block(...first), block(...both), p)).toEqual([])
+      expect(p.ran).toEqual([])
+    }
+  })
+})
+
 describe('runGuard', () => {
   const OKP = ['p: build 1 output,unit\ttest -f README.md', 'p: ship 1 output,unit\ttest -f README.md']
   const HOK = hash('output,unit', 'test -f README.md')
@@ -663,6 +843,135 @@ describe('runGuard', () => {
     expect(skipped.out).not.toContain('re-executing proof')
     expect((await r.guard('--range', range, '--bogus')).code).toBe(2)
     expect((await r.guard('--staged', '--no-proofs')).code).toBe(2)
+  })
+
+  test('--range accepts a born plan whose first approval was superseded later, and re-executes the current set only', async () => {
+    const r = repo()
+    const base = r.git('rev-parse', 'HEAD')
+    writeFileSync(join(r.dir, 'freeze.txt'), 'x\n')
+    r.git('add', 'freeze.txt')
+    const one = ['p: build 1 output,unit\ttest -f freeze.txt', OKP[1]!]
+    const lines = [...HEAD, ...one]
+    const step = async (line: string, message: string): Promise<void> => {
+      lines.push(line)
+      r.plan(planText(...lines))
+      expect((await r.guard('--staged')).code).toBe(0)
+      r.git('commit', '-q', '-m', message)
+    }
+    r.plan(planText(...lines))
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    await step('v: build 1 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + hash('output,unit', 'test -f freeze.txt'), 'docs(plan): gate 1')
+    r.git('rm', '-q', 'freeze.txt')
+    await step('p: build 2 output,unit\ttest -f README.md', 'docs(plan): amend')
+    await step('v: build 2 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + HOK, 'docs(plan): gate 2')
+    const out = await r.guard('--range', base + '..HEAD')
+    expect(out.err).toBe('')
+    expect(out.code).toBe(0)
+    expect(out.out).toContain('re-executing proof [v build 2]: test -f README.md')
+    expect(out.out).not.toContain('freeze.txt')
+  })
+
+  test('a line stale on arrival against a committed set is refused by --staged and by --range', async () => {
+    const r = repo()
+    const amended = [...HEAD, ...OKP, 'p: build 2 output,unit\ttest -f README.md && test -f README.md']
+    r.plan(planText(...amended))
+    r.git('commit', '-q', '-m', 'docs(plan): new and amend')
+    const amend = r.git('rev-parse', 'HEAD')
+    r.plan(planText(...amended, 'v: build 1 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + HOK))
+    const refusal = 'refused: demo v build 1: proof hash ' + HOK + ' names proof set build 1, superseded by build 2; an approvable line judges the current set'
+    const staged = await r.guard('--staged')
+    expect(staged.code).toBe(1)
+    expect(staged.err).toContain(refusal)
+    expect(staged.out).not.toContain('re-executing proof')
+    r.git('commit', '-q', '-m', 'docs(plan): stale gate')
+    const ranged = await r.guard('--range', amend + '..HEAD')
+    expect(ranged.code).toBe(1)
+    expect(ranged.err).toContain(refusal)
+    expect(ranged.out).not.toContain('re-executing proof')
+  })
+
+  test('--range: a superseded approval does not open a dependent after: phase', async () => {
+    const r = repo()
+    const base = r.git('rev-parse', 'HEAD')
+    const head = r.git('rev-parse', 'HEAD')
+    const v = (phase: string): string => 'v: ' + phase + ' 1 APPROVED gate same-session m ' + head + ' ' + HOK
+    r.plan(planText(...HEAD, ...OKP, v('build'), 'p: build 2 output,unit\ttest -f README.md && test -f README.md', v('ship')))
+    r.git('commit', '-q', '-m', 'docs(plan): born')
+    const out = await r.guard('--range', base + '..HEAD')
+    expect(out.code).toBe(1)
+    expect(out.err).toContain('refused: demo v ship 1: after: phase build is not done')
+    expect(out.out).not.toContain('re-executing proof')
+  })
+
+  test('a merge cannot revive an approval that was never judged: one parent holds it inert, the other repeats its set', async () => {
+    const r = repo()
+    const HN = hash('output,unit', 'test -f nope.txt')
+    const P1 = 'p: build 1 output,unit\ttest -f nope.txt'
+    const PS = 'p: ship 1 output,unit\ttest -f README.md'
+    const P2 = 'p: build 2 output,unit\ttest -f README.md'
+    const P3 = 'p: build 3 output,unit\ttest -f nope.txt'
+    const c0 = [...HEAD, P1, PS]
+    r.plan(planText(...c0))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const C0 = r.git('rev-parse', 'HEAD')
+    const V1 = 'v: build 1 APPROVED gate same-session not-a-judge ' + C0 + ' ' + HN
+    r.git('checkout', '-q', '-b', 'x')
+    r.plan(planText(...c0, V1, P2))
+    const inert = await r.guard('--staged')
+    expect(inert.code).toBe(0)
+    expect(inert.out).not.toContain('re-executing proof')
+    r.git('commit', '-q', '-m', 'docs(plan): gate and amend')
+    r.git('checkout', '-q', '-b', 'y', C0)
+    r.plan(planText(...c0, P2))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('commit', '-q', '-m', 'docs(plan): amend')
+    r.plan(planText(...c0, P2, P3))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('commit', '-q', '-m', 'docs(plan): amend back')
+    const refusal = 'refused: demo p build 3: proof set build 3 repeats build 1, which a committed approvable line names; a new set must differ from every approved one'
+    for (const [ours, theirs] of [['x', 'y'], ['y', 'x']]) {
+      r.git('checkout', '-q', ours!)
+      // Both sides changed the plan: without the merge driver git stops on a conflict, MERGE_HEAD in place.
+      try { r.git('merge', '--no-commit', '--no-ff', theirs!) } catch { /* resolved by hand below */ }
+      r.plan(planText(...c0, V1, P2, P3))
+      const merge = await r.guard('--staged')
+      expect(merge.code).toBe(1)
+      expect(merge.err).toContain(refusal)
+      expect(merge.out).not.toContain('re-executing proof')
+      r.git('merge', '--abort')
+    }
+  })
+
+  test('a hand-resolved merge may not drop the set that superseded the other parent\'s inert approval', async () => {
+    const r = repo()
+    const HN = hash('output,unit', 'test -f nope.txt')
+    const P1 = 'p: build 1 output,unit\ttest -f nope.txt'
+    const PS = 'p: ship 1 output,unit\ttest -f README.md'
+    const P2 = 'p: build 2 output,unit\ttest -f README.md'
+    const c0 = [...HEAD, P1, PS]
+    r.plan(planText(...c0))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const V1 = 'v: build 1 APPROVED gate same-session not-a-judge ' + r.git('rev-parse', 'HEAD') + ' ' + HN
+    r.git('checkout', '-q', '-b', 'x')
+    r.plan(planText(...c0, V1, P2))
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('commit', '-q', '-m', 'docs(plan): gate and amend')
+    r.git('checkout', '-q', 'master')
+    writeFileSync(join(r.dir, 'other.txt'), 'o\n')
+    r.git('add', 'other.txt')
+    r.git('commit', '-q', '-m', 'chore: other')
+    r.git('merge', '--no-commit', '--no-ff', 'x')
+    r.plan(planText(...c0, V1))
+    const dropped = await r.guard('--staged')
+    expect(dropped.code).toBe(1)
+    expect(dropped.err).toContain('refused: demo p build 2: line of a merge parent changed or removed; proof sets change only through amend, which appends')
+    expect(dropped.out).not.toContain('re-executing proof')
+    r.plan(planText(...c0, V1, P2))
+    const kept = await r.guard('--staged')
+    expect(kept.code).toBe(0)
+    expect(kept.out).not.toContain('re-executing proof')
   })
 
   test('--range --no-proofs still refuses a cannot-fail proof and a hand edit of a committed line', async () => {
