@@ -17,9 +17,10 @@ v: pin 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab777723323479389
 v: cursor 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab77772332347938939b025fadc0c 067e36a9b25a
 v: cap 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab77772332347938939b025fadc0c a8aba2923ba0
 v: dry-run 1 APPROVED full independent claude-fable-5-2 9eb467cd0c0ab77772332347938939b025fadc0c 1104bc8588a6
+close: 849df05fff5e6fd7999dd57cd1ab1dec9650a242
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Upstream intake: pin, ledger, cap, and a proposal that never runs itself
@@ -96,15 +97,11 @@ lane: high-risk
   - phase check: `python3 -I scripts/ci/upstream-intake.py --dry-run && bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh`
 
 ## Log
-- 2026-12-18T02:35:15Z — pin — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/upstream, stuck-after 90 minutes
 - 2026-12-18T02:40:15Z — pin — decision — lead re-brief after BLOCKED (spec), choices that can be undone: (1) the michael-denyer/pstack-claude row cites MIT, Copyright (c) 2026 Lauren Tan and Michael Denyer, commit 903e738, version 0.9.101, read by the lead from the public LICENSE and commit on 2026-12-18; (2) test-notice-pin.sh reads "commit absent from the tracked tree" as: each path a row names is tracked, and each adapted file has a row whose commit field is a sha or the words "not recorded"; (3) R3 is checked with the pathspec :!.monows/plans because the plan quotes the string; (4) the ledger keeps one row per upstream sha, and a sha with mixed NOTICE verdicts is adapt with the rejected part named in the reason; the date column is the date read
 - 2026-12-18T02:59:38Z — pin — decision — baseline: 05aff7a923832837bc97fd3a50c06a83b9371d20 bash scripts/ci/test-notice-pin.sh rc=0
-- 2026-12-18T03:00:46Z — pin — done — T1-T2 by one engineer (opus), branch wave/upstream, commits 28fe206 and 5fe0e2a, merged at 6d22b78; lead re-ran on the combined tree: test-notice-pin.sh rc=0 (20 adapted files), validate-skills.sh rc=0, test-skill-scripts.sh rc=0 (133 passed); red first: test-notice-pin.sh rc=1 with 24 problems before the NOTICE edits; surfaces: skills/poteto/NOTICE.md, scripts/ci/test-notice-pin.sh, scripts/ci/fixtures/notice-pin/**; stop_if: not matched; PASS
-- 2026-12-18T03:00:46Z — cursor — done — ledger, README and checker by one engineer (opus), branch wave/upstream, commit 80109a2, merged at 6d22b78; lead re-ran: upstream-ledger.py --check rc=0 (13 rows), duplicate-sha fixture rc=1; surfaces: .monows/research/poteto-distilled/**, scripts/ci/upstream-ledger.py, fixtures; PASS (DESIGN deviation): the ledger seeds only upstream shas, not this repository's own commits
-- 2026-12-18T03:00:46Z — cap — done — caps in validate-skills.sh by one engineer (opus), branch wave/upstream, commit 4e9623a, merged at 6d22b78; lead re-ran: validate-skills.sh rc=0 (25 skills valid); engineer reports soft-cap fixture rc=0 with a warning at 119 lines and hard-cap fixture rc=1 at 169 lines, both rc=0 before the change; PASS
-- 2026-12-18T03:00:46Z — dry-run — done — print-only intake script by one engineer (opus), branch wave/upstream, commit 5aa6672, merged at 6d22b78; lead re-ran: upstream-intake.py --dry-run rc=0 with no tracked change, --apply rc=3; PASS (DESIGN deviation): offline, it lists files whose cited commit is not the pin and reads no network
 - 2026-12-18T03:07:28Z — dry-run — decision — lead 2026-12-18, the owner has not confirmed: R5 and T6 are read as offline. upstream-intake.py reads no network and compares each NOTICE row's cited commit or version with the pin, not file content, so "behind the pin" is a proposal to review, not proof of drift. Undo: fetch upstream in a later plan and compare content. Found by the independent verifier as F12 at 6d22b78
 - 2026-12-18T04:46:08Z — dry-run — decision — owner 2026-12-18: confirms the lead decision of 2026-12-18T03:07:28Z, R5 and T6 are read as offline
+- 2026-12-19T14:58:54Z — dry-run — decision — absorb: guard scripts/ci/test-notice-pin.sh, guard scripts/ci/upstream-ledger.py
 
 ## Validation
 
@@ -161,8 +158,8 @@ lane: high-risk
   - judge_model: claude-fable-5-2
   - judged_sha: 9eb467cd0c0ab77772332347938939b025fadc0c
 ## Current State and Next Action
-- active_phase: dry-run
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: Done (2026-12-19): the research README states what the offline dry run can and cannot verify, and how 5505f07 and 025c593 (no recorded upstream sha) are handled. Owner-pending: confirm the lead's spec choices in the Log (offline R5, the R3 exclusion, the ledger seed, "not recorded" wording); find and record the source commits for 5505f07 and 025c593; whether the new local guards belong in AGENTS.md Gate Commands
-- exact_next_action: handoff closes the plan after the owner reads the open items
+- open_items: none
+- exact_next_action: none

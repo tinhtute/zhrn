@@ -17,6 +17,7 @@ v: prereg 2 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 6db73af736cbd
 p: prereg 3 output,unit,integration	git diff --quiet 9fd4b2972e8c11f29b6e0552408fb67e3c335fa0 -- evals/distilled-blind/prereg.py evals/distilled-blind/verdict.py evals/distilled-blind/leak.py evals/distilled-blind/spend.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/prereg.py --verify --expect 1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8	python3 -I evals/distilled-blind/leak.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/tests/test_leak.py	python3 -I evals/distilled-blind/tests/test_verdict.py
 p: run 3 output,unit,integration	git diff --quiet 9fd4b2972e8c11f29b6e0552408fb67e3c335fa0 -- evals/distilled-blind/prereg.py evals/distilled-blind/verdict.py evals/distilled-blind/leak.py evals/distilled-blind/spend.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs --expect 1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8	test -f .monows/research/poteto-distilled/cost.md
 v: prereg 3 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 c765459808a084569a66b585393ef35c3989b12d 27e3f3f9faa0
+v: run 1 BLOCKED - - - - -
 ---
 ---
 status: active
@@ -98,6 +99,7 @@ lane: normal
 - 2026-12-18T04:10:56Z — prereg — decision — lead 2026-12-18: the independent verifier returned REQUEST_CHANGES on prereg at ab6ee37 (verdict.py promoted with no cells; a re-freeze passed --verify), so the freeze is replaced before any run. The freeze now in force: frozen_sha256 13767a1f86a06b65890eaa83a1283202746b6e02f54cb2749c6ec27413fcb72e, freeze_commit 073a7a881e9ea035fec7b359b0872b739e13431f. This line is the anchor outside evals/distilled-blind: verify and verdict take --expect with this hash. The numbers from 2026-12-18T02:35:00Z are unchanged
 - 2026-12-18T04:46:08Z — prereg — decision — owner 2026-12-18: confirms the exclusion rule as frozen, and asks for a third freeze before the run to close the combining-mark gap in leak.py and bind key.json to the cells; the judge on another vendor family is still to be named by the owner
 - 2026-12-18T04:46:08Z — prereg — decision — lead 2026-12-18: the freeze is replaced again before any run, as the owner asked. The freeze now in force: frozen_sha256 1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8, freeze_commit 9fd4b2972e8c11f29b6e0552408fb67e3c335fa0. It replaces the anchor of 073a7a8; the numbers are unchanged
+- 2026-12-19T14:59:04Z — run — decision — owner 2026-12-19: abandon this plan; phases run and report will not be worked, no judge will be named. The plan stays in active/ because the guard needs a close line under completed/ and a close needs every phase done
 
 ## Validation
 - 2026-12-18T02:47:17Z — phase `prereg` — verdict: APPROVED — mode: gate
@@ -146,7 +148,7 @@ lane: normal
   - judged_sha: c765459808a084569a66b585393ef35c3989b12d
 ## Current State and Next Action
 - active_phase: run
-- lifecycle_status: in-progress
-- blockers: phase `run` waits on the owner: name a judge on a vendor family other than the runner's (models.json judges hold none), and confirm or replace the lead's exclusion rule
-- open_items: Owner-pending: the judge (the exclusion rule is confirmed); the three requests on the third prereg Validation entry (a fix needs a fifth freeze before the run). CI: plan-guard-range is red on the superseded prereg 1 and prereg 2 lines, a guard bug fixed in a separate PR from master; it turns green once that lands and master is merged here
-- exact_next_action: ask the owner for the judge, then work full phase run
+- lifecycle_status: blocked
+- blockers: the owner abandoned the plan on 2026-12-19 (Log decision on run); the guard has no close path while run and report are not done
+- open_items: run and report not worked; no judge named
+- exact_next_action: none while abandoned; to resume, the owner names a judge and the plan runs zhrn plan unblock run --plan distilled-eval
