@@ -164,5 +164,5 @@ lane: high-risk
 - active_phase: dry-run
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: the owner has not confirmed the lead's spec choices in the Log (offline R5, the R3 exclusion, the ledger seed, "not recorded" wording); no NOTICE row for 5505f07 or 025c593, whose messages record no upstream sha; the new local guards are not declared in AGENTS.md Gate Commands
+- open_items: Done (2026-12-19): the research README states what the offline dry run can and cannot verify, and how 5505f07 and 025c593 (no recorded upstream sha) are handled. Owner-pending: confirm the lead's spec choices in the Log (offline R5, the R3 exclusion, the ledger seed, "not recorded" wording); find and record the source commits for 5505f07 and 025c593; whether the new local guards belong in AGENTS.md Gate Commands
 - exact_next_action: handoff closes the plan after the owner reads the open items

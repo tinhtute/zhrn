@@ -158,5 +158,5 @@ lane: high-risk
 - active_phase: caps
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: the four requests on the latest layers Validation entry, first the extglob prefix (cli/src/plan/guard.ts:843); the new rule is live in the hook only after a zhrn release carries it; whether `AGENTS.md` needs a one-line pointer to the ladder
+- open_items: CI-verified (2026-12-19): the extglob/brace prefix and the period-then-whitespace approval are fixed, with cases in guard.test.ts and test-guards.sh. Owner-pending: SELF-GRANT is live in the hook only after a zhrn release carries it (CHANGELOG names the first release after 0.46.3); whether `AGENTS.md` needs a one-line pointer to the ladder
 - exact_next_action: handoff closes the plan after the owner reads the open items

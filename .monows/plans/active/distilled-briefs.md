@@ -139,5 +139,5 @@ lane: high-risk
 - active_phase: guard
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: the four requests on the b-evidence Validation entry; the owner has not confirmed that T6 wins over the avoided line; no run of skills-ci.yml has been observed, since nothing is pushed
+- open_items: Done (2026-12-19): brief.md has a worked vague-request example whose proof line is carried into the PR body; test-brief-card.sh passes locally with the regenerated fixture. Owner-pending: the four requests on the b-evidence Validation entry; confirm that T6 wins over the avoided line. CI: skills-ci.yml ran on the PR head (validate-skills and skill-scripts green)
 - exact_next_action: handoff closes the plan after the owner reads the open items

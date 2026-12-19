@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- `zhrn plan guard` refuses a self-grant: a change to `AGENTS.md` that adds a Review-exempt path, or removes a path from High-risk or Always-review, needs an owner `decision` Log line with the exact approval phrase in the same plan. A removal that a strictly broader `<prefix>/**` covers needs no line; a prefix with any glob, extglob or brace metacharacter never counts as broader. The rule is enforced by the first zhrn release after 0.46.3; until then the installed hook does not run it.
+- Skills CI checks the brief card (`test-brief-card.sh`) and the writing rules (`test-writing-rules.sh`); `validate-skills.sh` warns on a `SKILL.md` over 100 lines and fails one over 160.
+- Skills: a trust ladder with degrade rules for swarm work, a brief card with a worked example, a `§ Degrade` section in the check-risk rubric, and an offline upstream intake dry run (`scripts/ci/upstream-*.py`).
+
 ## 0.46.3 — 2026-12-17
 
 ### Fixed

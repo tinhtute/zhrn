@@ -148,5 +148,5 @@ lane: normal
 - active_phase: run
 - lifecycle_status: in-progress
 - blockers: phase `run` waits on the owner: name a judge on a vendor family other than the runner's (models.json judges hold none), and confirm or replace the lead's exclusion rule
-- open_items: the judge (the exclusion rule is confirmed); the three requests on the third prereg Validation entry (a fix needs a fifth freeze before the run)
+- open_items: Owner-pending: the judge (the exclusion rule is confirmed); the three requests on the third prereg Validation entry (a fix needs a fifth freeze before the run). CI: plan-guard-range is red on the superseded prereg 1 and prereg 2 lines, a guard bug fixed in a separate PR from master; it turns green once that lands and master is merged here
 - exact_next_action: ask the owner for the judge, then work full phase run
