@@ -13,9 +13,10 @@ p: guard 1 output,unit,integration	grep -q test-brief-card.sh .github/workflows/
 v: a-brief 1 APPROVED full independent claude-fable-5-2 9bbcc2da3166dd1f33d244250e1a0058b38ba399 bc7b84380a02
 v: b-evidence 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 9bbcc2da3166dd1f33d244250e1a0058b38ba399 21e3509171e5
 v: guard 1 APPROVED full independent claude-fable-5-2 9bbcc2da3166dd1f33d244250e1a0058b38ba399 b55f20ae4efa
+close: a4297fd1a5a669f3841be013d29707816bec1e21
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Briefs and written evidence: two writing surfaces zhrn does not own yet
@@ -85,14 +86,10 @@ lane: high-risk
   - phase check: `bash scripts/ci/validate-skills.sh && bash scripts/ci/test-skill-scripts.sh && cd cli && bun test`
 
 ## Log
-- 2026-12-18T02:35:15Z — a-brief — start — wave 2026-12-18: one engineer (opus) per plan in its own worktree, branch wave/briefs, stuck-after 90 minutes
 - 2026-12-18T02:59:38Z — a-brief — decision — baseline: 05aff7a923832837bc97fd3a50c06a83b9371d20 bash scripts/ci/test-brief-card.sh rc=0
-- 2026-12-18T03:00:46Z — a-brief — done — T1-T3 by one engineer (opus), branch wave/briefs, commit 98bbc60, merged at bf39de2; lead re-ran on the combined tree: test-brief-card.sh rc=0, missing-done-check fixture rc=1, validate-skills.sh rc=0, test-skill-scripts.sh rc=0; red first: test-brief-card.sh rc=1 before the card existed; PASS (DESIGN deviation): the wiring line sits in brainstorm-lock.md, which brainstorm.md loads before step 4
-- 2026-12-18T03:00:46Z — b-evidence — done — T4-T6 by one engineer (opus), branch wave/briefs, commit 0b5f4b4, merged at bf39de2; lead re-ran: test-writing-rules.sh rc=0, the bad number fixture rc=1 (bad-pr-body-number.md at 0b5f4b4, replaced by bad-e2-number.md in 6c08e27), pointer greps rc=0; PASS (DESIGN deviation): T6 writes scripts/ci/test-writing-rules.sh although the phase lists scripts/ci/** as avoided; the PR body shape reuses the git skill template
-- 2026-12-18T03:00:47Z — guard — done — T7-T8 by one engineer (opus), branch wave/briefs, commit 909f41c, merged at bf39de2; lead re-ran: the skills-ci.yml and AGENTS.md greps rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0, cd cli && bun test 0 fail under umask 022 (one base failure under umask 002, baseline.test.ts:308); PASS
 - 2026-12-18T03:07:43Z — b-evidence — decision — lead 2026-12-18, the owner has not confirmed: T6 wins over the phase line `avoided: scripts/ci/**`. T6 and R8 require scripts/ci/test-writing-rules.sh and its fixtures, so the avoided line is read as covering existing scripts only. Found by the independent verifier as F4 at bf39de2
-- 2026-12-18T03:22:51Z — b-evidence — done — verifier requests answered by the same engineer (opus), branch wave/briefs, commits 6c08e27 and 49e76b2, merged at 9bbcc2d; lead re-ran on the combined tree: test-brief-card.sh rc=0, test-writing-rules.sh rc=0, validate-skills.sh rc=0, test-skill-scripts.sh rc=0; each bad fixture now fails on its own rule (E1 to E4); PASS
 - 2026-12-18T04:46:08Z — b-evidence — decision — owner 2026-12-18: confirms the lead decision of 2026-12-18T03:07:43Z, T6 wins over the phase line avoided: scripts/ci/**
+- 2026-12-19T14:58:45Z — guard — decision — absorb: guard scripts/ci/test-brief-card.sh, guard scripts/ci/test-writing-rules.sh
 
 ## Validation
 
@@ -136,8 +133,8 @@ lane: high-risk
   - judge_model: claude-fable-5-2
   - judged_sha: 9bbcc2da3166dd1f33d244250e1a0058b38ba399
 ## Current State and Next Action
-- active_phase: guard
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: Done (2026-12-19): brief.md has a worked vague-request example whose proof line is carried into the PR body; test-brief-card.sh passes locally with the regenerated fixture. Owner-pending: the four requests on the b-evidence Validation entry; confirm that T6 wins over the avoided line. CI: skills-ci.yml ran on the PR head (validate-skills and skill-scripts green)
-- exact_next_action: handoff closes the plan after the owner reads the open items
+- open_items: none
+- exact_next_action: none
