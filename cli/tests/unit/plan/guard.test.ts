@@ -738,8 +738,17 @@ describe('a superseded approvable line: inert when only added sets supersede it,
     const yr = [...HEAD, A, SHIP, B, A3]
     expect(merge(xr, yr, [...HEAD, A, SHIP, v(1, HA), B, RC, A3])).toEqual([])
     expect(merge(yr, xr, [...HEAD, A, SHIP, v(1, HA), B, RC, A3])).toEqual([])
-    expect(rules(block(...xr), block(...xr, A3))).toEqual([])
-    expect(rules(block(...xr, A3), block(...xr, A3, 'close: ' + SHA))[0]).toContain('phase build')
+    // The same on a plain diff, and for a BLOCKED or UNBLOCKED last line: the phase is not done, so nothing opens.
+    const BL = 'v: build 2 BLOCKED - - - - -'
+    const UB = 'v: build 3 UNBLOCKED - - - - -'
+    for (const [tail, ends] of [[[RC], 'REQUEST_CHANGES'], [[BL], 'BLOCKED'], [[BL, UB], 'UNBLOCKED']] as const) {
+      const before = [...HEAD, A, SHIP, v(1, HA), B, ...tail]
+      expect(rules(block(...before), block(...before, A3))).toEqual([])
+      const p = probe()
+      expect(rules(block(...before, A3), block(...before, A3, V_SHIP), p)).toEqual(['demo v ship 1: after: phase build is not done (its last v line must be approvable on its current proof set)'])
+      expect(p.ran).toEqual([])
+      expect(rules(block(...before, A3), block(...before, A3, 'close: ' + SHA))[0]).toBe('demo close: phase build ends on ' + ends + '; close needs a current APPROVED line for every phase')
+    }
   })
 
   test('a merge may not bring a repeated set together with an approval from a side that lacks it', () => {
