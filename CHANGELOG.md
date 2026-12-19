@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+- `zhrn plan guard --range` no longer refuses an approval that a later amend in the same range superseded (a gate → amend → gate history in a plan born in the range). Such a line is inert: not judged, its proofs not re-run, and it never counts for `after:`, done or close. An approval superseded by an already committed set is still refused as stale.
+- `zhrn plan guard` refuses a proof set that repeats an earlier set's hash when the repeat becomes the phase's current set and the phase's last `v` line is an approval naming that hash, on any side of a merge, so an approval that was never judged cannot come back to life. The set a `v` line names is the highest-seq match, so file order never decides.
+- `zhrn plan guard` refuses a merge that drops or changes a `p` or `v` line any merge parent holds (`line of a merge parent changed or removed`), not only a first-parent line. A merge-driver conflict between two lines with the same seq is resolved by rebasing one branch; renumbering a line by hand is refused.
+
 ## 0.46.3 — 2026-12-17
 
 ### Fixed
