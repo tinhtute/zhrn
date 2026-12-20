@@ -112,3 +112,8 @@ Draft phases:
 - The TLA-ts license is MIT plus a clause that needs written permission to use the software as AI training, fine-tuning or evaluation data, or to sell it as a hosted product. The owner reads the clause before the devDependency step.
 - The open questions in `../formal-verification/README.md`.
 - The overlap between `test-plan-guard.sh` and `cli/tests/unit/plan/guard.test.ts`.
+
+## Source reports
+
+- `hook-guard.md`: the read-only trace of the hook and guard path behind the Layers section and findings F2, L1 and L4.
+- `terms.md`: the term check behind the Vocabulary table, with the sentence quoted from each page.
