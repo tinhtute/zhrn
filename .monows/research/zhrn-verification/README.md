@@ -1,7 +1,7 @@
 # zhrn verification: leaner repo, more effective consumers
 
 Status: research note, 2026-12-19. Read-only investigation; nothing here is enforced yet.
-Scope: the combined goal (zhrn verification slimming plus the TLA-ts evaluation). No plan is locked yet.
+Scope: the combined goal (zhrn verification slimming plus the TLA-ts evaluation). The plan was locked on 2026-12-20 as `.monows/plans/active/formal-gate.md`; see § Locked.
 Updated 2026-12-20: the goal now includes formal verification as a zhrn capability; see `../formal-verification/README.md`.
 
 ## Verdict
@@ -88,29 +88,30 @@ Pilot on zhrn itself, which replaces the stand-alone TLA-ts evaluation.
 
 ## Decisions (owner, 2026-12-19)
 
-- One combined plan, high-risk lane.
+- One combined plan, high-risk lane. Superseded on 2026-12-20: the locked plan covers P1 to P4 only.
 - No new CI job in this repo. Consumers get a workflow template installed by `zhrn install` that runs `zhrn plan guard --range`.
 - First slice: consumer fixes F1, F2 and L1. Each fix needs a regression test, plus a repro for F1.
 
 ## Decisions (owner, 2026-12-20)
 
-- F1 fix: option (a), `zhrn install` writes a default `models.json`.
+- F1 fix: option (a), `zhrn install` writes a default `models.json`. Superseded the same day by a built-in judges fallback in the guard; see § Locked.
 - Independent judge for the high-risk plan: `opus`.
-- Formal checks enter the CLI as new proof classes now (option B in the formal note), not as plain commands first.
+- Formal checks enter the CLI as new proof classes now (option B in the formal note), not as plain commands first. The grill added a command-pair check beside the classes.
 
 Draft phases:
-- P1: consumer fixes (F1 by option a, F2, L1).
+- P1: consumer fixes (F1 by a built-in judges fallback, F2, L1).
 - P2: consumer CI template.
 - P3: proof classes `property`, `model`, `proof` in the block format and the guard.
 - P4: formal pilot on zhrn (plan verbs and merge driver): Quint, TLA-ts and fast-check, capped at 1 session.
 - P5: `create-formal` skill and the onboard row.
 - P6: repo slimming, starting with overlap and mutation measurements.
 
+## Locked (2026-12-20)
+
+The plan is `.monows/plans/active/formal-gate.md` (high-risk, phases not yet planned). It covers draft phases P1 to P4; P5 and P6 wait for a later plan. Two earlier decisions changed in the grill: F1 is fixed by a built-in judges fallback in the guard, not by a default `models.json`, and the proof classes come with a command-pair check. The full list is in `../formal-verification/README.md` § Decided.
+
 ## Open
 
-- The content of the default consumer `models.json` (which judges it lists) and its authority.
-- The TLA-ts license is MIT plus a clause that needs written permission to use the software as AI training, fine-tuning or evaluation data, or to sell it as a hosted product. The owner reads the clause before the devDependency step.
-- The open questions in `../formal-verification/README.md`.
 - The overlap between `test-plan-guard.sh` and `cli/tests/unit/plan/guard.test.ts`.
 
 ## Source reports

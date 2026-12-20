@@ -37,7 +37,7 @@ Three findings shape the design:
 
 ### This does not conflict with the existing ladder
 
-`encoding-invariants.md` orders layers by **how early a violation is refused** (shape, static, tests, formal, runtime, feedback, agent text). The five rungs tui proposed earlier (proof > model > property > example > judge) order by **how much of the input space a pass covers**. They are two axes. Recommendation: keep the seven layers as the authority and add coverage as a label inside layers 3 to 6: property tests sit in layer 3, proof and model checking in layer 4, monitors in layer 5, trace conformance in layer 6. No second ladder.
+`encoding-invariants.md` orders layers by **how early a violation is refused** (shape, static, tests, formal, runtime, feedback, agent text). The five rungs tui proposed earlier (proof > model > property > example > judge) order by **how much of the input space a pass covers**. They are two axes. Recommendation: keep the seven layers as the authority and add coverage as a label inside layers 3 to 6: property tests sit in layer 3, proof and model checking in layer 4, monitors in layer 5, trace conformance in layer 6. No second ladder. The owner decided otherwise on 2026-12-20: the five rungs replace the seven layers (§ Decided).
 
 ## 2. Tool choice at onboard
 
@@ -89,7 +89,7 @@ TLA-ts licence: it is MIT plus a clause that needs written permission to use the
 
   A bare `! checker broken.qnt` is not enough: R7 accepts it (`proofIsTrivial`, `guard.ts:165-175`, only rejects `true`, `:`, `exit 0`, `echo`, `printf`), and it passes when the tool is missing. Cost: zero high-risk change. Limit: no lane can require a formal check.
 - **Option B, new proof classes.** Add `property`, `model`, `proof` to `PROOF_CLASSES` and let a repository declare paths that require one (like `High-risk paths:`). Cost: a block-format change in `block.ts` and `guard.ts`, both high-risk paths, the "each once, in order" rule (`block.ts:133-134`) and the Lane Matrix in `check.md` must change together, and existing blocks need a migration.
-- The note recommended A first. **The owner chose B: add the proof classes now.** What B still has to settle before the plan locks: which lane or declared path requires which class, how existing `p:` lines migrate, and how the guard treats a class whose toolchain a consumer lacks.
+- The note recommended A first. **The owner chose B: add the proof classes now.** Settled in the grill (§ Decided): a policy file names the paths, and the guard also checks a wrapper command pair. The architect report `adr-proof-classes.md` shows existing `p:` lines need no migration (`block.ts:130-134` filters the class list), so the irreversible part is the new names, which can never leave `PROOF_CLASSES` once a completed plan carries them.
 
 ## 4. Ways a formal check passes while the code is wrong, and the gate for each
 
@@ -115,7 +115,7 @@ TLA-ts licence: it is MIT plus a clause that needs written permission to use the
 
 ## 6. Order (revised after the owner's decisions of 2026-12-20)
 
-1. F1 + F2 + L1. F1 is fixed by option (a): `zhrn install` writes a default `models.json`. F2 is also a prerequisite for any formal proof line.
+1. F1 + F2 + L1. F1 is fixed by a built-in judges fallback in the guard (§ Decided). F2 is also a prerequisite for any formal proof line.
 2. Proof classes `property`, `model`, `proof` in `cli/src/plan/types.ts` and `guard.ts`, with the Lane Matrix in `check.md` and a migration, high-risk lane, independent judge `opus`.
 3. **Pilot on zhrn itself**: model the plan state machine and the merge driver (the trial the owner already approved), comparing a Quint model, TLA-ts on the real code, and fast-check properties. Verdict: does any catch a real bug. This gives layer 4 its first example and the new classes their first real use.
 4. `create-formal` + the onboard row, TypeScript and Python first (property tests + Quint), with the wrapper, probe and anti-vacuity gates.
@@ -125,18 +125,19 @@ Not to build: bundled toolchains, a new CI job in the zhrn repository (owner dec
 
 ## Decided (owner, 2026-12-20)
 
-- This note and its three source reports live in the repository, on PR #443.
-- CLI path: option B, add proof classes now.
-- F1 fix: option (a), `zhrn install` writes a default `models.json`.
+- This note and its source reports live in the repository, on PR #443.
 - Independent judge for the high-risk plan: `opus` (in the `models.json` `judges` allowlist).
+- Scope of the first plan (`.monows/plans/active/formal-gate.md`): consumer fixes, the consumer CI template, the proof classes and the pilot. The `create-formal` skill, the onboard row and repository slimming move to a later plan, so "one combined plan" no longer holds.
+- Proof classes: add `property`, `model` and `proof` (option B), and have the guard also check a wrapper command pair, `--expect pass` plus `--expect violation`. The owner kept the classes after the architect's challenge (`adr-proof-classes.md`): a label alone is a word the guard cannot verify.
+- Which path requires which class: a machine-read policy file read at the base commit, not a line in `AGENTS.md`. A repository that declares nothing gets no new requirement.
+- F1 fix: the guard falls back to a judges list built into the binary when a consumer has no `models.json`, and the refusal's next action is corrected. This replaces "install writes a default `models.json`" after the architect's challenge (`adr-consumer-models.md`).
+- Pilot tools: Quint, fast-check and TLA-ts. The owner accepts the TLA-ts licence clause for a pilot devDependency. Plan proofs use only tools that `bun install` provides; JVM-based checkers run locally.
+- Ladder: the five rungs (proof, model, property, example, judge) replace the seven layers of `encoding-invariants.md`. The typecheck and codebase shape map to proof, replayed goldens to example, hooks and CI move to the enforcement-reach section, and agent text is not a check.
+- Generation for consumers stays in a skill plus an onboard row; the consumer-write non-goal in `.monows/PROJECT.md` is unchanged.
 
 ## Open questions for the owner
 
-1. Keep the seven-layer ladder and add coverage labels (recommended), or replace it?
-2. Does generation stay in a skill plus onboard row (recommended), or does the consumer-write non-goal change?
-3. Pilot tools: Quint, TLA-ts (after the owner reads its licence clause), fast-check, or all three (recommended)?
-4. What the default consumer `models.json` lists as judges, and under which authority.
-5. Which lane or declared path requires which new proof class.
+None from this note. The owner refines the plan's Goal before `to-plan`, which also confirms the two working seam names (the wrapper subcommand and the policy file).
 
 ## Sources
 
