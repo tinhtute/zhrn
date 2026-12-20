@@ -27,7 +27,7 @@ Three findings shape the design:
 
 | Label | What a pass means | Tools | Checked artifact |
 |---|---|---|---|
-| proof | all inputs, no bound | Lean 4, Rocq, Isabelle (small kernel); Dafny, Verus, F*, Liquid Haskell (trust the SMT solver) | Lean/Dafny program or model; Verus checks real Rust |
+| proof | all inputs, no bound | Lean 4, Rocq, Isabelle (small kernel); Dafny, Verus, Liquid Haskell (trust the SMT solver); F* (its SMT reliance was not confirmed on the current page) | Lean/Dafny program or model; Verus checks real Rust |
 | model, exhaustive over a finite instance | every reachable state of a model with fixed small parameters | TLC; TLA-ts (real TypeScript, parameters bounded, numbers -3..3) | a separate model; the transpiled code for TLA-ts |
 | model, bounded depth | no violation within N steps or unwindings | Apalache (`--length=N`), `quint verify` (default 10 steps), Kani (Rust), CBMC (C/C++) | a model for Apalache and Quint; the shipped code for Kani and CBMC |
 | model, class not confirmed | – | Alloy 6, P, FizzBee (the report did not confirm their search mode) | a separate model |
@@ -154,4 +154,4 @@ Re-fetched by the lead on 2026-12-20 (quote found on the page):
 
 Worker-verified only (not re-opened by the lead): TLC exit codes, Quint install facts, Kani/Verus/CBMC details, MongoDB and Datadog conformance reports, AgentSpec, ContrAgent, the LTL-monitor recall bound, MutDafny, fast-check, Hypothesis, proptest, rapid, Cedar.
 
-Not received: the read-only scout report on zhrn extension points (the agent went idle without reporting). The repository claims above were read by the lead directly (file:line given).
+The read-only scout report on zhrn extension points arrived after the first draft and agrees with it: `PROOF_CLASSES` at `cli/src/plan/types.ts:28`, `proofIsTrivial` at `guard.ts:165-177`, no label or kind field on a `p:` line today, and the `proof-hash` is 12 hex of SHA-256 over the `p:` line's payload (`block.ts:110-116`). The repository claims above were also read by the lead directly.

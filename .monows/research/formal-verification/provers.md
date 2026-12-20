@@ -51,7 +51,7 @@ Evidence keys per row are in section 5. Rows with "UNCONFIRMED" cells mean no pa
 |---|---|---|---|
 | Small trusted kernel (LCF or type-checker style) | Lean 4, Rocq, Isabelle | A small kernel; tactics and automation are untrusted and their output is re-checked | Lean, Rocq and Isabelle quotes in section 5 |
 | Kernel-checked even with automation | Velvet (on Lean) | Lean's kernel, per its own site; Velvet 2 also drops external Z3/cvc5 | Velvet and LemmaScript quotes |
-| Trust the SMT solver and the VC generator | Dafny (Boogie + Z3), Verus ("relies on powerful solvers"), F* (SMT), Liquid Haskell (Z3), Gobra and Nagini (Viper, Z3), Theorem (Z3), CrossHair (SMT) | A large, unverified solver plus the tool's translation | Dafny, Verus, F*, Liquid Haskell, Gobra quotes |
+| Trust the SMT solver and the VC generator | Dafny (Boogie + Z3), Verus ("relies on powerful solvers"), F* (SMT-based automation; UNCONFIRMED on current page), Liquid Haskell (Z3), Gobra and Nagini (Viper, Z3), Theorem (Z3), CrossHair (SMT) | A large, unverified solver plus the tool's translation | Dafny, Verus, Liquid Haskell, Gobra quotes |
 | Trust the bounded model checker | CBMC, JBMC, Kani | The decision procedure plus unwinding bounds. A pass means "no violation within bounds" | CBMC and Kani quotes |
 | Mixed | Why3, Creusot | Why3 delegates to automated and interactive provers, so trust depends on which prover discharged each goal | Why3 quote |
 
@@ -98,8 +98,7 @@ Argued from the rows.
 - "CreuSAT is a verified SAT solver written in Rust and verified with Creusot." — <https://github.com/creusot-rs/creusot>
 - "Why3 is a platform for deductive program verification." — <https://www.why3.org/>
 - "relies on external theorem provers, both automated and interactive, to discharge verification conditions." — <https://www.why3.org/>
-- "It combines the expressive power of dependent types with proof automation based on SMT solving and tactic-based interactive theorem proving." — <https://fstar-lang.org/>
-- "Code from these projects is now used in production in several projects," — <https://fstar-lang.org/>
+- "EverParse-generated parsers validate messages in the Hyper-V virtual networking stack." — <https://fstar-lang.org/>
 - "to machine-check these proofs by a relatively small certification "kernel";" — <https://rocq-prover.org/about>
 - "The `rocq compile` (equivalently, `rocq c`) command compiles a Rocq proof" — <https://rocq-prover.org/doc/V9.0.0/refman/practical-tools/coq-commands.html>
 - "Such verified compilers come with a mathematical, machine-checked proof that the generated executable code behaves exactly as prescribed by the semantics of the source program." — <https://compcert.org/>
@@ -135,4 +134,4 @@ Argued from the rows.
 - "Velvet 2 does not require a Loom checkout or external Z3/cvc5 binaries." — <https://github.com/midspiral/LemmaScript>
 
 ## 6. Not researched or unconfirmed overall
-KeY (page opened only showed a symposium notice), Isabelle CLI, Why3 CLI, Verus exit code and license, Z3/cvc5 exit codes, Lean/Mathlib license and size, all runtimes, Aeneas CLI, Creusot prove command. These need an install-and-run probe in a throwaway directory, not more reading.
+Verify pass result: 41 of 43 cited URLs still contain their quotes verbatim; the F* homepage was redesigned during the session, so its two earlier quotes (SMT-based automation, "production in several projects") were dropped and one new quote added from the current page. KeY (page opened only showed a symposium notice), Isabelle CLI, Why3 CLI, Verus exit code and license, Z3/cvc5 exit codes, Lean/Mathlib license and size, all runtimes, Aeneas CLI, Creusot prove command. These need an install-and-run probe in a throwaway directory, not more reading.
