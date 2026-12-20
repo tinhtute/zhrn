@@ -2,6 +2,7 @@
 
 Status: research note, 2026-12-19. Read-only investigation; nothing here is enforced yet.
 Scope: the combined goal (zhrn verification slimming plus the TLA-ts evaluation). No plan is locked yet.
+Updated 2026-12-20: the goal now includes formal verification as a zhrn capability; see `../formal-verification/README.md`.
 
 ## Verdict
 
@@ -76,9 +77,14 @@ Make consumers more effective:
 - Proof re-runs limited to the default branch on pre-push (F2).
 - Coexistence with hook managers (F4).
 
-Evaluate TLA-ts as a lightweight formal method.
-- Question: can one `.tla.ts` model of the plan verbs replace the 10 `test-plan-guard.sh` proof rows, and does it catch a real bug?
-- Compare it against a fast-check model-based baseline.
+Make zhrn the place that generates formal verification for consumer projects (owner, 2026-12-20).
+- North star: agents run the whole loop, intake spec → implement → verification, and the verification is proof-grade: formal where a formal method applies (TLA+, Lean, model checkers, proof checkers), otherwise the strongest check the repository can run.
+- At onboard, zhrn creates the skill, rules, scripts and spec templates for the consumer; during a plan, each requirement becomes the strongest runnable check.
+- Analysis and tool choice: `../formal-verification/README.md`.
+
+Pilot on zhrn itself, which replaces the stand-alone TLA-ts evaluation.
+- Question: can one model of the plan verbs replace the 10 `test-plan-guard.sh` proof rows, and does it catch a real bug?
+- Compare a Quint model, TLA-ts on the real code, and a fast-check model-based baseline.
 
 ## Decisions (owner, 2026-12-19)
 
@@ -86,19 +92,23 @@ Evaluate TLA-ts as a lightweight formal method.
 - No new CI job in this repo. Consumers get a workflow template installed by `zhrn install` that runs `zhrn plan guard --range`.
 - First slice: consumer fixes F1, F2 and L1. Each fix needs a regression test, plus a repro for F1.
 
+## Decisions (owner, 2026-12-20)
+
+- F1 fix: option (a), `zhrn install` writes a default `models.json`.
+- Independent judge for the high-risk plan: `opus`.
+- Formal checks enter the CLI as new proof classes now (option B in the formal note), not as plain commands first.
+
 Draft phases:
-- P1: consumer fixes.
+- P1: consumer fixes (F1 by option a, F2, L1).
 - P2: consumer CI template.
-- P3: TLA-ts evaluation, capped at 1 session, with a fast-check baseline.
-- P4: repo slimming, starting with overlap and mutation measurements.
+- P3: proof classes `property`, `model`, `proof` in the block format and the guard.
+- P4: formal pilot on zhrn (plan verbs and merge driver): Quint, TLA-ts and fast-check, capped at 1 session.
+- P5: `create-formal` skill and the onboard row.
+- P6: repo slimming, starting with overlap and mutation measurements.
 
 ## Open
 
-- F1 fix, one of:
-  - (a) `zhrn install` writes a default `models.json`.
-  - (b) keep failing closed, and only correct the next action.
-  - (c) both.
-  - Recommendation: (b) first. A default judges list is policy and needs an authority.
-- The independent judge model for the high-risk plan.
-- The TLA-ts license: GitHub reports "Other" while the README says MIT. If it is not permissive, the devDependency step stops.
+- The content of the default consumer `models.json` (which judges it lists) and its authority.
+- The TLA-ts license is MIT plus a clause that needs written permission to use the software as AI training, fine-tuning or evaluation data, or to sell it as a hosted product. The owner reads the clause before the devDependency step.
+- The open questions in `../formal-verification/README.md`.
 - The overlap between `test-plan-guard.sh` and `cli/tests/unit/plan/guard.test.ts`.
