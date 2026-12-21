@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.48.0 — 2026-12-21
+
+### Added
+- `zhrn plan` accepts the proof classes `property`, `model` and `proof` after `integration`, in a `p:` line and in `new`/`amend --classes`; the blocks of completed plans hash to the same bytes as before ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+- `zhrn check formal [--expect pass|violation] -- <cmd>` runs a checker command without a shell and reports pass, violation, inconclusive, tool missing or spec error, each with its own exit code; `--expect violation` never accepts a missing tool, a timeout or a parse error ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+- `zhrn plan guard` reads `.monows/proof-policy.json` at the base commit: on the paths it declares, an approving gate needs the required class and a `zhrn check formal --expect pass` and `--expect violation` command pair. A policy that does not parse is refused, a change to the file raises the lane to `high-risk`, and removing or weakening a rule needs an owner decision line. No policy file means no new requirement ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+- `zhrn install` writes `.github/workflows/zhrn-plan-guard.yml`, which runs `zhrn plan guard --range` over a pull request. An existing file is never overwritten, and `zhrn uninstall` removes only an unchanged copy ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+- A consumer repository with no `models.json` at the base can close a `high-risk` plan: the guard falls back to the judges list built into the binary. A `models.json` that lists no judges is refused with the edit to make ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+- A formal-methods pilot checks the `cli/src/` modules with fast-check, Quint and TLA-ts (`bash scripts/ci/test-formal-pilot.sh`); the triage, results and the bugs found are in `.monows/research/tla-ts/README.md` ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+
+### Changed
+- The consumer pre-push hook re-runs proofs only for a push to the remote's default branch; for a push to any other branch, once the default branch is proven, it calls the guard with `--no-proofs` ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+- The commit-msg hook accepts breaking-change subjects (`feat!: x`, `feat(scope)!: x`); one fixture list drives the hook test and `zhrn plan guard --trailer` ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+- Skills: `encoding-invariants.md` orders checks on five rungs (proof, model, property, example, judge) in place of the seven layers, and the check Lane Matrix names the formal classes and the proof policy ([#444](https://github.com/tinhtute/zhrn/pull/444)).
+
 ## 0.47.0 — 2026-12-19
 
 ### Added
