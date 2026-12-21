@@ -362,6 +362,9 @@ describe('a mutation lock left by a dead process (orphan-lock)', () => {
     mkdirSync(join(root, '.zhrn'))
     writeFileSync(join(root, '.zhrn', 'mutation.lock'), 'a file, not a lock directory')
     refused(root)
+    const blocked = fixtureRoot()
+    writeFileSync(join(blocked, '.zhrn'), 'a file where the state directory goes')
+    refused(blocked)
   })
 
   test('of several contenders for one dead lock exactly one wins', async () => {

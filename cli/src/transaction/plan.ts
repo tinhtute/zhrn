@@ -377,8 +377,8 @@ function describeOwner(id: string): string {
 export function acquireLock(lockDir: string, id: string, label = 'repository mutation'): void {
   const held = (): LockHeldError => new LockHeldError(`${label} lock is already held: ${lockDir}`)
   const mine = join(lockDir, lockOwnerName(id))
-  mkdirSync(dirname(lockDir), { recursive: true })
   try {
+    mkdirSync(dirname(lockDir), { recursive: true })
     mkdirSync(lockDir)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
