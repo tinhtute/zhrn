@@ -5,18 +5,24 @@ import { join } from 'node:path'
 import { parseBlock, proofSetHash } from '../../../src/plan/block'
 import { migrate } from '../../../src/plan/migrate'
 import {
+  basePolicyOf,
+  BUILTIN_JUDGES,
   checkBlock,
   checkOldShape,
   defaultGuardDeps,
   exemptGlobs,
   judgeModelAllowed,
   judgePolicyOf,
+  parseProofPolicy,
+  POLICY_FILE,
+  policyClasses,
   proofIsTrivial,
   raiseLane,
   reviewGlobs,
   runGuard,
   type JudgeRange,
   type RuleEnv,
+  wrapperExpects,
 } from '../../../src/plan/guard'
 import { GlobError } from '../../../src/paths'
 import type { Block, Lane, PlanContext, ProofClass } from '../../../src/plan/types'
@@ -349,6 +355,28 @@ describe('checkBlock: lane and judge rules', () => {
     expect(rules(hr, next, probe({ judgeRange: () => 'no judge range resolves for HEAD..index' }))[0]).toContain('(failed closed)')
     const empty: JudgeRange = { lower: SHA2, upper: SHA, allow: [], inRange: () => true }
     expect(rules(hr, next, probe({ judgeRange: () => empty }))[0]).toContain('lists no judges (failed closed)')
+  })
+
+  test('R8: with no models.json at the base the built-in judges apply; one at the base replaces them', () => {
+    const root = JSON.parse(readFileSync(join(import.meta.dir, '../../../../models.json'), 'utf8')) as { judges: string[] }
+    expect([...BUILTIN_JUDGES]).toEqual(root.judges)
+    expect(BUILTIN_JUDGES).toContain('opus')
+    expect(basePolicyOf(null, true)).toEqual({ judges: root.judges, profiles: [] })
+    expect(basePolicyOf('{"judges":["sonnet"]}', false)).toEqual({ judges: ['sonnet'], profiles: [] })
+    expect(basePolicyOf('{"tiers":{}}', false)).toEqual({ judges: [], profiles: [] })
+    expect(basePolicyOf('not json', false)).toEqual({ judges: [], profiles: [] })
+  })
+
+  test('R8: a models.json that cannot be read at the base (not provably absent) fails closed, never the built-in judges', () => {
+    expect(basePolicyOf(null, false)).toEqual({ judges: [], profiles: [] })
+  })
+
+  test('R8: a models.json that lists no judges names the edit to make, never git fetch origin', () => {
+    const next = block(...HR, ...P3, v('APPROVED full independent opus ' + SHA + ' ' + H3))
+    const empty: JudgeRange = { lower: SHA2, upper: SHA, allow: [], inRange: () => true }
+    const out = checkBlock(hr, next, probe({ judgeRange: () => empty }).env, '')
+    expect(out[0]?.next).toBe('add "judges": ["' + BUILTIN_JUDGES.join('", "') + '"] (the built-in judges, or your own) to models.json and merge it to the default branch')
+    expect(out[0]?.next).not.toContain('git fetch')
   })
 
   test('R8: a normal-lane mode-gate line needs no judge identity check', () => {
@@ -1537,5 +1565,140 @@ describe('runGuard', () => {
     const wrong = await r.guard('--trailer', 'check', msg)
     expect(wrong.code).toBe(1)
     expect(wrong.err).toContain('does not match the staged block')
+  })
+})
+
+describe('R7 proof policy', () => {
+  const WP = 'zhrn check formal --expect pass -- true'
+  const WV = 'zhrn check formal --expect violation --violation-exit 1 -- false'
+
+  test('parseProofPolicy accepts only {version:1, rules:[{glob, class}]}', () => {
+    expect(parseProofPolicy('{"version":1,"rules":[{"glob":"src/**","class":"model"}]}')).toEqual([{ glob: 'src/**', class: 'model' }])
+    expect(parseProofPolicy('{"version":1,"rules":[]}')).toEqual([])
+    for (const bad of [
+      '{',
+      '[]',
+      '{"version":2,"rules":[]}',
+      '{"rules":[]}',
+      '{"version":1,"rules":{}}',
+      '{"version":1,"rules":[],"extra":1}',
+      '{"version":1,"rules":[{"glob":"src/**","class":"modle"}]}',
+      '{"version":1,"rules":[{"glob":"","class":"model"}]}',
+      '{"version":1,"rules":[{"glob":"src/**","class":"model","why":"x"}]}',
+      '{"version":1,"rules":[{"glob":"src/**"}]}',
+    ]) {
+      expect(typeof parseProofPolicy(bad)).toBe('string')
+    }
+  })
+
+  test('policyClasses: matched rules in canonical order; null paths match every rule', () => {
+    const rules = [
+      { glob: 'src/**', class: 'proof' as ProofClass },
+      { glob: 'src/a.ts', class: 'model' as ProofClass },
+      { glob: 'docs/**', class: 'property' as ProofClass },
+    ]
+    expect(policyClasses(rules, ['src/a.ts'])).toEqual(['model', 'proof'])
+    expect(policyClasses(rules, ['README.md'])).toEqual([])
+    expect(policyClasses(rules, null)).toEqual(['property', 'model', 'proof'])
+  })
+
+  test('wrapperExpects reads the command word and flags as text, never runs them', () => {
+    const at = (c: string): string[] => [...wrapperExpects(c)].sort()
+    expect(at(WP)).toEqual(['pass'])
+    expect(at(WV)).toEqual(['violation'])
+    expect(at('zhrn check formal -- true')).toEqual([])
+    expect(at("zhrn check formal --expect violation --violation-match 'a|b;c' -t 30 -- sh -c 'exit 1'")).toEqual(['violation'])
+    expect(at('cd cli && bun src/cli.ts check formal --expect pass -- true && ' + WV)).toEqual(['pass', 'violation'])
+    expect(at('zhrn check formal --expect violation -- false')).toEqual([])
+    expect(at('zhrn check formal --expect violation --violation-exit 127 -- false')).toEqual([])
+    expect(at('zhrn check formal --expect pass --expect violation --violation-exit 1 -- x')).toEqual([])
+    expect(at('echo zhrn check formal --expect pass -- true')).toEqual([])
+    expect(at('true -- zhrn check formal --expect pass -- true')).toEqual([])
+    expect(at('zhrn check formal --expect pass')).toEqual([])
+    expect(at('$(zhrn check formal --expect pass -- true)')).toEqual([])
+    // a chain that lets the wrapper's exit status go unseen never counts
+    for (const thrown of [WV + ' || true', WV + '; true', WV + ' | cat', WV + ' &', 'true || ' + WV, WV + '\ntrue']) {
+      expect(at(thrown)).toEqual([])
+    }
+    expect(at('cd x && ' + WV + ' && true')).toEqual(['violation'])
+  })
+
+  test('checkOldShape: an unmigrated entry the policy binds is refused with migrate as the next step', () => {
+    const out = checkOldShape(oldPlan('normal', []), oldPlan('normal', [ENTRY]), probe({ proofPolicy: () => ['model'] }).env)
+    expect(out).toHaveLength(1)
+    expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' rules that require class model')
+    expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
+  })
+
+  test('checkOldShape: the policy binds a plan with no lane line, or an unknown lane, and runs no proof', () => {
+    const noLane = (v: string[]): string => oldPlan('normal', v).replace('lane: normal\n', '')
+    for (const [before, after] of [[noLane([]), noLane([ENTRY])], [oldPlan('bogus', []), oldPlan('bogus', [ENTRY])]] as const) {
+      const p = probe({ proofPolicy: () => ['model'] })
+      const out = checkOldShape(before, after, p.env)
+      expect(out).toHaveLength(1)
+      expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' rules that require class model')
+      expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
+      expect(p.ran).toEqual([])
+    }
+  })
+
+  test('checkBlock refuses an approvable gate the policy binds, names what is missing, and passes the full pair', () => {
+    const hp = hash('output,unit', 'bun test')
+    const v = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hp
+    const need = probe({ proofPolicy: () => ['model'] })
+    const out = rules(block(...HEAD, ...P), block(...HEAD, ...P, v), need)
+    expect(out).toHaveLength(1)
+    expect(out[0]).toContain('POLICY: changed paths match ' + POLICY_FILE + ' rules that require class model')
+    expect(out[0]).toContain('lacks class model')
+    expect(out[0]).toContain('lacks a wrapper --expect pass command')
+    expect(out[0]).toContain('lacks a wrapper --expect violation command')
+    expect(need.ran).toEqual([])
+    const full = ['p: build 1 output,unit,model\t' + WP + '\t' + WV, 'p: ship 1 output,unit\tbun test']
+    const vf = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash('output,unit,model', WP, WV)
+    expect(rules(block(...HEAD, ...full), block(...HEAD, ...full, vf), probe({ proofPolicy: () => ['model'] }))).toEqual([])
+    const broken = rules(block(...HEAD, ...P), block(...HEAD, ...P, v), probe({ proofPolicy: () => 'x does not parse' }))
+    expect(broken).toEqual(['demo v build 1: POLICY: x does not parse (failed closed)'])
+    expect(rules(block(...HEAD, ...P), block(...HEAD, ...P, v), probe({ proofPolicy: () => [] }))).toEqual([])
+    const rc = 'v: build 1 REQUEST_CHANGES gate same-session m ' + SHA + ' ' + hp
+    expect(rules(block(...HEAD, ...P), block(...HEAD, ...P, rc), probe({ proofPolicy: () => ['model'] }))).toEqual([])
+  })
+
+  test('raiseLane: the policy file raises to high-risk even when an exempt glob matches it', () => {
+    expect(raiseLane('normal', [POLICY_FILE], [POLICY_FILE], ['.monows/**'])).toBe('high-risk')
+  })
+
+  test('runGuard: a staged policy weakening needs the owner line; the gate path stays within two git spawns', async () => {
+    const r = repo()
+    const LOG = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
+    const owner = '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve removing src/** model from ' + POLICY_FILE + '\n'
+    const policy = (text: string): void => {
+      mkdirSync(join(r.dir, '.monows'), { recursive: true })
+      writeFileSync(join(r.dir, POLICY_FILE), text)
+      r.git('add', POLICY_FILE)
+    }
+    const OKP = ['p: build 1 output,unit\ttest -f README.md', 'p: ship 1 output,unit\ttest -f README.md']
+    policy('{"version":1,"rules":[{"glob":"src/**","class":"model"}]}\n')
+    r.plan(planText(...HEAD, ...OKP) + LOG)
+    r.git('commit', '-q', '-m', 'docs: seed')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    policy('{"version":1,"rules":[]}\n')
+    const bare = await r.guard('--staged')
+    expect(bare.code).toBe(1)
+    expect(bare.err).toContain('refused: ' + POLICY_FILE + ': POLICY WEAKEN: removes src/** model')
+    r.plan(planText(...HEAD, ...OKP) + LOG + owner)
+    expect((await r.guard('--staged')).code).toBe(0)
+    r.git('reset', '-q', '--hard', 'HEAD')
+    const judged = r.git('rev-parse', 'HEAD')
+    mkdirSync(join(r.dir, 'src'), { recursive: true })
+    writeFileSync(join(r.dir, 'src/a.ts'), 'x\n')
+    r.git('add', 'src/a.ts')
+    r.plan(planText(...HEAD, ...OKP, 'v: build 1 APPROVED gate same-session m ' + judged + ' ' + hash('output,unit', 'test -f README.md')) + LOG)
+    const gated = await r.guard('--staged')
+    expect(gated.code).toBe(1)
+    expect(gated.err).toContain('POLICY: changed paths match')
+    r.git('reset', '-q', 'HEAD', '--', 'src/a.ts')
+    const gate = await r.spawns('--staged')
+    expect(gate[0]).toBe('diff --cached')
+    expect(gate.length).toBeLessThanOrEqual(2)
   })
 })

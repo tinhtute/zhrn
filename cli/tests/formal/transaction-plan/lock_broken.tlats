@@ -1,0 +1,4 @@
+// TLA-ts, broken variant: acquire is a check, then a create (an exists-check lock), so
+// both processes can pass the check before either creates the lock. `mutex` must fail (exit 12).
+// @base lock.tlats
+// @mutate ["const SPLIT = false", "const SPLIT = true"]

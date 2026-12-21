@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseBlock, proofSetHash } from '../../../src/plan/block'
 import { checkMessage, isConventionalSubject, phaseDone, prepareMessage, subjectOf, trailerLine, trailerPhase } from '../../../src/plan/trailer'
 import type { Block } from '../../../src/plan/types'
@@ -117,4 +119,32 @@ describe('checkMessage', () => {
       expect(isConventionalSubject(subject)).toBe(false)
     }
   })
+})
+
+// The same list drives the bash commit-msg hook in scripts/ci/test-guards.sh (plan formal-gate, R3).
+const SUBJECTS = join(import.meta.dir, '../../../../scripts/ci/fixtures/conventional-subjects.tsv')
+const ROWS = readFileSync(SUBJECTS, 'utf8')
+  .split('\n')
+  .filter((line) => line !== '' && !line.startsWith('#'))
+  .map((line) => {
+    const [subject, verdict, ...rest] = line.split('\t')
+    if (subject === undefined || (verdict !== 'accept' && verdict !== 'refuse') || rest.length > 0) throw new Error('bad fixture row: ' + line)
+    return { subject, verdict }
+  })
+
+describe('the shared conventional-subjects fixture', () => {
+  test('has rows of both verdicts, feat!: x and feat(scope)!: x accepted and feat x refused', () => {
+    const verdict = (s: string): string | undefined => ROWS.find((r) => r.subject === s)?.verdict
+    expect(verdict('feat!: x')).toBe('accept')
+    expect(verdict('feat(scope)!: x')).toBe('accept')
+    expect(verdict('feat x')).toBe('refuse')
+  })
+
+  for (const { subject, verdict } of ROWS) {
+    test(verdict + 's ' + JSON.stringify(subject), () => {
+      expect(isConventionalSubject(subject)).toBe(verdict === 'accept')
+      const refusals = checkMessage(subject + '\n', [])
+      expect(refusals.some((r) => r.field === 'subject')).toBe(verdict === 'refuse')
+    })
+  }
 })

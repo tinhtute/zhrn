@@ -1,0 +1,5 @@
+// TLA-ts, broken variant: pick takes the last matching profile instead of the first,
+// so an outer host (claude-code) wins over an inner one (t3) when both markers are set.
+// `firstMatchWins` must fail (exit 12).
+// @base detect.tlats
+// @mutate ["const chosen = onAxis.find((profile) => matched.includes(profile.name))", "const chosen = [...onAxis].reverse().find((profile) => matched.includes(profile.name))"]

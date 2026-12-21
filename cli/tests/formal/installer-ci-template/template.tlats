@@ -1,0 +1,75 @@
+// TLA-ts, pass variant: the real install and uninstall decisions of
+// cli/src/installer/ci-template.ts, extracted at run time.
+// Coverage: extracted real code with stubs, exhaustive over up to 4 steps.
+// Substitutions: the file system is one state variable (`disk`, '' = absent) read
+// through stub `present`/`current`; sha256 is `h:` + bytes (node:crypto does not
+// load); the ledger and the base manifest are one-row stubs over `origin` and `base`;
+// `oldInstall` stands for an older zhrn that wrote template 'tpl1' and recorded it.
+// The steps: install, uninstall, an old install, and a user edit to 'user' or 'tpl1'.
+// @any Operation OwnershipLedger CiTemplateUninstall
+// @decl src/installer/ci-template.ts ciTemplateInstallOperations ciTemplateUninstallOperations
+
+const CI_TEMPLATE_TARGET = 'T'
+const CI_TEMPLATE = 'tpl2'
+const KIND_FILE = 'file'
+const ORIGIN_CREATED = 'created_by_installer'
+const sha256 = (b: any) => `h:${b}`
+const TEMPLATE_HASH = sha256(CI_TEMPLATE)
+const MAX = 4
+
+let disk = ''
+let origin = 'unknown'
+let base = ''
+let n = 0
+// set when an install or uninstall changed bytes whose hash is not the recorded one
+let lost = false
+// set when an uninstall left the template behind although its bytes were the recorded ones
+let leaked = false
+
+const present = (_root: any) => disk !== ''
+const current = (_root: any) => (disk === '' ? undefined : disk)
+const ledger = {
+  get: (_k: any, _p: any) => origin,
+  set: (_k: any, _p: any, o: any) => { origin = o },
+  remove: (_k: any, _p: any) => { origin = 'unknown' },
+}
+const files = {
+  get: (_p: any) => (base === '' ? undefined : base),
+  set: (_p: any, h: any) => { base = h },
+  delete: (_p: any) => { base = '' },
+}
+const apply = (ops: any[]) => {
+  for (const op of ops) disk = op.type === 'remove' ? '' : op.content
+}
+const foreign = () => disk !== '' && sha256(disk) !== base
+
+export const install = () => {
+  if (n < MAX) {
+    const before = disk
+    const guarded = foreign()
+    n = n + 1
+    apply(ciTemplateInstallOperations('', ledger, files).operations)
+    if (guarded && disk !== before) lost = true
+  }
+}
+export const uninstall = () => {
+  if (n < MAX) {
+    const before = disk
+    const guarded = foreign()
+    const ours = origin === ORIGIN_CREATED && disk !== '' && sha256(disk) === base
+    n = n + 1
+    apply(ciTemplateUninstallOperations('', ledger, files).operations)
+    if (guarded && disk !== before) lost = true
+    if (ours && disk !== '') leaked = true
+  }
+}
+export const oldInstall = () => {
+  if (n < MAX && disk === '') { n = n + 1; disk = 'tpl1'; origin = ORIGIN_CREATED; base = sha256('tpl1') }
+}
+export const edit = (b: 'user' | 'tpl1') => { if (n < MAX) { n = n + 1; disk = b } }
+
+/** Install and uninstall never change template bytes whose hash is not the one recorded. */
+export const neverTouchesForeign = () => !lost
+
+/** Uninstall removes a template install created while its bytes are the recorded ones. */
+export const removesOwn = () => !leaked

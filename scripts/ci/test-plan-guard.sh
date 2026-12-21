@@ -52,6 +52,11 @@ zhrn() { bun "$WORK/zhrn.js" "$@"; }
 printf '#!/bin/sh\nexec bun "%s/zhrn.js" plan guard "$@"\n' "$WORK" > "$WORK/zhrn-guard"
 chmod +x "$WORK/zhrn-guard"
 guard() { zhrn plan guard "$@"; }
+# Proof commands run through sh -c, so the wrapper cases need zhrn on PATH.
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\nexec bun "%s/zhrn.js" "$@"\n' "$WORK" > "$WORK/bin/zhrn"
+chmod +x "$WORK/bin/zhrn"
+export PATH="$WORK/bin:$PATH"
 # Never a skip: a build without the guard fails this script.
 git init -q "$WORK/probe"
 RC=0
@@ -291,6 +296,7 @@ mode_default() {
 
   judge_findings
   round3_findings
+  policy_findings
 
   # Verb-made diffs: what the verbs write, the guard accepts.
   PLAN=.monows/plans/active/demo.md
@@ -454,6 +460,118 @@ round3_findings() {
   git reset -q --hard
   PLAN=.monows/plans/active/demo.md
 }
+# ── R7 (formal-gate): .monows/proof-policy.json ─────────────────────────────
+POLICY=.monows/proof-policy.json
+WPASS="zhrn check formal --expect pass -- true"
+WVIOL="zhrn check formal --expect violation --violation-exit 1 -- false"
+pset_hash() { # <classes> <proof>...: the proof-set hash of block.ts
+  local classes="$1"
+  shift
+  local IFS="$TAB"
+  printf '%s\t%s' "$classes" "$*" | sha12
+}
+pblock() { # <classes> <proofs, tab-joined> [<record line>...]: lane normal, one phase build, a ## Log
+  local classes="$1" proofs="$2"
+  shift 2
+  printf -- '---\nzhrn-plan: 1\nlane: normal\nbase: %s rc=0\nphase: build\np: build 1 %s\t%s\n' "$BASE" "$classes" "$proofs"
+  [ $# -eq 0 ] || printf '%s\n' "$@"
+  printf -- '---\n# demo\n\n## Log\n- 2026-12-21T00:00:00Z — build — start — seed\n'
+}
+owner_line() { printf -- '- 2026-12-21T00:01:00Z — build — decision — owner 2026-12-21: %s\n' "$1"; }
+policy_repo() { # <dir> <policy text or "">: the policy committed at origin/master, a plan committed on top
+  new_repo "$1"
+  if [ -n "$2" ]; then
+    mkdir -p .monows && printf '%s\n' "$2" > "$POLICY"
+    git add "$POLICY"
+    git commit -q -m "chore: policy"
+    git update-ref refs/remotes/origin/master HEAD
+    BASE=$(git rev-parse HEAD)
+  fi
+  PLAN=.monows/plans/active/demo.md
+}
+gate_with() { # <classes> <proof>...: stage src/a.ts, then amend build to that set and gate it APPROVED (as amend + gate write)
+  local classes="$1"
+  shift
+  local IFS="$TAB" proofs
+  proofs="$*"
+  mkdir -p src && echo 1 > src/a.ts && git add src/a.ts
+  pblock output,unit "$PROOF" "p: build 2 $classes$TAB$proofs" "$(vline build 1 APPROVED gate same-session "$(pset_hash "$classes" "$@")")" | stage
+}
+RULE='{"version":1,"rules":[{"glob":"src/**","class":"model"}]}'
+
+policy_findings() {
+  policy_repo "$WORK/p0" ""
+  pblock output,unit "$PROOF" | stage
+  commit new
+  gate_with output,unit "$PROOF"
+  expect "R7 policy: no policy file at the base adds no requirement" 0 "$PROOF" guard
+
+  policy_repo "$WORK/p1" "$RULE"
+  pblock output,unit "$PROOF" | stage
+  commit new
+  gate_with output,unit "$PROOF"
+  expect "R7 policy: a matching path without the class refused" 1 "^refused: demo v build 1: POLICY: .*lacks class model.*; next: zhrn plan amend build --classes output,unit,model" guard
+  gate_with output,unit,model "$WPASS"
+  expect "R7 policy: the class with only a --expect pass wrapper refused" 1 "^refused: demo v build 1: POLICY: .*lacks a wrapper --expect violation command" guard
+  gate_with output,unit,model "$WPASS" "zhrn check formal --expect violation -- false"
+  expect "R7 policy: a --expect violation wrapper without a declared signal does not count" 1 "^refused: demo v build 1: POLICY: .*lacks a wrapper --expect violation command" guard
+  gate_with output,unit,model "echo zhrn check formal --expect pass -- true" "$WVIOL"
+  expect "R7 policy: wrapper text that is not the command word does not count" 1 "^refused: demo v build 1: POLICY: .*lacks a wrapper --expect pass command" guard
+  gate_with output,unit,model "$WPASS" "$WVIOL || true"
+  expect "R7 policy: a wrapper whose exit status a chain throws away does not count" 1 "^refused: demo v build 1: POLICY: .*lacks a wrapper --expect violation command" guard
+  gate_with output,unit,model "$WPASS" "$WVIOL"
+  expect "R7 policy: the class with the full wrapper pair passes, proofs re-run" 0 "re-executing proof .*--expect violation" guard
+  git reset -q --hard
+  mkdir -p docs && echo 1 > docs/a.md && git add docs/a.md
+  pblock output,unit "$PROOF" "$(vline build 1 APPROVED gate same-session "$(pset_hash output,unit "$PROOF")")" | stage
+  expect "R7 policy: a path no glob matches adds no requirement" 0 "$PROOF" guard
+  git reset -q --hard
+
+  policy_repo "$WORK/p2" '{"version":1,"rules":[{"glob":"src/**","class":"model"}'
+  pblock output,unit "$PROOF" | stage
+  commit new
+  gate_with output,unit,model "$WPASS" "$WVIOL"
+  expect "R7 policy: a policy at the base that does not parse is refused (fail closed)" 1 "^refused: demo v build 1: POLICY: .*does not parse" guard
+  git reset -q --hard
+  policy_repo "$WORK/p2b" '{"version":1,"rules":[{"glob":"src/**","class":"modle"}]}'
+  pblock output,unit "$PROOF" | stage
+  commit new
+  gate_with output,unit "$PROOF"
+  expect "R7 policy: an unknown class in the policy is refused (fail closed)" 1 "^refused: demo v build 1: POLICY: .*does not parse" guard
+  git reset -q --hard
+
+  policy_repo "$WORK/p3" "$RULE"
+  pblock output,unit "$PROOF" | stage
+  commit new
+  printf '%s\n' '{"version":1,"rules":[{"glob":"src/**","class":"model"},{"glob":"lib/**","class":"property"}]}' > "$POLICY"
+  git add "$POLICY"
+  pblock output,unit "$PROOF" "$(vline build 1 APPROVED gate same-session "$(pset_hash output,unit "$PROOF")")" | stage
+  expect "R7 policy: a change to the policy file raises the lane to high-risk" 1 "^refused: demo v build 1: R3" guard
+  git reset -q --hard
+
+  printf '%s\n' '{"version":1,"rules":[]}' > "$POLICY"
+  git add "$POLICY"
+  expect "R7 policy: removing an entry without an owner line refused" 1 "^refused: \.monows/proof-policy\.json: POLICY WEAKEN: removes src/\*\* model" guard
+  printf '%s\n' '{"version":1,"rules":[{"glob":"src/**","class":"property"}]}' > "$POLICY"
+  git add "$POLICY"
+  expect "R7 policy: lowering a class without an owner line refused" 1 "^refused: \.monows/proof-policy\.json: POLICY WEAKEN: removes src/\*\* model" guard
+  { pblock output,unit "$PROOF"; owner_line "approve removing src/** model from .monows/proof-policy.json"; } | stage
+  expect "R7 policy: lowering a class with the owner line allowed" 0 "" guard
+  git rm -q -f "$POLICY"
+  { pblock output,unit "$PROOF"; owner_line "approve removing lib/** model from .monows/proof-policy.json"; } | stage
+  expect "R7 policy: deleting the file with an owner line for another glob refused" 1 "POLICY WEAKEN: removes src/\*\* model" guard
+  { pblock output,unit "$PROOF"; owner_line "approve removing src/** model from .monows/proof-policy.json"; } | stage
+  expect "R7 policy: deleting the file with the owner line allowed" 0 "" guard
+  git reset -q --hard
+  printf '%s\n' '{"version":1,"rules":[{"glob":"src/**","class":"proof"}]}' > "$POLICY"
+  git add "$POLICY"
+  expect "R7 policy: raising a class needs no owner line" 0 "" guard
+  printf 'not json\n' > "$POLICY"
+  git add "$POLICY"
+  expect "R7 policy: a policy change that does not parse refused" 1 "^refused: \.monows/proof-policy\.json: POLICY: .*does not parse" guard
+  git reset -q --hard
+  PLAN=.monows/plans/active/demo.md
+}
 old_plan() { # <verdict> <command>: the five-section shape, one Validation entry
   local tick='`'
   printf -- '---\nstatus: active\nlane: normal\n---\n# old\n\n## Log\n- 2026-01-01T00:00:00Z — build — decision — keep\n\n## Validation\n\n'
@@ -527,6 +645,30 @@ mode_range() {
   commit "write base"
   b2=$(git rev-parse HEAD)
   expect "range accepts a verb-made base addition" 0 "" guard --range "$b1..$b2"
+
+  # R7 policy: read at the range base, never at its head. Mode full + independent, since the policy file raises the lane.
+  local r0 r1 r2 r3 hr="output,unit,integration" g
+  policy_repo "$WORK/range-policy" ""
+  pblock "$hr" "$PROOF" | stage
+  commit new
+  r0=$(git rev-parse HEAD)
+  printf '%s\n' "$RULE" > "$POLICY"
+  git add "$POLICY"
+  commit policy
+  r1=$(git rev-parse HEAD)
+  mkdir -p src && echo 1 > src/a.ts && git add src/a.ts
+  g=$(vline build 1 APPROVED full independent "$(pset_hash "$hr" "$PROOF")")
+  pblock "$hr" "$PROOF" "$g" | stage
+  commit gate
+  r2=$(git rev-parse HEAD)
+  expect "R7 policy (range): a policy added inside the range is not read (the base has none)" 0 "$PROOF" guard --range "$r0..$r2"
+  expect "R7 policy (range): the policy at the base binds the range" 1 "^refused: demo v build 1: POLICY: .*lacks class model" guard --range "$r1..$r2"
+  git rm -q "$POLICY"
+  { pblock "$hr" "$PROOF" "$g"; owner_line "approve removing src/** model from .monows/proof-policy.json"; } | stage
+  commit "drop policy"
+  r3=$(git rev-parse HEAD)
+  expect "R7 policy (range): a policy deleted at the head still binds from the base" 1 "^refused: demo v build 1: POLICY: .*lacks class model" guard --range "$r1..$r3"
+  if grep -q 'POLICY WEAKEN' <<< "$OUT"; then fail "R7 policy (range): the owner-approved deletion is no weakening refusal"; else pass "R7 policy (range): the owner-approved deletion is no weakening refusal"; fi
 }
 
 "mode_$MODE"

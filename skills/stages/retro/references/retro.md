@@ -100,7 +100,8 @@ Pick the mode from the finding, not from preference:
 
 - **guard** — the finding is mechanical AND an accepted rule already states it
   (a doc, AGENTS.md, an owner decision). Follow `encoding-invariants.md` (next to this file):
-  smallest native check, positive and negative proof, enforcement level stated.
+  smallest native check on the highest rung that holds it, positive and negative
+  proof, rung and enforcement reach stated.
 - **experiment** — anything else: a judgement call, a steering or navigation
   change, or a mechanical rule nobody has accepted yet. Copy
   `harness-improvement.md` (next to this file) to

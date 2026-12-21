@@ -28,6 +28,7 @@ import {
 import { planRetirement, retiredLegacyPaths } from './retirement'
 import { unregister } from './registry'
 import { assertMigratable, LEGACY_GITIGNORE_WANTS, legacyAgentsSpan, pruneLegacyState, relocateOperations, statePath } from './legacy'
+import { CI_TEMPLATE_TARGET, ciTemplateUninstallOperations, pruneCiTemplateDirectories } from './ci-template'
 import { assertHooksRemovable, attributeUninstallOperations, forgetHookHashes, probeGit, recordedHookHashes, removeHooks, uninstallWiring, unsetMergeDriver } from './consumer'
 
 const AGENTS_CREATED_HEADER = '# Agents'
@@ -309,6 +310,12 @@ export function uninstallProject(inputRoot: string, version = '0.0.0-dev'): Unin
     for (const line of [...gitignoreWants, ...LEGACY_GITIGNORE_WANTS]) nextLedger.remove(KIND_GITIGNORE, line)
   }
 
+  const template = ciTemplateUninstallOperations(root, nextLedger, files)
+  operations.push(...template.operations)
+  bodyOutput += template.output
+  removed += template.removed
+  if (template.kept !== undefined) bodyOutput = keep(bodyOutput, kept, CI_TEMPLATE_TARGET, template.kept)
+
   const attribute = attributeUninstallOperations(root, nextLedger)
   operations.push(...attribute.operations)
   bodyOutput += attribute.output
@@ -324,6 +331,7 @@ export function uninstallProject(inputRoot: string, version = '0.0.0-dev'): Unin
 
   const result = executeTransaction(root, relocateOperations(root, operations))
   pruneEmptyStateDirectories(root)
+  if (template.removed > 0) pruneCiTemplateDirectories(root)
   pruneLegacyState(root)
   let output = retirement.output + bodyOutput
   if (wiring !== undefined) output += removeHooks(root, wiring, recordedHooks) + unsetMergeDriver(root)

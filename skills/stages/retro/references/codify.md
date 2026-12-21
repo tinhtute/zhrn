@@ -44,7 +44,7 @@ skill's `references/` or `scripts/` instead of adding a skill.
 
 | Pattern | Threshold | `home` | How it is built |
 |---|---|---|---|
-| Mechanical violation of an accepted rule | `S >= 1` | check | guard mode, `encoding-invariants.md` |
+| Mechanical violation of an accepted rule | `S >= 1` | check | guard mode, `encoding-invariants.md`, on the highest rung that can hold it |
 | Same deterministic command sequence | `S >= 2` and 3+ runs in total | script, in the owning skill's `scripts/` or repo `scripts/`, plus one fixture | experiment mode |
 | Procedure of 3+ steps with judgement, a nameable trigger, and no skill covering it | `S >= 2` | skill (a new one, or a reference in an existing one) | `create-skill` from monoclaudian |
 | Judgement rule a reviewer should apply | `S >= 1` | review surface | experiment mode |

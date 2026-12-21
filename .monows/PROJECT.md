@@ -42,6 +42,6 @@
   CI fixture gates live in `scripts/ci/`.
 
 ## What are we working on right now?
-- plan: none active; zhrn-plan-base, swarm-teamwork-upstream-sync,
-  teamwork-runtime-pi and teamwork-judge-provenance shipped as zhrn v0.44.0
-  on 2026-12-10 (.monows/plans/completed/).
+- plan: formal-gate (.monows/plans/active/formal-gate.md): consumer fixes,
+  formal proof classes in the guard, and a formal-methods pilot on zhrn;
+  distilled-eval stays blocked (abandoned by the owner on 2026-12-19).

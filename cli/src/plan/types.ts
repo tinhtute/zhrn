@@ -25,7 +25,7 @@ export const JUDGES = ['independent', 'same-session'] as const
 export type Judge = (typeof JUDGES)[number]
 
 /** In canonical order: a `p` line lists its classes in this order, each once. */
-export const PROOF_CLASSES = ['output', 'unit', 'integration'] as const
+export const PROOF_CLASSES = ['output', 'unit', 'integration', 'property', 'model', 'proof'] as const
 export type ProofClass = (typeof PROOF_CLASSES)[number]
 
 /** A full commit id: 40 (SHA-1) or 64 (SHA-256) lowercase hex characters. */

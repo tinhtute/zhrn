@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { CI_TEMPLATE, CI_TEMPLATE_TARGET } from '../../../src/installer/ci-template'
 import { HOOK_MARKER, INSTALL_COMMAND, MERGE_DRIVER_COMMAND, PLAN_ATTRIBUTE_LINE, PLAN_HOOKS } from '../../../src/installer/consumer'
 import { removeTempDirs, tempDir, testEnv } from '../../helpers'
 
@@ -319,6 +320,55 @@ describe('consumer wiring: install and uninstall', () => {
   })
 })
 
+describe('consumer wiring: the CI workflow template (R4)', () => {
+  const sha = (text: string): string => new Bun.CryptoHasher('sha256').update(text).digest('hex')
+
+  test('install writes it, update and a second install keep it, uninstall removes it and leaves git status clean', () => {
+    const f = fixture()
+    const path = join(f.root, CI_TEMPLATE_TARGET)
+    expect(ok(zhrn(f, 'install'))).toContain(`installed  ${CI_TEMPLATE_TARGET}\n`)
+    expect(readFileSync(path, 'utf8')).toBe(CI_TEMPLATE)
+    expect(CI_TEMPLATE).toContain('pull_request:')
+    expect(CI_TEMPLATE).toContain('zhrn plan guard --range "$base..$PR_HEAD"')
+    ok(zhrnArgs(f, ['update']))
+    expect(readFileSync(path, 'utf8')).toBe(CI_TEMPLATE)
+    expect(ok(zhrn(f, 'install'))).toContain(`current    ${CI_TEMPLATE_TARGET}\n`)
+    expect(ok(zhrn(f, 'uninstall'))).toContain(`removed    ${CI_TEMPLATE_TARGET}\n`)
+    expect(existsSync(join(f.root, '.github'))).toBe(false)
+    expect(ok(git(f, ['status', '--porcelain']))).toBe('')
+  })
+
+  test('an existing file at the template path is never overwritten, and uninstall leaves it', () => {
+    const f = fixture()
+    const theirs = 'name: theirs\non: push\n'
+    ok(commit(f, CI_TEMPLATE_TARGET, theirs))
+    expect(ok(zhrn(f, 'install'))).toContain(`kept       ${CI_TEMPLATE_TARGET} (exists; never overwritten)\n`)
+    ok(zhrn(f, 'uninstall'))
+    expect(readFileSync(join(f.root, CI_TEMPLATE_TARGET), 'utf8')).toBe(theirs)
+    expect(ok(git(f, ['status', '--porcelain']))).toBe('')
+  })
+
+  test('install refreshes an unchanged older copy; an edited copy is kept by install and by uninstall', () => {
+    const f = fixture()
+    const path = join(f.root, CI_TEMPLATE_TARGET)
+    ok(zhrn(f, 'install'))
+    const older = CI_TEMPLATE.replace('name: zhrn plan guard', 'name: zhrn plan guard (older)')
+    writeFileSync(path, older)
+    const manifest = join(f.root, '.zhrn/base/manifest.json')
+    const recorded = readFileSync(manifest, 'utf8')
+    expect(recorded).toContain(sha(CI_TEMPLATE))
+    writeFileSync(manifest, recorded.replace(sha(CI_TEMPLATE), sha(older)))
+    expect(ok(zhrn(f, 'install'))).toContain(`updated    ${CI_TEMPLATE_TARGET}\n`)
+    expect(readFileSync(path, 'utf8')).toBe(CI_TEMPLATE)
+
+    const edited = CI_TEMPLATE + '# local edit\n'
+    writeFileSync(path, edited)
+    expect(ok(zhrn(f, 'install'))).toContain(`kept       ${CI_TEMPLATE_TARGET} (exists; never overwritten)\n`)
+    ok(zhrn(f, 'uninstall'))
+    expect(readFileSync(path, 'utf8')).toBe(edited)
+  })
+})
+
 describe('consumer wiring: hooks at commit and push time', () => {
   test('without zhrn on PATH only commits touching .monows/plans/ are refused, with the install command', () => {
     const f = fixture()
@@ -418,6 +468,53 @@ describe('consumer wiring: hooks at commit and push time', () => {
     ok(git(f, ['push', '-q', 'origin', 'main', 'two']))
     const ranges = readFileSync(log, 'utf8').split('\n').filter((line) => line.startsWith('plan guard --range'))
     expect(ranges.sort()).toEqual([`plan guard --range ${base}..${main}`, `plan guard --range ${base}..${two}`].sort())
+  })
+
+  test('pre-push re-runs proofs for the default branch and passes --no-proofs for every other branch', () => {
+    const f = fixture()
+    const remote = tempDir('zhrn-consumer-remote-')
+    // The remote's HEAD names main, so the push URL proves which branch is the default.
+    ok(git(f, ['init', '-q', '--bare', '--initial-branch=main', remote], remote))
+    ok(git(f, ['remote', 'add', 'origin', remote]))
+    ok(git(f, ['push', '-q', 'origin', 'main']))
+    expect(zhrn(f, 'install').status).toBe(0)
+    const log = join(f.home, 'calls.log')
+    recordingZhrn(join(f.bin, 'zhrn'), log)
+    const base = ok(git(f, ['rev-parse', 'HEAD'])).trim()
+    expect(commit(f, 'a.txt', 'a\n').status).toBe(0)
+    const main = ok(git(f, ['rev-parse', 'HEAD'])).trim()
+    ok(git(f, ['push', '-q', 'origin', 'main']))
+    ok(git(f, ['checkout', '-q', '-b', 'topic']))
+    expect(commit(f, 'b.txt', 'b\n').status).toBe(0)
+    const topic = ok(git(f, ['rev-parse', 'HEAD'])).trim()
+    ok(git(f, ['push', '-q', 'origin', 'topic']))
+    const ranges = readFileSync(log, 'utf8').split('\n').filter((line) => line.startsWith('plan guard --range'))
+    expect(ranges).toEqual([`plan guard --range ${base}..${main}`, `plan guard --range ${main}..${topic} --no-proofs`])
+  })
+
+  test('pre-push: ZHRN_DEFAULT_BRANCH proves the default only as an existing tracking ref of the pushed remote', () => {
+    const f = fixture()
+    const remote = tempDir('zhrn-consumer-remote-')
+    // An unborn remote HEAD proves nothing, so only the override can skip proofs.
+    ok(git(f, ['init', '-q', '--bare', '--initial-branch=trunk', remote], remote))
+    ok(git(f, ['remote', 'add', 'origin', remote]))
+    ok(git(f, ['push', '-q', 'origin', 'main']))
+    ok(git(f, ['fetch', '-q', 'origin']))
+    expect(zhrn(f, 'install').status).toBe(0)
+    const log = join(f.home, 'calls.log')
+    recordingZhrn(join(f.bin, 'zhrn'), log)
+    ok(git(f, ['checkout', '-q', '-b', 'topic']))
+    expect(commit(f, 'c.txt', 'c\n').status).toBe(0)
+    const push = (override: string) => {
+      const result = spawnSync('git', ['push', '-q', 'origin', 'topic'], { cwd: f.root, encoding: 'utf8', env: env(f, { ZHRN_DEFAULT_BRANCH: override }) })
+      ok(result)
+      ok(git(f, ['push', '-q', '--delete', 'origin', 'topic']))
+    }
+    push('origin/main')
+    push('origin/missing')
+    push('other/main')
+    const lines = readFileSync(log, 'utf8').split('\n').filter((line) => line.startsWith('plan guard --range'))
+    expect(lines.map((line) => line.endsWith(' --no-proofs'))).toEqual([true, false, false])
   })
 
   test('pre-push behind an unfetched remote tip refuses with git fetch as next, without calling the guard', () => {

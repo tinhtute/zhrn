@@ -1,0 +1,59 @@
+// TLA-ts, pass variant: the real block-state helpers and nextLine of
+// cli/src/plan/verbs.ts and cli/src/plan/block.ts, extracted at run time.
+// Coverage: model, exhaustive to a bounded depth, real code (types erased to any).
+// One substitution: proofSetHash is the real proofPayload without the sha256 step
+// (node:crypto does not load in TLA-ts); both sides of every hash compare use it.
+// State: the record list of a plan with phases a and b (b after a), grown by
+// amend, gate, block and unblock records up to two beyond the two from `new`
+// (MAX = 4: 1029 states in about 4 s; MAX = 6 did not finish in 300 s).
+// The invariants check that each command nextLine suggests is one the verbs would accept.
+// @any Block Phase Lane Verdict ProofSet VLine CloseLine
+// @decl src/plan/verbs.ts APPROVABLE isDone isBlocked laneOk laneGate nextLine
+// @decl src/plan/block.ts proofPayload currentProofSet lastVLine nextSeq closeLine
+
+const proofSetHash = (set: any) => proofPayload(set)
+
+const PHASES = [{ name: 'a', after: [] }, { name: 'b', after: ['a'] }]
+const MAX = 4
+
+let lane = 'normal'
+let records: any[] = [
+  { kind: 'p', phase: 'a', seq: 1, classes: ['unit'], proofs: ['true'] },
+  { kind: 'p', phase: 'b', seq: 1, classes: ['unit'], proofs: ['true'] },
+]
+
+const blk = () => ({ version: 1, lane, base: null, phases: PHASES, records })
+const v = (ph: string, verdict: string, mode: any, judge: any) => {
+  const set = currentProofSet(blk(), ph)
+  return { kind: 'v', phase: ph, seq: nextSeq(blk(), 'v', ph), verdict, mode, judge, judgeModel: mode === null ? null : 'opus', judgedSha: null, proofHash: mode === null || set === null ? null : proofSetHash(set) }
+}
+const push = (r: any) => { if (records.length < MAX) records = [...records, r] }
+
+export const pickLane = (l: 'tiny' | 'normal' | 'high-risk') => { if (records.length === 2) lane = l }
+export const amend = (ph: 'a' | 'b') => {
+  const seq = nextSeq(blk(), 'p', ph)
+  push({ kind: 'p', phase: ph, seq, classes: ['unit'], proofs: [`true ${seq}`] })
+}
+export const gate = (ph: 'a' | 'b', verdict: 'APPROVED' | 'REQUEST_CHANGES', how: 0 | 1 | 2) => {
+  push(v(ph, verdict, how === 0 ? 'gate' : 'full', how === 2 ? 'independent' : 'same-session'))
+}
+export const block = (ph: 'a' | 'b') => push(v(ph, 'BLOCKED', null, null))
+export const unblock = (ph: 'a' | 'b') => push(v(ph, 'UNBLOCKED', null, null))
+
+const line = () => nextLine(blk(), '')
+const allClosable = () => PHASES.every((ph) => isDone(blk(), ph.name) && laneOk(blk(), ph.name))
+const depsDone = (ph: any) => ph.after.every((d: string) => isDone(blk(), d))
+
+/** close is suggested only when every phase is done and lane-ok (verbClose's guard). */
+export const closeOnlyWhenClosable = () => !line().includes('next: zhrn plan close') || allClosable()
+
+/** gate X is suggested only when X's after-deps are done and X is not blocked (verbGate's guards). */
+export const gateOnlyWhenReady = () =>
+  PHASES.every((ph) => !line().includes(`next: zhrn plan gate ${ph.name} `) || (depsDone(ph) && !isBlocked(blk(), ph.name)))
+
+/** unblock X is suggested only when X is blocked (verbUnblock's guard). */
+export const unblockOnlyWhenBlocked = () =>
+  PHASES.every((ph) => !line().includes(`next: zhrn plan unblock ${ph.name}`) || isBlocked(blk(), ph.name))
+
+/** An open plan always gets a suggestion. */
+export const neverStuck = () => line().includes('next: zhrn plan ')

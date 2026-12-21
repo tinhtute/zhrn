@@ -1,0 +1,25 @@
+# One list of commit subjects and the verdict both conventional checks must give:
+# the bash commit-msg hook (scripts/install-git-hooks.sh, run by
+# scripts/ci/test-guards.sh) and cli/src/plan/trailer.ts (run by
+# cli/tests/unit/plan/trailer.test.ts). Format: subject<TAB>accept|refuse.
+# Lines starting with # and blank lines are skipped.
+# Subjects git writes itself (Merge , Revert ", fixup! , squash! , amend! ) are not
+# in this list: trailer.ts lets them through and the bash hook refuses them, a
+# separate gap outside plan formal-gate R3 (conventional subjects only).
+feat: x	accept
+fix: y	accept
+feat(plan): x	accept
+chore(deps): bump	accept
+feat!: x	accept
+feat(scope)!: x	accept
+revert: undo it	accept
+feat x	refuse
+feat:x	refuse
+feat:no space	refuse
+feat: 	refuse
+Feat: x	refuse
+feat!(scope): x	refuse
+feat(): x	refuse
+feat!!: x	refuse
+wip: x	refuse
+Update x	refuse

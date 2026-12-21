@@ -1,0 +1,29 @@
+// TLA-ts, pass variant: a hand model of the mutation lock of executeTransaction in
+// cli/src/transaction/plan.ts (acquireLock, releaseLock). Coverage: hand model,
+// exhaustive over two processes (not the real code: the lock is fs calls).
+// mkdirSync(lockDir) is one atomic test-and-set: it makes the lock or fails EEXIST, and
+// a refused process ends. `mutex`: two processes never mutate at once.
+// The crash case is left out on purpose: a process killed while mutating leaves the
+// lock forever (bug 3 in TRIAGE.md), which this model would only restate.
+
+let lock = false
+let pc1 = 'idle'
+let pc2 = 'idle'
+// The non-atomic variant splits acquire into a check and a create (the broken file sets this).
+const SPLIT = false
+
+const get = (p: number) => (p === 1 ? pc1 : pc2)
+const set = (p: number, v: string) => { if (p === 1) pc1 = v; else pc2 = v }
+
+export const check = (p: 1 | 2) => { if (SPLIT && get(p) === 'idle' && !lock) set(p, 'checked') }
+export const acquire = (p: 1 | 2) => {
+  if (SPLIT) {
+    if (get(p) === 'checked') { lock = true; set(p, 'mutating') }
+  } else if (get(p) === 'idle') {
+    if (lock) set(p, 'refused')
+    else { lock = true; set(p, 'mutating') }
+  }
+}
+export const release = (p: 1 | 2) => { if (get(p) === 'mutating') { lock = false; set(p, 'done') } }
+
+export const mutex = () => !(pc1 === 'mutating' && pc2 === 'mutating')

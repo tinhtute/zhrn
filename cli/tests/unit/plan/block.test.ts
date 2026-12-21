@@ -15,7 +15,7 @@ import {
   serializeBlock,
   serializeRecord,
 } from '../../../src/plan/block'
-import type { Block, ParsedBlock, VLine } from '../../../src/plan/types'
+import { PROOF_CLASSES, type Block, type ParsedBlock, type VLine } from '../../../src/plan/types'
 
 const FIXTURES = join(import.meta.dir, '../../fixtures/plan-block')
 const names = readdirSync(FIXTURES).filter((name) => name.endsWith('.md')).sort()
@@ -284,6 +284,10 @@ describe('refused input', () => {
     ['p classes out of order', withLines(P.replace('output,unit', 'unit,output')), 'p.classes', 6],
     ['p class repeated', withLines(P.replace('output,unit', 'output,output')), 'p.classes', 6],
     ['p unknown class', withLines(P.replace('output,unit', 'manual')), 'p.classes', 6],
+    ['p unknown class beside a new one', withLines(P.replace('output,unit', 'unit,formal')), 'p.classes', 6],
+    ['p new class before integration', withLines(P.replace('output,unit', 'property,integration')), 'p.classes', 6],
+    ['p new classes out of order', withLines(P.replace('output,unit', 'proof,model')), 'p.classes', 6],
+    ['p new class repeated', withLines(P.replace('output,unit', 'model,model')), 'p.classes', 6],
     ['short close sha', withLines('close: abc'), 'close', 6],
     ['a record after close', withLines(`close: ${SHA}`, P), 'close', 7],
     ['two close lines', withLines(`close: ${SHA}`, `close: ${SHA}`), 'close', 7],
@@ -331,6 +335,75 @@ describe('refused input', () => {
     expect(proofSetHash({ classes: [...set.classes], proofs: ['bun test', 'true'] })).not.toBe(hash)
     expect(proofSetHash({ classes: ['output'], proofs: ['a', 'b'] })).not.toBe(proofSetHash({ classes: ['output'], proofs: ['b', 'a'] }))
   })
+})
+
+describe('the classes property, model and proof (R5)', () => {
+  test('PROOF_CLASSES lists them after integration, in canonical order', () => {
+    expect([...PROOF_CLASSES]).toEqual(['output', 'unit', 'integration', 'property', 'model', 'proof'])
+  })
+
+  for (const list of ['output,unit,integration,property,model,proof', 'property', 'model', 'proof', 'unit,property', 'integration,model,proof', 'output,proof']) {
+    test(`a p line with ${list} parses and round-trips`, () => {
+      const line = `p: a 1 ${list}\tbun test`
+      const result = parseRecord(line)
+      expect(result.ok).toBe(true)
+      if (!result.ok) return
+      expect(result.record).toMatchObject({ kind: 'p', classes: list.split(',') })
+      expect(serializeRecord(result.record)).toBe(line)
+      const text = withLines(line)
+      const { block, end } = parsed(text)
+      expect(serializeBlock(block)).toBe(text.slice(0, end))
+    })
+  }
+})
+
+// Pinned sha256 of serializeBlock(parseBlock(file)) for every block in .monows/plans/completed/
+// on the base commit b11fd3b5, taken before the R5 classes were added. A plan moved into
+// completed/ later is checked for byte identity and proof hashes, but has no pin.
+const COMPLETED = join(import.meta.dir, '../../../../.monows/plans/completed')
+const COMPLETED_PINS: Record<string, string> = {
+  'check-stage-precision.md': '4b0eb8605d23963aeef26309b25ecefd851dc4ae5077620a479644c4d000bb07',
+  'distilled-briefs.md': '96f9a1e16da7d1a223bd5684926d794bc795cdc46e06a74860d32328e96b0534',
+  'distilled-trust.md': '229a737b0eac355883fa84031c215883d408597f0069023cb6ee0e08433ea4f4',
+  'distilled-upstream.md': '5b4ebadd87505b40fbd27e7ca204610869c003eb76c0e0d6efcd6a7d6b9efaaf',
+  'multi-ade-runtime.md': '42fb6c774e94dfdfa81e394b1a009d12d98063039d7b92740890662abf2a6f23',
+  'swarm-teamwork-upstream-sync.md': '471400e2046df9883134855523b5255acb85e7da6b1c2f9613e4cd00335940f5',
+  'teamwork-judge-provenance.md': '6d222fe7b636b4c92ba94ccd58f10c1850d88c4dd985ba137a4ecbc3c971aa22',
+  'teamwork-runtime-pi.md': '8b9d39d1979b0b6389dc45874363a1defc55610a10b21dfc9ccc34ae62c4d471',
+  'zhrn-plan-base.md': 'fb72326eed6d5dfb2e29d2409f72251cf4c97e8ba4ea104f49b0b5415cea6e7f',
+  'zhrn-plan-state.md': '216a49b8d79ca46f47c3d2f52b1553eed8c71851b694703eb661043ef3fcd215',
+}
+
+describe('completed plans stay byte-stable', () => {
+  const files = readdirSync(COMPLETED).filter((name) => name.endsWith('.md')).sort()
+
+  test('every pinned plan is still there and still has a block', () => {
+    for (const name of Object.keys(COMPLETED_PINS)) {
+      expect(files).toContain(name)
+      expect(parseBlock(readFileSync(join(COMPLETED, name), 'utf8')).ok).toBe(true)
+    }
+  })
+
+  for (const name of files) {
+    test(`${name}: parses, re-serialises to the same bytes and hash, and every v line matches a proof set`, () => {
+      const text = readFileSync(join(COMPLETED, name), 'utf8')
+      const result = parseBlock(text)
+      if (!result.ok) {
+        expect(result.reason).toBe('absent')
+        expect(COMPLETED_PINS[name]).toBeUndefined()
+        return
+      }
+      const out = serializeBlock(result.block)
+      expect(out).toBe(text.slice(0, result.end))
+      const pin = COMPLETED_PINS[name]
+      if (pin !== undefined) expect(new Bun.CryptoHasher('sha256').update(out).digest('hex')).toBe(pin)
+      const sets = result.block.records.filter((record) => record.kind === 'p')
+      for (const record of result.block.records) {
+        if (record.kind !== 'v' || record.proofHash === null) continue
+        expect(sets.some((set) => set.phase === record.phase && proofSetHash(set) === record.proofHash)).toBe(true)
+      }
+    })
+  }
 })
 
 describe('judge CORE: cycles and CRLF', () => {

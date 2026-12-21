@@ -154,6 +154,12 @@ describe('synthetic plans', () => {
     expect(migration.issues.some((issue) => issue.includes('depends_on ghost'))).toBe(true)
   })
 
+  test('R5: proof_classes naming property, model or proof keeps them in canonical order', () => {
+    const entry = ENTRY.replace('proof_classes: output, unit', 'proof_classes: proof, model, unit, property, bogus')
+    const { block } = roundTrip(encode(plan('high-risk', entry)))
+    expect(currentProofSet(block, 'one')).toMatchObject({ classes: ['unit', 'property', 'model', 'proof'] })
+  })
+
   test('falls back to phase-check spans and the lane default classes', () => {
     const { block } = roundTrip(encode(plan('normal', '')))
     expect(currentProofSet(block, 'one')).toMatchObject({ classes: ['output', 'unit'], proofs: ['bash a.sh', 'bash b.sh'] })

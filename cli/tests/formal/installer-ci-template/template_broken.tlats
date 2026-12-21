@@ -1,0 +1,4 @@
+// TLA-ts, broken variant: uninstall no longer compares the bytes with the recorded
+// hash, so it removes an edited template. `neverTouchesForeign` must fail (exit 12).
+// @base template.tlats
+// @mutate ["if (bytes === undefined || files.get(CI_TEMPLATE_TARGET) !== sha256(bytes)) {", "if (bytes === undefined) {"]
