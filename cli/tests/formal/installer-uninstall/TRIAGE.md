@@ -10,7 +10,7 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 5 properties (git and not): roundTrip, keepsEdits, gitignoreBytes, emptyAgents, non-vacuous | 2.5s | yes | gitignore-bytes, empty-agents (both fixed) |
+| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 5 properties (git and not): roundTrip, keepsEdits, gitignoreBytes, emptyAgents, non-vacuous | 10.7s | yes | gitignore-bytes, empty-agents (both fixed) |
 | `cli/src/installer/uninstall.ts` | quint | hand model, simulated 3000 samples x 10 steps: a pre-existing file comes back or keeps the consumer's edit, created files leave | 0.8s | yes | none |
 
 gitignore-bytes (fixed): install → uninstall did not give back a pre-existing `.gitignore` byte
