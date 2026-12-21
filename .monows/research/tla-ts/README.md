@@ -2,13 +2,13 @@
 
 Plan `formal-gate`, R10 and R11, measured 2026-12-21. Every file that `git ls-files cli/src` lists has one Triage row; every `fits` cell has one Results row and a check under `cli/tests/formal/<module>/` with a broken variant that must fail. Conventions: `cli/tests/formal/_lib/CONVENTIONS.md`. Each module's `TRIAGE.md` holds the reasoning and the repro commands this note cites.
 
-Run: `bash scripts/ci/test-formal-pilot.sh` (90 checks as expected, 0 local-only; fast-check 13.31 s, Quint 7.35 s, TLA-ts 15.79 s, total 39.62 s against the 240 s budget), and `bash scripts/ci/test-formal-pilot.sh --check-report` for this note. No workflow runs either yet (`[local]` in `AGENTS.md`).
+Run: `bash scripts/ci/test-formal-pilot.sh` (90 checks as expected, 0 local-only; fast-check 13.31 s, Quint 7.35 s, TLA-ts 15.79 s, total 39.62 s against the 240 s budget), and `bash scripts/ci/test-formal-pilot.sh --check-report` for this note. No workflow runs either yet (`[local]` in `AGENTS.md`); `ci: yes` in the Results table means a check can run in CI (it is not `local-only`), not that a workflow runs it.
 
 ## Verdict per tool
 
 The criterion (owner grill 2026-12-19) is whether the tool caught a real bug.
 
-- **fast-check: yes.** 32 checks on the real code found 13 of the 14 findings below, among them two that lose user data (`gitignore-bytes`, `orphan-begin`) and one that deletes a file the plan never named (`trailing-slash`). It fits most pure or dependency-injected code and runs in about a tenth of a second per check.
+- **fast-check: yes.** 32 checks on the real code are behind 13 of the 14 findings below: 10 are defects a failing check reproduces, `r7-gap` is a gap in the policy, `term-only-timeout` is hardening, and `registry-race` was found by reading the code, not reproduced. Among the reproduced defects are two that lose user data (`gitignore-bytes`, `orphan-begin`) and one that deletes a file the plan never named (`trailing-slash`). It fits most pure or dependency-injected code and runs in about a tenth of a second per check.
 - **TLA-ts: yes, once.** 6 checks. A crash step added to the hand model of the mutation lock broke `lock => some process is mutating` (exit 12): `orphan-lock`. Elsewhere it re-proved rules already tested. It runs extracted real code only for small pure helpers (`verbs.ts` nextLine, `runtime/detect.ts`); classes, async code and process I/O stay out of reach.
 - **Quint: no.** 6 checks, all hand models, none found a bug. Each model restates a state machine that fast-check already samples on the real code, so a model and the code can drift apart without a failing check.
 
