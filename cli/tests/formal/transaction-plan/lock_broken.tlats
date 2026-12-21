@@ -1,4 +1,6 @@
-// TLA-ts, broken variant: acquire is a check, then a create (an exists-check lock), so
-// both processes can pass the check before either creates the lock. `mutex` must fail (exit 12).
+// TLA-ts, broken variant: the takeover rename is blind. It replaces whatever owner entry
+// is in the lock, not only the dead one the process read, so two processes that both read
+// the same dead owner both take the lock (the second takes it from a live holder).
+// `mutex` and `holderKeepsLock` must fail (exit 12).
 // @base lock.tlats
-// @mutate ["const SPLIT = false", "const SPLIT = true"]
+// @mutate ["const BLIND = false", "const BLIND = true"]
