@@ -1,8 +1,9 @@
 // fast-check properties of executeTransaction in cli/src/transaction/plan.ts: a plan
-// that fails and reports no rollback failure leaves every file under the root as it
-// was. Each case runs real op lists in a temp dir. Coverage: property, sampled, real code.
-// Directories are left out of `rollbackKeepsFiles` on purpose: a rollback leaves the
-// parent directories it created (bug 1 in TRIAGE.md); `bugProps` holds the repros.
+// that fails and reports no rollback failure leaves every file and directory under the
+// root as it was, and one plan never holds two operations on one target, however the
+// target is spelled. Each case runs real op lists in a temp dir. Coverage: property,
+// sampled, real code. `rollbackKeepsTree` (rollback-dirs) and `oneOpPerTarget`
+// (trailing-slash) were the strict repros of TRIAGE.md; both now hold.
 
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, lstatSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -81,18 +82,15 @@ export function planProps(m: PlanModule): Record<string, Prop> {
     }),
     // Not vacuous: of the cases above, at least 10% changed the tree and at least 10% failed with more than one op.
     nonVacuous: property(constant(null), () => seen.cases > 0 && seen.changed * 10 >= seen.cases && seen.failedLate * 10 >= seen.cases),
-  }
-}
-
-/** Not part of the pass check (see TRIAGE.md): each property fails on the real code today. */
-export function bugProps(m: PlanModule): Record<string, Prop> {
-  return {
-    // Bug 1: with directories in the snapshot, a failed plan leaves the parents it created.
+    // rollback-dirs: with directories in the snapshot too, a failed plan leaves no parent it created.
     rollbackKeepsTree: property(caseArb, ([files, ops]) => {
       const r = run(m, files, ops, true)
       return r.kind !== 'failed' || r.after === r.before
     }),
-    // Bug 2: "f" and "f/" name one target, so a plan naming both must be refused.
-    oneOpPerTarget: property(constantFrom('f', 'g'), (p) => run(m, ['f', 'g'], [{ type: 'write', path: p, content: '1' }, { type: 'remove', path: `${p}/` }], false).kind !== 'ok'),
+    // trailing-slash: "f" and "f/" name one target, so a plan naming both is refused and changes nothing.
+    oneOpPerTarget: property(constantFrom('f', 'g'), constantFrom('/', '//', '/.'), (p, tail) => {
+      const r = run(m, ['f', 'g'], [{ type: 'write', path: p, content: '1' }, { type: 'remove', path: `${p}${tail}` }], true)
+      return r.kind === 'failed' && r.after === r.before
+    }),
   }
 }

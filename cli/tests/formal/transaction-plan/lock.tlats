@@ -1,29 +1,55 @@
-// TLA-ts, pass variant: a hand model of the mutation lock of executeTransaction in
-// cli/src/transaction/plan.ts (acquireLock, releaseLock). Coverage: hand model,
-// exhaustive over two processes (not the real code: the lock is fs calls).
-// mkdirSync(lockDir) is one atomic test-and-set: it makes the lock or fails EEXIST, and
-// a refused process ends. `mutex`: two processes never mutate at once.
-// The crash case is left out on purpose: a process killed while mutating leaves the
-// lock forever (bug 3 in TRIAGE.md), which this model would only restate.
+// TLA-ts, pass variant: a hand model of the mutation lock in cli/src/transaction/plan.ts
+// (acquireLock, deadOwner, releaseLock). Coverage: hand model, exhaustive over three
+// processes (not the real code: the lock is fs calls).
+// mkdirSync(lockDir) is one atomic test-and-set, and the directory holds one owner entry
+// named after its holder; `lock` is that holder (0: no lock directory). A process may
+// crash while it mutates, and its lock stays (orphan-lock). A later process that finds
+// the owner dead takes the lock over in two steps, as the code does: it reads the dead
+// owner's entry (acquire), then renames that entry to its own name (takeover). The rename
+// finds the name only while the lock is still the one it read; otherwise (ENOENT) the
+// process is refused.
+// `mutex`: two live processes never mutate at once. `holderKeepsLock`: a live holder's
+// lock is never taken from it. `noOrphan`: the lock always names a holder that is
+// mutating or dead, and no process is ever refused by a dead holder's lock.
 
-let lock = false
+let lock = 0
 let pc1 = 'idle'
 let pc2 = 'idle'
-// The non-atomic variant splits acquire into a check and a create (the broken file sets this).
-const SPLIT = false
+let pc3 = 'idle'
+// The dead owner a process read before its rename (0: none).
+let seen1 = 0
+let seen2 = 0
+let seen3 = 0
+// Ghost: a process was refused by a lock whose holder had crashed.
+let refusedByDead = false
+// The broken variant renames blindly: it replaces whatever owner entry is there.
+const BLIND = false
+// false is the code before the fix (no takeover): `noOrphan` then fails (see TRIAGE.md).
+const TAKEOVER = true
 
-const get = (p: number) => (p === 1 ? pc1 : pc2)
-const set = (p: number, v: string) => { if (p === 1) pc1 = v; else pc2 = v }
+const get = (p: number) => (p === 1 ? pc1 : p === 2 ? pc2 : pc3)
+const set = (p: number, v: string) => { if (p === 1) pc1 = v; else if (p === 2) pc2 = v; else pc3 = v }
+const seen = (p: number) => (p === 1 ? seen1 : p === 2 ? seen2 : seen3)
+const setSeen = (p: number, v: number) => { if (p === 1) seen1 = v; else if (p === 2) seen2 = v; else seen3 = v }
 
-export const check = (p: 1 | 2) => { if (SPLIT && get(p) === 'idle' && !lock) set(p, 'checked') }
-export const acquire = (p: 1 | 2) => {
-  if (SPLIT) {
-    if (get(p) === 'checked') { lock = true; set(p, 'mutating') }
-  } else if (get(p) === 'idle') {
-    if (lock) set(p, 'refused')
-    else { lock = true; set(p, 'mutating') }
+export const acquire = (p: 1 | 2 | 3) => {
+  if (get(p) === 'idle') {
+    if (lock === 0) { lock = p; set(p, 'mutating') }
+    else if (get(lock) !== 'crashed') set(p, 'refused')
+    else if (TAKEOVER) { setSeen(p, lock); set(p, 'taking') }
+    else { refusedByDead = true; set(p, 'refused') }
   }
 }
-export const release = (p: 1 | 2) => { if (get(p) === 'mutating') { lock = false; set(p, 'done') } }
+export const takeover = (p: 1 | 2 | 3) => {
+  if (get(p) === 'taking') {
+    if (BLIND || lock === seen(p)) { lock = p; set(p, 'mutating') }
+    else set(p, 'refused')
+  }
+}
+export const crash = (p: 1 | 2 | 3) => { if (get(p) === 'mutating') set(p, 'crashed') }
+export const release = (p: 1 | 2 | 3) => { if (get(p) === 'mutating') { if (lock === p) lock = 0; set(p, 'done') } }
 
-export const mutex = () => !(pc1 === 'mutating' && pc2 === 'mutating')
+const mutating = (p: number) => (get(p) === 'mutating' ? 1 : 0)
+export const mutex = () => mutating(1) + mutating(2) + mutating(3) <= 1
+export const holderKeepsLock = () => (pc1 !== 'mutating' || lock === 1) && (pc2 !== 'mutating' || lock === 2) && (pc3 !== 'mutating' || lock === 3)
+export const noOrphan = () => !refusedByDead && (lock === 0 || get(lock) === 'mutating' || get(lock) === 'crashed')

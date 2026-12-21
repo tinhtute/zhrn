@@ -4,6 +4,7 @@ import {
   copyFileSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -11,6 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { hostname } from 'node:os'
 import { dirname, isAbsolute, join, normalize, resolve, sep } from 'node:path'
 import { LOCK_DIR, RECOVERY_DIR, STATE_DIR, TEMP_PREFIX } from '../installer/paths'
 
@@ -61,6 +63,14 @@ export class TransactionError extends Error {
   }
 }
 
+/** The lock is held, or its holder cannot be shown to be dead: the caller refuses or waits. */
+export class LockHeldError extends TransactionError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'LockHeldError'
+  }
+}
+
 interface Backup {
   readonly operationIndex: number
   readonly target: string
@@ -78,7 +88,9 @@ function sha256(bytes: Uint8Array): string {
 function normalizeRelative(path: string, label: string): string {
   if (path.length === 0) throw new TransactionError(`${label} must not be empty`)
   if (isAbsolute(path)) throw new TransactionError(`${label} must be relative: ${path}`)
-  const normalized = normalize(path)
+  // "f" and "f/" name one entry: normalize keeps a trailing separator, so drop it here.
+  let normalized = normalize(path)
+  while (normalized.length > 1 && normalized.endsWith(sep)) normalized = normalized.slice(0, -1)
   if (normalized === '.' || normalized === '') throw new TransactionError(`${label} must name a file or directory`)
   if (normalized === '..' || normalized.startsWith(`..${sep}`) || normalized.includes(`${sep}..${sep}`)) {
     throw new TransactionError(`${label} escapes repository root: ${path}`)
@@ -186,20 +198,36 @@ function validatePlan(root: string, operations: readonly Operation[]): void {
   operations.forEach((operation, index) => {
     validateOperation(root, operation, index)
     const target = normalizeRelative(operationTarget(operation), 'operation target')
-    const previous = seen.get(target)
+    // Keyed by the resolved path, so every spelling of one target ("f", "f/", "./f") collides.
+    const key = resolveInsideRoot(root, target, 'operation target')
+    const previous = seen.get(key)
     if (previous !== undefined) {
       throw new TransactionError(`operations ${previous} and ${index} both target ${target}; split dependent mutations into separate transactions`)
     }
-    seen.set(target, index)
+    seen.set(key, index)
   })
 }
 
-function ensureParent(path: string): void {
-  mkdirSync(dirname(path), { recursive: true })
+/**
+ * mkdir -p that first appends to `created` every directory it is about to make,
+ * outermost first, so a rollback can remove exactly those. They are recorded before
+ * the call: a mkdir that fails half way has still made some of them.
+ */
+function makeDirs(path: string, created: string[]): void {
+  const missing: string[] = []
+  let current = path
+  while (!lexicalExists(current)) {
+    missing.unshift(current)
+    const parent = dirname(current)
+    if (parent === current) break
+    current = parent
+  }
+  created.push(...missing)
+  mkdirSync(path, { recursive: true })
 }
 
-function atomicWrite(path: string, content: string | Uint8Array, mode?: number): void {
-  ensureParent(path)
+function atomicWrite(path: string, content: string | Uint8Array, created: string[], mode?: number): void {
+  makeDirs(dirname(path), created)
   const temporary = join(dirname(path), `${TEMP_PREFIX}${process.pid}-${randomUUID()}`)
   try {
     writeFileSync(temporary, content, mode === undefined ? {} : { mode })
@@ -245,12 +273,29 @@ function backupTargets(root: string, operations: readonly Operation[], recoveryD
   return backups
 }
 
-function restoreBackups(backups: readonly Backup[]): string[] {
+/** Removes, innermost first, the directories one operation created; one that is no longer empty stays. */
+function removeCreatedDirs(created: readonly string[], failures: string[]): void {
+  for (const dir of [...created].reverse()) {
+    try {
+      rmdirSync(dir)
+    } catch (error) {
+      if (['ENOENT', 'ENOTDIR', 'ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code ?? '')) continue
+      failures.push(`${dir}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+}
+
+/**
+ * Undoes the operations last to first. Each one's target is restored first and the
+ * directories it created (`createdDirs[operationIndex]`) are removed right after, so an
+ * earlier operation is undone against the tree it left behind.
+ */
+function restoreBackups(backups: readonly Backup[], createdDirs: readonly (readonly string[])[]): string[] {
   const failures: string[] = []
   for (const backup of [...backups].reverse()) {
     try {
       if (backup.kind === 'mkdir') {
-        if (!backup.existed && lexicalExists(backup.target)) rmdirSync(backup.target)
+        // Nothing to restore: the directories the mkdir made are in createdDirs.
       } else if (backup.kind === 'rename') {
         if (backup.renameDestination !== undefined && lexicalExists(backup.renameDestination)) {
           renameSync(backup.renameDestination, backup.target)
@@ -265,6 +310,7 @@ function restoreBackups(backups: readonly Backup[]): string[] {
     } catch (error) {
       failures.push(`${backup.target}: ${error instanceof Error ? error.message : String(error)}`)
     }
+    removeCreatedDirs(createdDirs[backup.operationIndex] ?? [], failures)
   }
   return failures
 }
@@ -277,22 +323,92 @@ function writeRecoveryEvidence(recoveryDir: string, evidence: unknown): void {
   }
 }
 
-function acquireLock(lockDir: string, transactionId: string): void {
+// The lock is a directory made with one mkdir (the atomic test-and-set) that holds one
+// entry whose NAME records the holder: owner.<pid>.<lock id>.<host tag>. The name is the
+// record because it appears in one step; the JSON inside is for people.
+const OWNER_NAME = /^owner\.([1-9][0-9]{0,9})\.([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.([0-9a-f]{16})$/
+
+function hostTag(host: string): string {
+  return sha256(new TextEncoder().encode(host)).slice(0, 16)
+}
+
+/** The name of the entry a holder keeps inside its lock directory. */
+export function lockOwnerName(id: string, pid: number = process.pid, host: string = hostname()): string {
+  return `owner.${pid}.${id}.${hostTag(host)}`
+}
+
+/**
+ * The owner entry of a lock whose holder is provably gone: the directory holds exactly
+ * one well-formed entry, recorded on this host, and no process has its pid (ESRCH).
+ * Everything else is undefined and the lock stays held: an empty or foreign-format
+ * lock, another host's lock, a live pid, or a pid this user may not signal (EPERM).
+ */
+function deadOwner(lockDir: string): string | undefined {
+  let entries: string[]
   try {
-    mkdirSync(dirname(lockDir), { recursive: true })
-    mkdirSync(lockDir)
-    writeFileSync(join(lockDir, 'owner'), `${transactionId}\n${new Date().toISOString()}\n`, 'utf8')
+    entries = readdirSync(lockDir)
+  } catch {
+    return undefined
+  }
+  if (entries.length !== 1) return undefined
+  const entry = entries[0] as string
+  const match = OWNER_NAME.exec(entry)
+  if (match === null || match[3] !== hostTag(hostname())) return undefined
+  const pid = Number(match[1])
+  if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return undefined
+  try {
+    process.kill(pid, 0)
+    return undefined
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-      throw new TransactionError(`repository mutation lock is already held: ${lockDir}`)
+    return (error as NodeJS.ErrnoException).code === 'ESRCH' ? entry : undefined
+  }
+}
+
+function describeOwner(id: string): string {
+  return `${JSON.stringify({ id, pid: process.pid, host: hostname(), at: new Date().toISOString() })}\n`
+}
+
+/**
+ * Takes the lock or throws LockHeldError. A lock left by a dead process on this host is
+ * taken over with one rename of its owner entry to this holder's name: of several
+ * contenders only one rename finds the old name (the others get ENOENT and are
+ * refused), and a lock taken meanwhile has another name, so a live lock is never taken.
+ */
+export function acquireLock(lockDir: string, id: string, label = 'repository mutation'): void {
+  const held = (): LockHeldError => new LockHeldError(`${label} lock is already held: ${lockDir}`)
+  const mine = join(lockDir, lockOwnerName(id))
+  mkdirSync(dirname(lockDir), { recursive: true })
+  try {
+    mkdirSync(lockDir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    const dead = deadOwner(lockDir)
+    if (dead === undefined) throw held()
+    try {
+      renameSync(join(lockDir, dead), mine)
+    } catch (renameError) {
+      if ((renameError as NodeJS.ErrnoException).code === 'ENOENT') throw held()
+      throw renameError
     }
+    try {
+      writeFileSync(mine, describeOwner(id), 'utf8')
+    } catch {
+      // The name already records this holder; the content is for people.
+    }
+    return
+  }
+  try {
+    writeFileSync(mine, describeOwner(id), { encoding: 'utf8', flag: 'wx' })
+  } catch (error) {
+    // No owner entry was recorded: give the lock back instead of leaving one nobody can take over.
+    releaseLock(lockDir, id)
     throw error
   }
 }
 
-function releaseLock(lockDir: string): void {
+export function releaseLock(lockDir: string, id: string): void {
   try {
-    rmSync(join(lockDir, 'owner'), { force: true })
+    rmSync(join(lockDir, lockOwnerName(id)), { force: true })
     rmdirSync(lockDir)
   } catch {
     // Lock release is best-effort; never mask the transaction result.
@@ -313,7 +429,7 @@ export function executeTransaction(root: string, operations: readonly Operation[
   try {
     validatePlan(resolvedRoot, operations)
   } catch (error) {
-    releaseLock(lockDir)
+    releaseLock(lockDir, transactionId)
     if (!stateExistedBeforeLock) {
       try {
         rmdirSync(stateDir)
@@ -325,26 +441,26 @@ export function executeTransaction(root: string, operations: readonly Operation[
   }
   let mutationsStarted = false
   let backups: Backup[] = []
+  const createdDirs: string[][] = operations.map(() => [])
   try {
     mkdirSync(recoveryDir, { recursive: true })
     backups = backupTargets(resolvedRoot, operations, recoveryDir)
     mutationsStarted = true
 
-    operations.forEach((operation) => {
+    operations.forEach((operation, index) => {
+      const created = createdDirs[index] as string[]
       if (operation.type === 'write') {
-        atomicWrite(targetPath(resolvedRoot, operation.path), operation.content, operation.mode)
+        atomicWrite(targetPath(resolvedRoot, operation.path), operation.content, created, operation.mode)
       } else if (operation.type === 'copy') {
-        const destination = targetPath(resolvedRoot, operation.destination)
-        ensureParent(destination)
-        atomicWrite(destination, readFileSync(targetPath(resolvedRoot, operation.source)))
+        atomicWrite(targetPath(resolvedRoot, operation.destination), readFileSync(targetPath(resolvedRoot, operation.source)), created)
       } else if (operation.type === 'remove') {
         rmSync(targetPath(resolvedRoot, operation.path), { force: true })
       } else if (operation.type === 'rename') {
         const destination = targetPath(resolvedRoot, operation.destination)
-        ensureParent(destination)
+        makeDirs(dirname(destination), created)
         renameSync(targetPath(resolvedRoot, operation.source), destination)
       } else {
-        mkdirSync(targetPath(resolvedRoot, operation.path), { recursive: true })
+        makeDirs(targetPath(resolvedRoot, operation.path), created)
       }
     })
 
@@ -356,7 +472,7 @@ export function executeTransaction(root: string, operations: readonly Operation[
     }
     return { transactionId, operationsApplied: operations.length }
   } catch (error) {
-    const rollbackFailures = mutationsStarted ? restoreBackups(backups) : []
+    const rollbackFailures = mutationsStarted ? restoreBackups(backups, createdDirs) : []
     const evidence = {
       transactionId,
       error: error instanceof Error ? error.message : String(error),
@@ -373,6 +489,6 @@ export function executeTransaction(root: string, operations: readonly Operation[
     const suffix = rollbackFailures.length > 0 ? `; rollback failures: ${rollbackFailures.join('; ')}` : '; recovery evidence recorded'
     throw new TransactionError(`${error instanceof Error ? error.message : String(error)}${suffix} in ${recoveryDir}`, transactionId)
   } finally {
-    releaseLock(lockDir)
+    releaseLock(lockDir, transactionId)
   }
 }
