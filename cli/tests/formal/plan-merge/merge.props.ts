@@ -21,7 +21,7 @@ const pLine: Arbitrary<BlockRecord> = record({
   phase: constantFrom('build', 'ship'),
   seq: integer({ min: 1, max: 3 }),
   classes: constantFrom<ProofClass[]>(['unit'], ['output', 'unit']),
-  proofs: constantFrom(['bun test'], ['true']),
+  proofs: constantFrom<string[]>(['bun test'], ['true']),
 })
 
 const vLine: Arbitrary<BlockRecord> = oneof(
