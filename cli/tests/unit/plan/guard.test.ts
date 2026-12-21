@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { parseBlock, proofSetHash } from '../../../src/plan/block'
 import { migrate } from '../../../src/plan/migrate'
 import {
+  basePolicyOf,
+  BUILTIN_JUDGES,
   checkBlock,
   checkOldShape,
   defaultGuardDeps,
@@ -349,6 +351,28 @@ describe('checkBlock: lane and judge rules', () => {
     expect(rules(hr, next, probe({ judgeRange: () => 'no judge range resolves for HEAD..index' }))[0]).toContain('(failed closed)')
     const empty: JudgeRange = { lower: SHA2, upper: SHA, allow: [], inRange: () => true }
     expect(rules(hr, next, probe({ judgeRange: () => empty }))[0]).toContain('lists no judges (failed closed)')
+  })
+
+  test('R8: with no models.json at the base the built-in judges apply; one at the base replaces them', () => {
+    const root = JSON.parse(readFileSync(join(import.meta.dir, '../../../../models.json'), 'utf8')) as { judges: string[] }
+    expect([...BUILTIN_JUDGES]).toEqual(root.judges)
+    expect(BUILTIN_JUDGES).toContain('opus')
+    expect(basePolicyOf(null, true)).toEqual({ judges: root.judges, profiles: [] })
+    expect(basePolicyOf('{"judges":["sonnet"]}', false)).toEqual({ judges: ['sonnet'], profiles: [] })
+    expect(basePolicyOf('{"tiers":{}}', false)).toEqual({ judges: [], profiles: [] })
+    expect(basePolicyOf('not json', false)).toEqual({ judges: [], profiles: [] })
+  })
+
+  test('R8: a models.json that cannot be read at the base (not provably absent) fails closed, never the built-in judges', () => {
+    expect(basePolicyOf(null, false)).toEqual({ judges: [], profiles: [] })
+  })
+
+  test('R8: a models.json that lists no judges names the edit to make, never git fetch origin', () => {
+    const next = block(...HR, ...P3, v('APPROVED full independent opus ' + SHA + ' ' + H3))
+    const empty: JudgeRange = { lower: SHA2, upper: SHA, allow: [], inRange: () => true }
+    const out = checkBlock(hr, next, probe({ judgeRange: () => empty }).env, '')
+    expect(out[0]?.next).toBe('add "judges": ["' + BUILTIN_JUDGES.join('", "') + '"] (the built-in judges, or your own) to models.json and merge it to the default branch')
+    expect(out[0]?.next).not.toContain('git fetch')
   })
 
   test('R8: a normal-lane mode-gate line needs no judge identity check', () => {

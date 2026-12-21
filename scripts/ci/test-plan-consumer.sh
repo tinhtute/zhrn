@@ -3,13 +3,15 @@
 # Builds zhrn from cli/ on a bare checkout, then in a throwaway consumer repo:
 #   install -> plan new -> gate -> close, each committed through the installed hooks,
 #   a push through pre-push, the refusals without zhrn on PATH and with a too-old zhrn,
-#   then uninstall with no driver, attribute or hook left and git status clean.
+#   high-risk plans judged against the built-in judges and a consumer models.json (R1),
+#   pre-push proofs only for the default branch (R2), the CI workflow template (R4),
+#   then uninstall with no driver, attribute, hook or template left and git status clean.
 # Prints a transcript suitable for the PR body; any missing step fails with FAIL.
 # Run: bash scripts/ci/test-plan-consumer.sh
 set -euo pipefail
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-	sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
 	exit 0
 fi
 
@@ -125,6 +127,13 @@ step 0 git config --get merge.zhrn-plan.driver
 [ "$LAST_OUT" = 'zhrn plan merge %O %A %B %P' ] || die "merge driver is '$LAST_OUT'"
 step 0 git config --get merge.zhrn-plan.name
 
+section "R4: install writes the CI workflow template"
+CI=.github/workflows/zhrn-plan-guard.yml
+[ -f "$CI" ] || die "R4: install did not write $CI"
+step 0 grep -n 'pull_request\|zhrn plan guard --range' "$CI"
+expect_out 'pull_request:' "R4: the template runs on pull requests"
+expect_out 'zhrn plan guard --range "$base..$PR_HEAD"' "R4: the template guards the pull-request range"
+
 section "plan new, committed through the hooks"
 step 0 zhrn plan new demo --lane tiny --phase build --classes output --proof 'test -f README.md'
 [ -f "$PLAN" ] || die "plan new did not create $PLAN"
@@ -180,6 +189,83 @@ echo "more" >>notes.txt
 step 0 oldzhrn git commit -am "docs: more notes"
 step 0 oldzhrn git push -q origin HEAD:refs/heads/main
 
+# ── R1: the high-risk lane in a consumer, judged against the built-in judges ──
+# hr_plan <slug>: a branch off main with a new high-risk plan committed through the hooks.
+# Its proof appends to $RUNS, so each re-execution can be counted.
+RUNS="$T/proof-runs"
+: >"$RUNS"
+runs() { wc -l <"$RUNS" | tr -d ' '; }
+hr_plan() {
+	step 0 git checkout -q -b "$1" main
+	step 0 zhrn plan new "$1" --lane high-risk --phase build --classes output,unit,integration --proof "test -f README.md && echo ran >>$RUNS"
+	step 0 git add ".monows/plans/active/$1.md"
+	step 0 git commit -m "feat: start the $1 plan"
+}
+# hr_gate <slug> <judge model> <expected commit rc>: a mode-full independent gate, committed.
+hr_gate() {
+	step 0 zhrn plan gate build --plan "$1" --verdict APPROVED --mode full --judge independent --judge-model "$2"
+	step 0 git add ".monows/plans/active/$1.md"
+	step "$3" git commit -m "feat: gate the $1 build phase"
+}
+# hr_drop <slug>: undo a refused gate and go back to main.
+hr_drop() {
+	step 0 git restore --staged --worktree ".monows/plans/active/$1.md"
+	step 0 git checkout -q main
+}
+
+section "R1: no models.json at the base, judge model opus (built-in judges)"
+step nonzero git cat-file -e main:models.json
+hr_plan hr
+hr_gate hr opus 0
+step 0 zhrn plan close --plan hr
+step 0 git add .monows/plans/active/hr.md
+step 0 git commit -m "feat: close the hr plan"
+grep -q '^close: [0-9a-f]\{40\}$' .monows/plans/active/hr.md || die "R1: hr plan has no close line"
+
+section "R2: pre-push skips proofs for a branch that is not the default"
+before=$(runs)
+step 0 git push origin hr:refs/heads/hr
+expect_out 'proof not re-executed (--no-proofs)' "R2: push of a non-default branch"
+[ "$(runs)" = "$before" ] || die "R2: the push of branch hr re-ran the proofs ($before -> $(runs) runs)"
+
+section "R2: pre-push re-runs proofs for the default branch"
+step 0 git checkout -q main
+step 0 git merge -q --ff-only hr
+before=$(runs)
+step 0 git push origin main:refs/heads/main
+if grep -qF 'proof not re-executed' <<<"$LAST_OUT"; then die "R2: the push to main skipped the proofs"; fi
+[ "$(runs)" -gt "$before" ] || die "R2: the push to main did not re-run the proofs ($before -> $(runs) runs)"
+
+section "R1: a judge model outside the built-in judges is refused"
+hr_plan hr-other
+hr_gate hr-other not-a-judge nonzero
+expect_out 'judge model not-a-judge is not a judge' "R1: out-of-list judge"
+hr_drop hr-other
+
+section "R1: a consumer models.json with judges replaces the built-in list"
+printf '{"judges":["sonnet"]}\n' >models.json
+step 0 git add models.json
+step 0 git commit -m "chore: name the consumer's judges"
+step 0 git push -q origin main:refs/heads/main
+hr_plan hr-own
+hr_gate hr-own opus nonzero
+expect_out 'judge model opus is not a judge in models.json: sonnet' "R1: consumer judges replace the built-in list"
+step 0 git restore --staged --worktree .monows/plans/active/hr-own.md
+hr_gate hr-own sonnet 0
+step 0 git checkout -q main
+
+section "R1: a consumer models.json that lists no judges is refused with the edit to make"
+printf '{"tiers":{"default":"opus"}}\n' >models.json
+step 0 git add models.json
+step 0 git commit -m "chore: drop the consumer's judges"
+step 0 git push -q origin main:refs/heads/main
+hr_plan hr-none
+hr_gate hr-none opus nonzero
+expect_out 'lists no judges (failed closed)' "R1: models.json without judges"
+expect_out '"judges"' "R1: the next action names the judges edit"
+if grep -qF 'next: git fetch origin' <<<"$LAST_OUT"; then die "R1: the no-judges refusal still suggests git fetch origin"; fi
+hr_drop hr-none
+
 section "zhrn uninstall"
 step 0 zhrn uninstall
 for h in $HOOKS; do
@@ -193,8 +279,27 @@ fi
 if [ -e .gitattributes ] && grep -q 'zhrn-plan' .gitattributes; then
 	die "uninstall: .gitattributes still names zhrn-plan"
 fi
+[ ! -e "$CI" ] || die "R4: uninstall left the unchanged template $CI"
+[ ! -e .github ] || die "R4: uninstall left an empty .github directory"
 step 0 git status --porcelain
 [ -z "$LAST_OUT" ] || die "uninstall: git status not clean"
 step 0 git log --oneline
+
+section "R4: an existing file at the template path is left untouched"
+E="$T/existing"
+git init -q "$E"
+cd "$E"
+mkdir -p .github/workflows
+printf 'name: their own guard\non: push\njobs: {}\n' >"$CI"
+git add "$CI"
+git commit -q -m "ci: their own workflow"
+theirs=$(git hash-object "$CI")
+step 0 zhrn install
+expect_out "kept       $CI (exists; never overwritten)" "R4: install keeps an existing file"
+[ "$(git hash-object "$CI")" = "$theirs" ] || die "R4: install changed the existing $CI"
+step 0 zhrn uninstall
+[ "$(git hash-object "$CI")" = "$theirs" ] || die "R4: uninstall changed the existing $CI"
+step 0 git status --porcelain
+[ -z "$LAST_OUT" ] || die "R4: git status not clean after uninstall with an existing $CI"
 echo
-echo "PASS: consumer install, new, gate, close, push, refusals and uninstall"
+echo "PASS: consumer install, new, gate, close, push, refusals, built-in judges, pre-push proofs, CI template and uninstall"

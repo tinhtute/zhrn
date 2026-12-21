@@ -24,6 +24,7 @@ import {
 } from './ownership'
 import { register } from './registry'
 import { assertMigratable, migrateAgentsText, migrateGitignore, pruneLegacyState, relocateOperations, statePath } from './legacy'
+import { ciTemplateInstallOperations } from './ci-template'
 import { assertNoForeignHooks, attributeInstallOperations, probeGit, recordHookHashes, setMergeDriver, writeHooks } from './consumer'
 
 export interface InstallResult {
@@ -186,6 +187,9 @@ export function installProject(inputRoot: string, version = '0.0.0-dev'): Instal
     operations.push(...attribute.operations)
     output += attribute.output
     recordHookHashes(ledger)
+    const template = ciTemplateInstallOperations(root, ledger, files)
+    operations.push(...template.operations)
+    output += template.output
   }
 
   operations.push(stateWriteOperation(OWNERSHIP_FILE, ledger.serialize(), root))

@@ -28,6 +28,7 @@ import { baseFromLog } from './baseline'
 import { closeLine, currentProofSet, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
 import { createGitReader } from './gitread'
 import { findRoot } from './select'
+import builtinModels from '../../../models.json'
 import { checkMessage, phaseDone, prepareMessage, trailerPhase, type PlanTrailer } from './trailer'
 import {
   ACTIVE_PLANS_DIR,
@@ -279,7 +280,7 @@ function judgeRefusal(line: VLine, lane: Lane, env: RuleEnv, declared: Lane = la
   const range = env.judgeRange()
   if (typeof range === 'string') return { field, rule: 'R8: ' + range + ' (failed closed)', next: range.startsWith('no default branch') ? noDefaultR3.next : 'git fetch origin' }
   if (range.allow.length === 0) {
-    return { field, rule: 'R8: models.json at ' + (range.lower ?? range.upper).slice(0, 12) + ' lists no judges (failed closed)', next: 'git fetch origin' }
+    return { field, rule: 'R8: models.json at ' + (range.lower ?? range.upper).slice(0, 12) + ' lists no judges (failed closed)', next: JUDGES_EDIT }
   }
   if (!judgeModelAllowed(line.judgeModel ?? '', range.allow)) {
     if ((range.profiles ?? []).includes(line.judgeModel ?? '')) {
@@ -828,6 +829,26 @@ export interface JudgePolicy {
   profiles: string[]
 }
 
+/** The judges built into this binary from the zhrn repository's models.json: the list a repository without its own models.json at the base judges against. */
+export const BUILTIN_JUDGES: readonly string[] = judgePolicyOf(JSON.stringify({ judges: builtinModels.judges })).judges
+
+// R8: models.json at the base replaces the built-in judges, so one that lists none can only be fixed by editing it.
+const JUDGES_EDIT = 'add "judges": ["' + BUILTIN_JUDGES.join('", "') + '"] (the built-in judges, or your own) to models.json and merge it to the default branch'
+
+/** The judge policy at a range base: models.json when the base has one, else the built-in judges (no profiles). */
+/** The judges at a range base: its models.json, else the built-in list only when the file is provably absent there (an unreadable one fails closed). */
+export function basePolicyOf(models: string | null, absent: boolean): JudgePolicy {
+  if (models !== null) return judgePolicyOf(models)
+  return absent ? { judges: [...BUILTIN_JUDGES], profiles: [] } : judgePolicyOf(null)
+}
+
+/** Whether rev's tree resolves and holds no models.json; a tree read alone, so a missing blob does not count. */
+function absentAt(deps: GuardDeps, rev: string, models: string | null): boolean {
+  if (models !== null) return false
+  const listed = deps.git(['ls-tree', '--name-only', rev, '--', 'models.json'])
+  return listed.code === 0 && listed.stdout.trim() === ''
+}
+
 export function judgePolicyOf(models: string | null): JudgePolicy {
   if (models === null) return { judges: [], profiles: [] }
   try {
@@ -991,7 +1012,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         if (upper === null) return none
         const lower = resolves(deps, base + '^{commit}')
         if (lower === null && resolves(deps, base + '^{tree}') === null) return none
-        const policy = judgePolicyOf(models)
+        const policy = basePolicyOf(models, absentAt(deps, base, models))
         return { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
       return { lanePaths: () => changed.paths, noDefault: false, globs, exempt, prepare: async () => {}, judgeRange }
@@ -1022,7 +1043,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         lower = fork.code === 0 ? fork.stdout.trim() : null
       }
       if (upper === null || lower === null) return
-      const policy = judgePolicyOf(await readBlob(deps, lower, 'models.json'))
+      const models = await readBlob(deps, lower, 'models.json')
+      const policy = basePolicyOf(models, absentAt(deps, lower, models))
       range = { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
     })
     return { lanePaths, noDefault: from === null, globs, exempt, prepare, judgeRange: () => range }

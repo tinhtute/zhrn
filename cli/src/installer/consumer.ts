@@ -167,6 +167,28 @@ exit 0
   }
   return `${preamble(name)}# $1: the remote; stdin: <local ref> <local sha> <remote ref> <remote sha>, one line per pushed ref.
 remote_name=$1
+remote_url=$2
+# Proofs re-run only for a push to the remote's default branch: a refs/heads/ ref proven not to be
+# it adds --no-proofs (every structural rule still runs; pre-commit and CI re-run the proofs).
+# The proof is ZHRN_DEFAULT_BRANCH naming <remote>/<branch> as an existing, non-symbolic
+# remote-tracking ref, or else the live HEAD symref of the push URL. Anything unproven re-runs them.
+default_ref=""
+if [ -n "\${ZHRN_DEFAULT_BRANCH:-}" ]; then
+  db=\${ZHRN_DEFAULT_BRANCH#refs/remotes/}
+  case "$db" in
+    "$remote_name"/?*)
+      if git remote get-url "$remote_name" </dev/null >/dev/null 2>&1 &&
+        git check-ref-format "refs/remotes/$db" &&
+        [ "$(git for-each-ref --format='%(refname)' "refs/remotes/$db" </dev/null 2>/dev/null)" = "refs/remotes/$db" ] &&
+        ! git symbolic-ref -q "refs/remotes/$db" </dev/null >/dev/null 2>&1; then
+        default_ref="refs/heads/\${db#"$remote_name"/}"
+      fi
+      ;;
+  esac
+elif [ -n "$remote_url" ] && [ "$(git ls-remote --get-url "$remote_url" </dev/null 2>/dev/null)" = "$remote_url" ]; then
+  default_ref=$(git ls-remote --symref "$remote_url" HEAD </dev/null 2>/dev/null | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')
+fi
+case "$default_ref" in refs/heads/HEAD) default_ref="" ;; refs/heads/?*) ;; *) default_ref="" ;; esac
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$local_sha" in *[!0]*) ;; *) continue ;; esac
   case "$remote_sha" in
@@ -185,6 +207,20 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       ;;
   esac
   if [ "$zhrn_ok" = 1 ]; then
+    skip_proofs=0
+    if [ -n "$default_ref" ]; then
+      case "$remote_ref" in refs/heads/?*) [ "$remote_ref" = "$default_ref" ] || skip_proofs=1 ;; esac
+    fi
+    if [ "$skip_proofs" = 1 ]; then
+      # stdout passes through; stderr is held so a zhrn that predates --no-proofs shows no usage text.
+      { zhrn_err=$(zhrn plan guard --range "$base..$local_sha" --no-proofs </dev/null 2>&1 1>&3); zhrn_rc=$?; } 3>&1
+      if [ "$zhrn_rc" -ne 2 ]; then
+        [ -z "$zhrn_err" ] || printf '%s\n' "$zhrn_err" >&2
+        [ "$zhrn_rc" -eq 0 ] || exit "$zhrn_rc"
+        continue
+      fi
+      echo "note: the zhrn on PATH predates --no-proofs, so the cited proofs are re-executed" >&2
+    fi
     zhrn plan guard --range "$base..$local_sha" </dev/null || exit $?
   else
     if ! changed=$(git diff --name-only "$base" "$local_sha" -- .monows/plans/ </dev/null); then
