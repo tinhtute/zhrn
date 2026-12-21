@@ -17,7 +17,7 @@
 import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { constants as osConstants } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
-import { activePhase, appendToLog, baseFromLog, baselineEntry, gateCommands, hasLog } from './baseline'
+import { activePhase, appendToLog, baseFromLog, baselineEntry, gateCommands, hasLog, secondLogLine } from './baseline'
 import {
   appendRecord,
   afterCycle,
@@ -650,6 +650,8 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
     if (derived.reason === 'rc-above-255') return refuse(ctx, REFUSALS.baselineRc(derived.rc, p))
     return refuse(ctx, REFUSALS.noBaseline(p))
   }
+  const twoLogs = secondLogLine(plan.text)
+  if (twoLogs !== null) return refuse(ctx, REFUSALS.twoLogs(twoLogs, p))
   const at = logInsertion(plan.text, plan.end)
   if (at === null) return refuse(ctx, REFUSALS.noBaseline(p))
   const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -686,6 +688,8 @@ function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
     const known = phaseOf(plan, phase, 'log')
     if (typeof known !== 'string') return refuse(ctx, known)
   }
+  const twoLogs = secondLogLine(plan.text)
+  if (twoLogs !== null) return refuse(ctx, REFUSALS.twoLogs(twoLogs, p))
   const at = logInsertion(plan.text, plan.end)
   if (at === null) return refuse(ctx, REFUSALS.noLog(p))
   const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -778,6 +782,8 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
   const target: Selected = { root, slug: sel.slug, path, p: planFlag(sel.flagNeeded || flag.plan !== null ? sel.slug : null) }
   const raw = readFileSync(path)
   if (!hasLog(raw.toString('latin1'))) return baselineRefused(ctx, `${fromCwd(ctx, path)} has no ## Log section`)
+  const twoLogs = secondLogLine(raw.toString('latin1'))
+  if (twoLogs !== null) return baselineRefused(ctx, `${fromCwd(ctx, path)} has two ## Log sections (second at line ${twoLogs})`)
   const sha = await deps.resolveHead(root)
   if (sha === null) return baselineRefused(ctx, 'no HEAD commit to baseline')
   const phase = activePhase(raw.toString('utf8'))
@@ -802,6 +808,8 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
   return locked(target, ctx, deps, ['baseline', args], () => {
     const text = readFileSync(path, 'latin1')
     if (!hasLog(text)) return baselineRefused(ctx, `${fromCwd(ctx, path)} has no ## Log section`)
+    const second = secondLogLine(text)
+    if (second !== null) return baselineRefused(ctx, `${fromCwd(ctx, path)} has two ## Log sections (second at line ${second})`)
     // Plans are written as latin1 (atomicWrite); the entries go in as their UTF-8 bytes.
     atomicWrite(path, appendToLog(text, Buffer.from(entries, 'utf8').toString('latin1')))
     ctx.stdout(entries)

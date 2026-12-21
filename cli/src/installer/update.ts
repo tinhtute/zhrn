@@ -1,10 +1,11 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { executeTransaction, type Operation } from '../transaction/plan'
-import { agentsBlockOf, applyAgentsBlock, canonicalAgentsBlock, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, sha256 } from '../projection/documents'
+import { agentsBlockOf, AgentsMarkerError, applyAgentsBlock, canonicalAgentsBlock, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, orphanBeginLine, sha256 } from '../projection/documents'
 import { loadBaseManifest, serializeBaseManifest } from './manifest'
 import { loadOwnershipWithLegacySeed } from './ownership'
-import { AGENTS_TARGET, GITIGNORE_TARGET, MANIFEST_FILE, OWNERSHIP_FILE, PROJECT_TARGET, TOOL_NAME, WORKFLOW_TARGET } from './paths'
+import { AGENTS_TARGET, assertDistinctOriginalNames, GITIGNORE_TARGET, MANIFEST_FILE, OWNERSHIP_FILE, PROJECT_TARGET, TOOL_NAME, WORKFLOW_TARGET } from './paths'
+import { managedOriginalPaths } from './install'
 import { assertMigratable, LegacyStateError, migrateAgentsText, migrateGitignore, pruneLegacyState, relocateOperations } from './legacy'
 import { planRetirement, retiredLegacyPaths } from './retirement'
 import { register } from './registry'
@@ -66,6 +67,12 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   const root = resolve(inputRoot)
   let output = ''
   try {
+    assertDistinctOriginalNames(managedOriginalPaths())
+  } catch (error) {
+    output += `refused    ${(error as Error).message}\n`
+    throw new UpdateError((error as Error).message, output)
+  }
+  try {
     assertMigratable(root)
   } catch (error) {
     if (error instanceof LegacyStateError) {
@@ -94,6 +101,12 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   const agentsRawText = agentsCurrentBytes === undefined ? undefined : decodeManaged(AGENTS_TARGET, agentsCurrentBytes)
   const agentsMigrated = agentsRawText === undefined ? undefined : migrateAgentsText(agentsRawText)
   const agentsCurrentText = agentsMigrated?.text
+  const orphanLine = agentsCurrentText === undefined ? undefined : orphanBeginLine(agentsCurrentText)
+  if (orphanLine !== undefined) {
+    const refusal = new AgentsMarkerError(orphanLine)
+    output += `refused    ${refusal.message}\n`
+    throw new UpdateError(refusal.message, output)
+  }
   const currentBlock = agentsCurrentText === undefined ? undefined : agentsBlockOf(agentsCurrentText)?.replaceAll('\r\n', '\n')
   const recordedBlock = agentsMigrated?.legacyBlock?.replaceAll('\r\n', '\n') ?? currentBlock
   const recordedAgentsHash = previous.files.get(AGENTS_TARGET)

@@ -40,12 +40,14 @@ export function trivialProps(m: M): Record<string, Prop> {
   return {
     // Sound: a proof R7 calls trivial can never fail.
     sound: property(cmd, (c) => !m.proofIsTrivial(render(c)) || !canFail(c)),
+    // Complete (r7-gap, fixed in plan pilot-fixes): a proof that can never fail is trivial, even when it runs a real command.
+    complete: property(cmd, (c) => m.proofIsTrivial(render(c)) === !canFail(c)),
     // Non-vacuous: the generator reaches both trivial and real proofs.
     nonVacuous: property(array(cmd, { minLength: 50, maxLength: 50 }), (batch) => batch.some((c) => m.proofIsTrivial(render(c))) && batch.some((c) => canFail(c))),
   }
 }
 
-/** Not part of the pass check (see the report): R7 does not catch proofs that cannot fail but run a real command. */
+/** The r7-gap repro, kept under its old name: `complete` is now in trivialProps, so in the pass check. */
 export function completeProps(m: M): Record<string, Prop> {
-  return { complete: property(cmd, (c) => m.proofIsTrivial(render(c)) === !canFail(c)) }
+  return { complete: trivialProps(m)['complete'] as Prop }
 }

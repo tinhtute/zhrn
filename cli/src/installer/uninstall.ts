@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, rmdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { executeTransaction, type Operation } from '../transaction/plan'
-import { agentsSpan, gitignoreWants, sha256 } from '../projection/documents'
+import { agentsSpan, ensureLines, gitignoreWants, sha256 } from '../projection/documents'
 import { parseBaseManifest, serializeBaseManifest } from './manifest'
 import {
   AGENTS_TARGET,
@@ -244,29 +244,28 @@ export function uninstallProject(inputRoot: string, version = '0.0.0-dev'): Unin
       const outside = `${before}${after}`
       const remainder = outside.trim()
       const generatedOnly = nextLedger.get(KIND_FILE, AGENTS_TARGET) === ORIGIN_CREATED && remainder === AGENTS_CREATED_HEADER
-      if (remainder.length === 0 || generatedOnly) {
+      const unmarked = new TextEncoder().encode(outside)
+      const original = agentsOriginal.bytes
+      const restoresOriginal = original !== undefined && (same(unmarked, original)
+        || (original.at(-1) !== 0x0a && same(unmarked, Buffer.concat([original, Buffer.from('\n')]))))
+      if (restoresOriginal) {
+        // Before the remove branch: a pre-existing empty or whitespace-only AGENTS.md comes back too.
+        operations.push({ type: 'write', path: AGENTS_TARGET, content: original, expectedSha256: sha256(agentsBytes) })
+        bodyOutput += `restored   ${AGENTS_TARGET} (block removed; pre-install original)\n`
+        resolved.add(AGENTS_TARGET)
+      } else if (remainder.length === 0 || generatedOnly) {
         operations.push({ type: 'remove', path: AGENTS_TARGET, expectedSha256: sha256(agentsBytes) })
         bodyOutput += `removed    ${AGENTS_TARGET} (${remainder.length === 0 ? 'nothing outside the block' : 'created by install; only generated boilerplate outside the block'})\n`
         removed += 1
         resolved.add(AGENTS_TARGET)
       } else {
-        const unmarked = new TextEncoder().encode(outside)
-        const original = agentsOriginal.bytes
-        const restoresOriginal = original !== undefined && (same(unmarked, original)
-          || (original.at(-1) !== 0x0a && same(unmarked, Buffer.concat([original, Buffer.from('\n')]))))
-        if (restoresOriginal) {
-          operations.push({ type: 'write', path: AGENTS_TARGET, content: original, expectedSha256: sha256(agentsBytes) })
-          bodyOutput += `restored   ${AGENTS_TARGET} (block removed; pre-install original)\n`
+        operations.push({ type: 'write', path: AGENTS_TARGET, content: unmarked, expectedSha256: sha256(agentsBytes) })
+        bodyOutput += `unmarked   ${AGENTS_TARGET} (block removed, surrounding text preserved)\n`
+        if (agentsOriginal.paths.length === 0) {
+          kept.push(`${AGENTS_TARGET} — text outside the block preserved`)
           resolved.add(AGENTS_TARGET)
         } else {
-          operations.push({ type: 'write', path: AGENTS_TARGET, content: unmarked, expectedSha256: sha256(agentsBytes) })
-          bodyOutput += `unmarked   ${AGENTS_TARGET} (block removed, surrounding text preserved)\n`
-          if (agentsOriginal.paths.length === 0) {
-            kept.push(`${AGENTS_TARGET} — text outside the block preserved`)
-            resolved.add(AGENTS_TARGET)
-          } else {
-            bodyOutput = keep(bodyOutput, kept, AGENTS_TARGET, originalDiffers(agentsOriginal.paths))
-          }
+          bodyOutput = keep(bodyOutput, kept, AGENTS_TARGET, originalDiffers(agentsOriginal.paths))
         }
       }
       }
@@ -283,7 +282,18 @@ export function uninstallProject(inputRoot: string, version = '0.0.0-dev'): Unin
     } else {
       const ownedLines = nextLedger.ownedGitignoreLines([...gitignoreWants, ...LEGACY_GITIGNORE_WANTS])
       const cleaned = dropLines(gitignoreText, ownedLines)
-      if (cleaned !== gitignoreText) {
+      const gitignoreOriginal = readOriginal(root, GITIGNORE_TARGET)
+      const originalText = gitignoreOriginal.bytes === undefined ? undefined : decodeUtf8(gitignoreOriginal.bytes)
+      // Unedited since install (the file is exactly what install made of the saved original): give the original back byte for byte.
+      const unedited = originalText !== undefined && nextLedger.get(KIND_FILE, GITIGNORE_TARGET) === ORIGIN_PREEXISTING
+        && gitignoreText === ensureLines(originalText, gitignoreWants)
+      if (unedited) {
+        const original = gitignoreOriginal.bytes as Uint8Array
+        if (!same(gitignoreBytes, original)) {
+          operations.push({ type: 'write', path: GITIGNORE_TARGET, content: original, expectedSha256: sha256(gitignoreBytes) })
+          bodyOutput += `restored   ${GITIGNORE_TARGET} (pre-install original)\n`
+        }
+      } else if (cleaned !== gitignoreText) {
         if (cleaned.trim().length === 0 && nextLedger.get(KIND_FILE, GITIGNORE_TARGET) === ORIGIN_CREATED) {
           operations.push({ type: 'remove', path: GITIGNORE_TARGET, expectedSha256: sha256(gitignoreBytes) })
           bodyOutput += `removed    ${GITIGNORE_TARGET}\n`

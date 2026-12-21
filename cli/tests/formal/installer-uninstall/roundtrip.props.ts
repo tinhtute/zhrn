@@ -3,7 +3,7 @@
 // module, so the pass check runs the real file and the broken check a mutant of it, both
 // after the real install. Coverage: property, sampled, real code and real file system.
 
-import { constantFrom, property, subarray, tuple } from 'fast-check'
+import { boolean, constantFrom, property, subarray, tuple } from 'fast-check'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { installProject } from '../../../src/installer/install'
@@ -29,6 +29,11 @@ function roundTrip(m: UninstallModule, s: Scenario) {
 
 const EDITABLE = [WORKFLOW, PROJECT, AGENTS, GITIGNORE, GITATTRIBUTES] as const
 
+// The inputs the scenario generator keeps tidy (repo.ts): a .gitignore without a final newline
+// or with blank-line runs (gitignore-bytes) and a blank AGENTS.md (empty-agents), with git and without.
+const untidyGitignore = constantFrom('a', 'a\n\n', 'a\n\n\n\nb\n')
+const blankAgents = constantFrom('', '  \n', '\n')
+
 export function uninstallProps(m: UninstallModule): Record<string, Prop> {
   return {
     // install → uninstall leaves the work tree, the git config and the hooks dir as they were, byte for byte.
@@ -45,29 +50,22 @@ export function uninstallProps(m: UninstallModule): Record<string, Prop> {
       m.uninstallProject(root)
       return present.every((path) => existsSync(join(root, path)) && readFileSync(join(root, path), 'utf8').includes(`edit-${path}`))
     }),
+    // gitignore-bytes: a pre-existing .gitignore comes back byte for byte, final newline and blank lines included.
+    gitignoreBytes: property(untidyGitignore, boolean(), (gi, git) => {
+      const { before, after } = roundTrip(m, { git, files: { [GITIGNORE]: gi } })
+      return sameTree(before.tree, after.tree)
+    }),
+    // empty-agents: a pre-existing empty or whitespace-only AGENTS.md is kept, not deleted.
+    emptyAgents: property(blankAgents, boolean(), (ag, git) => {
+      const { before, after } = roundTrip(m, { git, files: { [AGENTS]: ag } })
+      return sameTree(before.tree, after.tree)
+    }),
     // Not vacuous: each scenario with its own WORKFLOW.md is restored to it, and without one the created file is removed.
     nonVacuous: property(scenario, (s) => {
       const own = roundTrip(m, { ...s, files: { ...s.files, [WORKFLOW]: 'mine\n' } }).output
       const { [WORKFLOW]: _dropped, ...rest } = s.files
       const created = roundTrip(m, { ...s, files: rest }).output
       return /^restored {3}\.monows\/WORKFLOW\.md/m.test(own) && /^removed {4}\.monows\/WORKFLOW\.md/m.test(created)
-    }),
-  }
-}
-
-// Not part of the pass check (see TRIAGE.md): two known round-trip failures.
-const untidyGitignore = constantFrom('a', 'a\n\n', 'a\n\n\n\nb\n')
-const blankAgents = constantFrom('', '  \n', '\n')
-
-export function knownBugProps(m: UninstallModule): Record<string, Prop> {
-  return {
-    gitignoreBytes: property(untidyGitignore, (gi) => {
-      const { before, after } = roundTrip(m, { git: false, files: { [GITIGNORE]: gi } })
-      return sameTree(before.tree, after.tree)
-    }),
-    emptyAgents: property(blankAgents, (ag) => {
-      const { before, after } = roundTrip(m, { git: false, files: { [AGENTS]: ag } })
-      return sameTree(before.tree, after.tree)
     }),
   }
 }

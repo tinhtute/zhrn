@@ -517,7 +517,7 @@ source "$_zhtmp/guard.sh"
 # The subject is the first line that is neither blank nor a comment; a trailer
 # or body line can never stand in for it.
 subject=$(awk '/^#/ || /^[[:space:]]*$/ {next} {print; exit}' "$1")
-if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?!?: .+'; then
+if ! printf '%s\n' "$subject" | grep -qE '^((feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?!?: .+|(Merge |Revert "|fixup! |squash! |amend! ))'; then
   echo "❌ Invalid commit message format"
   echo ""
   echo "Expected: type(scope): description"

@@ -22,6 +22,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   baseExists: () => REFUSALS.baseExists(p),
   noBaseline: () => REFUSALS.noBaseline(p),
   noLog: () => REFUSALS.noLog(p),
+  twoLogs: () => REFUSALS.twoLogs(12, p),
   baselineRc: () => REFUSALS.baselineRc(999, p),
   closed: () => REFUSALS.closed('0123456789abcdef0123456789abcdef01234567', p),
   afterNotApproved: () => REFUSALS.afterNotApproved(ph, 'consumer', p),
@@ -98,5 +99,15 @@ describe('formatRefusal and refuse', () => {
   test('planFlag is empty without a slug', () => {
     expect(planFlag(null)).toBe('')
     expect(planFlag('a')).toBe(' --plan a')
+  })
+})
+
+describe('refusal truncation keeps whole code points (split-surrogate)', () => {
+  test('a clip never leaves a lone surrogate', () => {
+    for (const n of [60, 61, 62, 63, 64, 100]) {
+      const line = formatRefusal(REFUSALS.blockMalformed('p', 3, '😀'.repeat(n), 'x.md'))
+      expect(() => encodeURIComponent(line)).not.toThrow() // throws on a lone surrogate
+      expect(Buffer.byteLength(line)).toBeLessThanOrEqual(160)
+    }
   })
 })

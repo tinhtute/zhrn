@@ -31,9 +31,9 @@ const absent = constant(undefined)
 const maybe = (...pool: string[]): Arbitrary<string | undefined> => oneof(absent, constantFrom(...pool))
 
 /**
- * Pre-existing consumer files. Tidy on purpose where uninstall is known not to round-trip
- * (installer-uninstall/TRIAGE.md, gitignore-bytes and empty-agents): every .gitignore ends in
- * one newline with no blank-line runs, and no AGENTS.md is empty or whitespace only.
+ * Pre-existing consumer files. Every .gitignore here ends in one newline with no blank-line
+ * runs, and no AGENTS.md is empty or whitespace only; the untidy and blank cases are the
+ * gitignoreBytes and emptyAgents properties of installer-uninstall/roundtrip.props.ts.
  */
 export const scenario: Arbitrary<Scenario> = record({
   git: boolean(),

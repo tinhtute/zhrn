@@ -199,6 +199,17 @@ describe('zhrn plan baseline: cases', () => {
     expect(readFileSync(path, 'utf8')).toBe('# Plan\n\n- active_phase: `demo`\n\n## Notes\n')
   })
 
+  test('a plan with two ## Log sections: exit 2 naming the second, the commands never run, the plan unchanged (two-logs)', () => {
+    const { repo } = recipeRepo()
+    const body = '# Plan\n\n- active_phase: `demo`\n\n## Log\n\n- a\n\n## Notes\n\n## Log\n\n- b\n'
+    const path = activePlan(repo, 'plan', body)
+    const r = baseline(repo, ['--', 'touch ran'])
+    expect(r.rc).toBe(2)
+    expect(r.stderr).toBe(`baseline: ${ACTIVE}/plan.md has two ## Log sections (second at line 11)\n`)
+    expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(1)
+    expect(readFileSync(path, 'utf8')).toBe(body)
+  })
+
   test('several active plans without --plan: exit 2; --plan <slug> picks one and leaves the other alone', () => {
     const { repo } = recipeRepo()
     const a = activePlan(repo, 'alpha', PLAN_BEFORE())
@@ -305,7 +316,7 @@ describe('zhrn plan baseline: cases', () => {
     const path = activePlan(repo, 'plan', PLAN_BEFORE())
     chmodSync(path, 0o600)
     expect(baseline(repo, ['--', 'true']).rc).toBe(0)
-    expect(statSync(path).mode & 0o777).toBe(0o644 & ~process.umask())
+    expect(statSync(path).mode & 0o777).toBe(0o666 & ~process.umask())
     const target = join(repo, 'real.md')
     writeFileSync(target, PLAN_BEFORE())
     unlinkSync(path)
@@ -367,5 +378,13 @@ describe('baseline helpers (the script awk and sed, rule for rule)', () => {
 
   test('activePhase takes the first matching line, backticks stripped', () => {
     expect(activePhase('- active_phase:\n  - active_phase: `build` (since T1)\n- active_phase: later\n')).toBe('build')
+  })
+})
+
+describe('appendToLog with two ## Log sections (two-logs)', () => {
+  test('refuses, names the line of the second heading, and returns nothing to write', () => {
+    const text = '## Log\n- a\n## Other\n## Log\n- b\n'
+    expect(() => appendToLog(text, '- E\n')).toThrow('line 4')
+    expect(() => appendToLog(text, '- E\n')).toThrow('two ## Log')
   })
 })

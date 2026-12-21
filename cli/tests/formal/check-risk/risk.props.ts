@@ -12,7 +12,7 @@ import { array, bigInt, constant, constantFrom, oneof, option, property, stringM
 import type * as Risk from '../../../src/check/risk'
 import type { Prop } from '../_lib/fc'
 
-type RiskModule = Pick<typeof Risk, 'riskFacts'>
+type RiskModule = Pick<typeof Risk, 'riskFacts' | 'runRisk'>
 
 // Weighted to small numbers: a uniform generator almost never makes two versions share a core.
 const num = oneof({ arbitrary: constantFrom('0', '1', '2', '9', '10'), weight: 9 }, bigInt({ min: 0n, max: 999_999_999_999_999n }).map(String))
@@ -77,8 +77,34 @@ function exempt(m: RiskModule, a: string, b: string): boolean {
   }
 }
 
+/** runRisk of one commit under an AGENTS.md whose Always-review list holds `glob`: its exit code. */
+function riskExit(m: RiskModule, glob: string): number {
+  const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-risk-'))
+  const cwd = process.cwd()
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=f@example.com', '-c', 'user.name=f', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' })
+  const write = process.stderr.write.bind(process.stderr)
+  try {
+    git('init', '-q')
+    writeFileSync(join(root, 'AGENTS.md'), `- Always-review paths: ${glob}\n`)
+    writeFileSync(join(root, 'f'), 'a\n')
+    git('add', '.')
+    git('commit', '-qm', 'a')
+    writeFileSync(join(root, 'f'), 'b\n')
+    git('commit', '-qam', 'b')
+    process.chdir(root)
+    process.stderr.write = (() => true) as typeof process.stderr.write
+    return m.runRisk(['HEAD~1', 'HEAD'])
+  } finally {
+    process.stderr.write = write
+    process.chdir(cwd)
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
 export function riskProps(m: RiskModule): Record<string, Prop> {
   return {
+    // A glob the matcher refuses is a usage/config error: exit 2, the documented code, never 3.
+    refusedGlobExits2: property(constantFrom('[[=a=]]', '[[:nope:]]'), (glob) => riskExit(m, glob) === 2),
     // Exempt iff the new version has strictly higher precedence than the old one.
     exemptIffUp: property(pairArb, ([a, b]) => exempt(m, a, b) === precedence(a, b) < 0),
     // Not vacuous (generator only, no git): each batch of 40 pairs holds a bump up, one down, and a build-only change.

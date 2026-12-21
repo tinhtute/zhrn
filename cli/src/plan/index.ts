@@ -1,12 +1,12 @@
 import { runGuard } from './guard'
 import { runMerge } from './merge'
 import { runVerb } from './verbs'
-import { EXIT, PLAN_VERBS, type PlanContext, type VerbName } from './types'
+import { EXIT, PLAN_VERBS, PROOF_CLASSES, type PlanContext, type VerbName } from './types'
 
 export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
 
   new <slug> --lane tiny|normal|high-risk --phase <name> [--after <p1,p2>]
-      --classes <output,unit,integration> --proof '<cmd>'... [--phase <name> ...]
+      --classes <${PROOF_CLASSES.join(',')}> --proof '<cmd>'... [--phase <name> ...]
   next | status
   gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES
       --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]

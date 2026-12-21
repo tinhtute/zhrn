@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.49.0 — 2026-12-21
+
+### Fixed
+- `zhrn uninstall` restores a pre-existing `.gitignore` byte for byte (`a` no longer comes back as `a\n`) and keeps a pre-existing empty or whitespace-only `AGENTS.md`; it prints `restored   .gitignore (pre-install original)` ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- `zhrn install` and `update` refuse an `AGENTS.md` with a BEGIN marker and no END, naming the line, and write nothing; before, the owner's text after the marker was lost ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- `zhrn install` and `update` check that no two managed paths share one saved name (`a/b` with `a_b` or `a_2Fb`) and refuse if two do; saved names are unchanged ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- A `null` manifest gives the ManifestError message, not a raw TypeError ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- Transactions: `f` and `f/` (also `f//`, `f/.`) count as one target and are refused together; a failed transaction removes the parent directories it created; a mutation lock whose holder died on the same host is taken over (the lock records pid and host) ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- The repository registry is written under a lock with an atomic rename, so concurrent installs no longer lose entries; a writer waits up to 5 s for the lock, then warns ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- `zhrn plan log`, `baseline` and every Log append refuse a plan with two `## Log` sections, naming the second, and leave the file unchanged ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- A plan merge conflict names the first clashing key in sorted order, whichever side comes first; a shortened refusal never splits a surrogate pair ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- `zhrn check risk` exits 2, as documented, on a glob it refuses; `.monows/proof-policy.json` is a built-in always-review path ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- `zhrn check formal` and `check proof` send SIGKILL to the process group 3 s after the timeout's SIGTERM ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+
+### Changed
+- `zhrn plan guard` refuses a proof that cannot fail: it works out the exit status of a plain `&&`/`||`/`;` list and refuses one that is always 0 (`x || true`, `x; exit 0`, `x; echo hi`, `true || x`); pipes, subshells and compound commands keep the old rule. No proof of a completed plan is newly refused ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- `zhrn plan guard` counts a formal check only when the command word is `zhrn`, `zhrn-dev` or bun running the CLI (`zhrn-anything` no longer counts), reads its options with the same parser as `zhrn check formal`, matches an entry's phase on a word boundary, and re-runs proofs without the caller's `GIT_*` variables ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- `zhrn plan --help` lists every proof class ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- The commit-msg hook accepts the subjects git writes itself: `Merge `, `Revert "`, `fixup! `, `squash! `, `amend! ` ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+- The embedded `AGENTS.md` names the `zhrn plan base` exception, with a test that keeps it equal to the repository copy ([#447](https://github.com/tinhtute/zhrn/pull/447)).
+
 ## 0.48.0 — 2026-12-21
 
 ### Added

@@ -3,9 +3,8 @@
 # scripts/ci/test-guards.sh) and cli/src/plan/trailer.ts (run by
 # cli/tests/unit/plan/trailer.test.ts). Format: subject<TAB>accept|refuse.
 # Lines starting with # and blank lines are skipped.
-# Subjects git writes itself (Merge , Revert ", fixup! , squash! , amend! ) are not
-# in this list: trailer.ts lets them through and the bash hook refuses them, a
-# separate gap outside plan formal-gate R3 (conventional subjects only).
+# Subjects git writes itself (Merge , Revert ", fixup! , squash! , amend! ) are
+# accepted by both checks; near-misses of them are refused.
 feat: x	accept
 fix: y	accept
 feat(plan): x	accept
@@ -23,3 +22,12 @@ feat(): x	refuse
 feat!!: x	refuse
 wip: x	refuse
 Update x	refuse
+Merge branch 'x' into main	accept
+Revert "feat: x"	accept
+fixup! feat: x	accept
+squash! feat: x	accept
+amend! feat: x	accept
+Merged x	refuse
+revert x	refuse
+fixup x	refuse
+Revert x	refuse

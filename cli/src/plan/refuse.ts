@@ -28,7 +28,7 @@ function fit(r: Refusal): Refusal {
   const room = MAX_LINE_BYTES - Buffer.byteLength(formatRefusal({ ...r, rule: '' }))
   let rule = oneLine(r.rule)
   if (Buffer.byteLength(rule) <= room) return r
-  while (rule.length > 0 && Buffer.byteLength(rule) + 3 > room) rule = rule.slice(0, -1)
+  while (rule.length > 0 && Buffer.byteLength(rule) + 3 > room) rule = Array.from(rule).slice(0, -1).join('')
   return { ...r, rule: `${rule.trimEnd()}...` }
 }
 
@@ -125,6 +125,11 @@ export const REFUSALS = {
   noLog: (p: string): Refusal => ({
     field: 'log',
     rule: 'the plan has no ## Log section',
+    next: `zhrn plan status${p}`,
+  }),
+  twoLogs: (line: number, p: string): Refusal => ({
+    field: 'log',
+    rule: `the plan has two ## Log sections (second at line ${line})`,
     next: `zhrn plan status${p}`,
   }),
   baselineRc: (rc: number, p: string): Refusal => ({

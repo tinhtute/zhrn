@@ -10,13 +10,13 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs |
+| `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs (fixed) |
 
-two-logs: with more than one `## Log` section, appendToLog (baseline.ts:97-118) writes the
-entries into every one, while baseFromLog (baseline.ts:9-28) reads only the first.
-`appendToLog('## Log\n- a\n## Other\n## Log\n- b\n', '- E\n')` returns
-`## Log\n- a\n- E\n\n## Other\n## Log\n- b\n- E\n`. This may be parity with the retired awk;
-not fixed, escalated to the lead. `twoLogsProps` in baseline.props.ts reproduces it
-(exit 10, `[violation] firstLogOnly`); it is not part of the pass check. From cli/:
+two-logs: FIXED. appendToLog used to write the entries into every `## Log` section while
+baseFromLog read only the first. It now throws "the plan has two ## Log sections (second at
+line N)" and returns nothing, so no caller writes (owner decision: refuse). Checks:
+`twoLogsRefused` in baseline.props.ts (pass check `baseline.fc.ts`, run by
+`bash scripts/ci/test-formal-pilot.sh`) and the unit test in tests/unit/plan/baseline.test.ts.
+The verb path in verbs.ts reaches the generic handler (exit 3, "error: ..."); a typed
+refusal there needs a verbs.ts change, which is outside this phase.
 
-    bun --bun -e "import * as m from './src/plan/baseline'; import { twoLogsProps } from './tests/formal/plan-baseline/baseline.props'; import { runProps } from './tests/formal/_lib/fc'; process.exit(await runProps(twoLogsProps(m), 200))"

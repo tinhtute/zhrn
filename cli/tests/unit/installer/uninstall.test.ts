@@ -185,6 +185,28 @@ describe('uninstall', () => {
     expect(existsSync(join(root, '.zhrn'))).toBe(false)
   })
 
+  test('restores a preexisting .gitignore byte for byte, final newline and blank lines included', () => {
+    for (const original of ['a', 'a\n\n', 'a\n\n\n\nb\n']) {
+      const root = fixtureRoot()
+      writeFileSync(join(root, '.gitignore'), original)
+      const config = install(root)
+      expect(readFileSync(join(root, '.gitignore'), 'utf8')).toContain('/.zhrn/')
+      expect(uninstall(root, config).status).toBe(0)
+      expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe(original)
+    }
+  })
+
+  test('keeps a preexisting empty or whitespace-only AGENTS.md', () => {
+    for (const original of ['', '  \n', '\n']) {
+      const root = fixtureRoot()
+      writeFileSync(join(root, 'AGENTS.md'), original)
+      const config = install(root)
+      expect(uninstall(root, config).status).toBe(0)
+      expect(existsSync(join(root, 'AGENTS.md'))).toBe(true)
+      expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe(original)
+    }
+  })
+
   test('prunes the empty state directories it leaves', () => {
     const root = fixtureRoot()
     const config = install(root)

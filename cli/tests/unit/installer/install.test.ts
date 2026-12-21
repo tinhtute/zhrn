@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { removeTempDirs, tempDir, testEnv } from '../../helpers'
-import { parseBaseManifest, serializeBaseManifest } from '../../../src/installer/manifest'
+import { ManifestError, parseBaseManifest, serializeBaseManifest } from '../../../src/installer/manifest'
 
 afterAll(removeTempDirs)
 
@@ -12,6 +12,17 @@ const cli = join(repoRoot, 'src', 'cli.ts')
 
 function fixtureRoot(): string {
   return tempDir('zhrn-ts-install-test-')
+}
+
+function snapshot(root: string, rel = ''): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const name of readdirSync(join(root, rel)).sort()) {
+    if (rel === '' && name === '.git') continue
+    const path = rel === '' ? name : `${rel}/${name}`
+    if (lstatSync(join(root, path)).isDirectory()) for (const [k, v] of snapshot(root, path)) out.set(k, v)
+    else out.set(path, readFileSync(join(root, path), 'latin1'))
+  }
+  return out
 }
 
 function runInstall(root: string) {
@@ -64,6 +75,17 @@ describe('install', () => {
     expect(runInstall(root).status).toBe(0)
     expect(existsSync(join(root, '.zhrn/base/original/.monows_2FWORKFLOW.md.orig'))).toBe(false)
     expect(readFileSync(join(root, '.zhrn/base/ownership.tsv'), 'utf8')).toContain('file\t.monows/WORKFLOW.md\tcreated_by_installer')
+  })
+
+  test('refuses an AGENTS.md with an orphan BEGIN marker, naming its line, and writes nothing', () => {
+    const root = fixtureRoot()
+    writeFileSync(join(root, 'AGENTS.md'), '# Notes\n\n<!-- ZHRN:BEGIN -->\nmy own rules\n')
+    const before = snapshot(root)
+    const result = runInstall(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('AGENTS.md line 3')
+    expect(result.stderr).toContain('<!-- ZHRN:END -->')
+    expect([...snapshot(root)]).toEqual([...before])
   })
 
   test('fails closed without partial mutation when a managed directory is blocked', () => {
@@ -168,5 +190,27 @@ describe('base manifest', () => {
 
   test('fails closed on malformed manifests', () => {
     expect(() => parseBaseManifest(new TextEncoder().encode('{"files":{}}'))).toThrow(/expected/)
+  })
+
+  test('refuses a null or non-object manifest root with ManifestError, as for {}', () => {
+    const expected = (() => {
+      try {
+        parseBaseManifest(new TextEncoder().encode('{}'))
+      } catch (error) {
+        return (error as Error).message
+      }
+      return ''
+    })()
+    expect(expected).toContain('expected')
+    for (const raw of ['null', ' null\n', '[]', '7', '"s"', 'true']) {
+      let caught: unknown
+      try {
+        parseBaseManifest(new TextEncoder().encode(raw))
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBeInstanceOf(ManifestError)
+      expect((caught as Error).message).toBe(expected)
+    }
   })
 })

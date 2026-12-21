@@ -1,4 +1,4 @@
 // TLA-ts, broken variant: merge.ts with the clash check removed, so the side read
 // first wins a key both sides hold with different bytes. `commutative` must fail (exit 12).
 // @base merge.tlats
-// @mutate ["else if (had.text !== text) {", "else if (false) {"]
+// @mutate ["else if (had.text !== text &&", "else if (false &&"]

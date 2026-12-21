@@ -34,10 +34,10 @@ export function parseBaseManifest(bytes: Uint8Array): BaseManifest {
   } catch (error) {
     throw new ManifestError(`parse ${MANIFEST_FILE}: ${error instanceof Error ? error.message : String(error)}`)
   }
+  const shapeError = new ManifestError(`parse ${MANIFEST_FILE}: expected ${MANIFEST_VERSION_KEY}, installed_at and files`)
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw shapeError
   const version = raw[MANIFEST_VERSION_KEY] ?? raw[LEGACY_MANIFEST_VERSION_KEY]
-  if (typeof version !== 'string' || typeof raw.installed_at !== 'string' || !Array.isArray(raw.files)) {
-    throw new ManifestError(`parse ${MANIFEST_FILE}: expected ${MANIFEST_VERSION_KEY}, installed_at and files`)
-  }
+  if (typeof version !== 'string' || typeof raw.installed_at !== 'string' || !Array.isArray(raw.files)) throw shapeError
   const files = new Map<string, string>()
   for (const entry of raw.files) {
     if (typeof entry !== 'object' || entry === null) throw new ManifestError(`parse ${MANIFEST_FILE}: malformed file entry`)

@@ -75,6 +75,13 @@ export function activePhase(plan: string): string {
   return 'plan'
 }
 
+/** The 1-based line of a second `## Log` heading, or null when the plan has at most one. */
+export function secondLogLine(plan: string): number | null {
+  const all = records(plan)
+  const second = all.indexOf('## Log', all.indexOf('## Log') + 1)
+  return all.indexOf('## Log') !== -1 && second !== -1 ? second + 1 : null
+}
+
 /** The plan has a line that is exactly `## Log` (grep -qx). */
 export function hasLog(plan: string): boolean {
   return records(plan).includes('## Log')
@@ -91,10 +98,13 @@ export function baselineEntry(at: Date, phase: string, sha: string, cmd: string,
  * blank line: the script's awk, rule for rule. Blank lines inside the Log are
  * held and printed only before a later non-blank Log line, so trailing blanks
  * collapse to the one blank line before the next heading (none at the end of
- * the file). Works on latin1 text, so any byte survives; entries must be
+ * the file). A plan with two `## Log` headings throws, naming the line of the second, and
+ * returns nothing, so no caller writes. Works on latin1 text, so any byte survives; entries must be
  * latin1-encoded too (see the caller).
  */
 export function appendToLog(plan: string, entries: string): string {
+  const second = secondLogLine(plan)
+  if (second !== null) throw new Error(`the plan has two ## Log sections (second at line ${second})`)
   let out = ''
   let inlog = false
   let held = ''
