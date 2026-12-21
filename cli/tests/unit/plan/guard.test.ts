@@ -1630,6 +1630,18 @@ describe('R7 proof policy', () => {
     expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
   })
 
+  test('checkOldShape: the policy binds a plan with no lane line, or an unknown lane, and runs no proof', () => {
+    const noLane = (v: string[]): string => oldPlan('normal', v).replace('lane: normal\n', '')
+    for (const [before, after] of [[noLane([]), noLane([ENTRY])], [oldPlan('bogus', []), oldPlan('bogus', [ENTRY])]] as const) {
+      const p = probe({ proofPolicy: () => ['model'] })
+      const out = checkOldShape(before, after, p.env)
+      expect(out).toHaveLength(1)
+      expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' rules that require class model')
+      expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
+      expect(p.ran).toEqual([])
+    }
+  })
+
   test('checkBlock refuses an approvable gate the policy binds, names what is missing, and passes the full pair', () => {
     const hp = hash('output,unit', 'bun test')
     const v = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hp

@@ -410,7 +410,7 @@ function validRegex(source: string): boolean {
 }
 
 /** POLICY on one approvable line: its set lists every class the policy requires and holds the wrapper pair. */
-function policyRefusal(field: string, phase: string, lane: Lane, classes: string[], proofs: string[], env: RuleEnv, next?: string): Refusal | null {
+function policyRefusal(field: string, phase: string, lane: Lane | null, classes: string[], proofs: string[], env: RuleEnv, next?: string): Refusal | null {
   const need = env.proofPolicy?.() ?? []
   if (typeof need === 'string') {
     return { field, rule: 'POLICY: ' + need + ' (failed closed)', next: next ?? 'fix ' + POLICY_FILE + ' on the default branch so that it parses, then gate again' }
@@ -424,7 +424,7 @@ function policyRefusal(field: string, phase: string, lane: Lane, classes: string
     ...(missing.length > 0 ? ['lacks class ' + missing.join(',')] : []),
     ...lacks.map((e) => 'lacks a wrapper --expect ' + e + ' command' + (e === 'violation' ? ' (with --violation-exit or --violation-match)' : '')),
   ]
-  const want = PROOF_CLASSES.filter((c) => REQUIRED_CLASSES[lane].includes(c) || need.includes(c) || classes.includes(c))
+  const want = PROOF_CLASSES.filter((c) => (lane !== null && REQUIRED_CLASSES[lane].includes(c)) || need.includes(c) || classes.includes(c))
   return {
     field,
     rule: 'POLICY: changed paths match ' + POLICY_FILE + ' rules that require class ' + need.join(',') + '; the proof set ' + problems.join('; '),
@@ -900,19 +900,20 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
       refusals.push({ field, rule: 'R2: verdict ' + verdict + ' cites no proof commands', next: migrate })
       continue
     }
+    const line = plain.split('\n').find((l) => /^\s{2,}- proof_classes:/.test(l)) ?? ''
+    const classes = line.replace(/^.*proof_classes:\s*/, '').replace(/\(.*/, '').split(/[,\s]+/)
     if (lane !== null) {
-      const line = plain.split('\n').find((l) => /^\s{2,}- proof_classes:/.test(l)) ?? ''
-      const classes = line.replace(/^.*proof_classes:\s*/, '').replace(/\(.*/, '').split(/[,\s]+/)
       const missing = REQUIRED_CLASSES[lane].filter((c) => !classes.includes(c))
       if (missing.length > 0) {
         refusals.push({ field, rule: 'R4: lane ' + lane + ' requires proof classes ' + REQUIRED_CLASSES[lane].join(',') + '; missing ' + missing.join(','), next: migrate })
         continue
       }
-      const policy = policyRefusal(field, entryPhase(entry), lane, classes, proofs, env, migrate)
-      if (policy !== null) {
-        refusals.push(policy)
-        continue
-      }
+    }
+    // the policy binds whatever the lane: a plan with no lane, or an unknown one, is no way around it
+    const policy = policyRefusal(field, entryPhase(entry), lane, classes, proofs, env, migrate)
+    if (policy !== null) {
+      refusals.push(policy)
+      continue
     }
     refusals.push(...proofRefusals(field, proofs, env, 'fix what the proof shows, then git commit'))
   }
