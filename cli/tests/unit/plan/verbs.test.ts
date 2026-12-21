@@ -110,6 +110,22 @@ describe('new', () => {
     }
     expect(readdirSync(join(root, ACTIVE))).toEqual([])
   })
+  test('R5: --classes accepts property, model and proof and writes them in canonical order', async () => {
+    const root = repo()
+    const r = await run(root, 'new', ['alpha', '--lane', 'normal', '--phase', 'build', '--classes', 'proof,unit,model,property,integration,output', '--proof', 'bun test'])
+    expect(r.code).toBe(EXIT.OK)
+    expect(bytes(root)).toContain('\np: build 1 output,unit,integration,property,model,proof\tbun test\n')
+    const parsedBlock = parseBlock(bytes(root))
+    expect(parsedBlock.ok).toBe(true)
+  })
+  test('R5: an unknown --classes value exits 2 and writes nothing', async () => {
+    const root = repo()
+    for (const classes of ['formal', 'unit,formal', 'model,', 'Model']) {
+      const r = await run(root, 'new', ['alpha', '--lane', 'normal', '--phase', 'build', '--classes', classes, '--proof', 'bun test'])
+      expect(r.code).toBe(EXIT.USAGE)
+    }
+    expect(readdirSync(join(root, ACTIVE))).toEqual([])
+  })
   test('usage errors exit 2', async () => {
     const root = repo()
     expect((await run(root, 'new', ['alpha', '--phase', 'b', '--classes', 'unit', '--proof', 'x'])).code).toBe(EXIT.USAGE)
@@ -501,6 +517,19 @@ describe('usage', () => {
       expect(r.code).toBe(EXIT.USAGE)
       expect(r.err).toStartWith('usage: ')
     }
+    expect(bytes(root)).toBe(before)
+  })
+  test('R5: amend --classes accepts property, model and proof in canonical order', async () => {
+    const root = await fresh()
+    const r = await run(root, 'amend', ['ship', '--classes', 'model,integration,proof', '--proof', 'bash ci.sh --formal'])
+    expect(r.code).toBe(EXIT.OK)
+    expect(bytes(root)).toContain('\np: ship 2 integration,model,proof\tbash ci.sh --formal\n')
+    expect(parseBlock(bytes(root)).ok).toBe(true)
+  })
+  test('R5: amend with an unknown --classes value exits 2 and writes nothing', async () => {
+    const root = await fresh()
+    const before = bytes(root)
+    expect((await run(root, 'amend', ['ship', '--classes', 'model,formal', '--proof', 'bash ci.sh'])).code).toBe(EXIT.USAGE)
     expect(bytes(root)).toBe(before)
   })
   test('values the block grammar cannot hold exit 2 and write nothing', async () => {

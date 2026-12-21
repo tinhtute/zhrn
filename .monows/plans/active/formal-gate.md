@@ -121,6 +121,8 @@ lane: high-risk
 - 2026-12-21T02:13:22Z — pilot — start — wave 1 on peers in separate worktrees off b11fd3b5 (owner approved base commit and wave 1 on 2026-12-21)
 - 2026-12-21T02:13:22Z — plan — decision — TRM: medium: tests exist for every wave-1 surface, the harness reproduces (baseline above), no gate yet; wave 1 runs on engineer peers with an independent verifier on the combined tree
 - 2026-12-21T02:13:22Z — plan — decision — peer budget: the t3team lead cap is 4 concurrent peers, so consumer T1, classes T1, classes T2 and pilot T1 started first and consumer T2 and rungs T1 start as slots free; rungs T1 runs on an engineer, not the worker the plan names, at the owner's request for six engineers
+- 2026-12-21T02:13:55Z — classes/T1 — done — R5 by peer formal-698587c8-classes-t1: check (umask 022) cd cli && bun test tests/unit/plan rc=0 461 tests 0 fail 1 skip, bun run typecheck rc=0; changed cli/src/plan/{types,block}.ts (PROOF_CLASSES += property,model,proof; grammar comment) and cli/tests/unit/plan/{block,migrate,verbs}.test.ts; red first: 11 new R5 tests failed at b11fd3b5 (448 pass, 12 fail incl. the umask case); completed blocks byte-stable (new suite pins sha256 of all 10); tested source HEAD 3d154f55628fd4457f798f61b863605d49003dfb + cli diff sha256 78fdb0eb20f1c195…; stop_if: not matched
+- 2026-12-21T02:13:55Z — classes — decision — open: cli/src/plan/index.ts:9 help text still reads --classes <output,unit,integration>; it is outside the classes T1 write set and display-only, left for the owner or a later phase
 
 ## Validation
 

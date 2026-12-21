@@ -27,7 +27,7 @@
 //
 //   <name>         [a-z0-9][a-z0-9-]*, unique among phase lines
 //   <seq>          1 or more, no leading zero; unique per (p|v, phase)
-//   <classes>      output|unit|integration joined by ",", in that order, each once
+//   <classes>      output|unit|integration|property|model|proof joined by ",", in that order, each once
 //   <cmd>          a proof command: printable ASCII, no tab, no leading or trailing space
 //   <verdict>      APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES|BLOCKED|UNBLOCKED
 //   <mode>         gate|full|bounded
