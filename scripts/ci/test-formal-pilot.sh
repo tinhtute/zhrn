@@ -24,6 +24,10 @@ set -euo pipefail
 export LC_ALL=C
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+# Run as a proof from inside a Git hook, the caller's GIT_DIR/GIT_INDEX_FILE would
+# steer the fixture repositories' git commands into the calling repository.
+# shellcheck disable=SC2046
+unset $(git -C "$ROOT" rev-parse --local-env-vars)
 CLI=$ROOT/cli
 FORMAL=$CLI/tests/formal
 MODE=run

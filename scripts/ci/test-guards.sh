@@ -892,7 +892,7 @@ fi
 # and GIT_INDEX_FILE. Its throwaway repositories must not reach the caller's.
 fe=$(mktemp -d)
 fe_state() { git -C "$fe/caller" for-each-ref --format='%(refname) %(objectname)'; git -C "$fe/caller" symbolic-ref HEAD; git -C "$fe/caller" config --get core.bare; }
-for s in test-agent-models.sh test-plan-merge.sh "bench-plan.sh --check effort" "bench-plan.sh --check tokens" bun-check-git-pr; do
+for s in test-agent-models.sh test-plan-merge.sh test-plan-consumer.sh test-formal-pilot.sh "bench-plan.sh --check effort" "bench-plan.sh --check tokens" bun-check-git-pr; do
 	rm -rf "$fe/caller" && git init -q -b master "$fe/caller" &&
 		git -C "$fe/caller" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m init
 	fe_before=$(fe_state)
