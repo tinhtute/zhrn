@@ -1,0 +1,44 @@
+// TLA-ts, pass variant: the real block union of cli/src/plan/merge.ts, extracted at
+// run time (TLA-ts cannot load the module itself: its imports have no .ts extension).
+// Coverage: model, exhaustive over a finite instance, real code (types erased to any).
+// State: which records of a three-record pool each of o, a, b holds (up to two each),
+// plus the lane each side carries; every reachable triple is checked.
+// @any Block BlockRecord Base Phase
+// @section src/plan/merge.ts ["// ── Block union (pure)", "// ── Body"]
+
+const POOL = [
+  { kind: 'p', phase: 'build', seq: 1, classes: ['unit'], proofs: ['bun test'] },
+  { kind: 'p', phase: 'build', seq: 1, classes: ['unit'], proofs: ['true'] },
+  { kind: 'v', phase: 'build', seq: 1, verdict: 'BLOCKED', mode: null, judge: null, judgeModel: null, judgedSha: null, proofHash: null },
+]
+const PHASES = [{ name: 'build', after: [] }]
+
+let ro: number[] = []
+let ra: number[] = []
+let rb: number[] = []
+let la = 'normal'
+let lb = 'normal'
+
+const blk = (ids: number[], lane: string) => ({ version: 1, lane, base: null, phases: PHASES, records: ids.map((i) => POOL[i]) })
+// Records 0 and 1 share a key (p build 1) with different bytes: one side holds at most one of them.
+const sameKey = (i: number, j: number) => i === j || (i < 2 && j < 2)
+const add = (rs: number[], i: number) => (rs.length < 2 && !rs.some((j) => sameKey(i, j)) ? [...rs, i] : rs)
+
+export const addO = (i: 0 | 1 | 2) => { ro = add(ro, i) }
+export const addA = (i: 0 | 1 | 2) => { ra = add(ra, i) }
+export const addB = (i: 0 | 1 | 2) => { rb = add(rb, i) }
+export const laneA = (l: 'normal' | 'high-risk') => { la = l }
+export const laneB = (l: 'normal' | 'high-risk') => { lb = l }
+
+/** merge.ts:69: commutative in (a, b): the same verdict and, when ok, the same block. */
+export const commutative = () => {
+  const x = mergeBlocks(blk(ro, 'normal'), blk(ra, la), blk(rb, lb))
+  const y = mergeBlocks(blk(ro, 'normal'), blk(rb, lb), blk(ra, la))
+  return x.ok === y.ok && (!x.ok || JSON.stringify(x.block) === JSON.stringify(y.block))
+}
+
+/** Idempotent: a block merged with itself over itself is itself, records in canonical order. */
+export const idempotent = () => {
+  const r = mergeBlocks(blk(ra, la), blk(ra, la), blk(ra, la))
+  return r.ok && JSON.stringify(r.block.records) === JSON.stringify(sortRecords(blk(ra, la).records))
+}
