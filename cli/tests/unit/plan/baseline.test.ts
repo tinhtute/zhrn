@@ -305,7 +305,7 @@ describe('zhrn plan baseline: cases', () => {
     const path = activePlan(repo, 'plan', PLAN_BEFORE())
     chmodSync(path, 0o600)
     expect(baseline(repo, ['--', 'true']).rc).toBe(0)
-    expect(statSync(path).mode & 0o777).toBe(0o644 & ~process.umask())
+    expect(statSync(path).mode & 0o777).toBe(0o666 & ~process.umask())
     const target = join(repo, 'real.md')
     writeFileSync(target, PLAN_BEFORE())
     unlinkSync(path)
@@ -367,5 +367,13 @@ describe('baseline helpers (the script awk and sed, rule for rule)', () => {
 
   test('activePhase takes the first matching line, backticks stripped', () => {
     expect(activePhase('- active_phase:\n  - active_phase: `build` (since T1)\n- active_phase: later\n')).toBe('build')
+  })
+})
+
+describe('appendToLog with two ## Log sections (two-logs)', () => {
+  test('refuses, names the line of the second heading, and returns nothing to write', () => {
+    const text = '## Log\n- a\n## Other\n## Log\n- b\n'
+    expect(() => appendToLog(text, '- E\n')).toThrow('line 4')
+    expect(() => appendToLog(text, '- E\n')).toThrow('two ## Log')
   })
 })

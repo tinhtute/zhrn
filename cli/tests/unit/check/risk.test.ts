@@ -634,3 +634,24 @@ describe('zhrn check dispatch stays out of the plan path (R9)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('glob refusal and the proof policy path', () => {
+  test('a glob the matcher refuses exits 2, the documented usage/config exit (glob-exit-3)', () => {
+    withChange({ 'AGENTS.md': '- Always-review paths: [[=a=]]\n', f: 'a\n' }, { f: 'b\n' }, (repo) => {
+      const got = zhrnCheckRisk(['main', 'change'], repo, replayEnv())
+      expect(got.rc).toBe(2)
+      expect(got.stdout).toBe('')
+      expect(got.stderr).toContain('zhrn check risk:')
+    })
+  }, 20000)
+
+  test('.monows/proof-policy.json is always-review, even under a bare AGENTS.md or an exempt glob', () => {
+    for (const agents of ['# Agents\n', '- Review-exempt paths: .monows/**\n']) {
+      withChange({ 'AGENTS.md': agents, '.monows/proof-policy.json': '{}\n' }, { '.monows/proof-policy.json': '{"a":1}\n' }, (repo) => {
+        const facts = factsOf(repo)
+        expect(facts.always_review_hits).toEqual(['.monows/proof-policy.json'])
+        expect(facts.hits).toContain('always_review')
+      })
+    }
+  }, 20000)
+})

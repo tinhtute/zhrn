@@ -3,7 +3,7 @@
 // that fire, so the size threshold lives in code. Path lists come from the shared
 // AGENTS.md parser (R9).
 
-import { globMatches, pathLists } from '../paths/index'
+import { GlobError, globMatches, pathLists } from '../paths/index'
 
 export const RISK_HELP = `Print the mechanical facts behind check-risk.md § Checks as one JSON object.
 
@@ -29,7 +29,8 @@ Excluded from counted_lines:
   generated   linguist-generated in <base>'s .gitattributes (never the PR's
               own copy); basename *.generated.*
   lockfiles   *.lock, package-lock.json, pnpm-lock.yaml, go.sum
-always_review_hits: changed paths matching AGENTS.md itself or a glob on a
+always_review_hits: changed paths matching AGENTS.md itself, .monows/proof-policy.json
+  (both never exempt) or a glob on a
   "- Always-review paths:" line of <base>:AGENTS.md (missing file or line: none).
 Review-exempt paths: changed paths matching a glob on a "- Review-exempt
   paths:" line of <base>:AGENTS.md are left out of always_review_hits,
@@ -57,12 +58,14 @@ ci_config_touched: .github/**, .gitlab-ci.yml, .circleci/**.
 manifest_or_lockfile_touched: a lockfile above or a manifest basename.
 
 These are facts, not a verdict. Exit codes: 0 facts printed; 2 usage error,
-unknown ref, no merge base, git missing, or a git diff or file read that failed
-(no facts are printed; git older than 2.41 lacks --attr-source and always fails
+unknown ref, no merge base, git missing, a glob the matcher refuses, or a git diff or
+file read that failed (no facts are printed; git older than 2.41 lacks --attr-source and always fails
 here).
 `
 
 const PREFIX = 'zhrn check risk'
+/** Built-in risky paths, always-review and never exempt, besides AGENTS.md and the base's list. */
+const BUILT_IN = ['AGENTS.md', '.monows/proof-policy.json']
 const SIZE_LIMIT = 400
 
 class RiskError extends Error {}
@@ -186,7 +189,7 @@ export function riskFacts(baseRef: string, sha: string): string {
 
   const agents = git(['show', `${baseRef}:AGENTS.md`])
   const lists = pathLists(agents.ok ? agents.out : '')
-  const globs = ['AGENTS.md', ...lists['Always-review']]
+  const globs = [...BUILT_IN, ...lists['Always-review']]
   const exempt = lists['Review-exempt']
 
   const range = `${baseRef}...${sha}`
@@ -214,7 +217,7 @@ export function riskFacts(baseRef: string, sha: string): string {
     return isVersionBump(read(oldBlob), read(blob))
   }
   const isExempt = (p: string): boolean =>
-    p !== 'AGENTS.md' && anyGlob(exempt, p) && (base(p) !== 'package.json' || isVersionOnly(p))
+    !BUILT_IN.includes(p) && anyGlob(exempt, p) && (base(p) !== 'package.json' || isVersionOnly(p))
   // Every diff is read twice and the facts are merged: by content alone (the empty tree has no
   // attributes, so no -diff hides text), and by the base's attributes (a trusted `diff` makes a
   // NUL file text, a trusted textconv decodes a file), never the change's own. --text is no
@@ -364,6 +367,10 @@ export function runRisk(argv: string[]): number {
     process.stdout.write(riskFacts(argv[0] as string, argv[1] as string))
     return 0
   } catch (error) {
+    if (error instanceof GlobError) {
+      process.stderr.write(`${PREFIX}: ${error.message}\n`)
+      return 2
+    }
     if (!(error instanceof RiskError)) throw error
     process.stderr.write(error.message + '\n')
     return 2

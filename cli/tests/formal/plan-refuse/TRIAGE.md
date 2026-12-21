@@ -12,12 +12,9 @@
 |------|------|----------|---------|----|------|
 | `cli/src/plan/refuse.ts` | fast-check | real code, sampled 200 BMP-only rules up to 200 units through REFUSALS.blockMalformed: oneLineFits, non-vacuous | 0.05s | yes | split-surrogate |
 
-split-surrogate: fit() (refuse.ts:27-33) clips the rule one UTF-16 unit at a time, so an
-emoji at the cut leaves a lone high surrogate that prints as U+FFFD. A blockMalformed rule
-of emoji and CJK gives a 160-byte line ending `…中\ud83d...; next: …`. The byte bound
-still holds. Not fixed, escalated to the lead. `surrogateProps` in refuse.props.ts
-reproduces it (exit 10, `[violation] wholeCodePoints`); it is not part of the pass check. From cli/:
-
-    bun --bun -e "import * as m from './src/plan/refuse'; import { surrogateProps } from './tests/formal/plan-refuse/refuse.props'; import { runProps } from './tests/formal/_lib/fc'; process.exit(await runProps(surrogateProps(m), 200))"
+split-surrogate: FIXED. fit() now clips on a code point boundary, so no lone surrogate
+reaches the line. Checks: `wholeCodePoints` in refuse.props.ts (pass check `refuse.fc.ts`) and
+the unit test in tests/unit/plan/refusals.test.ts.
 
 Not run: when field and next alone exceed 160 bytes, the line still exceeds 160 (fit clips only the rule).
+

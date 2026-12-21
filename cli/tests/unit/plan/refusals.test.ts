@@ -100,3 +100,13 @@ describe('formatRefusal and refuse', () => {
     expect(planFlag('a')).toBe(' --plan a')
   })
 })
+
+describe('refusal truncation keeps whole code points (split-surrogate)', () => {
+  test('a clip never leaves a lone surrogate', () => {
+    for (const n of [60, 61, 62, 63, 64, 100]) {
+      const line = formatRefusal(REFUSALS.blockMalformed('p', 3, '😀'.repeat(n), 'x.md'))
+      expect(() => encodeURIComponent(line)).not.toThrow() // throws on a lone surrogate
+      expect(Buffer.byteLength(line)).toBeLessThanOrEqual(160)
+    }
+  })
+})

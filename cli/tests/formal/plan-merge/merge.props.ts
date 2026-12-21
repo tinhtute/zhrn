@@ -94,6 +94,12 @@ export function mergeProps(m: MergeModule): Record<string, Prop> {
       const recs = r.block.records
       return same(m.sortRecords(recs), recs) && recs.every((x, i) => x.kind !== 'close' || i === recs.length - 1)
     }),
+    // A refusal names the same field and rule in both argument orders (the lexicographically first clashing key).
+    refusalCommutative: property(arb, ([o, a, b]) => {
+      const x = m.mergeBlocks(o, a, b)
+      const y = m.mergeBlocks(o, b, a)
+      return x.ok || y.ok || (x.field === y.field && x.rule === y.rule)
+    }),
     // Not vacuous: in every batch of 50 generated triples, at least 10 merge cleanly and at least 5 conflict.
     nonVacuous: property(array(arb, { minLength: 50, maxLength: 50 }), (batch) => {
       const ok = batch.filter(([o, a, b]) => m.mergeBlocks(o, a, b).ok).length
@@ -107,14 +113,3 @@ export function mergeProps(m: MergeModule): Record<string, Prop> {
   }
 }
 
-/** Not part of the pass check (see the report): the refusal names the same field in both orders. */
-export function refusalOrderProp(m: MergeModule): Record<string, Prop> {
-  const arb = sides(m)
-  return {
-    refusalCommutative: property(arb, ([o, a, b]) => {
-      const x = m.mergeBlocks(o, a, b)
-      const y = m.mergeBlocks(o, b, a)
-      return x.ok || y.ok || (x.field === y.field && x.rule === y.rule)
-    }),
-  }
-}
