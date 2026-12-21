@@ -10,14 +10,16 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/installer/paths.ts` | fast-check | real code, sampled 200 runs x 5 properties over 6-token paths: injective, escapes, first name is safePath, disjoint on the managed shape, non-vacuous | 0.03s | yes | legacy-name (latent) |
+| `cli/src/installer/paths.ts` | fast-check | real code, sampled 200 runs x 7 properties over 6-token paths: injective, escapes, first name is safePath, disjoint on the managed shape, disjoint or refused on any path, the managed set passes the guard, non-vacuous | 0.04s | yes | legacy-name (latent; refused since pilot-fixes) |
 
-legacy-name (latent): `originalFileNames` also returns the pre-rename name, and
-`legacySafePath` (cli/src/installer/paths.ts:26) maps `/` to `__`, the same spelling
-`safePath` gives `_`. So `a/b` and `a_b` share `a__b.orig`: a saved original of one could
-be read as the other's. No path that gets a saved original holds `_` today (the pass check
-asserts it for the five managed files and every retired playbook path), so it cannot happen
-yet; it would once such a path has an underscore. Not fixed. `legacyCollisionProps` reproduces it (exit 10,
-counterexample `["/","_"]`). From cli/:
-
-    bun --bun -e "import * as m from './src/installer/paths'; import { legacyCollisionProps } from './tests/formal/installer-paths/names.props'; import { runProps } from './tests/formal/_lib/fc'; process.exit(await runProps(legacyCollisionProps(m), 200))"
+legacy-name (latent; refused): `originalFileNames` also returns the pre-rename name, and
+`legacySafePath` maps `/` to `__`, the same spelling `safePath` gives `_`. So `a/b` and `a_b`
+share `a__b.orig`, and `a/b` and `a_2Fb` share `a_2Fb.orig`: a saved original of one could be
+read as the other's. No managed path holds `_` today. The owner chose to keep the mapping and
+the saved names and refuse the collision: `assertDistinctOriginalNames` (paths.ts) throws when
+two paths share a saved name, and `zhrn install` and `zhrn update` run it over
+`managedOriginalPaths()` (install.ts) before anything is read or written.
+Checks: `disjointOrRefused` (any two paths get disjoint names exactly when the guard accepts the
+pair; the strict `disjointAny` restated, since the mapping stays) and `managedPasses` in
+`namesProps` are in the pass check `names.fc.ts` (run by `bash scripts/ci/test-formal-pilot.sh`);
+unit tests in `cli/tests/unit/installer/paths.test.ts` build the colliding pairs.
