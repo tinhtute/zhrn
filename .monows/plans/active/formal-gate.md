@@ -1,4 +1,19 @@
 ---
+zhrn-plan: 1
+lane: high-risk
+phase: consumer
+phase: classes
+phase: rungs
+phase: policy
+after: policy consumer,classes
+phase: pilot
+p: consumer 1 output,unit,integration	bash scripts/ci/test-plan-consumer.sh	bash scripts/ci/test-guards.sh	cd cli && bun test tests/unit/plan tests/unit/installer
+p: classes 1 output,unit,integration	cd cli && bun test tests/unit/plan	cd cli && bun test tests/unit/check	cd cli && bun run typecheck
+p: rungs 1 output,unit,integration	cd cli && bun test && ! git grep -n 'seven layers' -- ../skills ../AGENTS.md .
+p: policy 1 output,unit,integration	bash scripts/ci/test-plan-guard.sh	cd cli && bun test && grep -q -- '--expect violation' ../skills/stages/check/references/check.md
+p: pilot 1 output,unit,integration	bash scripts/ci/test-formal-pilot.sh	bash scripts/ci/test-formal-pilot.sh --check-report
+---
+---
 status: active
 lane: high-risk
 ---
