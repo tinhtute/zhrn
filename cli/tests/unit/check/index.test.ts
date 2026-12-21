@@ -7,7 +7,7 @@ const CLI = join(import.meta.dir, '..', '..', '..', 'src', 'cli.ts')
 const run = (...argv: string[]) => spawnSync('bun', [CLI, 'check', ...argv], { encoding: 'utf8' })
 
 describe('zhrn check routing', () => {
-  for (const sub of ['risk', 'panel', 'proof', 'worktree']) {
+  for (const sub of ['risk', 'panel', 'proof', 'formal', 'worktree']) {
     test(`${sub} -h is routed and exits 0`, () => {
       // -h, not --help: proof keeps the retired record-check script's getopts, where --help is a usage error
       const r = run(sub, '-h')
