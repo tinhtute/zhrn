@@ -28,7 +28,7 @@ function fit(r: Refusal): Refusal {
   const room = MAX_LINE_BYTES - Buffer.byteLength(formatRefusal({ ...r, rule: '' }))
   let rule = oneLine(r.rule)
   if (Buffer.byteLength(rule) <= room) return r
-  while (rule.length > 0 && Buffer.byteLength(rule) + 3 > room) rule = rule.slice(0, -1)
+  while (rule.length > 0 && Buffer.byteLength(rule) + 3 > room) rule = Array.from(rule).slice(0, -1).join('')
   return { ...r, rule: `${rule.trimEnd()}...` }
 }
 

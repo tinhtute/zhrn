@@ -382,3 +382,16 @@ describe('runMerge (block.ts, as git calls it)', () => {
     expect(readFileSync(A, 'latin1')).toBe(text)
   })
 })
+
+describe('mergeBlocks refusal order (refusal-order)', () => {
+  test('several clashing keys: both argument orders name the lexicographically first key', () => {
+    const blk = (records: BlockRecord[]): Block => ({ version: 1, lane: 'normal', base: null, phases: PHASES, records })
+    const a = blk([vLine('build', 1, 1), vLine('ship', 1, 1)])
+    const b = blk([vLine('ship', 1, 2), vLine('build', 1, 2)])
+    const x = mergeBlocks(null, a, b)
+    const y = mergeBlocks(null, b, a)
+    expect(x.ok).toBe(false)
+    expect(y).toEqual(x)
+    if (!x.ok) expect(x.field).toBe('build v seq 1')
+  })
+})

@@ -82,7 +82,9 @@ export function mergeBlocks(o: Block | null, a: Block, b: Block): BlockMerge {
   if (!phases.ok) return { ok: false, field: 'phase', rule: 'both sides changed the phase list differently' }
 
   const seen = new Map<string, { record: BlockRecord; text: string }>()
-  // a and b first, so a clash between them is reported before one with the ancestor.
+  // Every clashing key is collected and the lexicographically first is named, so the
+  // refusal is the same whichever of a and b comes first.
+  let clash: { key: string; record: BlockRecord } | null = null
   for (const side of [a, b, o]) {
     if (side === null) continue
     for (const record of side.records) {
@@ -90,10 +92,12 @@ export function mergeBlocks(o: Block | null, a: Block, b: Block): BlockMerge {
       const text = recordText(record)
       const had = seen.get(key)
       if (had === undefined) seen.set(key, { record, text })
-      else if (had.text !== text) {
-        return { ok: false, field: recordName(record), rule: record.kind === 'close' ? 'closed with a different sha on each side' : 'duplicate seq with different bytes' }
-      }
+      else if (had.text !== text && (clash === null || key < clash.key)) clash = { key, record: had.record }
     }
+  }
+  if (clash !== null) {
+    const record = clash.record
+    return { ok: false, field: recordName(record), rule: record.kind === 'close' ? 'closed with a different sha on each side' : 'duplicate seq with different bytes' }
   }
   const records = sortRecords([...seen.values()].map((s) => s.record))
   return { ok: true, block: { version: 1, lane: lane.value, base: base.value, phases: phases.value, records } }

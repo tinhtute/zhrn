@@ -30,6 +30,16 @@ export function baselineProps(m: M): Record<string, Prop> {
         JSON.stringify(nonBlank(out)) === JSON.stringify(nonBlank(text.split('\n')))
       )
     }),
+    // With two `## Log` sections appendToLog refuses (throws) and returns nothing to write.
+    twoLogsRefused: property(other, (mid) => {
+      const text = ['## Log', '- a', ...mid, '## Log', '- b'].join('\n') + '\n'
+      try {
+        m.appendToLog(text, ENTRY + '\n')
+        return false
+      } catch {
+        return true
+      }
+    }),
     // Non-vacuous: the generator reaches a Log that ends the file and one followed by a heading.
     nonVacuous: property(array(plans, { minLength: 50, maxLength: 50 }), (batch) =>
       batch.some((p) => !p.after.some((l) => l.startsWith('## '))) && batch.some((p) => p.after.some((l) => l.startsWith('## '))),
@@ -37,12 +47,3 @@ export function baselineProps(m: M): Record<string, Prop> {
   }
 }
 
-/** Not part of the pass check (see the report): with two `## Log` sections the entry lands in both. */
-export function twoLogsProps(m: M): Record<string, Prop> {
-  return {
-    firstLogOnly: property(other, (mid) => {
-      const text = ['## Log', '- a', ...mid, '## Log', '- b'].join('\n') + '\n'
-      return m.appendToLog(text, ENTRY + '\n').split('\n').filter((l) => l === ENTRY).length === 1
-    }),
-  }
-}
