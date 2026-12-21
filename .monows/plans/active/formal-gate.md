@@ -1,6 +1,7 @@
 ---
 zhrn-plan: 1
 lane: high-risk
+base: b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d rc=1
 phase: consumer
 phase: classes
 phase: rungs
@@ -54,7 +55,7 @@ lane: high-risk
 - constraints: no new CI job or toolchain change (NG3); nothing written into a consumer beyond the CI template (NG4); `zhrn` is exercised only in throwaway repositories; no push, merge or hook reinstall without the owner; `.monows/plans/completed/` is not touched.
 - recovery: each phase is one or more commits on `feat/formal-gate`; revert the phase's commits to return to the previous usable state. The devDependencies are removed by reverting the `cli/package.json` and `cli/bun.lock` commit.
 - phase_slug: `consumer`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: `cli/src/plan/guard.ts` (judges source only), `cli/src/installer/**`, `scripts/install-git-hooks.sh` (commit-msg subject pattern), `scripts/ci/test-plan-consumer.sh`, `scripts/ci/test-guards.sh`, `cli/tests/unit/**` | avoided: `cli/src/check/**`, `cli/src/plan/types.ts`, `cli/src/plan/block.ts`, skills, `.github/**`
   - escalate_when: the built-in judges list cannot be embedded without changing the release packaging contract, or R4's template needs a `zhrn` release that does not exist to be testable at all.
@@ -63,7 +64,7 @@ lane: high-risk
     - T2 one fixture list of conventional subjects drives the bash commit-msg hook and `trailer.ts` (owner: engineer, writes `scripts/install-git-hooks.sh`, `scripts/ci/test-guards.sh`, `scripts/ci/fixtures/**`, `cli/src/plan/trailer.ts`, `cli/tests/unit/plan/trailer.test.ts` only; leaves the change uncommitted) — output: `feat!: x` and `feat(scope)!: x` accepted and `feat x` refused by both — check: `bash scripts/ci/test-guards.sh` — stop_if: the check needs the installed hooks replaced
   - phase check: `bash scripts/ci/test-plan-consumer.sh` `bash scripts/ci/test-guards.sh` `cd cli && bun test tests/unit/plan tests/unit/installer`
 - phase_slug: `classes`
-  status: planned
+  status: in-progress
   - goal: R5, R6 | depends_on: none
   - surfaces: `cli/src/plan/types.ts`, `cli/src/plan/block.ts`, `cli/src/plan/verbs.ts`, `cli/src/plan/migrate.ts`, `cli/src/check/**`, `cli/tests/unit/plan/**`, `cli/tests/unit/check/**` | avoided: `cli/src/plan/guard.ts` beyond a class-list import, `cli/src/installer/**`, scripts
   - escalate_when: a completed plan's block would hash to different bytes, or a lane would have to require a new class by default.
@@ -72,7 +73,7 @@ lane: high-risk
     - T2 the `zhrn check formal` wrapper with five outcomes and `--expect` (owner: engineer, writes `cli/src/check/formal.ts`, `cli/src/check/index.ts`, `cli/tests/unit/check/formal.test.ts`, `cli/tests/fixtures/formal/**` only) — output: one test per outcome and per `--expect` value, with a missing tool, a timeout and a parse error each failing `--expect violation` — check: `cd cli && bun test tests/unit/check` — stop_if: telling a violation from a tool error needs a per-tool table the Goal does not name
   - phase check: `cd cli && bun test tests/unit/plan` `cd cli && bun test tests/unit/check` `cd cli && bun run typecheck`
 - phase_slug: `rungs`
-  status: planned
+  status: in-progress
   - goal: R9 | depends_on: none
   - surfaces: `skills/stages/retro/references/encoding-invariants.md`, `codify.md`, `retro.md`, `skills/stages/README.md`, `AGENTS.md`, the `AGENTS.gate-commands.md` fixture, embedded copies that mirror them | avoided: `cli/src/**`, `skills/stages/check/**`, `.monows/research/**`
   - escalate_when: a rule on the seven layers has no place on the five rungs or in the enforcement-reach section.
@@ -90,7 +91,7 @@ lane: high-risk
     - T2 the Lane Matrix and `check-validation.md` name the classes, the policy file and the command-pair rule as the guard enforces them (owner: worker, writes `skills/stages/check/references/{check,check-validation}.md` and their mirrors only) — output: docs that agree with T1 — check: `cd cli && bun test && grep -q -- '--expect violation' ../skills/stages/check/references/check.md` — stop_if: the docs would state a rule the guard does not code
   - phase check: `bash scripts/ci/test-plan-guard.sh` `cd cli && bun test && grep -q -- '--expect violation' ../skills/stages/check/references/check.md`
 - phase_slug: `pilot`
-  status: planned
+  status: in-progress
   - goal: R10, R11 | depends_on: none
   - surfaces: `cli/tests/formal/**`, `scripts/ci/test-formal-pilot.sh`, `.monows/research/tla-ts/README.md`, `cli/package.json`, `cli/bun.lock`; `cli/src/**` only for a bug the pilot finds, with a regression test | avoided: `.github/**`, every other script, `cli/tests/unit/**` except a regression test
   - escalate_when: a tool finds a bug whose fix changes a refusal or a block byte format, or the licence clause of TLA-ts is touched by more than a pilot devDependency.
@@ -106,12 +107,26 @@ lane: high-risk
   - phase check: `bash scripts/ci/test-formal-pilot.sh` `bash scripts/ci/test-formal-pilot.sh --check-report`
 
 ## Log
+- 2026-12-21T02:08:18Z — plan — decision — baseline: b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d bash scripts/ci/test-plan-consumer.sh rc=0
+- 2026-12-21T02:09:27Z — plan — decision — baseline: b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d bash scripts/ci/test-guards.sh rc=0
+- 2026-12-21T02:09:40Z — plan — decision — baseline: b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d cd cli && bun test tests/unit/plan tests/unit/installer rc=1
+- 2026-12-21T02:09:57Z — plan — decision — baseline: b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d cd cli && bun test tests/unit/check rc=0
+- 2026-12-21T02:09:59Z — plan — decision — baseline: b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d cd cli && bun run typecheck rc=0
+- 2026-12-21T02:10:45Z — plan — decision — baseline: b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d cd cli && bun test rc=1
+- 2026-12-21T02:12:44Z — plan — decision — baseline: the two rc=1 runs above are one pre-existing failure: baseline.test.ts 'the atomic rename resets the mode' expects 0o644 & ~umask and fails under this shell's umask 0002 (953 pass, 1 fail); under umask 022 the full suite is 954 pass, 0 fail at b11fd3b5; not counted against wave 1
+- 2026-12-21T02:13:14Z — plan — decision — base: none → b11fd3b5996b2b12725f0666dbfdd0fd25aa4f7d rc=1 from 6 Log baseline line(s) (zhrn plan base)
+- 2026-12-21T02:13:22Z — consumer — start — wave 1 on peers in separate worktrees off b11fd3b5 (owner approved base commit and wave 1 on 2026-12-21)
+- 2026-12-21T02:13:22Z — classes — start — wave 1 on peers in separate worktrees off b11fd3b5 (owner approved base commit and wave 1 on 2026-12-21)
+- 2026-12-21T02:13:22Z — rungs — start — wave 1 on peers in separate worktrees off b11fd3b5 (owner approved base commit and wave 1 on 2026-12-21)
+- 2026-12-21T02:13:22Z — pilot — start — wave 1 on peers in separate worktrees off b11fd3b5 (owner approved base commit and wave 1 on 2026-12-21)
+- 2026-12-21T02:13:22Z — plan — decision — TRM: medium: tests exist for every wave-1 surface, the harness reproduces (baseline above), no gate yet; wave 1 runs on engineer peers with an independent verifier on the combined tree
+- 2026-12-21T02:13:22Z — plan — decision — peer budget: the t3team lead cap is 4 concurrent peers, so consumer T1, classes T1, classes T2 and pilot T1 started first and consumer T2 and rungs T1 start as slots free; rungs T1 runs on an engineer, not the worker the plan names, at the owner's request for six engineers
 
 ## Validation
 
 ## Current State and Next Action
-- active_phase: none
-- lifecycle_status: planned
+- active_phase: consumer, classes, rungs, pilot (wave 1 only)
+- lifecycle_status: in-progress
 - blockers: none
 - open_items: the working seam names in R6 and R7 are adopted as final in § Phases (owner may rename before merge); the owner confirms the reading of "all TypeScript" in R10 (a triage row per `cli/src/` file, checks only where a tool fits, plan verbs and merge driver always); whether one `test-formal-pilot.sh` run over every `fits` cell stays within the 300 s proof limit is unmeasured, so `to-plan` may split it per module; `distilled-eval` is a second active plan (blocked) and `to-plan` expects exactly one; R4 needs a `zhrn` release that carries `plan` for consumer CI (`cli-ci.yml:146-147` says none does); R7 counts changed paths over the whole range, so every phase gated in it inherits the requirement; `quint run` and TLA-ts run under `bun --bun` locally (measured 2026-12-21), the `plan-guard-range` runner itself is still unmeasured
-- exact_next_action: work full phase consumer
+- exact_next_action: integrate the wave-1 peer results (consumer T1/T2, classes T1/T2, rungs T1, pilot T1) one at a time, consumer T2 last and uncommitted, then an independent review of the combined revision
