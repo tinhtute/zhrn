@@ -73,6 +73,15 @@ describe('zhrn check proof: record-check semantics', () => {
     expect(r.stdout).toBe(`🧪 proof: echo early; sleep 30; echo late\n❌ FAIL (exit 124)\n    early\n${FAILED(1, 1)}`)
   })
 
+  test('-t ends a command that ignores SIGTERM: SIGKILL to the group after the grace', () => {
+    const start = Date.now()
+    const r = zhrn(['-t', '1', '--', 'trap "" TERM; echo early; sleep 9; echo la""te'])
+    expect(Date.now() - start).toBeLessThan(7_000)
+    expect(r.rc).toBe(1)
+    expect(r.stdout).toContain('❌ FAIL (exit 124)\n    early\n')
+    expect(r.stdout).not.toContain('late')
+  }, 20_000)
+
   test('-t5 form, last -t wins, and options stop at the first command', () => {
     expect(zhrn(['-t9', '-t1', 'sleep 30']).stdout).toContain('FAIL (exit 124)')
     const after = zhrn(['true', '-t'])

@@ -171,17 +171,65 @@ export function judgeModelAllowed(model: string, allow: string[]): boolean {
   return allow.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
 }
 
-/** R7: every &&, || or ; segment is true, :, exit 0, echo or printf. A pipe makes a segment real. */
+/** A segment R7 reads as a no-op: true, :, exit 0, echo or printf. */
+function noopSegment(segment: string): boolean {
+  return /^(true|:|\/(usr\/)?bin\/true|exit|exit[ \t]+0)$/.test(segment) || /^(echo|printf)([ \t]|$)/.test(segment)
+}
+
+/** R7: every &&, || or ; segment is a no-op (a pipe makes a segment real), or the list cannot fail (alwaysZero). */
 export function proofIsTrivial(command: string): boolean {
+  return everySegmentNoop(command) || alwaysZero(command)
+}
+
+function everySegmentNoop(command: string): boolean {
   for (const raw of command.split(/&&|\|\||;/)) {
     const segment = raw.trim()
     if (segment === '') continue
-    if (segment.includes('|')) return false
-    if (/^(true|:|\/(usr\/)?bin\/true|exit|exit[ \t]+0)$/.test(segment)) continue
-    if (/^(echo|printf)([ \t]|$)/.test(segment)) continue
-    return false
+    if (segment.includes('|') || !noopSegment(segment)) return false
   }
   return true
+}
+
+// Commands that may end the shell or change how later failures end it; read as "ends it, non-zero".
+const MAY_END_SHELL = new Set(['exit', 'exec', 'eval', 'set', 'trap', '.', 'source', 'return', 'command', 'builtin'])
+// Compound commands (if, loops, case, { }, functions) are not evaluated: their list is left to everySegmentNoop.
+const SHELL_RESERVED = new Set(['if', 'then', 'elif', 'else', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'select', '{', '}', 'function', '[[', ']]', 'coproc'])
+
+/** The command word: past a leading ! and VAR=value assignments. */
+function commandWord(words: string[]): string | undefined {
+  return words.find((word) => word !== '!' && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word))
+}
+
+/**
+ * R7 (r7-gap): true when the &&, || and ; list exits 0 whatever its real commands return
+ * (`bun test || true`, `bun test; echo done`, `true || bun test`). A no-op segment sets status 0
+ * (exit 0 included: ending the shell with 0 only adds 0 outcomes); any other command may give 0 or
+ * not; a command in MAY_END_SHELL may end the shell non-zero, bare exit with the current status.
+ * Pipes, &, $( ), backticks, subshells, open quotes and compound commands are left to everySegmentNoop: false here.
+ */
+function alwaysZero(command: string): boolean {
+  const ops: string[] = []
+  const commands = simpleCommands(command, ops)
+  if (commands === null || commands.length === 0) return false
+  if (ops.length === commands.length && (ops[ops.length - 1] === ';' || ops[ops.length - 1] === '\n')) ops.pop()
+  if (ops.length !== commands.length - 1 || ops.some((op) => op !== '&&' && op !== '||' && op !== ';' && op !== '\n')) return false
+  if (commands.some((words) => SHELL_RESERVED.has(commandWord(words) ?? ''))) return false
+  let running = new Set<number>([0])
+  const ended = new Set<number>()
+  commands.forEach((words, i) => {
+    const op = i === 0 ? ';' : (ops[i - 1] as string)
+    const next = new Set<number>()
+    for (const status of running) {
+      const runs = op === ';' || op === '\n' || (op === '&&' ? status === 0 : status !== 0)
+      if (!runs) next.add(status)
+      else if (words.length === 1 && words[0] === 'exit') ended.add(status)
+      else if (noopSegment(words.join(' '))) next.add(0)
+      else if (MAY_END_SHELL.has(commandWord(words) ?? '')) ended.add(1)
+      else next.add(0).add(1)
+    }
+    running = next
+  })
+  return [...running, ...ended].every((status) => status === 0)
 }
 
 function runsCargoTest(command: string): boolean {
@@ -200,12 +248,84 @@ function cargoTestsPassed(output: string): number {
   return passed
 }
 
+export const DEFAULT_FORMAL_TIMEOUT = 280
+export type FormalOptions = {
+  expect: 'pass' | 'violation' | undefined
+  timeout: number
+  violationExit: number | undefined
+  violationMatch: RegExp | undefined
+  command: string[]
+}
+export type FormalArgs = { help: true } | ({ help: false } & FormalOptions) | null
+
+/**
+ * The options of `zhrn check formal <argv>`; null is a usage error. One parser for both readers:
+ * the formal wrapper runs with it, and wrapperExpects reads a proof's wrapper options with it, so the two cannot drift.
+ */
+export function parseFormalArgs(argv: string[]): FormalArgs {
+  const parsed = parseFormalOptions(argv)
+  // --expect violation with no declared signal could never be satisfied honestly: fail closed.
+  if (parsed !== null && !parsed.help && parsed.expect === 'violation' && parsed.violationExit === undefined && parsed.violationMatch === undefined) {
+    return null
+  }
+  return parsed
+}
+
+function parseFormalOptions(argv: string[]): FormalArgs {
+  const opts: FormalOptions = {
+    expect: undefined,
+    timeout: DEFAULT_FORMAL_TIMEOUT,
+    violationExit: undefined,
+    violationMatch: undefined,
+    command: [],
+  }
+  let i = 0
+  const value = (): string | undefined => argv[++i]
+  for (; i < argv.length; i++) {
+    const arg = argv[i] as string
+    if (arg === '--') {
+      opts.command = argv.slice(i + 1)
+      return opts.command.length === 0 ? null : { help: false, ...opts }
+    }
+    if (arg === '-h' || arg === '--help') return { help: true }
+    if (arg === '--expect') {
+      const v = value()
+      // a second --expect would let the text `--expect violation` stand in a command that expects pass
+      if (opts.expect !== undefined || (v !== 'pass' && v !== 'violation')) return null
+      opts.expect = v
+    } else if (arg === '-t' || (arg.startsWith('-t') && arg.length > 2)) {
+      const v = arg === '-t' ? value() : arg.slice(2)
+      if (v === undefined || !/^\d+(\.\d+)?$/.test(v)) return null
+      opts.timeout = Number(v)
+    } else if (arg === '--violation-exit') {
+      const v = value()
+      // 126 and 127 classify as tool missing first, so they could never mean violation.
+      if (v === undefined || !/^\d+$/.test(v)) return null
+      const n = Number(v)
+      if (n < 1 || n > 255 || n === 126 || n === 127) return null
+      opts.violationExit = n
+    } else if (arg === '--violation-match') {
+      const v = value()
+      if (v === undefined || v === '') return null
+      try {
+        opts.violationMatch = new RegExp(v, 'm')
+      } catch {
+        return null
+      }
+    } else {
+      return null
+    }
+  }
+  return null // no `--`: the command boundary is required
+}
+
 /** R7 then R2 over a proof list; one refusal per proof that is trivial, fails or tests nothing. */
 function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: string): Refusal[] {
   const refusals: Refusal[] = []
   for (const command of proofs) {
     if (proofIsTrivial(command)) {
-      refusals.push({ field: label, rule: 'proof cannot fail (only true, :, exit 0, echo or printf): ' + command, next })
+      const why = everySegmentNoop(command) ? 'only true, :, exit 0, echo or printf' : 'its exit status is always 0, as after || true or ; true'
+      refusals.push({ field: label, rule: 'proof cannot fail (' + why + '): ' + command, next })
       continue
     }
     if (env.skipProofs === true) {
@@ -345,12 +465,12 @@ export function simpleCommands(command: string, ops: string[] = []): string[][] 
   return commands
 }
 
-/** How a simple command names zhrn: a word whose basename is zhrn or zhrn-<x>, or bun [run] [--bun] <.../cli.ts or zhrn*.js>. */
+/** How a simple command names zhrn: a word whose basename is zhrn or zhrn-dev, or bun [run] [--bun] <.../cli.ts or zhrn*.js>. */
 function zhrnAt(words: string[]): number {
   let i = 0
   while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i] as string)) i += 1
   const base = (w: string | undefined): string => (w ?? '').slice((w ?? '').lastIndexOf('/') + 1)
-  if (/^zhrn(-[A-Za-z0-9._-]+)?$/.test(base(words[i]))) return i + 1
+  if (/^zhrn(-dev)?$/.test(base(words[i]))) return i + 1
   if (base(words[i]) !== 'bun') return -1
   i += 1
   while (words[i] === 'run' || words[i] === '--bun') i += 1
@@ -360,9 +480,10 @@ function zhrnAt(words: string[]): number {
 /**
  * POLICY: the --expect outcomes a proof command asks zhrn check formal for, read from its text alone
  * (never run). A simple command counts only when its command word is zhrn (see zhrnAt) followed by
- * check formal, and its options before -- parse as cli/src/check/formal.ts parses them: one --expect,
- * -t <seconds>, --violation-exit <1-255, not 126 or 127>, --violation-match <regex>, nothing else, and
- * a command after --. --expect violation counts only with --violation-exit or --violation-match.
+ * check formal, and its options parse with parseFormalArgs, the parser zhrn check formal itself uses
+ * (cli/src/check/formal.ts): one --expect, -t <seconds>, --violation-exit <1-255, not 126 or 127>,
+ * --violation-match <regex>, nothing else, and a command after --. --expect violation counts only with
+ * --violation-exit or --violation-match; -h never counts.
  * Whether the wrapped command is a real checker is not judged here (NG7).
  */
 export function wrapperExpects(command: string): Set<'pass' | 'violation'> {
@@ -374,39 +495,11 @@ export function wrapperExpects(command: string): Set<'pass' | 'violation'> {
   for (const words of commands) {
     const at = zhrnAt(words)
     if (at === -1 || words[at] !== 'check' || words[at + 1] !== 'formal') continue
-    let expect: 'pass' | 'violation' | undefined
-    let signal = false
-    let ok = false
-    for (let i = at + 2; i < words.length; i += 1) {
-      const arg = words[i] as string
-      const value = words[i + 1]
-      if (arg === '--') {
-        ok = i + 1 < words.length
-        break
-      }
-      if (arg === '--expect' && expect === undefined && (value === 'pass' || value === 'violation')) expect = value
-      else if (arg === '-t' && value !== undefined && /^\d+(\.\d+)?$/.test(value)) {
-        // a timeout, as formal.ts reads it
-      } else if (arg === '--violation-exit' && value !== undefined && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 255 && Number(value) !== 126 && Number(value) !== 127) signal = true
-      else if (arg === '--violation-match' && value !== undefined && value !== '' && validRegex(value)) signal = true
-      else if (arg.startsWith('-t') && arg.length > 2 && /^\d+(\.\d+)?$/.test(arg.slice(2))) {
-        continue
-      } else break
-      i += 1
-    }
-    if (!ok || expect === undefined) continue
-    if (expect === 'pass' || signal) found.add(expect)
+    const parsed = parseFormalArgs(words.slice(at + 2))
+    if (parsed === null || parsed.help || parsed.expect === undefined) continue
+    found.add(parsed.expect)
   }
   return found
-}
-
-function validRegex(source: string): boolean {
-  try {
-    new RegExp(source, 'm')
-    return true
-  } catch {
-    return false
-  }
 }
 
 /** POLICY on one approvable line: its set lists every class the policy requires and holds the wrapper pair. */
@@ -781,7 +874,8 @@ function entryVerdict(entry: string): string {
 }
 
 function entryPhase(entry: string): string {
-  const match = /phase (\S+)/.exec(firstLine(entry).replace(/`/g, ''))
+  // "phase" as a word: "multiphase foo" or "sub-phase foo" names no phase
+  const match = /(?:^|[^\w-])phase (\S+)/.exec(firstLine(entry).replace(/`/g, ''))
   return match?.[1] ?? ''
 }
 
@@ -1565,8 +1659,11 @@ export function defaultGuardDeps(ctx: PlanContext): GuardDeps {
       return (readFile(join(common, 'packed-refs')) ?? '').split('\n').some((line) => line.endsWith(' ' + ref))
     },
     runProof(command) {
-      // The 300 s bound is defensive: a hung proof must not hold the commit forever.
-      const result = Bun.spawnSync(['sh', '-c', command], { cwd: root(), env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: 300_000 })
+      // The 300 s bound is defensive: a hung proof must not hold the commit forever. The proof gets
+      // no GIT_* variable: a hook's GIT_DIR or GIT_INDEX_FILE would steer the git commands of the
+      // proof's own fixture repositories into this repository; from the root git finds it anyway.
+      const proofEnv = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith('GIT_')))
+      const result = Bun.spawnSync(['sh', '-c', command], { cwd: root(), env: proofEnv, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: 300_000 })
       return { code: result.exitCode ?? 124, output: result.stdout.toString() + result.stderr.toString() }
     },
     readFile,

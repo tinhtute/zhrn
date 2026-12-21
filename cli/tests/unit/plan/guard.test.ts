@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import * as formal from '../../../src/check/formal'
 import { parseBlock, proofSetHash } from '../../../src/plan/block'
+import * as guardModule from '../../../src/plan/guard'
+import { PLAN_HELP } from '../../../src/plan/index'
 import { migrate } from '../../../src/plan/migrate'
 import {
   basePolicyOf,
@@ -25,7 +28,7 @@ import {
   wrapperExpects,
 } from '../../../src/plan/guard'
 import { GlobError } from '../../../src/paths'
-import type { Block, Lane, PlanContext, ProofClass } from '../../../src/plan/types'
+import { PROOF_CLASSES, type Block, type Lane, type PlanContext, type ProofClass } from '../../../src/plan/types'
 
 const SHA = 'a'.repeat(40)
 const SHA2 = 'b'.repeat(40)
@@ -1700,5 +1703,105 @@ describe('R7 proof policy', () => {
     const gate = await r.spawns('--staged')
     expect(gate[0]).toBe('diff --cached')
     expect(gate.length).toBeLessThanOrEqual(2)
+  })
+})
+
+// ── plan pilot-fixes, phase guard (R4) ──────────────────────────────────────
+
+describe('pilot-fixes R4: guard and wrapper gaps', () => {
+  test('r7-gap: a list whose exit status is always 0 is trivial, whatever real command it runs', () => {
+    // the four endings the owner named, then four lists that cannot fail and match none of them
+    for (const c of ['bun test || true', 'bun test || :', 'bun test; true', 'bun test; exit 0', 'bun test; echo hi', 'bun test || exit 0', 'bun test; :', 'true || bun test', '! bun test; true', 'FOO=1 bun test; true']) {
+      expect(proofIsTrivial(c), c).toBe(true)
+    }
+    // lists that can still fail: a command that may end the shell, set -e, a real last command, and the fallbacks
+    for (const c of [
+      'bun test || exit 1; true',
+      'set -e; bun test; true',
+      'bun test; exit',
+      'exec bun test; true',
+      'bun test && true',
+      'true && bun test',
+      'bun test | true',
+      "sh -c 'bun test || true'",
+      'bun test -t "a || echo b"',
+      'for k in a b; do grep -q "$k" f || exit 1; done; echo ok',
+      '(bun test) || true',
+      'if ! bun test; then exit 1; fi; true',
+      'bun test || { exit 1; }; true',
+      'if bun test; then :; else exit 1; fi; echo ok',
+      'function f { exit 1; }; f; true',
+      'bun test || command exit 1; true',
+      '! exit 1; true',
+    ]) {
+      expect(proofIsTrivial(c), c).toBe(false)
+    }
+  })
+
+  test('r7-gap: checkBlock refuses bun test || true without running it', () => {
+    const cmd = 'bun test || true'
+    const lines = [...HEAD, 'p: build 1 output,unit\t' + cmd, P[1]!]
+    const p = probe()
+    const out = rules(block(...lines), block(...lines, 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash('output,unit', cmd)), p)
+    expect(out).toEqual(['demo v build 1: proof cannot fail (its exit status is always 0, as after || true or ; true): ' + cmd])
+    expect(p.ran).toEqual([])
+  })
+
+  test('wrapper-name: only zhrn, zhrn-dev or bun running cli.ts or zhrn*.js count as the wrapper', () => {
+    const at = (c: string): string[] => [...wrapperExpects(c)].sort()
+    const tail = ' check formal --expect pass -- true'
+    for (const word of ['zhrn', '/usr/local/bin/zhrn', 'zhrn-dev', 'dist/zhrn-dev', 'bun src/cli.ts', 'bun run --bun dist/zhrn.js', 'bun zhrn-0.49.0.js']) {
+      expect(at(word + tail), word).toEqual(['pass'])
+    }
+    for (const word of ['zhrn-fake', 'zhrn-guard', '/tmp/zhrn-x', 'zhrnx', 'bun x.ts']) {
+      expect(at(word + tail), word).toEqual([])
+    }
+  })
+
+  test('one parser: the guard counts a wrapper exactly when zhrn check formal parses its options', () => {
+    const quote = (w: string): string => "'" + w.replace(/'/g, "'\\''") + "'"
+    for (const argv of [
+      ['--expect', 'pass', '--', 'true'],
+      ['--expect', 'violation', '--violation-exit', '1', '--', 'false'],
+      ['--expect', 'violation', '--violation-match', 'a|b', '-t', '30', '--', 'x'],
+      ['--expect', 'violation', '--', 'false'],
+      ['--expect', 'violation', '--violation-exit', '127', '--', 'x'],
+      ['--expect', 'pass', '--expect', 'violation', '--violation-exit', '1', '--', 'x'],
+      ['--expect', 'pass', '-h', '--', 'true'],
+      ['--expect', 'pass', '-t5', '--', 'true'],
+      ['--expect', 'pass', '-t', '5s', '--', 'true'],
+      ['--expect', 'violation', '--violation-match', '(', '--', 'x'],
+      ['--expect', 'pass', '--bogus', '--', 'true'],
+      ['--expect', 'pass', '--'],
+      ['--', 'true'],
+    ]) {
+      const parsed = formal.parseFormalArgs(argv)
+      const want = parsed === null || parsed.help || parsed.expect === undefined ? [] : [parsed.expect]
+      expect([...wrapperExpects('zhrn check formal ' + argv.map(quote).join(' '))], JSON.stringify(argv)).toEqual(want)
+    }
+    // one function, not two copies: the wrapper re-exports the guard's parser
+    expect(formal.parseFormalArgs).toBe(guardModule.parseFormalArgs)
+  })
+
+  test('entryPhase: an old-shape entry names its phase on a word boundary only', () => {
+    const multi = ENTRY.replace('phase `build`', 'multiphase `build`')
+    const out = oldRules(oldPlan('normal', []), oldPlan('normal', [multi]), probe({ rc: 2 }))
+    expect(out).toEqual(['demo Validation ' + multi.split('\n')[0]!.slice(0, 40) + ': proof exited 2: bun test'])
+    const ab = ENTRY.replace('phase `build`', 'phase `ab`')
+    expect(oldRules(oldPlan('normal', []), oldPlan('normal', [ab]), probe({ rc: 2 }))).toEqual(['demo Validation ab: proof exited 2: bun test'])
+  })
+
+  test('GIT_*: a proof the guard re-runs sees none of the caller\'s GIT_* variables', () => {
+    const r = repo()
+    const env = { ...r.env, GIT_DIR: join(r.dir, '.git'), GIT_INDEX_FILE: join(r.dir, '.git', 'index'), GIT_WORK_TREE: r.dir, GIT_ZHRN_PROBE: 'x' }
+    const deps = defaultGuardDeps({ cwd: r.dir, env, stdout: () => {}, stderr: () => {} })
+    const result = deps.runProof("env | grep '^GIT_' || true; ! env | grep -q '^GIT_'")
+    expect(result.output).toBe('')
+    expect(result.code).toBe(0)
+    expect(deps.runProof('git rev-parse --show-toplevel').output.trim()).toBe(realpathSync(r.dir))
+  })
+
+  test('zhrn plan --help lists every proof class in PROOF_CLASSES order', () => {
+    expect(PLAN_HELP).toContain('--classes <' + PROOF_CLASSES.join(',') + '>')
   })
 })

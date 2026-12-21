@@ -57,6 +57,15 @@ describe('zhrn check formal: outcomes', () => {
     expect(r.stdout).not.toContain('done')
   })
 
+  test('a timeout ends a checker that ignores SIGTERM: SIGKILL to the group after the grace', () => {
+    const start = Date.now()
+    const r = zhrn(['-t', '1', '--', 'sh', '-c', 'trap "" TERM; sleep 9; echo la""te'])
+    expect(Date.now() - start).toBeLessThan(7_000)
+    expect(r.rc).toBe(20)
+    expect(r.stdout).toContain('formal: inconclusive (timeout after 1 s)')
+    expect(r.stdout).not.toContain('late')
+  }, 20_000)
+
   test('a tool not on PATH is tool missing, exit 30', () => {
     const r = zhrn([...MATCH, '--', 'zhrn-no-such-checker-xyz', 'spec.tla'])
     expect(r.rc).toBe(30)
