@@ -15,9 +15,9 @@ Plans are committed markdown (`.monows/plans/active/{slug}.md`); pre-commit guar
 ## Gate Commands
 
 `check` runs these at a phase gate or before a PR; a plain commit needs only the
-pre-commit hook. They sit at two different levels of the
-ladder in `skills/stages/retro/references/encoding-invariants.md` — declare the level, do not
-assert enforcement the repository does not have.
+pre-commit hook. The `[CI]` and `[local]` labels are two levels of enforcement
+reach in `skills/stages/retro/references/encoding-invariants.md` § 5, separate from
+a check's rung — declare the reach, do not assert enforcement the repository does not have.
 
 ```bash
 # [CI] TypeScript/Bun CLI: typecheck, tests, deterministic packaging — .github/workflows/cli-ci.yml, job `build-test`

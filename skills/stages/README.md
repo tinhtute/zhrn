@@ -14,7 +14,7 @@ On the high-risk lane, `to-plan` writes the locked plan's Phases and Verificatio
 ### Trace — `work`
 `work` executes the active phase wave-by-wave, verifying every task, and appends execution state to the plan's append-only Log section.
 ### Proof — `check`
-`check` runs the automated gate, evaluates the required-proof matrix for the plan's lane (tiny/normal/high-risk), and appends a deterministic verdict with nested proof-command sub-bullets to the plan's Validation section; the pre-commit hook re-executes every cited proof itself at commit time and rejects false claims. Missing required proof always fails, naming the missing evidence.
+`check` runs the automated gate, evaluates the required-proof matrix for the plan's lane (tiny/normal/high-risk), and appends a deterministic verdict with nested proof-command sub-bullets to the plan's Validation section; the pre-commit hook re-executes every cited proof itself at commit time and rejects false claims. Missing required proof always fails, naming the missing evidence. How much a check covers is its rung in `skills/stages/retro/references/encoding-invariants.md` (proof, model, property, example, judge); where it runs is its enforcement reach, declared separately.
 ### Handoff/Resume — `handoff`, `recall`
 `handoff` updates the plan's Current State and Next Action directly and, on final clean closure, records an `absorb:` line then moves the plan from `.monows/plans/active/{slug}.md` to `.monows/plans/completed/{slug}.md`. `recall` rebuilds working context: `recall state` renders a session-start recap from Git state plus the plan alone; full `recall` adds recent transcripts and connected sources as leads labeled unverified, never written to the plan (ADR 0022).
 
