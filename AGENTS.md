@@ -55,6 +55,9 @@ bash scripts/ci/test-plan-consumer.sh && bash scripts/ci/test-plan-merge.sh && b
 # [local] Before/after measurement: bench-plan.sh --check covers the replay fixtures, `--check effort` and `--check tokens` build zhrn from cli/
 bash scripts/ci/bench-plan.sh --check && bash scripts/ci/bench-plan.sh --check effort && bash scripts/ci/bench-plan.sh --check tokens
 
+# [local] Formal pilot: each fast-check, Quint and TLA-ts check under cli/tests/formal and its broken variant, within 240 s; `--check-report` checks .monows/research/tla-ts/README.md (no workflow runs it yet)
+bash scripts/ci/test-formal-pilot.sh && bash scripts/ci/test-formal-pilot.sh --check-report
+
 # [CI] Runner-relative latency gate (R4) — .github/workflows/cli-ci.yml, job `plan-latency-gate` (report-only on ubuntu-latest: a miss does not fail the job; macOS is gated locally); the plan guard over the PR range (R13) — job `plan-guard-range`
 bash scripts/ci/bench-plan-latency.sh --gate
 ```
