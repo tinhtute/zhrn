@@ -21,9 +21,10 @@ v: plancore 1 APPROVE_WITH_REQUESTS full independent opus 58312a9bf49657802371e1
 v: guard 1 APPROVE_WITH_REQUESTS full independent opus 58312a9bf49657802371e11e06870eb15caa4236 4cfab3203151
 v: hooks 1 APPROVE_WITH_REQUESTS full independent opus 58312a9bf49657802371e11e06870eb15caa4236 ca74bb621a70
 v: report 1 APPROVE_WITH_REQUESTS full independent opus 58312a9bf49657802371e11e06870eb15caa4236 a72867edc835
+close: 0e5b3e37205e036474fe756227d2e774f0c893c9
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Pilot fixes: the 14 formal-pilot bugs, the latent items and the formal-gate follow-ups
@@ -112,18 +113,13 @@ lane: high-risk
 - 2026-12-21T13:56:48Z — guard — decision — accepted pf-guard PASS (DESIGN deviation) 6d088410: the shared wrapper parser lives in plan/guard.ts and check/formal.ts re-exports it, because risk.test.ts R9 forbids src/plan importing src/check; r7 rule is the &&/||/; evaluator (option A) with 0 new refusals over 172 proofs of 14 plans; KILL_GRACE_MS 3 s; all GIT_* stripped from re-run proofs
 - 2026-12-21T14:21:01Z — report — decision — verifier (opus, independent) APPROVE_WITH_REQUESTS on e933d35f..58312a9b: 9 single-hunk mutations each fail their test, 0 of 301 p: proofs newly refused; F1 CHANGELOG 0.49.0 lands in the release commit; F2 (Merge junk / fixup! with nothing after pass the commit-msg prefix) accepted as the R5 wording, follow-up; F3 legacy-name refusal checks the fixed managed list (a static invariant today), follow-up; F4 `2>&1` sends a list back to the old R7 rule so `cmd 2>&1 || true` passes (not a regression), follow-up; F5 registry 5 s wait then warning, by design
 - 2026-12-21T14:21:01Z — report — decision — Lead fixes after integration: baseline, log and base refuse a plan with two ## Log sections naming the second (910c1cf9, 58312a9b); tla-ts README and TRIAGE rows mark the fourteen bugs and two latent items fixed (fed46840); hook regex from pf-hooks committed by the Lead (aaf58a6f)
-- 2026-12-21T14:21:01Z — installer — done — pf-installer engineer opus e5e1a050; combined tree 58312a9b on fix/pilot-fixes: test-zhrn-ts 1112 tests 0 fail, test-plan-guard 107/13/13, test-guards 167, formal pilot 90 checks + --check-report PASS, plan invariants/consumer/merge PASS
-- 2026-12-21T14:21:01Z — locks — done — pf-locks engineer fable 6be92c7c; combined tree 58312a9b on fix/pilot-fixes: test-zhrn-ts 1112 tests 0 fail, test-plan-guard 107/13/13, test-guards 167, formal pilot 90 checks + --check-report PASS, plan invariants/consumer/merge PASS
-- 2026-12-21T14:21:01Z — plancore — done — pf-plancore worker sonnet 8b7726c5; combined tree 58312a9b on fix/pilot-fixes: test-zhrn-ts 1112 tests 0 fail, test-plan-guard 107/13/13, test-guards 167, formal pilot 90 checks + --check-report PASS, plan invariants/consumer/merge PASS
-- 2026-12-21T14:21:02Z — guard — done — pf-guard engineer opus 6d088410; combined tree 58312a9b on fix/pilot-fixes: test-zhrn-ts 1112 tests 0 fail, test-plan-guard 107/13/13, test-guards 167, formal pilot 90 checks + --check-report PASS, plan invariants/consumer/merge PASS
-- 2026-12-21T14:21:02Z — hooks — done — pf-hooks worker sonnet c3d9a365 (+ hook regex aaf58a6f); combined tree 58312a9b on fix/pilot-fixes: test-zhrn-ts 1112 tests 0 fail, test-plan-guard 107/13/13, test-guards 167, formal pilot 90 checks + --check-report PASS, plan invariants/consumer/merge PASS
-- 2026-12-21T14:21:02Z — report — done — Lead (README, CHANGELOG, two-logs verbs); combined tree 58312a9b on fix/pilot-fixes: test-zhrn-ts 1112 tests 0 fail, test-plan-guard 107/13/13, test-guards 167, formal pilot 90 checks + --check-report PASS, plan invariants/consumer/merge PASS
+- 2026-12-21T14:35:51Z — plan — decision — absorb: guard scripts/ci/test-plan-guard.sh
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: none
-- lifecycle_status: planned
+- lifecycle_status: completed
 - blockers: none
 - open_items: none
-- exact_next_action: work full phase installer
+- exact_next_action: none (closed; shipped as zhrn 0.49.0)
