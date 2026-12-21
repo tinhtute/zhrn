@@ -102,7 +102,7 @@ Draft phases:
 - P1: consumer fixes (F1 by a built-in judges fallback, F2, L1).
 - P2: consumer CI template.
 - P3: proof classes `property`, `model`, `proof` in the block format and the guard.
-- P4: formal pilot on zhrn (plan verbs and merge driver): Quint, TLA-ts and fast-check, capped at 1 session.
+- P4: formal pilot on zhrn (plan verbs and merge driver): Quint, TLA-ts and fast-check, capped at 1 session. Superseded on 2026-12-21: the owner widened the pilot to a triage over all of zhrn's TypeScript, with the note under `.monows/research/tla-ts/` and no session cap; see R10, R11 and NG8 of the plan.
 - P5: `create-formal` skill and the onboard row.
 - P6: repo slimming, starting with overlap and mutation measurements.
 
