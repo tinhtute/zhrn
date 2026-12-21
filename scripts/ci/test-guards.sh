@@ -204,6 +204,26 @@ zs sh -c 'git add d.txt && git commit -q -m "update stuff" -m "feat: a body line
 	bad "SUBJECT only the subject may satisfy the conventional check: rc=$rc"
 git -C "$dg" reset -q --hard; rm -f "$dg/d.txt"
 
+# SUBJECTS: every row of the shared fixture through the commit-msg hook template
+# (extracted from scripts/install-git-hooks.sh, never .git/hooks), the list
+# cli/tests/unit/plan/trailer.test.ts runs through trailer.ts (plan formal-gate, R3).
+awk -v fn="function create_commit_msg_hook() {" 'index($0, fn) == 1 {f=1} f&&/<< .HOOK_EOF.$/{on=1;next} on&&$0=="HOOK_EOF"{exit} on' \
+	scripts/install-git-hooks.sh > "$tmp/commit-msg"
+sj_n=0 sj_bad=""
+while IFS=$'\t' read -r sj_subject sj_verdict || [ -n "$sj_subject" ]; do
+	case "$sj_subject" in '#'* | '') continue ;; esac
+	sj_n=$((sj_n + 1))
+	printf '%s\n' "$sj_subject" > "$tmp/sj.msg"
+	zs bash "$tmp/commit-msg" "$tmp/sj.msg"; rc=$?
+	if [ "$rc" = 0 ]; then sj_got=accept
+	elif grep -q 'Invalid commit message format' "$tmp/dg.out"; then sj_got=refuse
+	else sj_got="error rc=$rc: $(tail -1 "$tmp/dg.out")"; fi
+	[ "$sj_got" = "$sj_verdict" ] || sj_bad="$sj_bad [$sj_subject: want $sj_verdict, got $sj_got]"
+done < scripts/ci/fixtures/conventional-subjects.tsv
+[ "$sj_n" -gt 0 ] && [ -z "$sj_bad" ] &&
+	ok "SUBJECTS the commit-msg hook gives the fixture verdict on all $sj_n conventional-subjects.tsv rows" ||
+	bad "SUBJECTS commit-msg hook vs conventional-subjects.tsv ($sj_n rows):$sj_bad"
+
 # PUSH: one --range <merge-base>..<sha> call per pushed branch ref.
 dg_mb=$(git -C "$dg" merge-base origin/master feat)
 dg_sha=$(git -C "$dg" rev-parse feat)
