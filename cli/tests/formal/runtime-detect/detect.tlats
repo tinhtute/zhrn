@@ -1,0 +1,72 @@
+// TLA-ts, pass variant: the real detection rules of cli/src/runtime/detect.ts
+// (matches, pick, detect), extracted at run time.
+// Coverage: model, exhaustive over a finite instance, extracted real code with stubs.
+// Substitutions: DetectError is a plain Error subclass declared here (the extractor
+// takes no class), and the profiles are a four-profile copy of runtimes.json's shape
+// (t3 before claude-code, as runtimes.json lists inner hosts first; one terminal),
+// passed in, so loadProfiles is never called.
+// State: one value per environment marker, including '' and a non-matching value,
+// and the ZHRN_HOST override (unset, a known profile, or an unknown name).
+// @any RuntimeProfile Env Axis Detection
+// @decl src/runtime/detect.ts OVERRIDE matches pick detect
+
+class DetectError extends Error {}
+
+const PROFILES = [
+  { name: 't3', axis: 'host', kind: 'profile', detect: [{ env: 'CLAUDE_CODE_ENTRYPOINT', equals: 't3-code' }, { env: 'T3CODE_THREAD_ID' }], ops: {} },
+  { name: 'claude-code', axis: 'host', kind: 'profile', detect: [{ env: 'CLAUDECODE' }], ops: {} },
+  { name: 'rex', axis: 'terminal', kind: 'profile', detect: [{ env: 'REX_BLOCK' }], ops: {} },
+]
+
+let entry = 'unset'
+let thread = 'unset'
+let claude = 'unset'
+let rexBlock = 'unset'
+let forced = 'unset'
+
+export const setEntry = (v: 'unset' | '' | 't3-code' | 'cli') => { entry = v }
+export const setThread = (v: 'unset' | '' | 'th1') => { thread = v }
+export const setClaude = (v: 'unset' | '' | '1') => { claude = v }
+export const setRex = (v: 'unset' | 'b1') => { rexBlock = v }
+export const setForced = (v: 'unset' | '' | 't3' | 'claude-code' | 'rex' | 'bogus') => { forced = v }
+
+const env = () => {
+  const e: any = {}
+  if (entry !== 'unset') e.CLAUDE_CODE_ENTRYPOINT = entry
+  if (thread !== 'unset') e.T3CODE_THREAD_ID = thread
+  if (claude !== 'unset') e.CLAUDECODE = claude
+  if (rexBlock !== 'unset') e.REX_BLOCK = rexBlock
+  if (forced !== 'unset') e.ZHRN_HOST = forced
+  return e
+}
+const run = () => { try { return detect(env(), PROFILES) } catch (e) { return e instanceof DetectError ? 'refused' : 'crashed' } }
+
+// The rule restated from the runtimes.json contract, independent of the code.
+const t3On = () => entry === 't3-code' || (thread !== 'unset' && thread !== '')
+const claudeOn = () => claude !== 'unset' && claude !== ''
+const wantHost = () => (forced !== 'unset' && forced !== '' ? forced : t3On() ? 't3' : claudeOn() ? 'claude-code' : 'none')
+
+/** Inner host first: with no override the host is the first matching host profile in list order, or none. */
+export const firstMatchWins = () => {
+  const r: any = run()
+  if (forced !== 'unset' && forced !== '') return true
+  return r !== 'refused' && r !== 'crashed' && (r.host === undefined ? 'none' : r.host.name) === wantHost()
+}
+
+/** ZHRN_HOST names the host when it names a host profile, and is refused otherwise (rex is a terminal). */
+export const overrideWins = () => {
+  const r: any = run()
+  if (forced === 'unset' || forced === '') return true
+  if (forced === 't3' || forced === 'claude-code') return r !== 'refused' && r !== 'crashed' && r.host.name === forced
+  return r === 'refused'
+}
+
+/** matched lists exactly the matching profiles per axis, whatever the override; the terminal axis is independent. */
+export const matchedExact = () => {
+  const r: any = run()
+  if (r === 'refused') return true
+  if (r === 'crashed') return false
+  const hosts = [...(t3On() ? ['t3'] : []), ...(claudeOn() ? ['claude-code'] : [])]
+  const terms = rexBlock === 'b1' ? ['rex'] : []
+  return JSON.stringify(r.hosts) === JSON.stringify(hosts) && JSON.stringify(r.terminals) === JSON.stringify(terms) && (r.terminal === undefined) === (terms.length === 0)
+}
