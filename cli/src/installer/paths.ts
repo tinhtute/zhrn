@@ -30,3 +30,20 @@ export function legacySafePath(path: string): string {
 export function originalFileNames(path: string): string[] {
   return [...new Set([`${safePath(path)}.orig`, `${legacySafePath(path)}.orig`])]
 }
+
+/**
+ * Refuses a managed set in which two paths share a saved original name (legacySafePath
+ * spells `a/b` and `a_b` both `a__b.orig`), so one path's original is never read as another's.
+ */
+export function assertDistinctOriginalNames(paths: readonly string[]): void {
+  const owner = new Map<string, string>()
+  for (const path of new Set(paths)) {
+    for (const name of originalFileNames(path)) {
+      const other = owner.get(name)
+      if (other !== undefined && other !== path) {
+        throw new Error(`managed paths ${other} and ${path} share the saved original name ${name}; ${TOOL_NAME} refuses to mix their originals. Nothing was written.`)
+      }
+      owner.set(name, path)
+    }
+  }
+}

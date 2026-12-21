@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import * as documents from '../../../src/projection/documents'
 import { agentsBlockOf, applyAgentsBlock, ensureLines } from '../../../src/projection/documents'
 import { BLOCK_BEGIN, BLOCK_END } from '../../../src/installer/paths'
 
@@ -16,6 +17,15 @@ describe('managed document projection', () => {
   test('appends a marked AGENTS block without rewriting consumer prose', () => {
     const result = applyAgentsBlock('# Consumer\n', 'body')
     expect(result.content).toBe(`# Consumer\n\n${BLOCK_BEGIN}\nbody\n${BLOCK_END}\n`)
+  })
+
+  test('refuses an orphan BEGIN marker instead of appending a second block', () => {
+    const orphan = `# Notes\n${BLOCK_BEGIN}\nmy own rules\n`
+    expect(() => applyAgentsBlock(orphan, 'body')).toThrow(/line 2/)
+    expect(documents.orphanBeginLine(orphan)).toBe(2)
+    expect(documents.orphanBeginLine(`${BLOCK_BEGIN}\nx\n${BLOCK_END}\n`)).toBeUndefined()
+    expect(documents.orphanBeginLine('no markers\n')).toBeUndefined()
+    expect(documents.orphanBeginLine(`${BLOCK_END}\n`)).toBeUndefined()
   })
 
   test('adds exact managed ignore lines', () => {

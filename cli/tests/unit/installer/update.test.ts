@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { BLOCK_BEGIN, BLOCK_END, ORIGINAL_DIR, originalFileNames } from '../../../src/installer/paths'
 import { removeTempDirs, tempDir, testEnv } from '../../helpers'
@@ -31,6 +31,17 @@ function install(root: string, config = configHome()) {
   const result = run(['install', '--root', root], config)
   expect(result.status).toBe(0)
   return config
+}
+
+function snapshot(root: string, rel = ''): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const name of readdirSync(join(root, rel)).sort()) {
+    if (rel === '' && name === '.git') continue
+    const path = rel === '' ? name : `${rel}/${name}`
+    if (lstatSync(join(root, path)).isDirectory()) for (const [k, v] of snapshot(root, path)) out.set(k, v)
+    else out.set(path, readFileSync(join(root, path), 'latin1'))
+  }
+  return out
 }
 
 function sha(content: string): string {
@@ -112,6 +123,20 @@ describe('update and check', () => {
     expect(readFileSync(agents, 'utf8')).not.toContain('hand edit')
   })
 
+
+  test('update refuses an AGENTS.md with an orphan BEGIN marker, with or without --force, and writes nothing', () => {
+    const root = fixtureRoot()
+    const config = install(root)
+    writeFileSync(join(root, 'AGENTS.md'), '# Notes\n<!-- ZHRN:BEGIN -->\nmy own rules\n')
+    const before = snapshot(root)
+    for (const args of [['update', '--root', root], ['update', '--root', root, '--force']]) {
+      const refused = run(args, config)
+      expect(refused.status).toBe(1)
+      expect(refused.stdout).toContain('AGENTS.md line 2')
+      expect(refused.stdout).toContain('Nothing was written.')
+      expect([...snapshot(root)]).toEqual([...before])
+    }
+  })
 
   test('AGENTS symlink refusal does not print external file content', () => {
     const root = fixtureRoot()

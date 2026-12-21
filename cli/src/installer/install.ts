@@ -2,10 +2,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { executeTransaction, type Operation } from '../transaction/plan'
 import { applyAgentsBlock, canonicalAgentsBlock, containsLine, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, sha256 } from '../projection/documents'
-import { planRetirement } from './retirement'
+import { planRetirement, retiredLegacyPaths } from './retirement'
 import { loadBaseManifest, serializeBaseManifest } from './manifest'
 import {
   AGENTS_TARGET,
+  assertDistinctOriginalNames,
   GITIGNORE_TARGET,
   MANIFEST_FILE,
   originalFileNames,
@@ -25,7 +26,7 @@ import {
 import { register } from './registry'
 import { assertMigratable, migrateAgentsText, migrateGitignore, pruneLegacyState, relocateOperations, statePath } from './legacy'
 import { ciTemplateInstallOperations } from './ci-template'
-import { assertNoForeignHooks, attributeInstallOperations, probeGit, recordHookHashes, setMergeDriver, writeHooks } from './consumer'
+import { assertNoForeignHooks, attributeInstallOperations, GITATTRIBUTES_TARGET, probeGit, recordHookHashes, setMergeDriver, writeHooks } from './consumer'
 
 export interface InstallResult {
   readonly output: string
@@ -78,6 +79,11 @@ function renderBrownfieldReport(report: BrownfieldReport): string {
     '- proposals here are advisory only; nothing outside the managed set is written\n\n'
 }
 
+/** Every path whose pre-install original zhrn may save: the four install copies, .gitattributes and the retired playbooks. */
+export function managedOriginalPaths(): string[] {
+  return [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET, GITATTRIBUTES_TARGET, ...retiredLegacyPaths]
+}
+
 function hasOriginal(root: string, path: string): boolean {
   return originalFileNames(path).some((name) => existsSync(statePath(root, `${ORIGINAL_DIR}/${name}`)))
 }
@@ -117,6 +123,7 @@ function stateWriteOperation(path: string, content: string, root: string): Opera
 
 export function installProject(inputRoot: string, version = '0.0.0-dev'): InstallResult {
   const root = resolve(inputRoot)
+  assertDistinctOriginalNames(managedOriginalPaths())
   assertMigratable(root)
   const wiring = probeGit(root)
   const recordedHooks = wiring === undefined ? undefined : assertNoForeignHooks(root, wiring)

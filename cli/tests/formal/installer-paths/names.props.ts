@@ -7,7 +7,7 @@ import type * as Paths from '../../../src/installer/paths'
 import { retiredLegacyPaths } from '../../../src/installer/retirement'
 import type { Prop } from '../_lib/fc'
 
-type PathsModule = Pick<typeof Paths, 'safePath' | 'originalFileNames'>
+type PathsModule = Pick<typeof Paths, 'safePath' | 'originalFileNames' | 'assertDistinctOriginalNames'>
 
 const pathOf = (alphabet: string[]) => array(constantFrom(...alphabet), { maxLength: 6 }).map((parts) => parts.join(''))
 const any = pathOf(['a', '_', '/', '2', 'F', '_2F', '__'])
@@ -15,6 +15,15 @@ const any = pathOf(['a', '_', '/', '2', 'F', '_2F', '__'])
 const managedShape = pathOf(['a', '/', '2', 'F', '.', '.md'])
 // Every path that gets a saved original: the four install copies, .gitattributes, and the retired playbooks.
 const managed = ['.monows/WORKFLOW.md', '.monows/PROJECT.md', 'AGENTS.md', '.gitignore', '.gitattributes', ...retiredLegacyPaths]
+
+function refused(m: PathsModule, paths: string[]): boolean {
+  try {
+    m.assertDistinctOriginalNames(paths)
+    return false
+  } catch {
+    return true
+  }
+}
 
 export function namesProps(m: PathsModule): Record<string, Prop> {
   return {
@@ -27,18 +36,16 @@ export function namesProps(m: PathsModule): Record<string, Prop> {
       const other = new Set(m.originalFileNames(q))
       return m.originalFileNames(p).every((name) => !other.has(name))
     }),
-    // Not vacuous: the managed set itself is underscore free, so `disjoint` covers it.
-    nonVacuous: property(constantFrom(...managed), (p) => !p.includes('_') && m.safePath('a/b') !== m.safePath('a_2Fb')),
-  }
-}
-
-/** Not in the pass check (TRIAGE.md, legacy-name): a path with an underscore shares a name with one with a slash. */
-export function legacyCollisionProps(m: PathsModule): Record<string, Prop> {
-  return {
-    disjointAny: property(any, any, (p, q) => {
+    // legacy-name: any two paths either get disjoint saved names, or the install/update guard refuses the pair.
+    disjointOrRefused: property(any, any, (p, q) => {
       if (p === q) return true
       const other = new Set(m.originalFileNames(q))
-      return m.originalFileNames(p).every((name) => !other.has(name))
+      const disjoint = m.originalFileNames(p).every((name) => !other.has(name))
+      return disjoint === !refused(m, [p, q])
     }),
+    // The managed set install and update check passes the guard.
+    managedPasses: property(constantFrom(0), () => !refused(m, managed)),
+    // Not vacuous: the managed set itself is underscore free, so `disjoint` covers it, and the guard refuses a colliding pair.
+    nonVacuous: property(constantFrom(...managed), (p) => !p.includes('_') && m.safePath('a/b') !== m.safePath('a_2Fb') && refused(m, ['a/b', 'a_b'])),
   }
 }

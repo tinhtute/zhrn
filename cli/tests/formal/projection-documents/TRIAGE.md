@@ -10,20 +10,17 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/projection/documents.ts` | fast-check | real code, sampled 200 runs over well-formed AGENTS.md files: apply is idempotent, keeps the text outside the block, ensureLines adds each line once, non-vacuous | 0.18s | yes | orphan-begin (repro below) |
+| `cli/src/projection/documents.ts` | fast-check | real code, sampled 200 runs over well-formed AGENTS.md files and over files with markers anywhere: apply is idempotent, keeps the text outside the block, refuses exactly an orphan BEGIN and is idempotent otherwise, ensureLines adds each line once, non-vacuous | 0.2s | yes | orphan-begin (fixed) |
 
-orphan-begin: an AGENTS.md that holds `<!-- ZHRN:BEGIN -->` with no `<!-- ZHRN:END -->` is
-not idempotent under apply, and the second apply deletes the owner's text.
-cli/src/projection/documents.ts:20-26 (`agentsSpan`) finds no span, so `applyAgentsBlock`
-(:32-40) appends a new block; on the next apply `agentsSpan` takes the orphan BEGIN as the
-start and the appended END as the end, and replaces everything between them.
-`install.ts:166` and `update.ts:143` call it. From cli/:
-
-    bun --bun -e "import { applyAgentsBlock as a } from './src/projection/documents'; const x = a('# Notes\n<!-- ZHRN:BEGIN -->\nmy own rules\n', 'body'); console.log(JSON.stringify(a(x.content, 'body')))"
-
-prints `{"content":"# Notes\n<!-- ZHRN:BEGIN -->\nbody\n<!-- ZHRN:END -->\n","changed":true}`: the
-line `my own rules` is gone. `orphanProps` in documents.props.ts reproduces it (exit 10,
-`[violation] applyIdempotentAnyMarkers`); it is not part of the pass check. Not fixed
-(cli/src is outside this task's write set):
-
-    bun --bun -e "import * as m from './src/projection/documents'; import { orphanProps } from './tests/formal/projection-documents/documents.props'; import { runProps } from './tests/formal/_lib/fc'; process.exit(await runProps(orphanProps(m), 200))"
+orphan-begin (fixed): an AGENTS.md that held `<!-- ZHRN:BEGIN -->` with no `<!-- ZHRN:END -->` was
+not idempotent under apply: `agentsSpan` found no span, so `applyAgentsBlock` appended a new
+block, and on the next apply took the orphan BEGIN as the start and deleted the owner's text up to
+the appended END. The owner chose refusal, no auto-repair: `applyAgentsBlock` now throws
+`AgentsMarkerError` naming the line when the first BEGIN has no END after it (`orphanBeginLine`),
+`zhrn install` fails with that message before its transaction, and `zhrn update` refuses with it
+(also under `--force`); neither writes anything.
+Checks: `applyIdempotentAnyMarkers` (restated: refuses exactly an orphan BEGIN, naming its line,
+otherwise idempotent) and `nonVacuousMarkers` in `documentsProps` are in the pass check
+`documents.fc.ts` (run by `bash scripts/ci/test-formal-pilot.sh`); unit tests in
+`cli/tests/unit/projection/documents.test.ts`, `cli/tests/unit/installer/install.test.ts` and
+`cli/tests/unit/installer/update.test.ts`.

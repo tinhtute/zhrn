@@ -22,11 +22,30 @@ export function agentsSpan(content: string): { start: number; end: number } | un
   return { start, end: start + endOffset + BLOCK_END.length }
 }
 
+/** The 1-based line of a BEGIN marker with no END after it, or undefined when every BEGIN agentsSpan would take is closed. */
+export function orphanBeginLine(content: string): number | undefined {
+  const start = content.indexOf(BLOCK_BEGIN)
+  if (start < 0 || content.indexOf(BLOCK_END, start) >= 0) return undefined
+  return content.slice(0, start).split('\n').length
+}
+
+export class AgentsMarkerError extends Error {
+  readonly line: number
+
+  constructor(line: number) {
+    super(`AGENTS.md line ${line} holds ${BLOCK_BEGIN} with no ${BLOCK_END} after it; add the END marker or remove the BEGIN line, then rerun. Nothing was written.`)
+    this.name = 'AgentsMarkerError'
+    this.line = line
+  }
+}
+
 export function canonicalAgentsBlock(body: string): string {
   return `${BLOCK_BEGIN}\n${body.replace(/\n+$/, '')}\n${BLOCK_END}`
 }
 
 export function applyAgentsBlock(content: string, embeddedBody: string): { content: string; changed: boolean } {
+  const orphan = orphanBeginLine(content)
+  if (orphan !== undefined) throw new AgentsMarkerError(orphan)
   const wanted = canonicalAgentsBlock(embeddedBody)
   const span = agentsSpan(content)
   if (span) {

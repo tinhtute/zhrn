@@ -10,14 +10,12 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/installer/manifest.ts` | fast-check | real code, sampled 200 runs x 4 properties: round trip, canonical bytes, refuses with ManifestError only, non-vacuous | 0.04s | yes | null-manifest |
+| `cli/src/installer/manifest.ts` | fast-check | real code, sampled 200 runs x 5 properties: round trip, canonical bytes, refuses with ManifestError only, refuses null, non-vacuous | 0.04s | yes | null-manifest (fixed) |
 
-null-manifest: a `.zhrn/base/manifest.json` that holds the JSON literal `null` escapes
-`parseBaseManifest` as a TypeError, not a ManifestError: `raw[MANIFEST_VERSION_KEY]` at
-cli/src/installer/manifest.ts:37 dereferences null. `zhrn update` then prints
-`error: null is not an object (evaluating 'raw[MANIFEST_VERSION_KEY]')` instead of the
-`parse .zhrn/base/manifest.json: expected …` message `{}` gets; both exit 1. Not fixed.
-The pass property skips that literal; `nullManifestProps` reproduces it (exit 10,
-counterexample `null`). From cli/:
-
-    bun --bun -e "import * as m from './src/installer/manifest'; import { nullManifestProps } from './tests/formal/installer-manifest/manifest.props'; import { runProps } from './tests/formal/_lib/fc'; process.exit(await runProps(nullManifestProps(m), 20))"
+null-manifest (fixed): a `.zhrn/base/manifest.json` that held the JSON literal `null` escaped
+`parseBaseManifest` as a TypeError, not a ManifestError, so `zhrn update` printed
+`error: null is not an object …`. `parseBaseManifest` now refuses any non-object root (null, an
+array, a scalar) with the `parse .zhrn/base/manifest.json: expected …` message `{}` gets.
+Checks: `refusesNull` and the unfiltered `refusesCleanly` in `manifestProps` are in the pass check
+`manifest.fc.ts` (run by `bash scripts/ci/test-formal-pilot.sh`); unit test "refuses a null or
+non-object manifest root with ManifestError, as for {}" in `cli/tests/unit/installer/install.test.ts`.
