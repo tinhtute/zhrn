@@ -13,6 +13,11 @@ p: classes 1 output,unit,integration	cd cli && bun test tests/unit/plan	cd cli &
 p: rungs 1 output,unit,integration	cd cli && bun test && ! git grep -n 'seven layers' -- ../skills ../AGENTS.md .
 p: policy 1 output,unit,integration	bash scripts/ci/test-plan-guard.sh	cd cli && bun test && grep -q -- '--expect violation' ../skills/stages/check/references/check.md
 p: pilot 1 output,unit,integration	bash scripts/ci/test-formal-pilot.sh	bash scripts/ci/test-formal-pilot.sh --check-report
+v: consumer 1 APPROVED full independent opus bb1f3cc00299f563115a9dc6ee62c169993a8606 f96dad52df65
+v: classes 1 APPROVED full independent opus bb1f3cc00299f563115a9dc6ee62c169993a8606 c545b781d77e
+v: rungs 1 APPROVED full independent opus bb1f3cc00299f563115a9dc6ee62c169993a8606 813881ef942b
+v: policy 1 APPROVED full independent opus bb1f3cc00299f563115a9dc6ee62c169993a8606 bba158b03b1f
+v: pilot 1 APPROVED full independent opus bb1f3cc00299f563115a9dc6ee62c169993a8606 ec0c1ebcd8b4
 ---
 ---
 status: active
@@ -151,12 +156,13 @@ lane: high-risk
 - 2026-12-21T03:48:57Z — consumer/T2 — done — R3 by peer formal-698587c8-consumer-t2, integrated by the lead after the owner reinstalled the shared hooks from this worktree (only commit-msg changed): scripts/ci/fixtures/conventional-subjects.tsv drives both the bash commit-msg hook check in scripts/ci/test-guards.sh and cli/tests/unit/plan/trailer.test.ts; install-git-hooks.sh accepts `feat!: x` and `feat(scope)!: x` and refuses `feat x`; check (umask 022) bash scripts/ci/test-guards.sh rc=0 165/0, cd cli && bun test tests/unit/plan rc=0; stop_if: not matched
 - 2026-12-21T04:09:21Z — pilot — blocked — the first commit of the five gate lines (judged on 2ce88808, reviewer PASS) was refused by the pre-commit hook: the guard re-runs each proof with the hook's environment (guard.ts runProof passes env, as on master), and scripts/ci/test-formal-pilot.sh, unlike test-plan-consumer.sh, did not unset the caller's GIT_* variables, so its fixture repositories wrote into this worktree's index (GIT_INDEX_FILE) and --check-report then found no cli/src files; HEAD, refs and the working tree were unchanged, the lead rebuilt the index with git read-tree HEAD; repro: GIT_DIR and GIT_INDEX_FILE pointed at a throwaway caller repo, the pilot run moved its master ref and left 2 index entries, rc=0
 - 2026-12-21T04:09:21Z — pilot — done — fix: test-formal-pilot.sh unsets `git rev-parse --local-env-vars` as test-plan-consumer.sh does; test-guards.sh FIXTURE-ENV now also runs test-plan-consumer.sh and test-formal-pilot.sh under a hook's GIT_DIR/GIT_INDEX_FILE and fails if the caller repo changes; check (umask 022) the repro leaves the caller untouched, bash scripts/ci/test-guards.sh rc=0 167/0, bash scripts/ci/test-formal-pilot.sh --check-report rc=0 54 src files; the gates are re-judged on the commit that holds this fix; guard.ts passing the hook's GIT_* to proofs is an owner follow-up (high-risk path, unchanged here)
+- 2026-12-21T04:20:58Z — plan — decision — all five phases gated APPROVED full independent opus on bb1f3cc00299f563115a9dc6ee62c169993a8606 (tree 142fa05a6ff4e34f97edbca7f1b56f0f97056607): the independent verifier claude-opus-5-5 (thread formal-698587c8-review-final-r3) passed 2ce88808 for R1-R11 and then bb1f3cc0, rerunning every phase proof under umask 022 (pilot total 44.47s of 240s), reproducing the index leak on the old script and its absence on the new one, and stating its R1-R11 PASS carries over; the lead's parallel run of the same 16 checks on bb1f3cc0 rc=0 and plan guard --range master..bb1f3cc0 rc=0; reviewer nits, owner follow-ups: git-written subjects (Merge, Revert, fixup!) pass trailer.ts but not the bash hook (scripts/ci/fixtures/conventional-subjects.tsv:6-8), and FIXTURE-ENV compares refs, HEAD and core.bare but not the caller's index; the plan stays in active/ and is not closed, per the owner's constraint
 
 ## Validation
 
 ## Current State and Next Action
-- active_phase: all five phases implemented (consumer, classes, rungs, policy, pilot); gates pending
+- active_phase: none open; all five phases gated APPROVED full independent opus on bb1f3cc0
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: owner follow-ups logged as decisions (the 14 pilot bugs plus legacy-name and entryPhase, refusal-order in mergeBlocks, the wrapper recognised by its command name, proof-policy.json in risk.ts and the shared formal.ts flag parser); R4 needs a `zhrn` release that carries `plan` for consumer CI; `distilled-eval` is a second active plan; the plan stays in active/ until the owner closes it
-- exact_next_action: gate each phase on the reviewed commit (mode full, judge independent, judge model opus), then an independent review of the committed HEAD
+- open_items: owner follow-ups logged as decisions (the 14 pilot bugs plus legacy-name and entryPhase, refusal-order in mergeBlocks, the wrapper recognised by its command name, proof-policy.json in risk.ts and the shared formal.ts flag parser); R4 needs a `zhrn` release that carries `plan` for consumer CI; `distilled-eval` is a second active plan; guard.ts passes the hook's GIT_* variables to proofs; FIXTURE-ENV does not compare the caller's index; git-written subjects (Merge, Revert, fixup!) pass trailer.ts but not the bash hook; the plan stays in active/ until the owner closes it
+- exact_next_action: owner: push and open the PR (Kai), then `zhrn plan close --plan formal-gate` and move the plan to completed/ when the owner decides
