@@ -650,6 +650,8 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
     if (derived.reason === 'rc-above-255') return refuse(ctx, REFUSALS.baselineRc(derived.rc, p))
     return refuse(ctx, REFUSALS.noBaseline(p))
   }
+  const twoLogs = secondLogLine(plan.text)
+  if (twoLogs !== null) return refuse(ctx, REFUSALS.twoLogs(twoLogs, p))
   const at = logInsertion(plan.text, plan.end)
   if (at === null) return refuse(ctx, REFUSALS.noBaseline(p))
   const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -686,6 +688,8 @@ function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
     const known = phaseOf(plan, phase, 'log')
     if (typeof known !== 'string') return refuse(ctx, known)
   }
+  const twoLogs = secondLogLine(plan.text)
+  if (twoLogs !== null) return refuse(ctx, REFUSALS.twoLogs(twoLogs, p))
   const at = logInsertion(plan.text, plan.end)
   if (at === null) return refuse(ctx, REFUSALS.noLog(p))
   const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')

@@ -127,6 +127,11 @@ export const REFUSALS = {
     rule: 'the plan has no ## Log section',
     next: `zhrn plan status${p}`,
   }),
+  twoLogs: (line: number, p: string): Refusal => ({
+    field: 'log',
+    rule: `the plan has two ## Log sections (second at line ${line})`,
+    next: `zhrn plan status${p}`,
+  }),
   baselineRc: (rc: number, p: string): Refusal => ({
     field: 'baseline',
     rule: `derived rc=${rc} is above 255`,

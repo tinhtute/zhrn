@@ -362,6 +362,17 @@ describe('refusals leave the file byte-identical (R6)', () => {
     expect.hasAssertions()
     await expectRefused(await fresh(), 'log', ['build', 'start', 'go'], 'log')
   })
+  test('log and base: a plan with two ## Log sections is refused, the file unchanged (two-logs)', async () => {
+    expect.hasAssertions()
+    const root = await fresh()
+    writeFileSync(plan(root), bytes(root) + '## Log\n- x - plan - start - go\n\n## Notes\n\n## Log\n- y\n', 'latin1')
+    await expectRefused(root, 'log', ['build', 'start', 'go'], 'log')
+    expect((await run(root, 'log', ['build', 'start', 'go'])).err).toContain('second at line ')
+    const noBase = await fresh()
+    const text = bytes(noBase).replace(`base: ${HEAD} rc=0\n`, '')
+    writeFileSync(plan(noBase), text + `## Log\n- 2026-12-08T00:00:00Z - build - decision - baseline: ${HEAD} test rc=1\n\n## Notes\n\n## Log\n- y\n`, 'latin1')
+    await expectRefused(noBase, 'base', [], 'log')
+  })
   test('log: unknown phase', async () => {
     expect.hasAssertions()
     const root = await fresh()
