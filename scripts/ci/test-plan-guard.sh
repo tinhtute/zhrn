@@ -297,6 +297,7 @@ mode_default() {
   judge_findings
   round3_findings
   policy_findings
+  pilot_fixes_findings
 
   # Verb-made diffs: what the verbs write, the guard accepts.
   PLAN=.monows/plans/active/demo.md
@@ -571,6 +572,51 @@ policy_findings() {
   expect "R7 policy: a policy change that does not parse refused" 1 "^refused: \.monows/proof-policy\.json: POLICY: .*does not parse" guard
   git reset -q --hard
   PLAN=.monows/plans/active/demo.md
+}
+# Plan pilot-fixes, phase guard (R4): r7-gap, wrapper-name, entryPhase, GIT_* pass-through.
+pf_gate() { # <proof>: amend build to output,unit with that one proof and gate it APPROVED
+  pblock output,unit "$PROOF" "p: build 2 output,unit$TAB$1" "$(vline build 1 APPROVED gate same-session "$(pset_hash output,unit "$1")")" | stage
+}
+pilot_fixes_findings() {
+  local p
+  new_repo "$WORK/pf"
+  pblock output,unit "$PROOF" | stage
+  commit new
+  # r7-gap: the four endings the owner named, then four lists that cannot fail and match none of them.
+  for p in "$PROOF || true" "$PROOF || :" "$PROOF; true" "$PROOF; exit 0" "$PROOF; echo hi" "$PROOF || exit 0" "$PROOF; :" "true || $PROOF"; do
+    pf_gate "$p"
+    expect "r7-gap: a proof that cannot fail refused: $p" 1 "^refused: demo v build 1: proof cannot fail \\(its exit status is always 0" guard
+  done
+  # A command that may end the shell non-zero, or set -e, keeps the list able to fail.
+  for p in "$PROOF || exit 1; true" "set -e; $PROOF; true"; do
+    pf_gate "$p"
+    expect "r7-gap: a list that can still fail accepted, proof re-run: $p" 0 "re-executing proof .*$PROOF" guard
+  done
+  # GIT_* pass-through: the caller's GIT_* variables never reach a re-run proof.
+  pf_gate "! env | grep -q '^GIT_'"
+  expect "GIT_*: a re-run proof sees no caller GIT_DIR, GIT_INDEX_FILE or GIT_WORK_TREE" 0 "re-executing proof" \
+    env GIT_DIR="$PWD/.git" GIT_INDEX_FILE="$PWD/.git/index" GIT_WORK_TREE="$PWD" GIT_ZHRN_PROBE=1 bun "$WORK/zhrn.js" plan guard
+  git reset -q --hard
+
+  # entryPhase: "multiphase" names no phase, so the old-shape field falls back to the entry's head.
+  PLAN=.monows/plans/active/old2.md
+  old_plan APPROVED "test -f never.txt" | sed 's/ phase `build`/ multiphase `build`/' | stage
+  expect "entryPhase: an old-shape entry for multiphase names no phase" 1 "^refused: old2 Validation - 2026-01-01T00:00:00Z — multiphase .*never.txt" guard
+  git reset -q --hard
+  PLAN=.monows/plans/active/demo.md
+
+  # wrapper-name: zhrn-<anything> is not the wrapper; zhrn-dev is.
+  printf '#!/bin/sh\nexec bun "%s/zhrn.js" "$@"\n' "$WORK" > "$WORK/bin/zhrn-dev"
+  cp "$WORK/bin/zhrn-dev" "$WORK/bin/zhrn-fake"
+  chmod +x "$WORK/bin/zhrn-dev" "$WORK/bin/zhrn-fake"
+  policy_repo "$WORK/pf-wrap" "$RULE"
+  pblock output,unit "$PROOF" | stage
+  commit new
+  gate_with output,unit,model "zhrn-fake check formal --expect pass -- true" "$WVIOL"
+  expect "wrapper-name: zhrn-fake check formal does not count" 1 "^refused: demo v build 1: POLICY: .*lacks a wrapper --expect pass command" guard
+  gate_with output,unit,model "zhrn-dev check formal --expect pass -- true" "$WVIOL"
+  expect "wrapper-name: zhrn-dev check formal counts" 0 "re-executing proof .*zhrn-dev" guard
+  git reset -q --hard
 }
 old_plan() { # <verdict> <command>: the five-section shape, one Validation entry
   local tick='`'

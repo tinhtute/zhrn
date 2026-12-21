@@ -7,6 +7,11 @@
 
 import { spawn } from 'node:child_process'
 import { constants } from 'node:os'
+import { DEFAULT_FORMAL_TIMEOUT, parseFormalArgs, type FormalArgs, type FormalOptions as Options } from '../plan/guard'
+
+// The option parser lives in the plan guard (which reads proofs' wrapper options with it) because
+// src/plan may not import from src/check (R9); re-exported so this module stays the CLI's surface.
+export { DEFAULT_FORMAL_TIMEOUT, parseFormalArgs, type FormalArgs }
 
 export const FORMAL_HELP = `Run one model or property checker and classify its result.
 
@@ -41,8 +46,9 @@ Exit codes: 0 pass (or the expected outcome); 1 not the expected outcome;
 
 const USAGE =
   'usage: zhrn check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] -- cmd [args...]\n'
-export const DEFAULT_FORMAL_TIMEOUT = 280
 const MAX_DELAY = 2 ** 31 - 1
+/** On a timeout the group gets SIGTERM, then SIGKILL if it has not closed this many ms later. */
+export const KILL_GRACE_MS = 3000
 
 export type Outcome = 'pass' | 'violation' | 'inconclusive' | 'tool missing' | 'spec error'
 export const OUTCOME_EXIT: Record<Outcome, number> = {
@@ -51,63 +57,6 @@ export const OUTCOME_EXIT: Record<Outcome, number> = {
   inconclusive: 20,
   'tool missing': 30,
   'spec error': 40,
-}
-
-type Options = {
-  expect: 'pass' | 'violation' | undefined
-  timeout: number
-  violationExit: number | undefined
-  violationMatch: RegExp | undefined
-  command: string[]
-}
-type Parsed = { help: true } | ({ help: false } & Options) | null
-
-function parse(argv: string[]): Parsed {
-  const opts: Options = {
-    expect: undefined,
-    timeout: DEFAULT_FORMAL_TIMEOUT,
-    violationExit: undefined,
-    violationMatch: undefined,
-    command: [],
-  }
-  let i = 0
-  const value = (): string | undefined => argv[++i]
-  for (; i < argv.length; i++) {
-    const arg = argv[i] as string
-    if (arg === '--') {
-      opts.command = argv.slice(i + 1)
-      return opts.command.length === 0 ? null : { help: false, ...opts }
-    }
-    if (arg === '-h' || arg === '--help') return { help: true }
-    if (arg === '--expect') {
-      const v = value()
-      // a second --expect would let the text `--expect violation` stand in a command that expects pass
-      if (opts.expect !== undefined || (v !== 'pass' && v !== 'violation')) return null
-      opts.expect = v
-    } else if (arg === '-t' || (arg.startsWith('-t') && arg.length > 2)) {
-      const v = arg === '-t' ? value() : arg.slice(2)
-      if (v === undefined || !/^\d+(\.\d+)?$/.test(v)) return null
-      opts.timeout = Number(v)
-    } else if (arg === '--violation-exit') {
-      const v = value()
-      // 126 and 127 classify as tool missing first, so they could never mean violation.
-      if (v === undefined || !/^\d+$/.test(v)) return null
-      const n = Number(v)
-      if (n < 1 || n > 255 || n === 126 || n === 127) return null
-      opts.violationExit = n
-    } else if (arg === '--violation-match') {
-      const v = value()
-      if (v === undefined || v === '') return null
-      try {
-        opts.violationMatch = new RegExp(v, 'm')
-      } catch {
-        return null
-      }
-    } else {
-      return null
-    }
-  }
-  return null // no `--`: the command boundary is required
 }
 
 type Run = { code: number | null; signal: NodeJS.Signals | null; timedOut: boolean; spawnError: boolean; out: string }
@@ -136,11 +85,14 @@ function runChecker(command: string[], timeoutSec: number): Promise<Run> {
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
     child.stderr.on('data', (chunk: Buffer) => chunks.push(chunk))
     let timedOut = false
+    let killTimer: ReturnType<typeof setTimeout> | undefined
     const timer =
       timeoutSec > 0 && timeoutSec * 1000 <= MAX_DELAY
         ? setTimeout(() => {
             timedOut = true
             killGroup('SIGTERM')
+            // a checker that ignores TERM must not outlive -t
+            killTimer = setTimeout(() => killGroup('SIGKILL'), KILL_GRACE_MS)
           }, timeoutSec * 1000)
         : undefined
     let done = false
@@ -148,6 +100,7 @@ function runChecker(command: string[], timeoutSec: number): Promise<Run> {
       if (done) return
       done = true
       if (timer) clearTimeout(timer)
+      if (killTimer) clearTimeout(killTimer)
       for (const off of forwarded) off()
       resolve({ ...run, timedOut, out: Buffer.concat(chunks).toString() })
     }
@@ -179,15 +132,8 @@ function tail(out: string, n: number): string {
 
 /** `zhrn check formal <argv>`; resolves the exit code. */
 export async function runFormal(argv: string[]): Promise<number> {
-  const parsed = parse(argv)
-  // --expect violation with no declared signal could never be satisfied honestly: fail closed.
-  const undeclared =
-    parsed !== null &&
-    !parsed.help &&
-    parsed.expect === 'violation' &&
-    parsed.violationExit === undefined &&
-    parsed.violationMatch === undefined
-  if (parsed === null || undeclared) {
+  const parsed = parseFormalArgs(argv)
+  if (parsed === null) {
     process.stderr.write(USAGE)
     return 2
   }

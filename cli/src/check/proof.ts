@@ -17,9 +17,9 @@ newly added APPROVED/APPROVE_WITH_REQUESTS entry from staged bytes itself.
 This command only lets an agent sanity-run the exact commands it is about to
 cite, under identical semantics: \`sh -c\`, 5-minute timeout per command
 (-t SECONDS overrides it; 0 disables it), exit 0 required. A command that
-times out is sent SIGTERM and reported as exit 124. SECONDS is a plain
-number (5, 2.5); anything else, such as the suffixes GNU timeout takes (5s,
-1m) or 1e3, is a usage error.
+times out is sent SIGTERM, then SIGKILL 3 s later if it still runs, and is
+reported as exit 124. SECONDS is a plain number (5, 2.5); anything else,
+such as the suffixes GNU timeout takes (5s, 1m) or 1e3, is a usage error.
 
 Exit codes: 0 all proofs pass; 1 at least one failed; 2 usage error.
 `
@@ -28,6 +28,8 @@ const USAGE = 'usage: zhrn check proof [-t seconds] -- cmd...\n'
 export const DEFAULT_TIMEOUT = 300
 const TIMEOUT_RC = 124
 const MAX_DELAY = 2 ** 31 - 1
+/** On a timeout the group gets SIGTERM, then SIGKILL if it has not closed this many ms later. */
+export const KILL_GRACE_MS = 3000
 
 type Parsed = { help: true } | { help: false; timeout: number; commands: string[] } | null
 
@@ -89,16 +91,20 @@ function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out:
     const chunks: Buffer[] = []
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
     let timedOut = false
+    let killTimer: ReturnType<typeof setTimeout> | undefined
     // setTimeout overflows past 2^31-1 ms; a longer -t is unbounded in practice.
     const timer =
       timeoutSec > 0 && timeoutSec * 1000 <= MAX_DELAY
         ? setTimeout(() => {
             timedOut = true
             killGroup('SIGTERM')
+            // a proof that ignores TERM must not outlive -t
+            killTimer = setTimeout(() => killGroup('SIGKILL'), KILL_GRACE_MS)
           }, timeoutSec * 1000)
         : undefined
     const finish = (rc: number) => {
       if (timer) clearTimeout(timer)
+      if (killTimer) clearTimeout(killTimer)
       for (const off of forwarded) off()
       resolve({ rc, out: Buffer.concat(chunks).toString() })
     }
