@@ -75,6 +75,13 @@ export function activePhase(plan: string): string {
   return 'plan'
 }
 
+/** The 1-based line of a second `## Log` heading, or null when the plan has at most one. */
+export function secondLogLine(plan: string): number | null {
+  const all = records(plan)
+  const second = all.indexOf('## Log', all.indexOf('## Log') + 1)
+  return all.indexOf('## Log') !== -1 && second !== -1 ? second + 1 : null
+}
+
 /** The plan has a line that is exactly `## Log` (grep -qx). */
 export function hasLog(plan: string): boolean {
   return records(plan).includes('## Log')
@@ -96,9 +103,8 @@ export function baselineEntry(at: Date, phase: string, sha: string, cmd: string,
  * latin1-encoded too (see the caller).
  */
 export function appendToLog(plan: string, entries: string): string {
-  const all = records(plan)
-  const second = all.indexOf('## Log', all.indexOf('## Log') + 1)
-  if (all.indexOf('## Log') !== -1 && second !== -1) throw new Error(`the plan has two ## Log sections (second at line ${second + 1})`)
+  const second = secondLogLine(plan)
+  if (second !== null) throw new Error(`the plan has two ## Log sections (second at line ${second})`)
   let out = ''
   let inlog = false
   let held = ''

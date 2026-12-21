@@ -199,6 +199,17 @@ describe('zhrn plan baseline: cases', () => {
     expect(readFileSync(path, 'utf8')).toBe('# Plan\n\n- active_phase: `demo`\n\n## Notes\n')
   })
 
+  test('a plan with two ## Log sections: exit 2 naming the second, the commands never run, the plan unchanged (two-logs)', () => {
+    const { repo } = recipeRepo()
+    const body = '# Plan\n\n- active_phase: `demo`\n\n## Log\n\n- a\n\n## Notes\n\n## Log\n\n- b\n'
+    const path = activePlan(repo, 'plan', body)
+    const r = baseline(repo, ['--', 'touch ran'])
+    expect(r.rc).toBe(2)
+    expect(r.stderr).toBe(`baseline: ${ACTIVE}/plan.md has two ## Log sections (second at line 11)\n`)
+    expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(1)
+    expect(readFileSync(path, 'utf8')).toBe(body)
+  })
+
   test('several active plans without --plan: exit 2; --plan <slug> picks one and leaves the other alone', () => {
     const { repo } = recipeRepo()
     const a = activePlan(repo, 'alpha', PLAN_BEFORE())
