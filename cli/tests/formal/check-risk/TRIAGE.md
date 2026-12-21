@@ -10,7 +10,7 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/check/risk.ts` | fast-check | real code, sampled 40 runs (one temp git repo each): exempt iff SemVer 2.0.0 precedence goes up, build metadata ignored | 1.2s | yes | glob-exit-3 |
+| `cli/src/check/risk.ts` | fast-check | real code, sampled 40 runs (one temp git repo each): exempt iff SemVer 2.0.0 precedence goes up, build metadata ignored | 1.2s | yes | glob-exit-3 (fixed) |
 
 glob-exit-3: FIXED. runRisk catches the GlobError the matcher throws and exits 2 (the
 documented usage/config exit; RISK_HELP now lists it). Checks: `refusedGlobExits2` in

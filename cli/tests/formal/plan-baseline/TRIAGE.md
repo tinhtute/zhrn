@@ -10,7 +10,7 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs |
+| `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs (fixed) |
 
 two-logs: FIXED. appendToLog used to write the entries into every `## Log` section while
 baseFromLog read only the first. It now throws "the plan has two ## Log sections (second at

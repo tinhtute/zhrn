@@ -18,26 +18,26 @@ No. The rows proven by `test-plan-guard.sh` are R2-PROOF, R3-JUDGE, RENAME, PS15
 
 ## Bugs found
 
-None is fixed in this plan: each fix changes a public refusal, an exit code or installer output (the T6 stop_if), or lies outside the pilot's write set, so each is logged as a plan `decision` for the owner. The repro is in the named `TRIAGE.md`; each strict property stays out of the pass check and fails today (fast-check exit 10, TLA-ts exit 12).
+Plan `formal-gate` found these and fixed none, since each fix changes a public refusal, an exit code or installer output. Plan `pilot-fixes` (owner decisions 2026-12-21) fixed all fourteen and both latent items: each strict property that failed before now runs in the pass check, or, where no strict property fits, a unit test that failed on the pre-fix commit `e933d35f` holds the fix (the `check` column). The repro is in the named `TRIAGE.md`.
 
-| id | file | tool | finding | repro |
-|---|---|---|---|---|
-| gitignore-bytes | `cli/src/installer/uninstall.ts` | fast-check | uninstall rewrites a pre-existing `.gitignore` instead of restoring its bytes (`a` comes back as `a\n`) | `installer-uninstall/TRIAGE.md` |
-| empty-agents | `cli/src/installer/uninstall.ts` | fast-check | uninstall deletes a pre-existing empty or whitespace-only `AGENTS.md` | `installer-uninstall/TRIAGE.md` |
-| orphan-begin | `cli/src/projection/documents.ts` | fast-check | an `AGENTS.md` with a BEGIN marker and no END loses the owner's text on the second install or update | `projection-documents/TRIAGE.md` |
-| trailing-slash | `cli/src/transaction/plan.ts` | fast-check | `f` and `f/` pass the one-op-per-target refusal, so `[write f, remove f/]` deletes `f` | `transaction-plan/TRIAGE.md` |
-| rollback-dirs | `cli/src/transaction/plan.ts` | fast-check | a failed transaction leaves the parent directories it created | `transaction-plan/TRIAGE.md` |
-| orphan-lock | `cli/src/transaction/plan.ts` | TLA-ts | a stale mutation lock is never recovered after a crash | `transaction-plan/TRIAGE.md` |
-| two-logs | `cli/src/plan/baseline.ts` | fast-check | with two `## Log` sections, appendToLog writes into both | `plan-baseline/TRIAGE.md` |
-| refusal-order | `cli/src/plan/merge.ts` | fast-check | when both sides clash on two keys, the refusal names a different key by argument order | `plan-merge/TRIAGE.md` |
-| split-surrogate | `cli/src/plan/refuse.ts` | fast-check | truncating a refusal can split a surrogate pair | `plan-refuse/TRIAGE.md` |
-| r7-gap | `cli/src/plan/guard.ts` | fast-check | the trivial-proof rule passes proofs that cannot fail but run a command (`bun test \|\| true`); policy, the code matches its stated scope | `plan-guard/TRIAGE.md` |
-| glob-exit-3 | `cli/src/check/risk.ts` | fast-check | `zhrn check risk` exits 3, not the documented 2, on a glob the matcher refuses | `check-risk/TRIAGE.md` |
-| null-manifest | `cli/src/installer/manifest.ts` | fast-check | a `null` manifest gives a raw TypeError, not the ManifestError message (exit still 1) | `installer-manifest/TRIAGE.md` |
-| term-only-timeout | `cli/src/check/formal.ts` | fast-check | a timeout sends SIGTERM only, never SIGKILL (hardening; also `proof.ts`) | `check-formal/TRIAGE.md` |
-| registry-race | `cli/src/installer/registry.ts` | fast-check | register and unregister rewrite the registry without a lock (read, not reproduced) | `installer-registry/TRIAGE.md` |
+| id | file | tool | finding | repro | check |
+|---|---|---|---|---|---|
+| gitignore-bytes | `cli/src/installer/uninstall.ts` | fast-check | uninstall rewrites a pre-existing `.gitignore` instead of restoring its bytes (`a` comes back as `a\n`) | `installer-uninstall/TRIAGE.md` | `gitignoreBytes` property; `uninstall.test.ts` |
+| empty-agents | `cli/src/installer/uninstall.ts` | fast-check | uninstall deletes a pre-existing empty or whitespace-only `AGENTS.md` | `installer-uninstall/TRIAGE.md` | `emptyAgents` property; `uninstall.test.ts` |
+| orphan-begin | `cli/src/projection/documents.ts` | fast-check | an `AGENTS.md` with a BEGIN marker and no END loses the owner's text on the second install or update | `projection-documents/TRIAGE.md` | refuses exactly an orphan BEGIN (property); install and update refuse naming the line |
+| trailing-slash | `cli/src/transaction/plan.ts` | fast-check | `f` and `f/` pass the one-op-per-target refusal, so `[write f, remove f/]` deletes `f` | `transaction-plan/TRIAGE.md` | `oneOpPerTarget` property (`f/`, `f//`, `f/.`); `plan.test.ts` |
+| rollback-dirs | `cli/src/transaction/plan.ts` | fast-check | a failed transaction leaves the parent directories it created | `transaction-plan/TRIAGE.md` | `rollbackKeepsTree` property; `plan.test.ts` |
+| orphan-lock | `cli/src/transaction/plan.ts` | TLA-ts | a stale mutation lock is never recovered after a crash | `transaction-plan/TRIAGE.md` | `lock.tlats` `noOrphan` (takeover by pid and host); SIGKILL child test in `plan.test.ts` |
+| two-logs | `cli/src/plan/baseline.ts` | fast-check | with two `## Log` sections, appendToLog writes into both | `plan-baseline/TRIAGE.md` | `appendToLog` and `zhrn plan baseline` refuse, naming the second line (`baseline.test.ts`) |
+| refusal-order | `cli/src/plan/merge.ts` | fast-check | when both sides clash on two keys, the refusal names a different key by argument order | `plan-merge/TRIAGE.md` | names the first clashing key in sorted order (property; `merge.test.ts`) |
+| split-surrogate | `cli/src/plan/refuse.ts` | fast-check | truncating a refusal can split a surrogate pair | `plan-refuse/TRIAGE.md` | `fit()` clips on code points (property; `refusals.test.ts`) |
+| r7-gap | `cli/src/plan/guard.ts` | fast-check | the trivial-proof rule passes proofs that cannot fail but run a command (`bun test \|\| true`); policy, the code matches its stated scope | `plan-guard/TRIAGE.md` | `complete` property in the pass check; `&&`/`||`/`;` evaluator, 14 `test-plan-guard.sh` cases |
+| glob-exit-3 | `cli/src/check/risk.ts` | fast-check | `zhrn check risk` exits 3, not the documented 2, on a glob the matcher refuses | `check-risk/TRIAGE.md` | exit 2 (property; `risk.test.ts`) |
+| null-manifest | `cli/src/installer/manifest.ts` | fast-check | a `null` manifest gives a raw TypeError, not the ManifestError message (exit still 1) | `installer-manifest/TRIAGE.md` | `refuses null` property |
+| term-only-timeout | `cli/src/check/formal.ts` | fast-check | a timeout sends SIGTERM only, never SIGKILL (hardening; also `proof.ts`) | `check-formal/TRIAGE.md` | SIGKILL 3 s after SIGTERM (`formal.test.ts`, `proof.test.ts`) |
+| registry-race | `cli/src/installer/registry.ts` | fast-check | register and unregister rewrite the registry without a lock (read, not reproduced) | `installer-registry/TRIAGE.md` | registry lock and atomic rename; six-process test in `registry.test.ts` (150 of 150 kept) |
 
-Latent, not counted: `legacy-name` (`installer/paths.ts` maps `a/b` and `a_b` to one saved name; no managed path holds `_` today), `entryPhase` without a word boundary (`plan/guard.ts`, untested).
+Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/paths.ts` maps `a/b` and `a_b`, and `a/b` and `a_2Fb`, to one saved name; install and update now refuse two managed paths with one saved name), `entryPhase` without a word boundary (`plan/guard.ts`; now needs a boundary before `phase`, with a test).
 
 ## Triage
 
@@ -62,7 +62,7 @@ Latent, not counted: `legacy-name` (`installer/paths.ts` maps `a/b` and `a_b` to
 | `cli/src/installer/manifest.ts` | fits: a JSON codec with a round-trip and canonical-order law, plus refusal of any garbage | none: a single call with no state between calls; nothing for a model to step through | none: a single call with no state between calls; nothing for a model to step through |
 | `cli/src/installer/ownership.ts` | fits: the ledger is a keyed map with a first-wins record and a foreign-line-preserving codec, checked against a Map model | none: an in-memory map edited by one caller, with no protocol between actors; the fast-check model covers its op sequences (sampled, 8 ops over 15 keys) | none: the class keeps its state in private fields; TLA-ts would re-model the Map the fast-check model already gives |
 | `cli/src/installer/paths.ts` | fits: the original-file naming must be injective and its names disjoint across the managed set | none: a single call with no state between calls; nothing for a model to step through | none: a single call with no state between calls; nothing for a model to step through |
-| `cli/src/installer/registry.ts` | fits: register/unregister behave as a set of real paths, symlinks and the pre-rename registry included | none: two zhrn runs in different repos do interleave on this per-user file, with no lock (registry-race, below); a model would only restate that race, and there is no lock for a pass check to hold | none: the logic is a set over a file; TLA-ts would re-model the set |
+| `cli/src/installer/registry.ts` | fits: register/unregister behave as a set of real paths, symlinks and the pre-rename registry included | none: the registry lock is the mutation lock of cli/src/transaction/plan.ts, which transaction-plan/lock.tlats already models; a second model would restate it | none: the logic is a set over a file; TLA-ts would re-model the set |
 | `cli/src/installer/retirement.ts` | fits: planRetirement is a decision table over disk bytes, base hash, ledger row and saved original, with a safety law | none: a single planning pass; the cases are combinations of 48 states per path, not transitions, and fast-check samples them | none: same; reads the file system at each step |
 | `cli/src/installer/uninstall.ts` | fits: install → uninstall is a byte-level round trip over generated repositories | fits: the per-file restore/remove/keep decision across install, edit and uninstall is a small state machine | none: uninstallProject reads git, the ledger and the disk in one pass; the decision it makes is the Quint model's, and an extracted TLA-ts copy would stub every input |
 | `cli/src/installer/update.ts` | fits: update after install is a no-op, and a hand-edited AGENTS.md block is refused with nothing written | none: update is one pass that composes install, migration and retirement, each checked in its own module | none: updateProject is one transaction plan over git and the file system; an extracted copy would stub every input |
@@ -95,47 +95,47 @@ Latent, not counted: `legacy-name` (`installer/paths.ts` maps `a/b` and `a_b` to
 | `cli/src/teamwork/rex.ts` | none: drives the external rex binary over processes and files; `zhrn teamwork conformance --runtime rex` is its check | none: the protocol it must keep is modelled in teamwork-mock/mock.qnt; this file is the process plumbing | none: process and file I/O, which TLA-ts cannot run |
 | `cli/src/teamwork/stub.ts` | fits: oneLine and typedLine are pure string rules | none: a pure string rule, no state | none: a pure string rule over unbounded text, and MAX_TYPED_BYTES depends on process.platform |
 | `cli/src/teamwork/types.ts` | none: type declarations only, no runtime code | none: type declarations only | none: type declarations only |
-| `cli/src/transaction/plan.ts` | fits: real op lists run in a temp dir, so rollback can be checked file by file | fits: backup, apply and reverse restore are a small state machine | fits: the mkdir mutation lock is a two-process mutual-exclusion model |
+| `cli/src/transaction/plan.ts` | fits: real op lists run in a temp dir, so rollback can be checked file by file | fits: backup, apply and reverse restore are a small state machine | fits: the mkdir mutation lock, its crash and its takeover are a three-process mutual-exclusion model |
 | `cli/src/types.d.ts` | none: an ambient module declaration for .md imports, no runtime code | none: no runtime code | none: no runtime code |
 
 ## Results
 
 | file | tool | coverage | runtime | ci | bugs |
 |---|---|---|---|---|---|
-| `cli/src/check/formal.ts` | fast-check | real code, sampled 1000 runs: classify agrees with FORMAL_HELP's five-rule table, no violation without a declared signal, every outcome reached | 0.4s | yes | term-only-timeout |
+| `cli/src/check/formal.ts` | fast-check | real code, sampled 1000 runs: classify agrees with FORMAL_HELP's five-rule table, no violation without a declared signal, every outcome reached | 0.4s | yes | term-only-timeout (fixed) |
 | `cli/src/check/panel.ts` | fast-check | real code, sampled 1000 runs: round-trip of null, bool, int, float (integral, -0.0, NaN, infinities), binary strings with lone surrogates, lists, ordered dicts | 0.3s | yes | none |
-| `cli/src/check/risk.ts` | fast-check | real code, sampled 40 runs (one temp git repo each): exempt iff SemVer 2.0.0 precedence goes up, build metadata ignored | 1.2s | yes | glob-exit-3 |
+| `cli/src/check/risk.ts` | fast-check | real code, sampled 40 runs (one temp git repo each): exempt iff SemVer 2.0.0 precedence goes up, build metadata ignored | 1.2s | yes | glob-exit-3 (fixed) |
 | `cli/src/git/group.ts` | fast-check | real code, sampled 200 stages of up to 12 paths: order-free, one sorted line per file, deps by basename, a test follows its staged source, non-vacuous | 0.17s | yes | none |
 | `cli/src/installer/ci-template.ts` | tla-ts | extracted real code with stubs, exhaustive to 4 steps over install/uninstall/old install/edit, 30 states: never touches foreign bytes, removes its own unchanged template | 2.5s | yes | none |
 | `cli/src/installer/consumer.ts` | fast-check | real code and real file system (executeTransaction), sampled 60 runs x 4 properties: round trip, keeps edits, hooks recognised, non-vacuous | 0.09s | yes | none |
 | `cli/src/installer/install.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): idempotent, install twice then uninstall, non-vacuous | 1.2s | yes | none |
 | `cli/src/installer/legacy.ts` | fast-check | real code, sampled 200 runs x 4 properties over marker-like fragments: markers swapped byte for byte, idempotent, gitignore re-keyed with other lines kept, non-vacuous | 0.04s | yes | none |
-| `cli/src/installer/manifest.ts` | fast-check | real code, sampled 200 runs x 4 properties: round trip, canonical bytes, refuses with ManifestError only, non-vacuous | 0.04s | yes | null-manifest |
+| `cli/src/installer/manifest.ts` | fast-check | real code, sampled 200 runs x 5 properties: round trip, canonical bytes, refuses with ManifestError only, refuses null, non-vacuous | 0.04s | yes | null-manifest (fixed) |
 | `cli/src/installer/ownership.ts` | fast-check | real code, sampled 200 runs x 4 properties, 8-op sequences over 15 keys and foreign lines: matches the model, serialize → parse, untouched bytes, non-vacuous | 0.04s | yes | none |
-| `cli/src/installer/paths.ts` | fast-check | real code, sampled 200 runs x 5 properties over 6-token paths: injective, escapes, first name is safePath, disjoint on the managed shape, non-vacuous | 0.03s | yes | legacy-name (latent) |
-| `cli/src/installer/registry.ts` | fast-check | real code and real file system, sampled 100 runs x 2 properties, 8-op sequences over 3 repos and their symlinks: matches the set, non-vacuous | 0.04s | yes | registry-race |
+| `cli/src/installer/paths.ts` | fast-check | real code, sampled 200 runs x 7 properties over 6-token paths: injective, escapes, first name is safePath, disjoint on the managed shape, disjoint or refused on any path, the managed set passes the guard, non-vacuous | 0.04s | yes | legacy-name (latent; refused since pilot-fixes) |
+| `cli/src/installer/registry.ts` | fast-check | real code and real file system, sampled 100 runs x 2 properties, 8-op sequences over 3 repos and their symlinks: matches the set, non-vacuous | 0.4s | yes | registry-race (fixed, below) |
 | `cli/src/installer/retirement.ts` | fast-check | real code and real file system, sampled 200 runs x 3 properties over two retired paths x 48 states each: removes or restores only unchanged files, settles every path, non-vacuous | 0.16s | yes | none |
-| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): roundTrip, keepsEdits, non-vacuous | 1.6s | yes | gitignore-bytes, empty-agents |
+| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 5 properties (git and not): roundTrip, keepsEdits, gitignoreBytes, emptyAgents, non-vacuous | 10.7s | yes | gitignore-bytes, empty-agents (both fixed) |
 | `cli/src/installer/uninstall.ts` | quint | hand model, simulated 3000 samples x 10 steps: a pre-existing file comes back or keeps the consumer's edit, created files leave | 0.8s | yes | none |
 | `cli/src/installer/update.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): no-op after install, refuses an edited block, non-vacuous | 0.8s | yes | none |
 | `cli/src/paths/index.ts` | fast-check | real code, sampled 2000 runs over a 16-character glob alphabet: an escaped path matches itself and only itself (case-sensitive), `*` matches all, `dir/*` iff the path starts with `dir/`, pathLists matches a reference parser | 0.1s | yes | none |
-| `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs |
+| `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs (fixed) |
 | `cli/src/plan/block.ts` | fast-check | real code, sampled 300 runs: roundTrip (parse∘serialize, end, blockEnd), non-vacuous | 0.7s | yes | none |
 | `cli/src/plan/gitread.ts` | fast-check | real code against git, sampled 4 seeded 20-commit DAGs x 40 pairs, loose and after repack (packs, deltas): agreesWithGit, non-vacuous (fast path answers most reads) | 1.1s | yes | none |
-| `cli/src/plan/guard.ts` | fast-check | real code, sampled 500 runs: R7 sound against a sh evaluator (trivial.fc.ts), R6 monotone and AGENTS.md never exempt (lane.fc.ts), non-vacuous | 0.17s | yes | r7-gap |
+| `cli/src/plan/guard.ts` | fast-check | real code, sampled 500 runs: R7 sound and complete against a sh evaluator (trivial.fc.ts), R6 monotone and AGENTS.md never exempt (lane.fc.ts), non-vacuous | 0.17s | yes | r7-gap (fixed) |
 | `cli/src/plan/guard.ts` | quint | hand model of repeatRefusal and phaseDone, one phase, one branch, simulated 2000 samples x 10 steps: phaseDone implies the current set was judged | 0.7s | yes | none |
 | `cli/src/plan/guard.ts` | tla-ts | hand model (same as quint), exhaustive over hashes {0,1,2}, at most 5 sets and 4 v lines, 1571 states | 0.4s | yes | none |
-| `cli/src/plan/merge.ts` | fast-check | real code, sampled 200 runs: commutative, union, canonical, idempotent, non-vacuous | 0.2s | yes | refusal-order |
+| `cli/src/plan/merge.ts` | fast-check | real code, sampled 200 runs: commutative, union, canonical, idempotent, non-vacuous | 0.2s | yes | refusal-order (fixed) |
 | `cli/src/plan/merge.ts` | quint | hand model, simulated 2000 samples x 8 steps: commutative, keeps every key | 1.2s | yes | none |
 | `cli/src/plan/merge.ts` | tla-ts | extracted real code (types as any), exhaustive over a 3-record pool, 2048 states: commutative, idempotent | 6.2s | yes | none |
 | `cli/src/plan/migrate.ts` | fast-check | real code, sampled 200 old-shape plans (1-3 phases, 0-3 baselines on one SHA): migrates (parses, keeps body, p set per phase, base = baseFromLog), non-vacuous | 0.11s | yes | none |
-| `cli/src/plan/refuse.ts` | fast-check | real code, sampled 200 BMP-only rules up to 200 units through REFUSALS.blockMalformed: oneLineFits, non-vacuous | 0.05s | yes | split-surrogate |
+| `cli/src/plan/refuse.ts` | fast-check | real code, sampled 200 BMP-only rules up to 200 units through REFUSALS.blockMalformed: oneLineFits, non-vacuous | 0.05s | yes | split-surrogate (fixed) |
 | `cli/src/plan/trailer.ts` | fast-check | real code, sampled 1000 runs: idempotent, satisfiesCheck, non-vacuous | 0.25s | yes | none |
 | `cli/src/plan/verbs.ts` | fast-check | real code, sampled 100 scenarios of 1-14 verbs: refusals keep bytes, one record per accept, close and gate guards, next line is accepted | 0.1s | yes | none |
 | `cli/src/plan/verbs.ts` | quint | hand model (normal lane), simulated 2000 samples x 12 steps: a closed plan stays closable | 0.9s | yes | none |
 | `cli/src/plan/verbs.ts` | tla-ts | extracted real code, proofSetHash without sha256, exhaustive to 2 appended records, 1029 states: nextLine suggests only acceptable close, gate and unblock | 4.0s | yes | none |
 | `cli/src/pr/state.ts` | fast-check | real code, sampled 200 runs: latest run wins per check (ties to the later entry), jqCompare is a total order, 7-cell rows, one-line ERROR rows, non-vacuous | 0.17s | yes | none |
-| `cli/src/projection/documents.ts` | fast-check | real code, sampled 200 runs over well-formed AGENTS.md files: apply is idempotent, keeps the text outside the block, ensureLines adds each line once, non-vacuous | 0.18s | yes | orphan-begin (repro below) |
+| `cli/src/projection/documents.ts` | fast-check | real code, sampled 200 runs over well-formed AGENTS.md files and over files with markers anywhere: apply is idempotent, keeps the text outside the block, refuses exactly an orphan BEGIN and is idempotent otherwise, ensureLines adds each line once, non-vacuous | 0.2s | yes | orphan-begin (fixed) |
 | `cli/src/runtime/detect.ts` | fast-check | real code over the real runtimes.json, sampled 200 environments: first match wins per axis, an override wins or is refused, matched is exact, non-vacuous | 0.12s | yes | none |
 | `cli/src/runtime/detect.ts` | tla-ts | extracted real code with stubs (DetectError declared, a 3-profile list in place of runtimes.json), exhaustive over 5 env markers, 432 states: first match wins, override wins or is refused, matched is exact | 1.25s | yes | none |
 | `cli/src/runtime/profile.ts` | fast-check | real code, sampled 200 runs: valid files parse unchanged from object and text, each of 8 single defects and bad roots are refused, non-vacuous | 0.29s | yes | none |
@@ -143,6 +143,6 @@ Latent, not counted: `legacy-name` (`installer/paths.ts` maps `a/b` and `a_b` to
 | `cli/src/teamwork/mock.ts` | fast-check | real code, sampled 200 sequences of 2-14 operations on 2 sessions: spawn once, send refused while stopped, pickup only from stopped, inspect matches the model after every step, non-vacuous | 0.44s | yes | none |
 | `cli/src/teamwork/mock.ts` | quint | hand model, simulated 2000 samples x 10 steps, 2 sessions: a stopped agent gains no turn, a live one holds its spawn prompt, a missing one none | 0.72s | yes | none |
 | `cli/src/teamwork/stub.ts` | fast-check | real code, sampled 200 texts with every C0 control, DEL, CRLF and multibyte text: no control reaches the line, the rest is kept, the byte limit is exact, non-vacuous | 0.21s | yes | none |
-| `cli/src/transaction/plan.ts` | fast-check | real code, sampled 200 runs of 0-5 ops (write, remove, mkdir, copy, rename) over a 5-path tree: a failed plan without reported rollback failures leaves the same files and bytes | 0.1s | yes | rollback-dirs, trailing-slash |
+| `cli/src/transaction/plan.ts` | fast-check | real code, sampled 200 runs of 0-5 ops (write, remove, mkdir, copy, rename) over a 5-path tree: a failed plan without reported rollback failures leaves the same files, bytes and directories, and `f` with `f/` in one plan is refused | 0.6s | yes | rollback-dirs, trailing-slash (both fixed, below) |
 | `cli/src/transaction/plan.ts` | quint | hand model, simulated 2000 samples x 4 steps: two ops on distinct targets, abort after any step, a failed plan leaves the files as they were | 0.6s | yes | none |
-| `cli/src/transaction/plan.ts` | tla-ts | hand model, exhaustive over two processes, 12 states: the atomic mkdir lock gives mutual exclusion | 0.6s | yes | orphan-lock |
+| `cli/src/transaction/plan.ts` | tla-ts | hand model, exhaustive over three processes with crash and takeover, 221 states: mutual exclusion, a live holder keeps its lock, no process is refused by a dead holder | 0.5s | yes | orphan-lock (fixed, below) |
