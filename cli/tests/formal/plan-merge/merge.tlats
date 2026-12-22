@@ -3,7 +3,8 @@
 // Coverage: model, exhaustive over a finite instance, real code (types erased to any).
 // State: which records of a three-record pool each of o, a, b holds (up to two each),
 // plus the lane each side carries; every reachable triple is checked.
-// @any Block BlockRecord Base Phase
+// @any Block BlockRecord Base Phase EndLine
+// @decl src/plan/block.ts isEndLine
 // @section src/plan/merge.ts ["// ── Block union (pure)", "// ── Body"]
 
 const POOL = [

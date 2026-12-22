@@ -221,6 +221,20 @@ describe('mergeBlocks', () => {
     expect(mergeBlocks(block([]), closed(1), closed(2))).toMatchObject({ ok: false, field: 'close' })
   })
 
+  test('abandon: one side or the same line merges; another reason, another sha or a close conflicts, in both orders', () => {
+    const end = (r: BlockRecord) => ({ ...block([]), records: [r] })
+    const dropped = (reason: string, n = 1): BlockRecord => ({ kind: 'abandon', sha: sha(n), reason })
+    const kept = merged(block([]), end(dropped('a')), block([vLine('build', 1), pLine('ship', 2)]))
+    expect(kept.records.map((r) => r.kind)).toEqual(['v', 'p', 'abandon'])
+    expect(serializeBlock(kept)).toContain(`\nabandon: ${sha(1)}\ta\n---\n`)
+    expect(merged(block([]), end(dropped('a')), end(dropped('a'))).records).toEqual([dropped('a')])
+    for (const other of [dropped('b'), dropped('a', 2), { kind: 'close', sha: sha(1) } as BlockRecord]) {
+      const refusal = { ok: false as const, field: 'close', rule: 'closed or abandoned differently on each side' }
+      expect(mergeBlocks(block([]), end(dropped('a')), end(other))).toEqual(refusal)
+      expect(mergeBlocks(block([]), end(other), end(dropped('a')))).toEqual(refusal)
+    }
+  })
+
   test('header fields: the changed side wins, two different changes conflict', () => {
     const o = block([])
     const high: Block = { ...o, lane: 'high-risk' }

@@ -446,10 +446,55 @@ describe('checkBlock: done, stale and close', () => {
 
   test('a plan under completed/ needs a close line, and a copy beside active/ is refused (C3)', () => {
     const path = '.monows/plans/completed/demo.md'
-    expect(rules(block(...done), block(...done), probe({ path }))).toEqual(['demo close: a plan under completed/ needs a close line'])
+    expect(rules(block(...done), block(...done), probe({ path }))).toEqual(['demo close: a plan under completed/ needs a close or abandon line'])
     const copy = rules(block(...done, close), block(...done, close), probe({ path, activeCopy: true }))
     expect(copy[0]).toContain('demo path: the plan exists under active/ and completed/')
     expect(rules(block(...done, close), block(...done, close), probe({ path }))).toEqual([])
+  })
+
+  const abandon = 'abandon: ' + SHA + '\towner dropped it'
+
+  test('abandon is accepted whatever the phases are: open, BLOCKED, stale or done, and runs no proof', () => {
+    const open = [...HEAD, ...P]
+    const blocked = [...open, 'v: build 1 BLOCKED - - - - -']
+    const stale = [...done, 'p: build 2 output,unit\tbun test tests/unit']
+    for (const lines of [open, blocked, stale, done]) {
+      const p = probe({ rc: 1, raise: 'high-risk' })
+      expect(rules(block(...lines), block(...lines, abandon), p)).toEqual([])
+      expect(p.ran).toEqual([])
+    }
+  })
+
+  test('abandon does not excuse the other lines of the same diff', () => {
+    const lines = [...HEAD, ...P]
+    expect(rules(block(...lines), block(...lines, V_OK, abandon), probe({ rc: 1 }))[0]).toContain('demo v build 1: ')
+    expect(rules(block(...lines, V_OK), block(...lines, abandon))).toEqual(['demo v build 1: line changed or removed; committed lines are append-only'])
+  })
+
+  test('nothing follows abandon, and a committed abandon line never changes, goes or turns into close', () => {
+    const ended = block(...done, abandon)
+    const follow = 'demo abandon: the plan is abandoned; no line may follow abandon'
+    const gone = 'demo abandon: line changed or removed; committed lines are append-only'
+    expect(rules(ended, block(...done, 'v: build 2 BLOCKED - - - - -', abandon))).toEqual([follow])
+    expect(rules(ended, block(...done))).toEqual([gone])
+    for (const line of [abandon + ' twice', abandon.replace(SHA, SHA2), close]) expect(rules(ended, block(...done, line))).toEqual([gone, follow])
+    expect(rules(block(...done, close), block(...done, abandon))).toEqual([
+      'demo close: line changed or removed; committed lines are append-only',
+      'demo close: the plan is closed; no line may follow close',
+    ])
+  })
+
+  test('abandon: the commit id matches the plan base object format', () => {
+    const lines = [...HEAD, ...P]
+    const wide = 'abandon: ' + 'a'.repeat(64) + '\towner dropped it'
+    expect(rules(block(...lines), block(...lines, wide))).toEqual(['demo abandon: commit id must match the plan base object format'])
+  })
+
+  test('an abandoned plan may sit under completed/, but not beside a copy in active/', () => {
+    const path = '.monows/plans/completed/demo.md'
+    const ended = block(...HEAD, ...P, abandon)
+    expect(rules(ended, ended, probe({ path }))).toEqual([])
+    expect(rules(ended, ended, probe({ path, activeCopy: true }))[0]).toContain('demo path: the plan exists under active/ and completed/')
   })
 
   test('after: waits for the phase to be done, not for any approvable line ever (finding 3)', () => {
@@ -753,6 +798,23 @@ describe('a superseded approvable line: inert when only added sets supersede it,
     expect(rules(block(...x), block(...HEAD, A, SHIP, v(1, HA)), probe({ known: new Set(x), parents: [new Set(x)] }))).toEqual(['demo p build 2: line changed or removed; proof sets change only through amend, which appends'])
   })
 
+  test('a merge of an ended plan stays ended; when both parents ended it, one end line is enough', () => {
+    const open = [...HEAD, A, SHIP]
+    const close = 'close: ' + SHA
+    const abandon = 'abandon: ' + SHA + '\towner dropped it'
+    const parent = (line: string): Probe => probe({ known: new Set([...open, line]), parents: [new Set([...open, line])] })
+    for (const [kind, line] of [['close', close], ['abandon', abandon]] as const) {
+      expect(rules(block(...open), block(...open), parent(line))).toEqual(['demo ' + kind + ': end line of a merge parent removed; an ended plan stays ended'])
+      expect(rules(block(...open), block(...open, line), parent(line))).toEqual([])
+    }
+    expect(rules(block(...open, close), block(...open, close), parent(abandon))).toEqual([])
+    expect(rules(block(...open, abandon), block(...open, abandon), parent(close))).toEqual([])
+    // Not the other way round: HEAD's line is committed, so taking the other parent's in its place is refused.
+    expect(rules(block(...open, close), block(...open, abandon), parent(abandon))).toEqual(['demo close: line changed or removed; committed lines are append-only'])
+    // HEAD's own end line dropped is reported once, as a committed line.
+    expect(rules(block(...open, abandon), block(...open), parent(abandon))).toEqual(['demo abandon: line changed or removed; committed lines are append-only'])
+  })
+
   test('a merged repeat is refused only where the approval could count: the repeat is the current set and the approval the last v line', () => {
     const A3 = 'p: build 3 output,unit\ttest -f nope'
     const P4 = 'p: build 4 output,unit\ttest -f four'
@@ -1003,6 +1065,28 @@ describe('runGuard', () => {
     const kept = await r.guard('--staged')
     expect(kept.code).toBe(0)
     expect(kept.out).not.toContain('re-executing proof')
+  })
+
+  test('a hand-resolved merge may not reopen a plan the other parent abandoned', async () => {
+    const r = repo()
+    const c0 = [...HEAD, 'p: build 1 output,unit\ttest -f nope.txt', 'p: ship 1 output,unit\ttest -f README.md']
+    r.plan(planText(...c0))
+    r.git('commit', '-q', '-m', 'docs(plan): new')
+    const gone = 'abandon: ' + r.git('rev-parse', 'HEAD') + '\towner dropped it'
+    r.git('checkout', '-q', '-b', 'x')
+    r.plan(planText(...c0, gone))
+    r.git('commit', '-q', '-m', 'docs(plan): abandon')
+    r.git('checkout', '-q', 'master')
+    writeFileSync(join(r.dir, 'other.txt'), 'o\n')
+    r.git('add', 'other.txt')
+    r.git('commit', '-q', '-m', 'chore: other')
+    r.git('merge', '--no-commit', '--no-ff', 'x')
+    r.plan(planText(...c0) + 'edited\n')
+    const dropped = await r.guard('--staged')
+    expect(dropped.code).toBe(1)
+    expect(dropped.err).toContain('refused: demo abandon: end line of a merge parent removed; an ended plan stays ended')
+    r.plan(planText(...c0, gone) + 'edited\n')
+    expect((await r.guard('--staged')).code).toBe(0)
   })
 
   test('--range --no-proofs still refuses a cannot-fail proof and a hand edit of a committed line', async () => {

@@ -49,9 +49,12 @@ const vLine: Arbitrary<BlockRecord> = oneof(
   }),
 )
 
-const closeLine: Arbitrary<BlockRecord> = record({ kind: constant('close' as const), sha: constantFrom(...SHA) })
+const endLine: Arbitrary<BlockRecord> = oneof(
+  record({ kind: constant('close' as const), sha: constantFrom(...SHA) }),
+  record({ kind: constant('abandon' as const), sha: constantFrom(...SHA), reason: constantFrom('dropped', 'replaced') }),
+)
 
-const anyRecord = oneof({ arbitrary: pLine, weight: 4 }, { arbitrary: vLine, weight: 4 }, { arbitrary: closeLine, weight: 1 })
+const anyRecord = oneof({ arbitrary: pLine, weight: 4 }, { arbitrary: vLine, weight: 4 }, { arbitrary: endLine, weight: 1 })
 const baseArb: Arbitrary<Base | null> = oneof(constant(null), record({ sha: constantFrom(...SHA), rc: constantFrom(0, 1) }))
 
 function sides(m: MergeModule): Arbitrary<[Block, Block, Block]> {
@@ -87,12 +90,12 @@ export function mergeProps(m: MergeModule): Record<string, Prop> {
       if (r.block.records.length !== keys.size) return false
       return all.every((rec) => r.block.records.some((got) => m.recordKey(got) === m.recordKey(rec) && same(got, rec)))
     }),
-    // An ok result is written in the one canonical order (sortRecords), `close` last.
+    // An ok result is written in the one canonical order (sortRecords), the end line last.
     canonical: property(arb, ([o, a, b]) => {
       const r = m.mergeBlocks(o, a, b)
       if (!r.ok) return true
       const recs = r.block.records
-      return same(m.sortRecords(recs), recs) && recs.every((x, i) => x.kind !== 'close' || i === recs.length - 1)
+      return same(m.sortRecords(recs), recs) && recs.every((x, i) => (x.kind !== 'close' && x.kind !== 'abandon') || i === recs.length - 1)
     }),
     // A refusal names the same field and rule in both argument orders (the lexicographically first clashing key).
     refusalCommutative: property(arb, ([o, a, b]) => {

@@ -5,8 +5,8 @@ import {
   BlockFormatError,
   appendRecord,
   blockEnd,
-  closeLine,
   currentProofSet,
+  endLine,
   lastVLine,
   nextSeq,
   parseBlock,
@@ -31,6 +31,7 @@ const SHA = 'd0a5287b830db2c5ca2e02521ed45c696343d3a4'
 const HEAD = `---\nzhrn-plan: 1\nlane: normal\nphase: a\nphase: b\n`
 const P = 'p: a 1 output,unit\tbun test'
 const V = `v: a 1 APPROVED full independent claude-fable-5-2 ${SHA} 0123456789ab`
+const ABANDON = `abandon: ${SHA}\towner dropped it, run 1 never passed`
 const withLines = (...lines: string[]): string => `${HEAD}${lines.map((line) => `${line}\n`).join('')}---\n`
 
 describe('fixtures', () => {
@@ -121,7 +122,7 @@ describe('fixtures', () => {
     expect(nextSeq(block, 'v', 'ship')).toBe(1)
     expect(currentProofSet(block, 'nope')).toBeNull()
     expect(lastVLine(block, 'ship')).toBeNull()
-    expect(closeLine(block)).toBeNull()
+    expect(endLine(block)).toBeNull()
   })
 
   test('block and unblock lines carry no judge fields', () => {
@@ -133,12 +134,24 @@ describe('fixtures', () => {
 
   test('a closed plan, and a block without base or records', () => {
     const closed = parsed(read('closed.md')).block
-    expect(closeLine(closed)).toEqual({ kind: 'close', sha: '4aba350e1f4aba350e1f4aba350e1f4aba350e1f' })
+    expect(endLine(closed)).toEqual({ kind: 'close', sha: '4aba350e1f4aba350e1f4aba350e1f4aba350e1f' })
     expect(closed.base?.rc).toBe(1)
     const bare = parsed(read('no-base.md'))
     expect(bare.block.base).toBeNull()
     expect(bare.block.records).toEqual([])
     expect(bare.end).toBe(read('no-base.md').length)
+  })
+
+  test('an abandon line ends a plan with phases open, and reads back byte for byte', () => {
+    for (const lines of [[ABANDON], [P, V, ABANDON], [P, 'v: a 1 BLOCKED - - - - -', ABANDON]]) {
+      const text = withLines(...lines)
+      const { block } = parsed(text)
+      expect(endLine(block)).toEqual({ kind: 'abandon', sha: SHA, reason: 'owner dropped it, run 1 never passed' })
+      expect(serializeBlock(block)).toBe(text)
+    }
+    const { block, end } = parsed(withLines(P))
+    expect(appendRecord(withLines(P), end, { kind: 'abandon', sha: SHA, reason: 'owner dropped it, run 1 never passed' })).toBe(withLines(P, ABANDON))
+    expect(endLine(block)).toBeNull()
   })
 
   test('proof commands keep shell syntax byte for byte', () => {
@@ -291,6 +304,16 @@ describe('refused input', () => {
     ['short close sha', withLines('close: abc'), 'close', 6],
     ['a record after close', withLines(`close: ${SHA}`, P), 'close', 7],
     ['two close lines', withLines(`close: ${SHA}`, `close: ${SHA}`), 'close', 7],
+    ['short abandon sha', withLines('abandon: abc\tdropped'), 'abandon', 6],
+    ['abandon without a reason', withLines(`abandon: ${SHA}`), 'abandon', 6],
+    ['abandon with a space for the tab', withLines(ABANDON.replace('\t', ' ')), 'abandon', 6],
+    ['abandon with an empty reason', withLines(`abandon: ${SHA}\t`), 'abandon.reason', 6],
+    ['abandon reason with a trailing space', withLines(ABANDON + ' '), 'abandon.reason', 6],
+    ['abandon reason with a second tab', withLines(ABANDON + '\tand more'), 'abandon.reason', 6],
+    ['a record after abandon', withLines(ABANDON, P), 'abandon', 7],
+    ['two abandon lines', withLines(ABANDON, ABANDON), 'abandon', 7],
+    ['close after abandon', withLines(ABANDON, `close: ${SHA}`), 'abandon', 7],
+    ['abandon after close', withLines(`close: ${SHA}`, ABANDON), 'close', 7],
   ]
   for (const [name, text, field, line] of cases) {
     test(`malformed: ${name}`, () => {
@@ -315,6 +338,10 @@ describe('refused input', () => {
       expect(() => serializeBlock({ ...block, records: [{ ...set, proofs: [proof] }] })).toThrow(BlockFormatError)
     }
     expect(() => serializeRecord({ ...set, proofs: [] })).toThrow(BlockFormatError)
+    for (const reason of ['a\tb', 'a\nb', ' a', 'a ', '', 'caf\u{e9}']) {
+      expect(() => serializeRecord({ kind: 'abandon', sha: SHA, reason })).toThrow(BlockFormatError)
+    }
+    expect(() => serializeRecord({ kind: 'abandon', sha: 'abc', reason: 'a' })).toThrow(BlockFormatError)
     expect(() => serializeRecord({ ...set, classes: [] })).toThrow(BlockFormatError)
     expect(() => serializeRecord({ ...set, seq: 0 })).toThrow(BlockFormatError)
     expect(() => serializeBlock({ ...block, phases: [] })).toThrow(BlockFormatError)

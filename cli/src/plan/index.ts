@@ -12,6 +12,7 @@ export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
       --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]
   amend <phase> --classes <c> --proof '<cmd>'...
   close
+  abandon --reason '<text>'
   block | unblock <phase>
   migrate
   base

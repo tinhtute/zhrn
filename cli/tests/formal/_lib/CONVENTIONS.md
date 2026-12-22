@@ -68,7 +68,7 @@ The pilot uses only cli devDependencies: `fast-check`, `@informalsystems/quint` 
   - `// @any T1 T2` declares `type T = any` for the types the extracted code names.
   - The assembler strips `export` from extracted code, so only the harness's exports become actions and invariants. A marker that matches zero lines, or more than one, is a spec error (exit 40). This way a source change cannot silently empty a check.
 - The rest of the file is the harness: state, actions and invariants.
-  - Keep the state space small. `plan-verbs` stops at two appended records: 1029 states in about 4 s. Six records did not finish in 300 s.
+  - Keep the state space small. `plan-verbs` stops at two appended records: 1086 states in about 4 s. Six records did not finish in 300 s.
   - Name every substitution in the header. For example, `plan-verbs` defines `proofSetHash` as the real `proofPayload` without the sha256 step, because `node:crypto` does not load.
 - The `.tlats` extension keeps harness files out of `bun run typecheck` (they reference names that exist only after assembly). The output file is `<stem>.tla.ts`.
 - The broken file is `// @base <stem>.tlats` plus `// @mutate [...]` lines. The mutation applies to the assembled text, so it can hit the real code.

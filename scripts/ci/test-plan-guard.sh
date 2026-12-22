@@ -318,6 +318,37 @@ mode_default() {
   add_plans
   expect "verb-made close accepted" 0 "" guard
 
+  # zhrn plan abandon: ends a plan whose phases are open or BLOCKED. Only an end line lets a plan leave active/.
+  PLAN=.monows/plans/active/demo.md
+  local ended=.monows/plans/completed/demo.md
+  new_repo "$WORK/abandonverb"
+  block normal 'v: build 1 BLOCKED - - - - -' | stage
+  commit "blocked plan"
+  mkdir -p .monows/plans/completed
+  git mv "$PLAN" "$ended"
+  expect "abandon: a move to completed/ without an end line refused" 1 "^refused: demo close: a plan under completed/ needs a close or abandon line" guard
+  git mv "$ended" "$PLAN"
+  expect "abandon: close refused while a phase is BLOCKED" 1 "^refused: " zhrn plan close
+  expect "abandon: no reason is a usage error" 2 "^usage: " zhrn plan abandon
+  expect "verb: abandon" 0 "" zhrn plan abandon --reason "owner dropped it"
+  expect "abandon: a gate on an abandoned plan refused" 1 "^refused: abandon: plan abandoned at " zhrn plan gate ship --verdict APPROVED --mode gate --judge same-session --judge-model opus
+  add_plans
+  expect "verb-made abandon accepted, no proof run" 0 "" guard
+  git mv "$PLAN" "$ended"
+  expect "abandon and move to completed/ in one commit accepted" 0 "" guard
+  commit "abandon"
+  sed 's/owner dropped it/finished/' "$ended" >"$ended.new" && mv "$ended.new" "$ended"
+  git add "$ended"
+  expect "abandon: a committed reason edited refused" 1 "^refused: demo abandon: line changed or removed" guard
+  git checkout -q HEAD -- "$ended"
+  sed '/^abandon: /d' "$ended" >"$ended.new" && mv "$ended.new" "$ended"
+  git add "$ended"
+  expect "abandon: a committed abandon line removed refused" 1 "^refused: demo abandon: line changed or removed" guard
+  git checkout -q HEAD -- "$ended"
+  git rm -q "$ended"
+  expect "abandon: deleting the abandoned plan refused" 1 "^refused: demo block: the plan was deleted" guard
+  git checkout -q HEAD -- "$ended"
+
   # zhrn plan base: a base-less block gains exactly the Log-derived base; the guard reads the staged body.
   PLAN=.monows/plans/active/demo.md
   new_repo "$WORK/baseverb"

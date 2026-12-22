@@ -28,7 +28,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { GlobError, globMatches, pathLists } from '../paths'
 import { baseFromLog } from './baseline'
-import { closeLine, currentProofSet, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
+import { currentProofSet, endLine, isEndLine, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
 import { createGitReader } from './gitread'
 import { findRoot } from './select'
 import builtinModels from '../../../models.json'
@@ -36,6 +36,7 @@ import { checkMessage, phaseDone, prepareMessage, trailerPhase, type PlanTrailer
 import {
   ACTIVE_PLANS_DIR,
   COMPLETED_PLANS_DIR,
+  END_WORD,
   EXIT,
   FLAG_NO_PROOFS,
   FLAG_RANGE,
@@ -568,7 +569,7 @@ function gateCommand(phase: string, lane: Lane): string {
 }
 
 function recordLabel(record: BlockRecord): string {
-  return record.kind === 'close' ? 'close' : record.kind + ' ' + record.phase + ' ' + record.seq
+  return isEndLine(record) ? record.kind : record.kind + ' ' + record.phase + ' ' + record.seq
 }
 
 /** R3, H3, R8 on one new gate line; the first problem only, as the hook did. */
@@ -686,6 +687,15 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({ field: held[1] + ' ' + held[2] + ' ' + held[3], rule: 'line of a merge parent changed or removed; ' + how, next: undo })
     }
   }
+  // When HEAD closed and the other parent abandoned, or the reverse, the result keeps HEAD's end line (dropping it is
+  // refused above), so the other parent's is required only when the result has none.
+  if (endLine(next) === null) {
+    for (const line of new Set(parentSides.flatMap((side) => [...side]))) {
+      const held = /^(close|abandon): /.exec(line)
+      if (held === null || oldLines.has(line)) continue
+      refusals.push({ field: held[1] ?? '', rule: 'end line of a merge parent removed; an ended plan stays ended', next: 'put it back as the last line of the block: ' + line })
+    }
+  }
 
   // Structure every verb keeps: a proof set per phase, seqs 1..n without a gap.
   for (const phase of next.phases) {
@@ -704,8 +714,9 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     const line = serializeRecord(r)
     return !oldLines.has(line) && !env.known.has(line)
   })
-  if (old !== null && closeLine(old) !== null && added.length > 0) {
-    refusals.push({ field: 'close', rule: 'the plan is closed; no line may follow close', next: undo })
+  const ended = old === null ? null : endLine(old)
+  if (ended !== null && added.length > 0) {
+    refusals.push({ field: ended.kind, rule: 'the plan is ' + END_WORD[ended.kind] + '; no line may follow ' + ended.kind, next: undo })
   }
   const ran = new Set<string>()
 
@@ -746,7 +757,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   }
 
   for (const record of added) {
-    const sha = record.kind === 'close' ? record.sha : record.kind === 'v' ? record.judgedSha : null
+    const sha = isEndLine(record) ? record.sha : record.kind === 'v' ? record.judgedSha : null
     if (sha !== null && next.base !== null && sha.length !== next.base.sha.length) {
       refusals.push({ field: recordLabel(record), rule: 'commit id must match the plan base object format', next: undo })
       continue
@@ -825,9 +836,9 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   }
 
   if (env.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
-    if (closeLine(next) === null) refusals.push({ field: 'close', rule: 'a plan under completed/ needs a close line', next: 'zhrn plan close --plan ' + slug })
+    if (endLine(next) === null) refusals.push({ field: 'close', rule: 'a plan under completed/ needs a close or abandon line', next: 'zhrn plan close --plan ' + slug })
     if (env.activeCopy) {
-      refusals.push({ field: 'path', rule: 'the plan exists under active/ and completed/; a close is a move, not a copy', next: 'git rm --cached ' + ACTIVE_PLANS_DIR + '/' + slug + '.md' })
+      refusals.push({ field: 'path', rule: 'the plan exists under active/ and completed/; ending a plan moves it, never copies it', next: 'git rm --cached ' + ACTIVE_PLANS_DIR + '/' + slug + '.md' })
     }
   }
   return refusals.map((r) => ({ ...r, field: slug + ' ' + r.field }))

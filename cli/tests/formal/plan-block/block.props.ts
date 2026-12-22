@@ -2,9 +2,9 @@
 // against the module so the pass check runs them on the real file and the broken
 // check on a mutant of it. Coverage: property, sampled, real code.
 
-import { array, constant, constantFrom, integer, option, record, string, stringMatching, subarray, uniqueArray, property, type Arbitrary } from 'fast-check'
+import { array, constant, constantFrom, integer, oneof, option, record, string, stringMatching, subarray, uniqueArray, property, type Arbitrary } from 'fast-check'
 import type * as BlockModule from '../../../src/plan/block'
-import type { Block, BlockRecord } from '../../../src/plan/types'
+import type { Block, BlockRecord, EndLine } from '../../../src/plan/types'
 import type { Prop } from '../_lib/fc'
 
 type M = Pick<typeof BlockModule, 'parseBlock' | 'serializeBlock' | 'blockEnd'>
@@ -12,6 +12,7 @@ type M = Pick<typeof BlockModule, 'parseBlock' | 'serializeBlock' | 'blockEnd'>
 const name = stringMatching(/^[a-z0-9][a-z0-9-]{0,6}$/)
 const sha = stringMatching(/^[0-9a-f]{40}$/)
 const proof = stringMatching(/^[!-~]([ -~]{0,10}[!-~])?$/)
+const end: Arbitrary<EndLine> = oneof(record({ kind: constant('close' as const), sha }), record({ kind: constant('abandon' as const), sha, reason: proof }))
 const classes = subarray(['output', 'unit', 'integration', 'property', 'model', 'proof'] as const, { minLength: 1 })
 
 /** Canonical blocks: seqs count up per phase and kind, BLOCKED lines carry no judge fields. */
@@ -30,7 +31,7 @@ export const blockArb: Arbitrary<Block> = uniqueArray(name, { minLength: 1, maxL
       }),
       { maxLength: 5 },
     ),
-    close: option(sha, { nil: null }),
+    end: option(end, { nil: null }),
   }).map((b) => {
     const seq = new Map<string, number>()
     const next = (k: string): number => {
@@ -53,7 +54,7 @@ export const blockArb: Arbitrary<Block> = uniqueArray(name, { minLength: 1, maxL
         proofHash: blocked ? null : 'abcdefabcdef',
       } as BlockRecord)
     }
-    if (b.close !== null) records.push({ kind: 'close', sha: b.close } as BlockRecord)
+    if (b.end !== null) records.push(b.end)
     return { version: 1, lane: b.lane, base: b.base, phases: names.map((n) => ({ name: n, after: [] })), records } as Block
   }),
 )
@@ -68,10 +69,10 @@ export function blockProps(m: M): Record<string, Prop> {
       const parsed = m.parseBlock(text + body)
       return parsed.ok && same(parsed.block, b) && parsed.end === text.length && m.blockEnd(new TextEncoder().encode(text + body)) === text.length
     }),
-    // Non-vacuous: the generator reaches multi-proof p lines, v lines and close lines.
+    // Non-vacuous: the generator reaches multi-proof p lines, v lines, close lines and abandon lines.
     nonVacuous: property(array(blockArb, { minLength: 50, maxLength: 50 }), (batch) => {
       const recs = batch.flatMap((b) => b.records)
-      return recs.some((r) => r.kind === 'p' && r.proofs.length > 1) && recs.some((r) => r.kind === 'v') && recs.some((r) => r.kind === 'close')
+      return recs.some((r) => r.kind === 'p' && r.proofs.length > 1) && recs.some((r) => r.kind === 'v') && recs.some((r) => r.kind === 'close') && recs.some((r) => r.kind === 'abandon')
     }),
   }
 }

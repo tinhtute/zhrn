@@ -4,7 +4,7 @@
 //   refused: <field>: <rule>; next: <one valid command>
 // Verbs build refusals only through REFUSALS, so a test can walk every one.
 
-import { EXIT, type PlanContext, type Refusal } from './types'
+import { END_WORD, EXIT, type EndLine, type PlanContext, type Refusal } from './types'
 
 /** Collapse anything that would break the one-line shape. */
 function oneLine(s: string): string {
@@ -137,9 +137,9 @@ export const REFUSALS = {
     rule: `derived rc=${rc} is above 255`,
     next: `zhrn plan status${p}`,
   }),
-  closed: (sha: string, p: string): Refusal => ({
-    field: 'close',
-    rule: `plan closed at ${sha.slice(0, 7)}`,
+  ended: (end: EndLine, p: string): Refusal => ({
+    field: end.kind,
+    rule: `plan ${END_WORD[end.kind]} at ${end.sha.slice(0, 7)}`,
     next: `zhrn plan status${p}`,
   }),
   afterNotApproved: (phase: string, dep: string, p: string): Refusal => ({

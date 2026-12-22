@@ -11,7 +11,10 @@ module verbs {
 
   var pseq: str -> int
   var vl: str -> { verdict: str, judged: int, mode: str }
-  var closed: bool
+  /// "open", "closed" or "abandoned"
+  var end: str
+  /// true once a verb ran on a closed or abandoned plan
+  var late: bool
 
   def done(ph: str): bool = vl.get(ph).verdict == "APPROVED" and vl.get(ph).judged == pseq.get(ph)
   def laneOk(ph: str): bool = Set("gate", "full").contains(vl.get(ph).mode)
@@ -20,38 +23,44 @@ module verbs {
   action init = all {
     pseq' = Map("a" -> 1, "b" -> 1),
     vl' = Map("a" -> NONE, "b" -> NONE),
-    closed' = false,
+    end' = "open",
+    late' = false,
   }
 
   action amend(ph: str): bool = all {
-    not(closed), pseq.get(ph) < 3,
-    pseq' = pseq.set(ph, pseq.get(ph) + 1), vl' = vl, closed' = closed,
+    end == "open", pseq.get(ph) < 3,
+    pseq' = pseq.set(ph, pseq.get(ph) + 1), vl' = vl, end' = end, late' = (late or end != "open"),
   }
   action gate(ph: str, verdict: str, mode: str): bool = all {
-    not(closed), not(blocked(ph)), AFTER.get(ph).forall(d => done(d)),
-    vl' = vl.set(ph, { verdict: verdict, judged: pseq.get(ph), mode: mode }), pseq' = pseq, closed' = closed,
+    end == "open", not(blocked(ph)), AFTER.get(ph).forall(d => done(d)),
+    vl' = vl.set(ph, { verdict: verdict, judged: pseq.get(ph), mode: mode }), pseq' = pseq, end' = end, late' = (late or end != "open"),
   }
   action block(ph: str): bool = all {
-    not(closed), not(blocked(ph)),
-    vl' = vl.set(ph, { verdict: "BLOCKED", judged: 0, mode: "none" }), pseq' = pseq, closed' = closed,
+    end == "open", not(blocked(ph)),
+    vl' = vl.set(ph, { verdict: "BLOCKED", judged: 0, mode: "none" }), pseq' = pseq, end' = end, late' = (late or end != "open"),
   }
   action unblock(ph: str): bool = all {
-    not(closed), blocked(ph),
-    vl' = vl.set(ph, { verdict: "UNBLOCKED", judged: 0, mode: "none" }), pseq' = pseq, closed' = closed,
+    end == "open", blocked(ph),
+    vl' = vl.set(ph, { verdict: "UNBLOCKED", judged: 0, mode: "none" }), pseq' = pseq, end' = end, late' = (late or end != "open"),
   }
   action close: bool = all {
-    not(closed), PHASES.forall(ph => done(ph) and laneOk(ph)),
-    closed' = true, pseq' = pseq, vl' = vl,
+    end == "open", PHASES.forall(ph => done(ph) and laneOk(ph)),
+    end' = "closed", pseq' = pseq, vl' = vl, late' = (late or end != "open"),
   }
-  action stay: bool = all { pseq' = pseq, vl' = vl, closed' = closed }
+  // The owner's decision, not a verdict: no phase is checked.
+  action abandon: bool = all {
+    end == "open",
+    end' = "abandoned", pseq' = pseq, vl' = vl, late' = (late or end != "open"),
+  }
+  action stay: bool = all { pseq' = pseq, vl' = vl, end' = end, late' = late }
 
   action step = {
     nondet ph = PHASES.oneOf()
     nondet verdict = Set("APPROVED", "REQUEST_CHANGES").oneOf()
     nondet mode = Set("gate", "full", "bounded").oneOf()
-    any { amend(ph), gate(ph, verdict, mode), block(ph), unblock(ph), close, stay }
+    any { amend(ph), gate(ph, verdict, mode), block(ph), unblock(ph), close, abandon, stay }
   }
 
-  // A closed plan stays closable: no verb changes it after close.
-  val inv = closed implies PHASES.forall(ph => done(ph) and laneOk(ph))
+  // A closed plan stays closable, and no verb runs after close or abandon.
+  val inv = not(late) and (end == "closed" implies PHASES.forall(ph => done(ph) and laneOk(ph)))
 }
