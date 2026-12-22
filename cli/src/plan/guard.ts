@@ -687,7 +687,8 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({ field: held[1] + ' ' + held[2] + ' ' + held[3], rule: 'line of a merge parent changed or removed; ' + how, next: undo })
     }
   }
-  // A close on one side against an abandon on the other keeps one of the two, so only a result with no end line is refused.
+  // When HEAD closed and the other parent abandoned, or the reverse, the result keeps HEAD's end line (dropping it is
+  // refused above), so the other parent's is required only when the result has none.
   if (endLine(next) === null) {
     for (const line of new Set(parentSides.flatMap((side) => [...side]))) {
       const held = /^(close|abandon): /.exec(line)

@@ -224,6 +224,17 @@ describe('zhrn plan baseline: cases', () => {
     }
   })
 
+  test('a plan abandoned while the commands run: refused under the lock, no entry written', () => {
+    const { repo } = recipeRepo()
+    const sha = git(repo, 'rev-parse', 'HEAD')
+    const text = `---\nzhrn-plan: 1\nlane: normal\nbase: ${sha} rc=0\nphase: demo\np: demo 1 output,unit\tbun test\n---\n${PLAN_BEFORE()}`
+    const path = activePlan(repo, 'plan', text)
+    const r = baseline(repo, ['--', `'${process.execPath}' '${CLI}' plan abandon --reason dropped`])
+    expect([r.rc, r.stdout]).toEqual([1, ''])
+    expect(r.stderr).toContain('rc=0\nrefused: abandon: plan abandoned at ' + sha.slice(0, 7))
+    expect(readFileSync(path, 'utf8')).toBe(text.replace('\tbun test\n---\n', `\tbun test\nabandon: ${sha}\tdropped\n---\n`))
+  })
+
   test('several active plans without --plan: exit 2; --plan <slug> picks one and leaves the other alone', () => {
     const { repo } = recipeRepo()
     const a = activePlan(repo, 'alpha', PLAN_BEFORE())

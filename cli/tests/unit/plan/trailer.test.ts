@@ -35,7 +35,9 @@ describe('trailer line and phase', () => {
 
   test('a close names "close"', () => {
     const done = [...HEAD, OK('build'), OK('ship')]
-    expect(trailerPhase(block(...done), block(...done, 'close: ' + SHA))).toBe('close')
+    const ended = block(...done, 'close: ' + SHA)
+    expect(trailerPhase(block(...done), ended)).toBe('close')
+    expect(trailerPhase(ended, ended)).toBe('ship')
   })
 
   test('an abandon names "abandon"', () => {

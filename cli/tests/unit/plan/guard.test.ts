@@ -809,6 +809,8 @@ describe('a superseded approvable line: inert when only added sets supersede it,
     }
     expect(rules(block(...open, close), block(...open, close), parent(abandon))).toEqual([])
     expect(rules(block(...open, abandon), block(...open, abandon), parent(close))).toEqual([])
+    // Not the other way round: HEAD's line is committed, so taking the other parent's in its place is refused.
+    expect(rules(block(...open, close), block(...open, abandon), parent(abandon))).toEqual(['demo close: line changed or removed; committed lines are append-only'])
     // HEAD's own end line dropped is reported once, as a committed line.
     expect(rules(block(...open, abandon), block(...open), parent(abandon))).toEqual(['demo abandon: line changed or removed; committed lines are append-only'])
   })
