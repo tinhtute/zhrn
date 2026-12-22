@@ -11,9 +11,9 @@ Read-only, 72 records: **25 safe to apply, 18 for ní, 13 to measure first, 16 d
 - **`migrate` (10): almost nothing.** Zhrn has no code that calls Claude, and its agents use family names like `opus`, so they already get the newest models.
 - **`prompt-audit` (39): mostly text that is no longer true.** Links to deleted docs, "never blocks" where it does block, and four steps that stop when any other plan is active.
 - **`harness-audit` (23): mostly needless stops.** Writers must stop even for choices they could undo, and can't say "my environment is broken".
-- **Both sets of edits exist as patches** made on `8e6b5350`: `audits/safe.patch` and `audits/owner.patch`. Tui tried them only in a scratch copy; there, all 1,114 unit tests, the 55 plan-rule checks and the skill and agent checks passed, first with the safe patch and then with both.
+- **Both sets of edits exist as patches** made on `8e6b5350`: `audits/safe.patch` and `audits/owner.patch`. Tui tried them only in a scratch copy; there, with both applied, all 1,114 unit tests, the 55 plan-rule checks and the skill and agent checks passed.
 
-## The work: ten small PRs, then a real job
+## The work: eleven small PRs, then a real job
 Each line is one plan and one PR. All touch high-risk paths, so each gets a separate reviewer agent.
 - **0. `audit-edits`** (20 min): apply the safe patch, plus the owner edits ní says yes to. *Check: the patch's own checks and the full test set pass.*
 - **1. `cut-unused`** (1 h 15): delete exactly 43 files, 2,997 lines: `zhrn teamwork` with its tests and playbook (39 files), the `sub-lead` agent, two git guides, one librarian file nothing links to. *Check: the list of deleted files matches the approved hash, and nothing live names them.*

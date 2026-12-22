@@ -4,7 +4,7 @@ State on 2026-12-22: the three audits and the plan are finished. No zhrn code, s
 
 | File | What it holds |
 |---|---|
-| [plan.md](plan.md) | the plan: ten small PRs, their order, and what the owner still decides |
+| [plan.md](plan.md) | the plan: eleven small PRs, their order, and what the owner still decides |
 | [prs/](prs/) | per PR: requirements with acceptance commands, tasks, owners, files, risks |
 | [prs/cut-list.txt](prs/cut-list.txt) | the 43 files PR 1 deletes, waiting for the owner's yes |
 | [audits/](audits/) | 72 audit records with exact old and new text, and two patches |
@@ -13,10 +13,17 @@ State on 2026-12-22: the three audits and the plan are finished. No zhrn code, s
 ## Continue on another machine
 
 1. `git fetch origin && git switch feat/full-rewrite`, then `bash scripts/install-git-hooks.sh` and `(cd cli && bun install --frozen-lockfile)`.
-2. Check that `zhrn --version` prints 0.49.0 or newer.
+2. `zhrn --version` must print 0.49.0 or newer. If not, run `bash scripts/reinstall-all.sh` from a clean `master`; it installs the skills, agents, hooks and `zhrn`.
 3. Tell the agent: "read `.monows/research/zhrn-autopilot-fde/README.md` and `plan.md`, ask me the questions under Ní decides, then lock `audit-edits`".
-4. Step 0 applies the patches on a new branch from `master`:
-   `git apply .monows/research/zhrn-autopilot-fde/audits/safe.patch`, then `owner.patch` without the edits the owner refused. `owner.patch` applies only on top of `safe.patch`.
+4. `feat/full-rewrite` (PR #448) only carries these documents. Every PR in the plan starts on its own new branch from `master`, whether or not #448 is merged. Step 0 applies the patches there:
+
+   ```bash
+   A=origin/feat/full-rewrite:.monows/research/zhrn-autopilot-fde/audits   # after #448 merges: origin/master:…
+   git show "$A/safe.patch" | git apply
+   git show "$A/owner.patch" | git apply   # first take out the edits the owner refused
+   ```
+
+   `owner.patch` applies only on top of `safe.patch`.
 5. The lane is high-risk, so the lock writes only the Goal, and `to-plan` writes the phases from [prs/](prs/).
 
 ## Decided by the owner, 2026-12-22

@@ -3,7 +3,7 @@
 > Written by a read-only planning agent on 2026-12-22 against `8e6b5350` (0.49.0). It ran no test and changed nothing.
 > Corrections made afterwards by the lead, which win over the text below:
 > - The 43 paths are in [cut-list.txt](cut-list.txt). The lead recomputed the hash in R1 and the 2,997 lines: both match.
-> - Step 0 (`audit-edits`) lands first. It already changes `git/SKILL.md:10`, `work-full.md:25`, `scripts/ci/plan-invariants.tsv:61` and the ADR links in `skills/stages/README.md` and `check-review.md`, so skip those here.
+> - Step 0 (`audit-edits`) lands first. It already changes `git/SKILL.md:10`, `work-full.md:25` (only if the owner accepts H12), `scripts/ci/plan-invariants.tsv:61` and the ADR links in `skills/stages/README.md` and `check-review.md`, so skip those here.
 > - `judge_profile` leaves `guard.ts` in plan 3a, task T3.
 > - "Delete" means `trash` plus staging the removal. The owner's rules forbid `rm`.
 
