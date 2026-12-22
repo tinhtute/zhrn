@@ -24,7 +24,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   noLog: () => REFUSALS.noLog(p),
   twoLogs: () => REFUSALS.twoLogs(12, p),
   baselineRc: () => REFUSALS.baselineRc(999, p),
-  closed: () => REFUSALS.closed('0123456789abcdef0123456789abcdef01234567', p),
+  ended: () => REFUSALS.ended({ kind: 'abandon', sha: '0123456789abcdef0123456789abcdef01234567', reason: 'x'.repeat(300) }, p),
   afterNotApproved: () => REFUSALS.afterNotApproved(ph, 'consumer', p),
   phaseBlocked: () => REFUSALS.phaseBlocked(ph, p),
   phaseNotBlocked: () => REFUSALS.phaseNotBlocked(ph, p),

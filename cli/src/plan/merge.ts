@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseBlock, serializeBlock } from './block'
+import { isEndLine, parseBlock, serializeBlock } from './block'
 import { EXIT } from './types'
 import type { Base, Block, BlockRecord, ParseResult, Phase, Refusal } from './types'
 
@@ -16,9 +16,9 @@ import type { Base, Block, BlockRecord, ParseResult, Phase, Refusal } from './ty
 
 export type BlockMerge = { ok: true; block: Block } | { ok: false; field: string; rule: string }
 
-/** The identity of a record: `p` and `v` lines each count seq per phase. */
+/** The identity of a record: `p` and `v` lines each count seq per phase; a plan ends once, so close and abandon share one key. */
 export function recordKey(r: BlockRecord): string {
-  return r.kind === 'close' ? 'close' : `${r.kind}\t${r.phase}\t${r.seq}`
+  return isEndLine(r) ? 'close' : `${r.kind}\t${r.phase}\t${r.seq}`
 }
 
 /** Field-by-field text of a record; equal text means the lines serialize to equal bytes. */
@@ -30,11 +30,13 @@ function recordText(r: BlockRecord): string {
       return JSON.stringify(['v', r.phase, r.seq, r.verdict, r.mode, r.judge, r.judgeModel, r.judgedSha, r.proofHash])
     case 'close':
       return JSON.stringify(['close', r.sha])
+    case 'abandon':
+      return JSON.stringify(['abandon', r.sha, r.reason])
   }
 }
 
 function recordName(r: BlockRecord): string {
-  return r.kind === 'close' ? 'close' : `${r.phase} ${r.kind} seq ${r.seq}`
+  return isEndLine(r) ? 'close' : `${r.phase} ${r.kind} seq ${r.seq}`
 }
 
 const baseText = (b: Base | null): string => (b === null ? 'null' : JSON.stringify([b.sha, b.rc]))
@@ -55,11 +57,11 @@ function pick<T>(o: T | undefined, a: T, b: T, text: (v: T) => string): { ok: tr
 
 /**
  * Records in the one order a merge writes: by phase name (byte order), then
- * seq, then `p` before `v`; `close` last, where the grammar wants it.
+ * seq, then `p` before `v`; the end line last, where the grammar wants it.
  */
 export function sortRecords(records: BlockRecord[]): BlockRecord[] {
   return [...records].sort((x, y) => {
-    if (x.kind === 'close' || y.kind === 'close') return (x.kind === 'close' ? 1 : 0) - (y.kind === 'close' ? 1 : 0)
+    if (isEndLine(x) || isEndLine(y)) return (isEndLine(x) ? 1 : 0) - (isEndLine(y) ? 1 : 0)
     if (x.phase !== y.phase) return x.phase < y.phase ? -1 : 1
     if (x.seq !== y.seq) return x.seq - y.seq
     return (x.kind === 'p' ? 0 : 1) - (y.kind === 'p' ? 0 : 1)
@@ -97,7 +99,7 @@ export function mergeBlocks(o: Block | null, a: Block, b: Block): BlockMerge {
   }
   if (clash !== null) {
     const record = clash.record
-    return { ok: false, field: recordName(record), rule: record.kind === 'close' ? 'closed with a different sha on each side' : 'duplicate seq with different bytes' }
+    return { ok: false, field: recordName(record), rule: isEndLine(record) ? 'closed or abandoned differently on each side' : 'duplicate seq with different bytes' }
   }
   const records = sortRecords([...seen.values()].map((s) => s.record))
   return { ok: true, block: { version: 1, lane: lane.value, base: base.value, phases: phases.value, records } }

@@ -53,7 +53,7 @@ Defer to: {one line naming the skills this stage hands off to or resumes from}
 | `to-plan` | Phases and Verification: approach, risks, tasks with `output:`/`check:`/`stop_if:`, `escalate_when:` on high-risk; every requirement traced to a check | skill reference + hand-edited markdown |
 | `work` | Log (append-only); `zhrn plan next` per transition | skill reference + `zhrn plan log` (one stamped Log line per entry) |
 | `check` | Validation (append-only): proofs, `requirements:` coverage, `rollback_point:`; `zhrn plan gate` | skill reference + nested proof sub-bullets |
-| `handoff` | Current State and Next Action, phase closure; `zhrn plan close` | skill reference + absorb line + `git mv` on completion |
+| `handoff` | Current State and Next Action, phase closure; `zhrn plan close`, or `zhrn plan abandon` when the owner drops the plan | skill reference + absorb line + `git mv` on completion |
 | `recall` | console recap | `state`: git + plan reads only; full: also transcripts and connected sources, leads never written to the plan |
 | `git` | no plan sections | enrichment optional, never blocking |
 | `onboard` | no plan sections | non-spine; sets up a consumer repository once, writes only absent files and sections, never commits |

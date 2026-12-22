@@ -2,7 +2,7 @@
 // Pure text functions: guard.ts reads the staged plans and the message file.
 // No guarantee depends on the trailer (Q8): it is the human-readable log.
 
-import { currentProofSet, lastVLine, proofSetHash, serializeRecord } from './block'
+import { currentProofSet, isEndLine, lastVLine, proofSetHash, serializeRecord } from './block'
 import { TRAILER_KEY, type Block, type Refusal } from './types'
 
 export const CONVENTIONAL_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'test', 'chore', 'perf', 'ci', 'build', 'revert'] as const
@@ -31,14 +31,14 @@ export function phaseDone(block: Block, phase: string): boolean {
 
 /**
  * The phase a commit of next over old is about: the phase of the last record
- * the commit adds ("close" for a close line), else the first phase not done.
+ * the commit adds ("close" or "abandon" for an end line), else the first phase not done.
  */
 export function trailerPhase(old: Block | null, next: Block): string {
   const had = new Set(old === null ? [] : old.records.map((r) => serializeRecord(r)))
   const added = next.records.filter((r) => !had.has(serializeRecord(r)))
   const gates = added.filter((r) => r.kind !== 'p')
   const pick = gates.length > 0 ? gates[gates.length - 1] : old === null ? undefined : added[added.length - 1]
-  if (pick !== undefined) return pick.kind === 'close' ? 'close' : pick.phase
+  if (pick !== undefined) return isEndLine(pick) ? pick.kind : pick.phase
   const open = next.phases.find((p) => !phaseDone(next, p.name)) ?? next.phases[next.phases.length - 1]
   return open === undefined ? 'close' : open.name
 }

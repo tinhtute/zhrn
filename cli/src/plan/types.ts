@@ -88,8 +88,23 @@ export interface CloseLine {
   sha: string
 }
 
+/** `abandon: <sha><TAB><reason>`: written once by `abandon`, on the owner's decision, whatever state the phases are in. */
+export interface AbandonLine {
+  kind: 'abandon'
+  /** HEAD when the plan was abandoned; 40 or 64 lowercase hex characters. */
+  sha: string
+  /** Why; printable ASCII, no tab or line break, no leading or trailing space, never empty. */
+  reason: string
+}
+
+/** The line that ends a plan: at most one per block, always the last record. */
+export type EndLine = CloseLine | AbandonLine
+
+/** What a plan is once its end line is written. */
+export const END_WORD = { close: 'closed', abandon: 'abandoned' } as const
+
 /** A line a verb appends after `new`. */
-export type BlockRecord = ProofSet | VLine | CloseLine
+export type BlockRecord = ProofSet | VLine | EndLine
 
 export interface Block {
   /** The `zhrn-plan: 1` marker; old-shape frontmatter has none. */
@@ -99,7 +114,7 @@ export interface Block {
   base: Base | null
   /** In declaration order. */
   phases: Phase[]
-  /** Every `p`, `v` and `close` line in file order (append order, or (phase, seq) after a merge). */
+  /** Every `p`, `v`, `close` and `abandon` line in file order (append order, or (phase, seq) after a merge). */
   records: BlockRecord[]
 }
 
@@ -141,6 +156,7 @@ export const PLAN_VERBS = [
   'gate',
   'amend',
   'close',
+  'abandon',
   'block',
   'unblock',
   'status',
@@ -155,8 +171,8 @@ export type VerbName = (typeof PLAN_VERBS)[number]
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 
-/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line. `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
-export const WRITING_VERBS = ['gate', 'amend', 'close', 'block', 'unblock', 'base', 'log'] as const
+/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/abandon/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line. `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
+export const WRITING_VERBS = ['gate', 'amend', 'close', 'abandon', 'block', 'unblock', 'base', 'log'] as const
 export type WritingVerb = (typeof WRITING_VERBS)[number]
 
 export const FLAG_PLAN = '--plan'

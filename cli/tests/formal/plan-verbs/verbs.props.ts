@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { array, asyncProperty, constant, constantFrom, oneof, record, type Arbitrary } from 'fast-check'
-import { closeLine, parseBlock } from '../../../src/plan/block'
+import { endLine, parseBlock } from '../../../src/plan/block'
 import type * as Verbs from '../../../src/plan/verbs'
 import type { VerbDeps } from '../../../src/plan/verbs'
 import { EXIT, JUDGES, LANES, MODES, type Block, type PlanContext, type VerbName } from '../../../src/plan/types'
@@ -30,6 +30,7 @@ const cmdArb: Arbitrary<Cmd> = oneof(
   { weight: 1, arbitrary: phaseArb.map((phase) => ({ verb: 'block' as const, args: [phase] })) },
   { weight: 1, arbitrary: phaseArb.map((phase) => ({ verb: 'unblock' as const, args: [phase] })) },
   { weight: 2, arbitrary: constant<Cmd>({ verb: 'close', args: [] }) },
+  { weight: 1, arbitrary: constant<Cmd>({ verb: 'abandon', args: ['--reason', 'owner dropped it'] }) },
 )
 
 const scenario = record({ lane: constantFrom(...LANES), cmds: array(cmdArb, { minLength: 1, maxLength: 14 }) })
@@ -81,7 +82,7 @@ function stepFault(m: VerbModule, cmd: Cmd, code: number, before: { block: Block
   if (after.block.records.length !== before.block.records.length + 1) return 'not exactly one record appended'
   if (JSON.stringify(after.block.records.slice(0, -1)) !== JSON.stringify(before.block.records)) return 'earlier records changed'
   const b = before.block
-  if (closeLine(b) !== null) return `${cmd.verb} accepted on a closed plan`
+  if (endLine(b) !== null) return `${cmd.verb} accepted on a closed or abandoned plan`
   if (cmd.verb === 'close' && !closable(m, b)) return 'close accepted while a phase is not done or not lane-ok'
   if (cmd.verb === 'gate') {
     const phase = cmd.args[0] as string
@@ -103,7 +104,7 @@ function suggested(line: string): Cmd | null {
 export function verbsProps(m: VerbModule): Record<string, Prop> {
   return {
     // Every step: refusal leaves the bytes, acceptance appends one line and respects
-    // the closed, blocked, after: and close rules (verbs.ts verbGate, verbClose).
+    // the ended, blocked, after: and close rules (verbs.ts verbGate, verbClose).
     safety: asyncProperty(scenario, async ({ lane, cmds }) => {
       const plan = await fresh(m, lane)
       try {
@@ -126,7 +127,7 @@ export function verbsProps(m: VerbModule): Record<string, Prop> {
         for (const cmd of cmds) await plan.run(cmd.verb, cmd.args)
         const line = m.nextLine(plan.block().block, '')
         const next = suggested(line)
-        if (next === null) return closeLine(plan.block().block) !== null
+        if (next === null) return endLine(plan.block().block) !== null
         const code = await plan.run(next.verb, next.args)
         if (code !== EXIT.OK) throw new Error(`next said "${line.trim()}" and it exited ${code}`)
         return true

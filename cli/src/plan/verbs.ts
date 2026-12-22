@@ -5,6 +5,7 @@
 //   gate <phase> --verdict V --mode M --judge J --judge-model ID [--sha SHA]
 //   amend <phase> --classes C --proof CMD...
 //   close | block <phase> | unblock <phase>
+//   abandon --reason TEXT
 //   baseline [--list] [-- <cmd>...]
 //   every verb but new takes --plan <slug>, needed only when >1 plan is active
 //
@@ -22,9 +23,9 @@ import {
   appendRecord,
   afterCycle,
   BlockFormatError,
-  closeLine,
   isPhaseName,
   currentProofSet,
+  endLine,
   lastVLine,
   nextSeq,
   parseBlock,
@@ -36,6 +37,7 @@ import { MigrateError, planMigration } from './migrate'
 import { formatRefusal, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
 import {
+  END_WORD,
   EXIT,
   FULL_SHA,
   JUDGES,
@@ -162,8 +164,8 @@ function laneGate(lane: Lane): string {
 
 /** One line, at most 40 tokens (R3): the next valid command and why. */
 export function nextLine(block: Block, p: string): string {
-  const closed = closeLine(block)
-  if (closed !== null) return `closed ${closed.sha.slice(0, 7)}; next: none\n`
+  const end = endLine(block)
+  if (end !== null) return `${END_WORD[end.kind]} ${end.sha.slice(0, 7)}; next: none\n`
   const open = block.phases.filter((ph) => !isDone(block, ph.name) || !laneOk(block, ph.name))
   if (open.length === 0) return `all phases done; next: zhrn plan close${p}\n`
   const ready = open.find((ph) => ph.after.every((d) => isDone(block, d))) ?? (open[0] as Phase)
@@ -182,8 +184,8 @@ function statusText(block: Block, slug: string): string {
     const set = currentProofSet(block, ph.name)
     out.push(`${ph.name} ${state} p${set?.seq ?? 0} v${v?.seq ?? 0}${ph.after.length > 0 ? ` after ${ph.after.join(',')}` : ''}`)
   }
-  const closed = closeLine(block)
-  if (closed !== null) out.push(`closed ${closed.sha.slice(0, 7)}`)
+  const end = endLine(block)
+  if (end !== null) out.push(`${END_WORD[end.kind]} ${end.sha.slice(0, 7)}${end.kind === 'abandon' ? `: ${end.reason}` : ''}`)
   return `${out.join('\n')}\n`
 }
 
@@ -533,8 +535,8 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   const shaArg = flags.get('--sha')?.[0]
   if (shaArg !== undefined && !FULL_SHA.test(shaArg)) throw new Usage('--sha must be 40 or 64 lowercase hex characters')
   const { block, p } = plan
-  const closed = closeLine(block)
-  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  const end = endLine(block)
+  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
   const phase = phaseOf(plan, positional[0], 'gate')
   if (typeof phase !== 'string') return refuse(ctx, phase)
   if (block.base === null) return refuse(ctx, REFUSALS.noBase(p))
@@ -565,8 +567,8 @@ function verbAmend(plan: Loaded, rest: string[], ctx: PlanContext): number {
   const classes = parseClasses(one(flags, '--classes'))
   const proofs = flags.get('--proof') ?? []
   const { block, p } = plan
-  const closed = closeLine(block)
-  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  const end = endLine(block)
+  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
   const phase = phaseOf(plan, positional[0], 'amend')
   if (typeof phase !== 'string') return refuse(ctx, phase)
   if (proofs.length === 0) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes ${classes.join(',')} --proof <cmd>${p}`))
@@ -579,8 +581,8 @@ function verbAmend(plan: Loaded, rest: string[], ctx: PlanContext): number {
 async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   if (rest.length > 0) throw new Usage('zhrn plan close takes no arguments besides --plan')
   const { block, p } = plan
-  const closed = closeLine(block)
-  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  const end = endLine(block)
+  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
   for (const ph of block.phases) {
     const v = lastVLine(block, ph.name)
     if (v === null || !APPROVABLE.includes(v.verdict)) return refuse(ctx, REFUSALS.notApproved(ph.name, p))
@@ -593,12 +595,26 @@ async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: V
   return append(plan, { kind: 'close', sha })
 }
 
+/** Ends a plan the owner dropped. No phase is checked: the state it stops in is the record. */
+async function verbAbandon(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
+  const { positional, flags } = parseFlags(rest, ['--reason'])
+  if (positional.length > 0) throw new Usage("zhrn plan abandon takes --reason '<text>' and no phase")
+  const reason = one(flags, '--reason')
+  const { block, p } = plan
+  const end = endLine(block)
+  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
+  const sha = await deps.resolveHead(plan.root)
+  if (sha === null) return refuse(ctx, REFUSALS.headUnresolved())
+  if (block.base !== null && sha.length !== block.base.sha.length) throw new Usage('abandon commit id must match the plan base object format')
+  return append(plan, { kind: 'abandon', sha, reason })
+}
+
 function verbBlock(plan: Loaded, rest: string[], ctx: PlanContext, verdict: 'BLOCKED' | 'UNBLOCKED'): number {
   const verb = verdict === 'BLOCKED' ? 'block' : 'unblock'
   if (rest.length !== 1) throw new Usage(`zhrn plan ${verb} <phase>`)
   const { block, p } = plan
-  const closed = closeLine(block)
-  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  const end = endLine(block)
+  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
   const phase = phaseOf(plan, rest[0], verb)
   if (typeof phase !== 'string') return refuse(ctx, phase)
   const blocked = isBlocked(block, phase)
@@ -642,8 +658,8 @@ function logInsertion(text: string, end: number): { pos: number; newlineBefore: 
 function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
   if (rest.length > 0) throw new Usage('zhrn plan base takes no arguments besides --plan')
   const { block, p } = plan
-  const closed = closeLine(block)
-  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  const end = endLine(block)
+  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
   if (block.base !== null) return refuse(ctx, REFUSALS.baseExists(p))
   const derived = baseFromLog(plan.text)
   if (!derived.ok) {
@@ -680,8 +696,8 @@ function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
   if (!LOG_KINDS.includes(kind)) throw new Usage(`log kind must be one of ${LOG_KINDS.join('|')}, got ${kind}`)
   if (/[\r\n]/.test(where + raw)) throw new Usage('a Log line takes no line break')
   const { block, p } = plan
-  const closed = closeLine(block)
-  if (closed !== null) return refuse(ctx, REFUSALS.closed(closed.sha, p))
+  const end = endLine(block)
+  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
   if (!/^[^\s/—]+(\/[^\s/—]+)?$/.test(where)) throw new Usage('the Log place is <phase> or <phase>/<task>, without spaces or —')
   const phase = where.split('/')[0] as string
   if (phase !== 'plan') {
@@ -854,6 +870,8 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
           return verbAmend(plan, rest, ctx)
         case 'close':
           return await verbClose(plan, rest, ctx, deps)
+        case 'abandon':
+          return await verbAbandon(plan, rest, ctx, deps)
         case 'block':
           return verbBlock(plan, rest, ctx, 'BLOCKED')
         case 'unblock':

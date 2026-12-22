@@ -171,6 +171,8 @@ const WRITES: Record<WritingVerb, { setup: (root: string) => Promise<void>; args
     args: [],
     line: new RegExp(`^close: ${HEAD}$`),
   },
+  // No setup: a plan with every phase open is what abandon is for.
+  abandon: { setup: async () => {}, args: ['--reason', 'owner dropped it'], line: new RegExp(`^abandon: ${HEAD}\towner dropped it$`) },
   base: {
     setup: async (root) => {
       const text = bytes(root).replace(`base: ${HEAD} rc=0\n`, '')
@@ -409,6 +411,28 @@ describe('refusals leave the file byte-identical (R6)', () => {
     expect((await run(root, 'close', [])).code).toBe(0)
     for (const verb of WRITING_VERBS) await expectRefused(root, verb, WRITES[verb].args, 'close')
   })
+  test('every writing verb refuses on an abandoned plan', async () => {
+    expect.hasAssertions()
+    const root = await fresh()
+    expect((await run(root, 'abandon', ['--reason', 'owner dropped it'])).code).toBe(0)
+    for (const verb of WRITING_VERBS) await expectRefused(root, verb, WRITES[verb].args, 'abandon')
+  })
+  test('abandon: HEAD that does not resolve', async () => {
+    expect.hasAssertions()
+    const root = await fresh()
+    const before = bytes(root)
+    const r = await run(root, 'abandon', ['--reason', 'x'], { ...fakeDeps(), resolveHead: async () => null })
+    expect([r.code, r.out, bytes(root)]).toEqual([EXIT.REFUSED, '', before])
+    expect(r.err).toMatch(REFUSAL)
+  })
+  test('abandon: a reason the block cannot hold is a usage error, nothing written', async () => {
+    const root = await fresh()
+    const before = bytes(root)
+    for (const reason of ['', ' ', ' x', 'x ', 'a\tb', 'a\nb', 'bỏ dở']) {
+      expect([reason, (await run(root, 'abandon', ['--reason', reason])).code]).toEqual([reason, EXIT.USAGE])
+    }
+    expect(bytes(root)).toBe(before)
+  })
   test('old-shape plan: refused with migrate as next', async () => {
     expect.hasAssertions()
     const root = repo()
@@ -450,6 +474,16 @@ describe('next (R3: <= 40 tokens) and status', () => {
     expect(await next()).toBe('all phases done; next: zhrn plan close\n')
     await run(root, 'close', [])
     expect(await next()).toBe('closed c0ffee0; next: none\n')
+  })
+  test('an abandoned plan says abandoned, never closed, and has no next command', async () => {
+    const root = await fresh()
+    await run(root, 'block', ['build'])
+    await run(root, 'abandon', ['--reason', 'owner dropped it'])
+    expect((await run(root, 'next', [])).out).toBe('abandoned c0ffee0; next: none\n')
+    const status = (await run(root, 'status', [])).out
+    expect(status).toContain('build blocked p1 v1\n')
+    expect(status).toEndWith('\nabandoned c0ffee0: owner dropped it\n')
+    expect(status).not.toContain('closed')
   })
   test('a gate below the lane close rule is not done for next (agrees with close)', async () => {
     const root = await fresh('high-risk')
@@ -521,6 +555,10 @@ describe('usage', () => {
       ['gate', ['build', '--verdict', 'APPROVED', '--mode', 'full', '--judge', 'independent']],
       ['gate', [...GATE('build'), '--sha', 'HEAD']],
       ['close', ['now']],
+      ['abandon', []],
+      ['abandon', ['--reason']],
+      ['abandon', ['build', '--reason', 'x']],
+      ['abandon', ['--reason', 'x', '--reason', 'y']],
       ['next', ['x']],
       ['amend', ['build', '--proof', 'x']],
     ] as [VerbName, string[]][]) {

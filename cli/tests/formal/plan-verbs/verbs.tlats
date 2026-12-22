@@ -4,12 +4,13 @@
 // One substitution: proofSetHash is the real proofPayload without the sha256 step
 // (node:crypto does not load in TLA-ts); both sides of every hash compare use it.
 // State: the record list of a plan with phases a and b (b after a), grown by
-// amend, gate, block and unblock records up to two beyond the two from `new`
-// (MAX = 4: 1029 states in about 4 s; MAX = 6 did not finish in 300 s).
+// amend, gate, block, unblock and abandon records up to two beyond the two from `new`
+// (MAX = 4: 1086 states in about 4 s; MAX = 6 did not finish in 300 s).
 // The invariants check that each command nextLine suggests is one the verbs would accept.
-// @any Block Phase Lane Verdict ProofSet VLine CloseLine
+// @any Block BlockRecord Phase Lane Verdict ProofSet VLine EndLine
 // @decl src/plan/verbs.ts APPROVABLE isDone isBlocked laneOk laneGate nextLine
-// @decl src/plan/block.ts proofPayload currentProofSet lastVLine nextSeq closeLine
+// @decl src/plan/block.ts proofPayload currentProofSet lastVLine nextSeq isEndLine endLine
+// @decl src/plan/types.ts END_WORD
 
 const proofSetHash = (set: any) => proofPayload(set)
 
@@ -27,7 +28,7 @@ const v = (ph: string, verdict: string, mode: any, judge: any) => {
   const set = currentProofSet(blk(), ph)
   return { kind: 'v', phase: ph, seq: nextSeq(blk(), 'v', ph), verdict, mode, judge, judgeModel: mode === null ? null : 'opus', judgedSha: null, proofHash: mode === null || set === null ? null : proofSetHash(set) }
 }
-const push = (r: any) => { if (records.length < MAX) records = [...records, r] }
+const push = (r: any) => { if (records.length < MAX && endLine(blk()) === null) records = [...records, r] }
 
 export const pickLane = (l: 'tiny' | 'normal' | 'high-risk') => { if (records.length === 2) lane = l }
 export const amend = (ph: 'a' | 'b') => {
@@ -39,6 +40,7 @@ export const gate = (ph: 'a' | 'b', verdict: 'APPROVED' | 'REQUEST_CHANGES', how
 }
 export const block = (ph: 'a' | 'b') => push(v(ph, 'BLOCKED', null, null))
 export const unblock = (ph: 'a' | 'b') => push(v(ph, 'UNBLOCKED', null, null))
+export const abandon = () => push({ kind: 'abandon', sha: 'c0ffee0', reason: 'dropped' })
 
 const line = () => nextLine(blk(), '')
 const allClosable = () => PHASES.every((ph) => isDone(blk(), ph.name) && laneOk(blk(), ph.name))
@@ -55,5 +57,5 @@ export const gateOnlyWhenReady = () =>
 export const unblockOnlyWhenBlocked = () =>
   PHASES.every((ph) => !line().includes(`next: zhrn plan unblock ${ph.name}`) || isBlocked(blk(), ph.name))
 
-/** An open plan always gets a suggestion. */
-export const neverStuck = () => line().includes('next: zhrn plan ')
+/** An open plan always gets a suggestion; an abandoned one never does, and is never called closed. */
+export const neverStuck = () => (endLine(blk()) === null ? line().includes('next: zhrn plan ') : line() === 'abandoned c0ffee0; next: none\n')

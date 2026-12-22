@@ -16,19 +16,22 @@
 //   after: <name> <p1>,<p2>                        optional; directly after its phase line (Q17)
 //   p: <phase> <seq> <classes><TAB><cmd>[<TAB><cmd>...]
 //   v: <phase> <seq> <verdict> <mode> <judge> <judge-model> <judged-sha> <proof-hash>
-//   close: <sha>                                   at most one, always the last record
+//   close: <sha>                                   the plan is done
+//   abandon: <sha><TAB><reason>                    the plan is dropped, phases as they are
 //   ---
 //
 // Sections come in that order: marker, lane, base, every phase (each with its
-// after line), then the records p, v and close in any order. A verb appends its
-// one line directly above the closing delimiter; the merge driver may emit the
-// records sorted by (phase, seq) instead. Both orders parse, and `records`
+// after line), then the records p and v in any order, then at most one end line,
+// close or abandon, always the last record. A verb appends its one line directly
+// above the closing delimiter; the merge driver may emit the records sorted by
+// (phase, seq) instead. Both orders parse, and `records`
 // keeps file order. Order of effect comes from seq, never from line position.
 //
 //   <name>         [a-z0-9][a-z0-9-]*, unique among phase lines
 //   <seq>          1 or more, no leading zero; unique per (p|v, phase)
 //   <classes>      output|unit|integration|property|model|proof joined by ",", in that order, each once
 //   <cmd>          a proof command: printable ASCII, no tab, no leading or trailing space
+//   <reason>       why the plan is dropped: spelled like a <cmd>, never empty
 //   <verdict>      APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES|BLOCKED|UNBLOCKED
 //   <mode>         gate|full|bounded
 //   <judge>        independent|same-session
@@ -60,7 +63,7 @@ import {
   type Block,
   type BlockError,
   type BlockRecord,
-  type CloseLine,
+  type EndLine,
   type Lane,
   type ParseResult,
   type Phase,
@@ -177,7 +180,7 @@ function parseVLine(rest: string): RecordResult {
   return { ok: true, record: { ...base, mode, judge, judgeModel, judgedSha, proofHash } }
 }
 
-/** Parses one `p`, `v` or `close` line, given without its line break. */
+/** Parses one `p`, `v`, `close` or `abandon` line, given without its line break. */
 export function parseRecord(line: string): RecordResult {
   if (line.includes('\n') || line.includes('\r')) return fault('line', 'must not contain a line break')
   if (!PRINTABLE_OR_TAB.test(line)) return fault('line', 'must be printable ASCII')
@@ -188,11 +191,26 @@ export function parseRecord(line: string): RecordResult {
     if (!FULL_SHA.test(sha)) return fault('close', 'must be 40 or 64 lowercase hex characters')
     return { ok: true, record: { kind: 'close', sha } }
   }
-  return fault('line', 'must be a p, v or close line')
+  if (line.startsWith('abandon: ')) {
+    const tab = line.indexOf('\t')
+    if (tab === -1 || !FULL_SHA.test(line.slice(9, tab))) return fault('abandon', 'needs <sha><TAB><reason>, the sha 40 or 64 lowercase hex characters')
+    const reason = line.slice(tab + 1)
+    if (reason === '' || reason !== reason.trim() || !PRINTABLE.test(reason)) {
+      return fault('abandon.reason', 'must be printable ASCII without a tab, not empty, no leading or trailing space')
+    }
+    return { ok: true, record: { kind: 'abandon', sha: line.slice(9, tab), reason } }
+  }
+  return fault('line', 'must be a p, v, close or abandon line')
+}
+
+/** True for the line that ends a plan: close or abandon. */
+export function isEndLine(record: BlockRecord): record is EndLine {
+  return record.kind === 'close' || record.kind === 'abandon'
 }
 
 function recordLine(record: BlockRecord): string {
   if (record.kind === 'close') return `close: ${record.sha}`
+  if (record.kind === 'abandon') return `abandon: ${record.sha}\t${record.reason}`
   if (record.kind === 'p') return `p: ${record.phase} ${record.seq} ${proofPayload(record)}`
   const dash = (value: string | null): string => value ?? '-'
   return [
@@ -249,7 +267,7 @@ export function parseBlock(text: string): ParseResult {
   const records: BlockRecord[] = []
   const seen = new Set<string>()
   let lastWasPhase = false
-  let closed = false
+  let ended: EndLine['kind'] | null = null
 
   for (;;) {
     const eol = text.indexOf('\n', pos)
@@ -279,7 +297,7 @@ export function parseBlock(text: string): ParseResult {
       continue
     }
     if (line.startsWith('phase: ')) {
-      if (records.length > 0) return bad('phase', 'phase lines come before every p, v and close line')
+      if (records.length > 0) return bad('phase', 'phase lines come before every p, v, close and abandon line')
       const name = line.slice(7)
       if (!NAME.test(name)) return bad('phase', 'must match [a-z0-9][a-z0-9-]*')
       if (names.has(name)) return bad('phase', `${name} is declared twice`)
@@ -305,12 +323,12 @@ export function parseBlock(text: string): ParseResult {
       continue
     }
     if (phases.length === 0) return bad('phase', 'at least one phase line must follow lane and base')
-    if (closed) return bad('close', 'must be the last record')
+    if (ended !== null) return bad(ended, 'must be the last record')
     const parsed = parseRecord(line)
     if (!parsed.ok) return bad(parsed.field, parsed.rule)
     const record = parsed.record
-    if (record.kind === 'close') {
-      closed = true
+    if (isEndLine(record)) {
+      ended = record.kind
     } else {
       if (!names.has(record.phase)) return bad(`${record.kind}.phase`, `${record.phase} is not a declared phase`)
       const key = `${record.kind} ${record.phase} ${record.seq}`
@@ -397,7 +415,7 @@ export function serializeBlock(block: Block): string {
 
 /**
  * The plan text with one record appended directly above the closing delimiter:
- * the single write of gate, amend, close, block and unblock. `end` is the
+ * the single write of gate, amend, close, abandon, block and unblock. `end` is the
  * offset parseBlock returned for `text`; the body is carried over untouched.
  */
 export function appendRecord(text: string, end: number, record: BlockRecord): string {
@@ -455,8 +473,8 @@ export function nextSeq(block: Block, kind: 'p' | 'v', phase: string): number {
   return highest + 1
 }
 
-/** The `close` line, or null while the plan is open. */
-export function closeLine(block: Block): CloseLine | null {
+/** The line that ended the plan, or null while it is open. */
+export function endLine(block: Block): EndLine | null {
   const last = block.records[block.records.length - 1]
-  return last !== undefined && last.kind === 'close' ? last : null
+  return last !== undefined && isEndLine(last) ? last : null
 }

@@ -38,6 +38,10 @@ describe('trailer line and phase', () => {
     expect(trailerPhase(block(...done), block(...done, 'close: ' + SHA))).toBe('close')
   })
 
+  test('an abandon names "abandon"', () => {
+    expect(trailerPhase(block(...HEAD), block(...HEAD, 'abandon: ' + SHA + '\towner dropped it'))).toBe('abandon')
+  })
+
   test('a body-only change names the first phase not done', () => {
     const lines = [...HEAD, OK('build')]
     expect(trailerPhase(block(...lines), block(...lines))).toBe('ship')
