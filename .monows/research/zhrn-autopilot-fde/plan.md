@@ -1,45 +1,93 @@
-# Plan: pstack's names and principles in zhrn, tuned for the newest models, with formal checks per project
+# Plan: a smaller zhrn that runs a job on its own, with formal checks per project
 
-**What ní gets:** a job runs from requirement to production on its own and stops once, before the deploy. Nothing irreversible happens without ní.
-**State, 22 Dec 2026:** the scans and the plan are done. No zhrn code, skill or rule has changed yet.
-**Next action:** ní answers "Ní decides", then lock step 0 (`audit-edits`), then `to-plan` for each later step.
-**Agent time:** about 6 to 9 hours from "start" to the last open, reviewed PR. Tui stops at every open PR, and ní merges.
+**What ní gets:** a job runs from requirement to production on its own and stops once, before the deploy. Less code, the same behaviour, more checks by machine.
+**What it can't promise:** the deploy yes is a line in the plan. The CLI can't tell who typed it, so an agent could type it itself. The line is visible in the PR.
+**State, 22 Dec 2026:** the scans are done, and ní has reviewed and revised the plan. Step 0 has not started.
+**Next action:** lock step 0 (`audit-edits`) when ní says go, then `to-plan` for each later step.
+**Agent time:** the eleven PRs of the first version were estimated at 6 to 9 hours. PRs 1b and 3c, any module rewrites, the added checks in 3b, 4b and 7, and ní's merges and two releases come on top, with no estimate yet.
 **Details:** this file is the short version. In the repo, the folder `.monows/research/zhrn-autopilot-fde/` holds the requirements, acceptance commands, tasks, owners and files per PR (`prs/`), and every audit finding with its exact edit (`audits/`).
+
+## Three rules for the whole rewrite
+
+**1. Less code, same behaviour**
+- Per module, ask which behaviour it keeps. None: delete it. A new version would be shorter: write the new one instead of patching the old.
+- The list of behaviours is fixed first (PR 1b): the 55 plan rules, the replay of past plan commits, the 30 risk goldens, and the output and exit code of each command.
+- A PR that rewrites code does not change that list. An intended change of behaviour is written down and gets its own PR.
+- Tests and scripts get cleaned too (PR 3c): break the code on purpose, see which test catches it, and delete tests that only repeat others.
+- At the end `cli/src` must be smaller than its 12,271 lines at `2eeffd6c`. The exact target is set after PR 1b measures.
+
+**2. More verification, per customer repo**
+- Two verify skills per repo: one drives the real app (`create-verify` makes it today), one is formal (PR 4b makes it, called from `onboard`).
+- TLA+ is the shared language, but each model is written for that repo's own rules, and only where there is state, order, retry or concurrency.
+- TypeScript repos use TLA-ts with a pinned version. Other languages use TLC, which runs on Java.
+- Each model comes with property tests on the real code, and with a deliberately broken variant the check must catch.
+- PR 8 runs these checks on every PR. A missing or failing check blocks.
+- The files are committed in the customer's repo, after ní's OK once per repo.
+
+**3. The agent runs, and waits for people less**
+- Every human wait that goes gets a machine check in its place.
+- A clear request: the agent sets the goal itself, records its assumptions, and runs. It asks only when two readings would give different results, with all questions in one round.
+- Merge: an independent agent's approval plus green CI, app verify and formal checks replace the `owner-reviewed` label (PR 7).
+- A failure: the agent fixes and reruns, at most twice per unit as today, then reports to ní.
+- Deploy or release: one yes from ní, bound to the approved commit. That yes also covers the merge. Then the agent checks the live version and rolls back on failure.
+- People are still needed for logins, permissions and work on the customer's side.
 
 ## What the three audits found
 Read-only, 72 records: **25 safe to apply, 18 for ní, 13 to measure first, 16 dropped.** A few appear in two audits.
 - **`migrate` (10): almost nothing.** Zhrn has no code that calls Claude, and its agents use family names like `opus`, so they already get the newest models.
 - **`prompt-audit` (39): mostly text that is no longer true.** Links to deleted docs, "never blocks" where it does block, and four steps that stop when any other plan is active.
 - **`harness-audit` (23): mostly needless stops.** Writers must stop even for choices they could undo, and can't say "my environment is broken".
-- **Both sets of edits exist as patches** made on `8e6b5350`: `audits/safe.patch` and `audits/owner.patch`. Tui tried them only in a scratch copy; there, with both applied, all 1,114 unit tests, the 55 plan-rule checks and the skill and agent checks passed.
+- **Both sets of edits exist as patches** made on `8e6b5350`: `audits/safe.patch` and `audits/owner.patch`. Both still apply to `2eeffd6c`. Tui tried them only in a scratch copy of `8e6b5350`; there, with both applied, all 1,114 unit tests, the 55 plan-rule checks and the skill and agent checks passed.
 
-## The work: eleven small PRs, then a real job
-Each line is one plan and one PR. All touch high-risk paths, so each gets a separate reviewer agent.
-- **0. `audit-edits`** (20 min): apply the safe patch, plus the owner edits ní says yes to. *Check: the patch's own checks and the full test set pass.*
+## The work: thirteen small PRs, then a real job
+Each line is one plan and one PR. All touch high-risk paths, so each gets a separate reviewer agent. A time in brackets is the first version's estimate, before the changes above.
+- **0. `audit-edits`** (20 min, probably low): apply the safe patch and all 14 owner edits, and fix `NOTICE.md:21` to match H01. *Check: the patch's own checks and the full test set pass.*
 - **1. `cut-unused`** (1 h 15): delete exactly 43 files, 2,997 lines: `zhrn teamwork` with its tests and playbook (39 files), the `sub-lead` agent, two git guides, one librarian file nothing links to. *Check: the list of deleted files matches the approved hash, and nothing live names them.*
+- **1b. `behaviour-list`** (no estimate): fix the list of behaviours, and give every module a verdict: keep, delete or rewrite. *Check: the list passes on today's code and fails on a broken copy.*
 - **2. `pstack-names`** (45 min): 31 files move, no aliases. *Check: no old name is left outside history, and a reinstall over the old names leaves only the new ones.*
-- **3a. `core-plan-model`** (1 h): one reader for all plan state. An unknown format version gets refused; today it slips through as "no plan". *Check: zero differences from 0.49.0 on every past plan commit.*
-- **3b. `run-contract`** (1 h 30): the plan records how far to go, who decides and who accepts, and can't lock until ní confirms the goal. *Check: a run to production can't close without the deploy yes.*
+- **3a. `core-plan-model`** (1 h): one reader for all plan state, and duplicate functions merged. An unknown format version gets refused; today it slips through as "no plan". *Check: zero differences on every past plan commit.*
+- **3b. `run-contract`** (1 h 30): the plan records how far to go, who decides and who accepts. The reader for old-shape plans goes. *Check: a run to production can't close without the deploy yes on the approved commit and a passing check of the live version.*
+- **3c. `test-cleanup`** (no estimate): delete tests and scripts that only repeat others. *Check: every planted break that was caught before is still caught.*
 - **4a. `policy-record`** (20 min): the final shape of the formal-check policy file. It must be right before the first one is committed.
-- **4b. `formal-domains`** (1 h): the skill `create-formal-verification-skill` and the first domain, zhrn's installer. *Check: a copy with one broken promise is refused, and the clean copy passes.*
+- **4b. `formal-domains`** (1 h): the skill `create-formal-verification-skill`, zhrn's installer as the first domain, and the run flow of 3b as zhrn's first TLA+ domain. Quint goes. *Check: a copy with one broken promise is refused, and the clean copy passes.*
 - **5. `principles-in-steps`** (1 h 30): 22 of pstack's 24 principles, each named once in the step it decides. Plans list what runs at once and agent time from past runs. A newer model version triggers a reminder to audit again.
-- **6. `sharper-intake`** (1 h): restate A, then one question: build A, or research a deeper A first? Unclear requirements get a prototype, a small TLA+ model, and one plain question per conflict.
-- **7. `autonomous-run`** (1 h): replaces `autopilot`. *Check: a scratch job reaches a fake deploy, stops once, deploys nothing, and reports a planted broken environment.*
+- **6. `sharper-intake`** (1 h): a clear request runs without a question. An unclear one gets a prototype, a small TLA+ model, and one round of plain questions. `sharpen` still offers a deeper A.
+- **7. `autonomous-run`** (1 h): replaces `autopilot`, and lets a run merge on machine checks. *Check: a scratch job stops once before a fake deploy, refuses any commit but the approved one, rolls back a bad deploy, and reports a planted broken environment.*
 - **8. `checks-in-step`** (1 h 15): a PR that changes covered code reruns that domain's checks, with or without a plan. *Check: a stale check is refused, a fresh one passes.*
-- **9. One real customer job,** picked by ní. No time yet, because there is nothing to base it on.
+- **Module rewrites:** 3a and 3b rewrite the plan modules. Any other module PR 1b marks "rewrite" gets its own small PR after 3c, so the final count is known only after 1b.
+- **9. One real job in `zbrain`.** No time yet, because there is nothing to base it on.
 
 ## Order
-- **First:** 0. **Then at once:** 1 and 4a (they share only one README table). **Then:** 2 beside 3a.
-- **After 2:** 5 and 4b start. **After 4b's `--only` option:** 6. **After 3b:** 7 and 8.
+1. **0**, alone.
+2. **1 and 4a** at once (they share only one README table). Beside them, a read-only measurement of which tests catch what, for 3c.
+3. **Ní releases and installs.** 0.49.0 refuses the policy file that 4b commits, and after that every plan gate commit.
+4. **1b.**
+5. **2 and 3a** at once.
+6. **3b.**
+7. **Ní releases and installs.** The older version refuses plans in the new form.
+8. **3c, 4b and 7** at once, then the module rewrites.
+9. **8, 6 and 5.** 6 needs 4b's `--only` option. 5 waits for 7's edits to `work-full.md` and `work-swarm.md`.
+10. **The trial on `zbrain`.**
+
 - One writer at a time in `guard.ts` and `verbs.ts` (3a, 3b, 4a, 5 and 8 all need them). Only the lead edits shared files.
 - At most two full test runs at once: alone it took 215 seconds, with five at once 387, and the limit is 300.
-- **Last hour:** all branches joined in a scratch copy, and one job runs from requirement to a fake deploy.
+- Before the trial, one job runs from requirement to a fake deploy on the finished `master`.
+- Agents stop at every open PR, and ní merges.
 - PR times come from similar past PRs (#427 and #444 about 2.8 hours, #447 1.3). They are estimates, and the core is the least certain.
 
+## The real job: `zbrain`
+- `zbrain` is written in Rust, and its `AGENTS.md` forbids bringing in Node or TypeScript. So TLC checks the model and proptest checks the Rust code.
+- First model: the life of a claim (draft, approved, superseded, revoked), with a crash in the middle of a revoke. The rule: a revoked claim is never trusted again.
+- The step where the owner approves a claim in person is `zbrain`'s own behaviour, and it stays.
+- Before the trial, ní picks one real job there to hand over whole.
+
 ## What changed from the last version
-- PR 3 is split in two, because it was too big to review as one.
-- The plan format stays at version 1 with new lines. 0.49.0 refuses unknown lines but would let a "version 2" plan through unchecked.
-- The audit edits go first, not in PR 5, because the patch fits today's files.
+- "Cut only what sessions show is unused" became a redesign from first principles, with the behaviours fixed first. That adds PRs 1b and 3c.
+- Formal checks are written per customer repo and committed there, with TLA-ts or TLC by language.
+- A clear request no longer waits for ní to confirm the goal, and a merge no longer waits for ní's label once this rewrite is done.
+- The deploy yes is bound to one commit, and a run closes only after a check of the live version.
+- Two releases are part of the order.
+- From the research, 3b takes the ready set (`next` lists every phase that can run) and 7 takes the stand-ins for outside services. `plan asks` is dropped: with one round of questions, the `a:` lines are enough.
 
 ## Names
 - **Take pstack's:** `poteto` → `poteto-mode`, `ambition` → `sharpen`, `create-verify` → `create-verification-skill`, and the playbooks `ship` → `shipping`, `perf` → `perf-issue`, `pause` → `pause-safely`, `ambition` → `sharpen`.
@@ -49,30 +97,23 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 ## Not doing
 - No copies of pstack's principle files, no model checker of our own, no formal checks outside covered paths.
 - No tool goes into a repo before tui reads its licence. Nothing is written to a customer's repo without ní's OK for that repo.
+- TLA-ts's licence was read: MIT, but written permission is needed to sell it or host it as a paid service, and to use it as data or input for training, evaluating or improving AI models. TLC's and proptest's are not read yet.
 - No release, install or merge by agents during this rewrite.
 
 ## Ní decides
-**Needed before step 0 can lock**
-1. **Lock while `distilled-eval` is still listed as active?** Ní dropped it on 19 Dec, but the lock step stops on any other active plan. Tui suggests yes.
-2. **Which owner edits go in?** 14 text edits, in `audits/owner.patch`. Tui suggests yes to all; these loosen or change a rule:
-   - H01 (`operator-rules.md:11`): writers may make choices they can undo, and must report them.
-   - P2a–d (`brainstorm-lock.md:56`, `to-plan.md:2`, `wayfinder.md:53`, `work.md:5`): another active plan stops a step only when it covers the same work or none is named.
-   - H12 (`work-full.md:25`): run the one check that settles a stop condition before stopping.
-   - H09 (`verifier.md:17`): the reviewer may also read the two review guides it is sent to.
-   - H10, H11 (`work-full.md:29`, `work-swarm.md:9,19`): fewer status rewrites, no warm-up run before parallel work.
-   - P9/H19 (`check-review.md:4`): one reviewer unless asked, without a question first.
-   - P10, P18 (`work-full.md:31,19`) and P11d, P11e (`AGENTS.md:7,110`): wording only.
+**Answered:** `distilled-eval` is closed (#449), all 14 owner edits go in, Quint goes, and the trial is on `zbrain`.
 
 **Needed before its own PR**
-3. **PR 1: approve the 43 files** (`prs/cut-list.txt`). Tui suggests yes.
-4. **PR 2: `/poteto` becomes `/poteto-mode`?** Tui suggests yes, but ní types it a lot.
-5. **PR 3b: one visit before merge?** Ní says yes to deploy and accept on the PR's last commit, then the agent merges and deploys. Tui suggests yes, for customer jobs; in this rewrite agents still stop at the open PR.
-6. **PR 4b: three domains instead of one, and drop Quint?** Tui suggests yes to both. May the skill also write `.claude/rules/<domain>.md`, uncommitted? Tui suggests yes.
-7. **PR 5: a `checkedOn` field in `models.json`** (M8), and keep `model: opus` in four skills (M5b)? Tui suggests yes to both.
-8. **PR 6: build scratch prototypes without asking, and install the TLA+ package in the scratch folder only?** Tui suggests yes.
-9. **PR 7: fix related problems without asking,** if undoable, needed for the goal, and in their own PR? Tui suggests yes.
+1. **PR 1: approve the 43 files** (`prs/cut-list.txt`). Tui suggests yes.
+2. **PR 2: `/poteto` becomes `/poteto-mode`?** Tui suggests yes, but ní types it a lot.
+3. **PR 3b: one visit before merge?** Ní says yes to deploy and accept on the PR's last commit, then the agent merges, deploys and checks. Tui suggests yes, for customer jobs; the plan is written that way.
+4. **PR 4b: `risk` as a third domain?** Tui suggests yes. May the skill also write `.claude/rules/<domain>.md`, under the same OK per repo? Tui suggests yes.
+5. **PR 5: a `checkedOn` field in `models.json`** (M8), and keep `model: opus` in four skills (M5b)? Tui suggests yes to both.
+6. **PR 6: build scratch prototypes without asking, and install the TLA+ package in the scratch folder only?** Tui suggests yes.
+7. **PR 7: fix related problems without asking,** if undoable, needed for the goal, and in their own PR? Tui suggests yes.
+8. **Trial: which job in `zbrain`?**
 
 **Any time**
-10. **Measure effort levels?** About an hour beside other work, and it uses real tokens. Without it, the levels stay as they are.
-11. **Replay past jobs with the old and new zhrn** as a deeper final test? Tui suggests yes: about 20 minutes of research first.
-12. **Which customer job is the test?**
+
+9. **Measure effort levels?** About an hour beside other work, and it uses real tokens. Without it, the levels stay as they are.
+10. **Replay past jobs with the old and new zhrn** as a deeper final test? Tui suggests yes: about 20 minutes of research first.

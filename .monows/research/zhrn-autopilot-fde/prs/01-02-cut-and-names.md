@@ -6,6 +6,9 @@
 > - Step 0 (`audit-edits`) lands first. It already changes `git/SKILL.md:10`, `work-full.md:25` (only if the owner accepts H12), `scripts/ci/plan-invariants.tsv:61` and the ADR links in `skills/stages/README.md` and `check-review.md`, so skip those here.
 > - `judge_profile` leaves `guard.ts` in plan 3a, task T3.
 > - "Delete" means `trash` plus staging the removal. The owner's rules forbid `rm`.
+> - The owner accepted all 14 owner edits, H12 included, so `work-full.md:25` is done in step 0.
+> - `distilled-eval.md` was closed by #449 and now sits in `plans/completed/`. The two notes about it below need no action.
+> - PR 2 starts after PR 1b ([01b-03c-behaviour-and-tests.md](01b-03c-behaviour-and-tests.md)), beside 3a. PR 1 changes no behaviour except the three removals it names; 1b records what is left.
 
 PLAN INPUT FOR PR 1 AND PR 2 (HEAD 8e6b5350). I ran no test, build or measurement and changed nothing. "Dry-run" below means I ran the grep pattern read-only at HEAD. Durations are not verified.
 
