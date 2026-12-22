@@ -4,7 +4,8 @@ One question, answered with evidence and allowed to come back `inconclusive`:
 if a brief is rewritten by `poteto-distilled` Mode A
 (`DeaglePC/poteto-distilled@c8c88e2cb6ac60fd285bb1e10845589f84a3e302`) before
 an agent works it, does the outcome change, and at what cost in minutes and
-tokens? Plan: `.monows/plans/active/distilled-eval.md`. Background:
+tokens? The owner abandoned the plan before the run, so there is no result:
+`.monows/plans/completed/distilled-eval.md`. Background:
 `.monows/research/poteto-distilled/analysis.md`.
 
 ## Method

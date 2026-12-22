@@ -42,6 +42,6 @@
   CI fixture gates live in `scripts/ci/`.
 
 ## What are we working on right now?
-- plan: formal-gate (.monows/plans/active/formal-gate.md): consumer fixes,
-  formal proof classes in the guard, and a formal-methods pilot on zhrn;
-  distilled-eval stays blocked (abandoned by the owner on 2026-12-19).
+- no plan is active. The owner abandoned distilled-eval on 2026-12-19
+  (.monows/plans/completed/distilled-eval.md, phases run and report never
+  worked). Next is the zhrn rewrite proposed in PR #448.

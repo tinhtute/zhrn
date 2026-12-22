@@ -18,9 +18,10 @@ p: prereg 3 output,unit,integration	git diff --quiet 9fd4b2972e8c11f29b6e0552408
 p: run 3 output,unit,integration	git diff --quiet 9fd4b2972e8c11f29b6e0552408fb67e3c335fa0 -- evals/distilled-blind/prereg.py evals/distilled-blind/verdict.py evals/distilled-blind/leak.py evals/distilled-blind/spend.py evals/distilled-blind/tasks	python3 -I evals/distilled-blind/verdict.py --summary evals/distilled-blind/runs --expect 1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8	test -f .monows/research/poteto-distilled/cost.md
 v: prereg 3 APPROVE_WITH_REQUESTS full independent claude-opus-5-5 c765459808a084569a66b585393ef35c3989b12d 27e3f3f9faa0
 v: run 1 BLOCKED - - - - -
+abandon: d2a8007d0be0a0a58490c51b76fef9dc824809c3	owner dropped it on 2026-12-19: phases run and report will not be worked
 ---
 ---
-status: active
+status: abandoned
 lane: normal
 ---
 # Blind eval: does the distilled prompt skill help a brief, and what does it cost
@@ -100,6 +101,7 @@ lane: normal
 - 2026-12-18T04:46:08Z — prereg — decision — owner 2026-12-18: confirms the exclusion rule as frozen, and asks for a third freeze before the run to close the combining-mark gap in leak.py and bind key.json to the cells; the judge on another vendor family is still to be named by the owner
 - 2026-12-18T04:46:08Z — prereg — decision — lead 2026-12-18: the freeze is replaced again before any run, as the owner asked. The freeze now in force: frozen_sha256 1c5111e276784ca313f4a716f352a8e0a780c88505602d90023ae73fee9a6bb8, freeze_commit 9fd4b2972e8c11f29b6e0552408fb67e3c335fa0. It replaces the anchor of 073a7a8; the numbers are unchanged
 - 2026-12-19T14:59:04Z — run — decision — owner 2026-12-19: abandon this plan; phases run and report will not be worked, no judge will be named. The plan stays in active/ because the guard needs a close line under completed/ and a close needs every phase done
+- 2026-12-22T13:22:49Z — run — decision — owner 2026-12-22: drop this plan with the new abandon verb and move it to completed/; phases run and report were never worked, evals/distilled-blind/ stays in the tree without a result
 
 ## Validation
 - 2026-12-18T02:47:17Z — phase `prereg` — verdict: APPROVED — mode: gate
@@ -147,8 +149,8 @@ lane: normal
   - judge_model: claude-opus-5-5
   - judged_sha: c765459808a084569a66b585393ef35c3989b12d
 ## Current State and Next Action
-- active_phase: run
-- lifecycle_status: blocked
-- blockers: the owner abandoned the plan on 2026-12-19 (Log decision on run); the guard has no close path while run and report are not done
-- open_items: run and report not worked; no judge named
-- exact_next_action: none while abandoned; to resume, the owner names a judge and the plan runs zhrn plan unblock run --plan distilled-eval
+- active_phase: none
+- lifecycle_status: abandoned
+- blockers: none
+- open_items: none; run and report were never worked, and evals/distilled-blind/ stays in the tree without a result
+- exact_next_action: none
