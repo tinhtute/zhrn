@@ -210,6 +210,20 @@ describe('zhrn plan baseline: cases', () => {
     expect(readFileSync(path, 'utf8')).toBe(body)
   })
 
+  test('a closed or abandoned plan: refused, the commands never run, the plan unchanged', () => {
+    const { repo } = recipeRepo()
+    const sha = git(repo, 'rev-parse', 'HEAD')
+    for (const [end, says] of [[`close: ${sha}`, 'close: plan closed'], [`abandon: ${sha}\towner dropped it`, 'abandon: plan abandoned']] as const) {
+      const text = `---\nzhrn-plan: 1\nlane: normal\nbase: ${sha} rc=0\nphase: demo\np: demo 1 output,unit\tbun test\n${end}\n---\n${PLAN_BEFORE()}`
+      const path = activePlan(repo, 'plan', text)
+      const r = baseline(repo, ['--', 'touch ran'])
+      expect([r.rc, r.stdout]).toEqual([1, ''])
+      expect(r.stderr).toBe(`refused: ${says} at ${sha.slice(0, 7)}; next: zhrn plan status\n`)
+      expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(1)
+      expect(readFileSync(path, 'utf8')).toBe(text)
+    }
+  })
+
   test('several active plans without --plan: exit 2; --plan <slug> picks one and leaves the other alone', () => {
     const { repo } = recipeRepo()
     const a = activePlan(repo, 'alpha', PLAN_BEFORE())

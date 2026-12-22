@@ -429,7 +429,9 @@ describe('refusals leave the file byte-identical (R6)', () => {
     const root = await fresh()
     const before = bytes(root)
     for (const reason of ['', ' ', ' x', 'x ', 'a\tb', 'a\nb', 'bỏ dở']) {
-      expect([reason, (await run(root, 'abandon', ['--reason', reason])).code]).toEqual([reason, EXIT.USAGE])
+      const r = await run(root, 'abandon', ['--reason', reason])
+      expect([reason, r.code]).toEqual([reason, EXIT.USAGE])
+      expect(r.err).toContain('--reason')
     }
     expect(bytes(root)).toBe(before)
   })

@@ -132,7 +132,7 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 | `cli/src/plan/refuse.ts` | fast-check | real code, sampled 200 BMP-only rules up to 200 units through REFUSALS.blockMalformed: oneLineFits, non-vacuous | 0.05s | yes | split-surrogate (fixed) |
 | `cli/src/plan/trailer.ts` | fast-check | real code, sampled 1000 runs: idempotent, satisfiesCheck, non-vacuous | 0.25s | yes | none |
 | `cli/src/plan/verbs.ts` | fast-check | real code, sampled 100 scenarios of 1-14 verbs: refusals keep bytes, one record per accept, close, abandon and gate guards, next line is accepted | 0.1s | yes | none |
-| `cli/src/plan/verbs.ts` | quint | hand model (normal lane), simulated 2000 samples x 12 steps: a closed plan stays closable | 0.9s | yes | none |
+| `cli/src/plan/verbs.ts` | quint | hand model (normal lane), simulated 2000 samples x 12 steps: a closed plan stays closable, and no verb runs after close or abandon | 0.9s | yes | none |
 | `cli/src/plan/verbs.ts` | tla-ts | extracted real code, proofSetHash without sha256, exhaustive to 2 appended records, 1086 states: nextLine suggests only acceptable close, gate and unblock, and none once the plan ended | 4.0s | yes | none |
 | `cli/src/pr/state.ts` | fast-check | real code, sampled 200 runs: latest run wins per check (ties to the later entry), jqCompare is a total order, 7-cell rows, one-line ERROR rows, non-vacuous | 0.17s | yes | none |
 | `cli/src/projection/documents.ts` | fast-check | real code, sampled 200 runs over well-formed AGENTS.md files and over files with markers anywhere: apply is idempotent, keeps the text outside the block, refuses exactly an orphan BEGIN and is idempotent otherwise, ensureLines adds each line once, non-vacuous | 0.2s | yes | orphan-begin (fixed) |

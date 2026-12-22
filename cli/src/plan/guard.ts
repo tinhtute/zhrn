@@ -687,6 +687,14 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({ field: held[1] + ' ' + held[2] + ' ' + held[3], rule: 'line of a merge parent changed or removed; ' + how, next: undo })
     }
   }
+  // A close on one side against an abandon on the other keeps one of the two, so only a result with no end line is refused.
+  if (endLine(next) === null) {
+    for (const line of new Set(parentSides.flatMap((side) => [...side]))) {
+      const held = /^(close|abandon): /.exec(line)
+      if (held === null || oldLines.has(line)) continue
+      refusals.push({ field: held[1] ?? '', rule: 'end line of a merge parent removed; an ended plan stays ended', next: 'put it back as the last line of the block: ' + line })
+    }
+  }
 
   // Structure every verb keeps: a proof set per phase, seqs 1..n without a gap.
   for (const phase of next.phases) {

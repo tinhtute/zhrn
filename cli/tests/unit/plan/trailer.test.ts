@@ -39,7 +39,10 @@ describe('trailer line and phase', () => {
   })
 
   test('an abandon names "abandon"', () => {
-    expect(trailerPhase(block(...HEAD), block(...HEAD, 'abandon: ' + SHA + '\towner dropped it'))).toBe('abandon')
+    const ended = block(...HEAD, 'abandon: ' + SHA + '\towner dropped it')
+    expect(trailerPhase(block(...HEAD), ended)).toBe('abandon')
+    // A later commit, say the move to completed/, adds no line: still no open phase.
+    expect(trailerPhase(ended, ended)).toBe('abandon')
   })
 
   test('a body-only change names the first phase not done', () => {

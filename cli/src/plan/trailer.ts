@@ -2,7 +2,7 @@
 // Pure text functions: guard.ts reads the staged plans and the message file.
 // No guarantee depends on the trailer (Q8): it is the human-readable log.
 
-import { currentProofSet, isEndLine, lastVLine, proofSetHash, serializeRecord } from './block'
+import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, serializeRecord } from './block'
 import { TRAILER_KEY, type Block, type Refusal } from './types'
 
 export const CONVENTIONAL_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'test', 'chore', 'perf', 'ci', 'build', 'revert'] as const
@@ -31,7 +31,8 @@ export function phaseDone(block: Block, phase: string): boolean {
 
 /**
  * The phase a commit of next over old is about: the phase of the last record
- * the commit adds ("close" or "abandon" for an end line), else the first phase not done.
+ * the commit adds ("close" or "abandon" for an end line), else "abandon" on an
+ * abandoned plan, else the first phase not done.
  */
 export function trailerPhase(old: Block | null, next: Block): string {
   const had = new Set(old === null ? [] : old.records.map((r) => serializeRecord(r)))
@@ -39,6 +40,8 @@ export function trailerPhase(old: Block | null, next: Block): string {
   const gates = added.filter((r) => r.kind !== 'p')
   const pick = gates.length > 0 ? gates[gates.length - 1] : old === null ? undefined : added[added.length - 1]
   if (pick !== undefined) return isEndLine(pick) ? pick.kind : pick.phase
+  // An abandoned plan may hold phases never done; none of them is open.
+  if (endLine(next)?.kind === 'abandon') return 'abandon'
   const open = next.phases.find((p) => !phaseDone(next, p.name)) ?? next.phases[next.phases.length - 1]
   return open === undefined ? 'close' : open.name
 }

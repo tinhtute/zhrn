@@ -600,6 +600,7 @@ async function verbAbandon(plan: Loaded, rest: string[], ctx: PlanContext, deps:
   const { positional, flags } = parseFlags(rest, ['--reason'])
   if (positional.length > 0) throw new Usage("zhrn plan abandon takes --reason '<text>' and no phase")
   const reason = one(flags, '--reason')
+  if (!/^[\x20-\x7e]+$/.test(reason) || reason !== reason.trim()) throw new Usage('--reason must be one line of printable ASCII, not empty, with no space at either end')
   const { block, p } = plan
   const end = endLine(block)
   if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
@@ -761,6 +762,13 @@ function baselineRefused(ctx: PlanContext, message: string): number {
   return EXIT.USAGE
 }
 
+/** The refusal for a plan whose block is closed or abandoned; null otherwise, and for an old-shape plan, which has no block. */
+function endedRefusal(text: string, sel: Selected): Refusal | null {
+  const parsed = parseBlock(text)
+  const end = parsed.ok ? endLine(parsed.block) : null
+  return end === null ? null : REFUSALS.ended(end, sel.p)
+}
+
 async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   // Words after `--` are commands, never flags: a command may itself hold --plan.
   const dash = args.indexOf('--')
@@ -802,6 +810,8 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
   if (twoLogs !== null) return baselineRefused(ctx, `${fromCwd(ctx, path)} has two ## Log sections (second at line ${twoLogs})`)
   const sha = await deps.resolveHead(root)
   if (sha === null) return baselineRefused(ctx, 'no HEAD commit to baseline')
+  const ended = endedRefusal(raw.toString('latin1'), target)
+  if (ended !== null) return refuse(ctx, ended)
   const phase = activePhase(raw.toString('utf8'))
   // A plan that cannot take the append refuses before the commands run, not after.
   try {
@@ -826,6 +836,8 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
     if (!hasLog(text)) return baselineRefused(ctx, `${fromCwd(ctx, path)} has no ## Log section`)
     const second = secondLogLine(text)
     if (second !== null) return baselineRefused(ctx, `${fromCwd(ctx, path)} has two ## Log sections (second at line ${second})`)
+    const endedNow = endedRefusal(text, target)
+    if (endedNow !== null) return refuse(ctx, endedNow)
     // Plans are written as latin1 (atomicWrite); the entries go in as their UTF-8 bytes.
     atomicWrite(path, appendToLog(text, Buffer.from(entries, 'utf8').toString('latin1')))
     ctx.stdout(entries)
