@@ -6,7 +6,7 @@ Loaded by [work-full.md](work-full.md) step 4 when a wave runs tasks on sub-agen
 - State the done predicate for the wave before spawning: what each worker returns and what the combined tree must pass.
 
 ## Trust ladder
-How much a run may decide on its own. A level opens only when the artifact the level below it left behind exists in the plan `## Log` or in git; the ladder reads those artifacts and adds no gate of its own (the gates stay with the `check` stage). The coordinator records the level it runs at as a `decision` line in `## Log`; no agent raises its own level, and a worker never asks for a higher one in its report.
+How much a run may decide on its own. A level opens only when its Entry line holds, read from the plan or git; the ladder adds no gate of its own (the gates stay with the `check` stage). The coordinator records the level it runs at as a `decision` line in `## Log`; no agent raises its own level, and a worker never asks for a higher one in its report.
 
 Degrade: a failed gate (a `REQUEST_CHANGES` or `BLOCKED` line), a `stop_if` or `escalate_when` match, or the level's own trigger below drops the run one level for the rest of the phase. Log it as `decision` reading `degrade: L<n> → L<n-1>: <trigger>`; never retry at the same level. Only the next phase reads the entry conditions again.
 
@@ -16,7 +16,7 @@ Degrade: a failed gate (a `REQUEST_CHANGES` or `BLOCKED` line), a `stop_if` or `
 - Degrade: the same check fails twice without new evidence → there is no level below; log `blocked` and stop for the owner.
 
 ### L2 one to three agents
-- Entry: an L1 `done` in this plan, and tasks the plan marks independent whose write sets are disjoint (§ Separate before spawning).
+- Entry: tasks the plan marks independent whose write sets are disjoint (§ Separate before spawning).
 - Leaves behind: a `done` per worker naming its model, branch and commit SHA, and the combined tree that passed the phase check (§ Integrate step 5).
 - Degrade: a unit that exhausts its retries → L1.
 

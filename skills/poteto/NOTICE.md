@@ -18,7 +18,7 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 
 | Commit | Change | Verdict | Why |
 |---|---|---|---|
-| `2f87c85` | adds `worker.md` operator rules | adapt | ready-for-review PRs, `type(scope)` titles, a short PR body and evidence in a file fit and go into the work skill's `operator-rules.md`; "the bar in your kickoff is the whole bar" is limited to quality checks and "make any choice you can undo" moves to the coordinator, because both conflict with our fail-closed `stop_if`/`escalate_when` gates and BLOCKED rules; "no worse than base" is not taken |
+| `2f87c85` | adds `worker.md` operator rules | adapt | ready-for-review PRs, `type(scope)` titles, a short PR body and evidence in a file fit and go into the work skill's `operator-rules.md`; "the bar in your kickoff is the whole bar" is limited to quality checks and "make any choice you can undo" to a choice that can be undone inside SCOPE and changes no ACCEPTANCE line or public behavior (any other goes to the coordinator or the owner), because the unlimited forms conflict with our fail-closed `stop_if`/`escalate_when` gates and BLOCKED rules; "no worse than base" is not taken |
 | `2f87c85` | deletes the orchestrate playbook | adapt | we fold it into the teamwork playbook, which keeps its rules (canary, a verifier per PR, Standing Orders, Land only) rather than deleting it |
 | `2f87c85` | Opus-first routing capped at xhigh | reject | `models.json` stays the model policy |
 | `bf0c7cd` | new default models | reject | `models.json` stays the model policy |
