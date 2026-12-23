@@ -19,7 +19,8 @@
 **2. More verification, per customer repo**
 - Two verify skills per repo: one drives the real app (`create-verify` makes it today), one is formal (PR 4b makes it, called from `onboard`).
 - TLA+ is the shared language, but each model is written for that repo's own rules, and only where there is state, order, retry or concurrency.
-- TypeScript repos use TLA-ts with a pinned version. Other languages use TLC, which runs on Java.
+- Every repo uses one checker, TLA-ts with a pinned version, and nothing needs Java. In a TypeScript repo it checks the code itself. In any other language the model is a plain TLA+ file (`.tla` and `.cfg`), and zhrn runs the checker from outside, so the repo installs nothing.
+- The fallback is `everystate`: one native binary written in Rust that reads the same files. It comes in only if TLA-ts proves too slow or wrong on a real model.
 - Each model comes with property tests on the real code, and with a deliberately broken variant the check must catch.
 - PR 8 runs these checks on every PR. A missing or failing check blocks.
 - The files are committed in the customer's repo, after ní's OK once per repo.
@@ -76,14 +77,14 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 - PR times come from similar past PRs (#427 and #444 about 2.8 hours, #447 1.3). They are estimates, and the core is the least certain.
 
 ## The real job: `zbrain`
-- `zbrain` is written in Rust, and its `AGENTS.md` forbids bringing in Node or TypeScript. So TLC checks the model and proptest checks the Rust code.
+- `zbrain` is written in Rust, and its `AGENTS.md` forbids bringing in Node or TypeScript. So the repo holds only the `.tla` and `.cfg` files, zhrn runs TLA-ts on them from outside, and proptest checks the Rust code.
 - First model: the life of a claim (draft, approved, superseded, revoked), with a crash in the middle of a revoke. The rule: a revoked claim is never trusted again.
 - The step where the owner approves a claim in person is `zbrain`'s own behaviour, and it stays.
 - Before the trial, ní picks one real job there to hand over whole.
 
 ## What changed from the last version
 - "Cut only what sessions show is unused" became a redesign from first principles, with the behaviours fixed first. That adds PRs 1b and 3c.
-- Formal checks are written per customer repo and committed there, with TLA-ts or TLC by language.
+- Formal checks are written per customer repo and committed there, with TLA-ts as the one checker for every language (decided 2026-12-23; before that, TLC on Java was planned for repos not in TypeScript).
 - A clear request no longer waits for ní to confirm the goal, and a merge no longer waits for ní's label once this rewrite is done.
 - The deploy yes is bound to one commit, and a run closes only after a check of the live version.
 - Two releases are part of the order.
@@ -97,7 +98,7 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 ## Not doing
 - No copies of pstack's principle files, no model checker of our own, no formal checks outside covered paths.
 - No tool goes into a repo before tui reads its licence. Nothing is written to a customer's repo without ní's OK for that repo.
-- TLA-ts's licence was read: MIT, but written permission is needed to sell it or host it as a paid service, and to use it as data or input for training, evaluating or improving AI models. TLC's and proptest's are not read yet.
+- TLA-ts's licence was read: MIT, but written permission is needed to sell it or host it as a paid service, and to use it as data or input for training, evaluating or improving AI models. `everystate`'s was read: plain MIT. proptest's is not read yet.
 - No release, install or merge by agents during this rewrite.
 
 ## Ní decides
