@@ -6,9 +6,10 @@ phase: apply
 p: apply 1 output,unit,integration	cmp -s .monows/WORKFLOW.md cli/docs/embedded/WORKFLOW.md && ! grep -q 'as of 2026-10-21' .monows/WORKFLOW.md && grep -qF 'never claude-opus-x' cli/src/plan/guard.ts && grep -q 'environment problem' agents/engineer.md && grep -q 'environment problem' agents/worker.md && grep -q 'scope or environment' agents/sub-lead.md && grep -qF 'BLOCKED (environment)' skills/stages/work/references/operator-rules.md && grep -q '^TIMEBOX    a UTC deadline' skills/stages/work/references/work-swarm.md && ! grep -rqE 'ADR 00(14|17|18|22)' skills/stages/README.md skills/stages/work/references skills/stages/check/references	grep -q 'that can be undone inside SCOPE' skills/stages/work/references/operator-rules.md && grep -q 'check-review.md' agents/verifier.md && ! grep -q 'entry, edit them and print Current State' skills/stages/work/references/work-full.md && ! grep -q 'an L1 .done. in this plan' skills/stages/work/references/work-swarm.md && ! grep -q 'you cannot evaluate from current evidence counts as matched' skills/stages/work/references/work-full.md && ! grep -q 'ask once: single agent' skills/stages/check/references/check-review.md && grep -q 'a plan for other work does not block' skills/stages/brainstorm/references/brainstorm-lock.md && ! grep -q 'exactly one non-empty active plan' skills/stages/to-plan/references/to-plan.md && ! grep -q 'IF any other non-empty plan exists' skills/stages/wayfinder/references/wayfinder.md && grep -q 'plan the request names' skills/stages/work/references/work.md && grep -q 'migrate commit, commit, push' skills/stages/work/references/work-full.md && ! grep -q 'a wave with a verifier' skills/stages/work/references/work-full.md && ! grep -q 'formerly mono-harness' AGENTS.md && ! grep -q 'risk-judge eval was later deleted' AGENTS.md	grep -q 'that can be undone inside SCOPE' skills/poteto/NOTICE.md && bash scripts/ci/test-notice-pin.sh	cd cli && bun test tests/unit	bash scripts/ci/test-plan-invariants.sh	bash scripts/ci/test-skill-scripts.sh
 p: apply 2 output,unit,integration	cmp -s .monows/WORKFLOW.md cli/docs/embedded/WORKFLOW.md && ! grep -q 'as of 2026-10-21' .monows/WORKFLOW.md && grep -qF 'never claude-opus-x' cli/src/plan/guard.ts && grep -q 'environment problem' agents/engineer.md && grep -q 'environment problem' agents/worker.md && grep -q 'scope or environment' agents/sub-lead.md && grep -qF 'BLOCKED (environment)' skills/stages/work/references/operator-rules.md && grep -q '^TIMEBOX    a UTC deadline' skills/stages/work/references/work-swarm.md && ! grep -rqE 'ADR 00(14|17|18|22)' skills/stages/README.md skills/stages/work/references skills/stages/check/references	grep -q 'that can be undone inside SCOPE' skills/stages/work/references/operator-rules.md && grep -q 'check-review.md' agents/verifier.md && ! grep -q 'entry, edit them and print Current State' skills/stages/work/references/work-full.md && ! grep -q 'an L1 .done. in this plan' skills/stages/work/references/work-swarm.md && ! grep -q 'you cannot evaluate from current evidence counts as matched' skills/stages/work/references/work-full.md && ! grep -q 'ask once: single agent' skills/stages/check/references/check-review.md && grep -q 'a plan for other work does not block' skills/stages/brainstorm/references/brainstorm-lock.md && ! grep -q 'exactly one non-empty active plan' skills/stages/to-plan/references/to-plan.md && ! grep -q 'IF any other non-empty plan exists' skills/stages/wayfinder/references/wayfinder.md && grep -q 'plan the request names' skills/stages/work/references/work.md && grep -q 'migrate commit, commit, push' skills/stages/work/references/work-full.md && ! grep -q 'a wave with a verifier' skills/stages/work/references/work-full.md && ! grep -q 'formerly mono-harness' AGENTS.md && ! grep -q 'risk-judge eval was later deleted' AGENTS.md	grep -q 'that can be undone inside SCOPE' skills/poteto/NOTICE.md && bash scripts/ci/test-notice-pin.sh	cd cli && bun test tests/unit	grep -q 'no hook or runtime checks that an agent obeys it' skills/stages/work/references/work-full.md && bash scripts/ci/test-plan-invariants.sh --list	bash scripts/ci/test-skill-scripts.sh
 v: apply 1 APPROVE_WITH_REQUESTS full independent opus bac5295e7561045b6573923fd9dc5ff0815edec4 86f1e6fcd5f7
+close: d82ffc76605abf7c97f04a3d51b49d7310ab5c7f
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Audit edits: apply the text fixes of the 2026-12-22 skill and agent audits
@@ -36,7 +37,7 @@ lane: high-risk
 - constraints: no file deleted; no edit under `.monows/plans/completed/`; the owner's uncommitted AGENTS.md change in the main checkout is not touched or included.
 - recovery: revert the edit commits; the branch is independent of every other step.
 - phase_slug: `apply`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: the files named by safe.patch and owner.patch, `skills/poteto/NOTICE.md` | avoided: `cli/src/**` beyond the comment in `cli/src/plan/guard.ts`, `.github/**`, `models.json`, `.monows/plans/completed/`
   - escalate_when: a patch does not apply cleanly, or an edit needs a test to be weakened.
@@ -49,16 +50,13 @@ lane: high-risk
   - phase check: `cmp -s .monows/WORKFLOW.md cli/docs/embedded/WORKFLOW.md && ! grep -q 'as of 2026-10-21' .monows/WORKFLOW.md && grep -qF 'never claude-opus-x' cli/src/plan/guard.ts && grep -q 'environment problem' agents/engineer.md && grep -q 'environment problem' agents/worker.md && grep -q 'scope or environment' agents/sub-lead.md && grep -qF 'BLOCKED (environment)' skills/stages/work/references/operator-rules.md && grep -q '^TIMEBOX    a UTC deadline' skills/stages/work/references/work-swarm.md && ! grep -rqE 'ADR 00(14|17|18|22)' skills/stages/README.md skills/stages/work/references skills/stages/check/references` `grep -q 'that can be undone inside SCOPE' skills/stages/work/references/operator-rules.md && grep -q 'check-review.md' agents/verifier.md && ! grep -q 'entry, edit them and print Current State' skills/stages/work/references/work-full.md && ! grep -q 'an L1 .done. in this plan' skills/stages/work/references/work-swarm.md && ! grep -q 'you cannot evaluate from current evidence counts as matched' skills/stages/work/references/work-full.md && ! grep -q 'ask once: single agent' skills/stages/check/references/check-review.md && grep -q 'a plan for other work does not block' skills/stages/brainstorm/references/brainstorm-lock.md && ! grep -q 'exactly one non-empty active plan' skills/stages/to-plan/references/to-plan.md && ! grep -q 'IF any other non-empty plan exists' skills/stages/wayfinder/references/wayfinder.md && grep -q 'plan the request names' skills/stages/work/references/work.md && grep -q 'migrate commit, commit, push' skills/stages/work/references/work-full.md && ! grep -q 'a wave with a verifier' skills/stages/work/references/work-full.md && ! grep -q 'formerly mono-harness' AGENTS.md && ! grep -q 'risk-judge eval was later deleted' AGENTS.md` `grep -q 'that can be undone inside SCOPE' skills/poteto/NOTICE.md && bash scripts/ci/test-notice-pin.sh` `cd cli && bun test tests/unit` `bash scripts/ci/test-plan-invariants.sh` `bash scripts/ci/test-skill-scripts.sh`
 
 ## Log
-- 2026-12-23T11:49:45Z — apply — start — wave 1 to 3 run by the Lead in this session; no sub-agent writes
 - 2026-12-23T11:49:45Z — apply — decision — TRM: medium: tests and plan rules cover the edited surfaces and master 2eeffd6c is green; base rc=1 is the text checks failing before the edits, as intended
-- 2026-12-23T12:01:38Z — apply/T1 — done — R1 check exit 0; safe.patch applied without fuzz, diff 4b0e3d75..72678a7c equals the patch; surfaces: 18 files; source 72678a7c; stop_if: not matched
-- 2026-12-23T12:01:38Z — apply/T2 — done — R2 and R3 checks exit 0; owner.patch applied without fuzz, diff 72678a7c..12c7ef2a equals the patch plus the NOTICE.md row; surfaces: 11 files; source 12c7ef2a; stop_if: not matched
-- 2026-12-23T12:01:38Z — apply/T3 — done — 23 gate runs of AGENTS.md exit 0 on 12c7ef2a (1143 unit tests, 55/55 plan invariants, 167 guard cases, 117 plan-guard cases, 90 formal checks, 30/30 risk goldens); stop_if: not matched
 - 2026-12-23T12:01:39Z — apply — decision — skip: bench-plan-latency.sh --gate, it depends on machine speed and CI runs it report-only
 - 2026-12-23T12:01:39Z — apply — decision — proof set amended before the gate: test-plan-invariants.sh took 294 s here against the 300 s proof limit, so the proof is now its --list table check plus the one row this change edits; the full run passed 55/55 on 12c7ef2a and the verifier re-runs it
 - 2026-12-23T12:11:25Z — apply — decision — verifier (ae-verifier, opus, independent) APPROVE_WITH_REQUESTS on 2eeffd6c..bac5295e: both patches applied exactly, all six proofs re-run by it with exit 0
 - 2026-12-23T12:11:25Z — apply — decision — F1: the earlier sentence that the verifier re-runs the full plan invariants did not hold, its read-only tree has no node_modules and the script refused (exit 2); the Lead ran the full script on bac5295e afterwards in this worktree: 55 rows, 55 pass, exit 0, 316 s. That run is the Lead's own, not independent
 - 2026-12-23T12:11:25Z — apply — decision — F2: record P7a (the git push -f comment in branch-management.md) is deferred to cut-unused with P7b; the audit says P7a is not needed if P7b is taken. F3, F4, F5 (wording overlaps in operator-rules.md:6,7,12 and sub-lead.md:12-13) are follow-ups: the text is what the owner accepted, and the likely effect is an unneeded stop. F6 needs no action
+- 2026-12-23T12:13:57Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-23T12:11:25Z — phase `apply` — verdict: APPROVE_WITH_REQUESTS — mode: full
@@ -79,8 +77,8 @@ lane: high-risk
   - proof_gaps: the --list proof checks the rule table, not each rule; judge independence is declared, not proven
 
 ## Current State and Next Action
-- active_phase: apply
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
 - open_items: none
-- exact_next_action: work full phase apply
+- exact_next_action: none (closed; the PR waits for the owner)
