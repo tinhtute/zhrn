@@ -27,6 +27,7 @@ REQUIREMENTS
 - R3: R2's check catches a changed message and a changed exit code in a scratch copy. | acceptance: `cd cli && bun tests/replay/commands.ts --self-test`
 - R4: every file in `cli/src` and `scripts` has one row in `modules.md` (new, beside `plan.md`): the behaviours it keeps, the check that proves each, and a verdict of keep, delete or rewrite. A file without a row, or a row without a check, fails. | acceptance: `bash scripts/ci/test-behaviour-list.sh` (new)
 - R5: a diff that changes both `cli/src` and a recorded answer is refused. The one way through is a new line in the list of allowed differences, with its reason. | acceptance: `bash scripts/ci/test-behaviour-list.sh --frozen-selftest`, which tries both an allowed and a refused diff
+- R6 (only on the owner's yes to the ceiling): `cli/src` over 11,094 lines fails, unless the overrun is listed with its reason and the PR that pays it back. | acceptance: `bash scripts/ci/test-behaviour-list.sh --size-selftest`, which tries a tree under the ceiling, one over it, and one over it with a listed reason
 
 NON-GOALS: changing any behaviour; deleting or rewriting a module; setting the target size before `modules.md` is complete.
 
