@@ -34,7 +34,7 @@ lane: high-risk
 - constraints: no file deleted; no edit under `.monows/plans/completed/`; the owner's uncommitted AGENTS.md change in the main checkout is not touched or included.
 - recovery: revert the edit commits; the branch is independent of every other step.
 - phase_slug: `apply`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: the files named by safe.patch and owner.patch, `skills/poteto/NOTICE.md` | avoided: `cli/src/**` beyond the comment in `cli/src/plan/guard.ts`, `.github/**`, `models.json`, `.monows/plans/completed/`
   - escalate_when: a patch does not apply cleanly, or an edit needs a test to be weakened.
@@ -47,12 +47,14 @@ lane: high-risk
   - phase check: `cmp -s .monows/WORKFLOW.md cli/docs/embedded/WORKFLOW.md && ! grep -q 'as of 2026-10-21' .monows/WORKFLOW.md && grep -qF 'never claude-opus-x' cli/src/plan/guard.ts && grep -q 'environment problem' agents/engineer.md && grep -q 'environment problem' agents/worker.md && grep -q 'scope or environment' agents/sub-lead.md && grep -qF 'BLOCKED (environment)' skills/stages/work/references/operator-rules.md && grep -q '^TIMEBOX    a UTC deadline' skills/stages/work/references/work-swarm.md && ! grep -rqE 'ADR 00(14|17|18|22)' skills/stages/README.md skills/stages/work/references skills/stages/check/references` `grep -q 'that can be undone inside SCOPE' skills/stages/work/references/operator-rules.md && grep -q 'check-review.md' agents/verifier.md && ! grep -q 'entry, edit them and print Current State' skills/stages/work/references/work-full.md && ! grep -q 'an L1 .done. in this plan' skills/stages/work/references/work-swarm.md && ! grep -q 'you cannot evaluate from current evidence counts as matched' skills/stages/work/references/work-full.md && ! grep -q 'ask once: single agent' skills/stages/check/references/check-review.md && grep -q 'a plan for other work does not block' skills/stages/brainstorm/references/brainstorm-lock.md && ! grep -q 'exactly one non-empty active plan' skills/stages/to-plan/references/to-plan.md && ! grep -q 'IF any other non-empty plan exists' skills/stages/wayfinder/references/wayfinder.md && grep -q 'plan the request names' skills/stages/work/references/work.md && grep -q 'migrate commit, commit, push' skills/stages/work/references/work-full.md && ! grep -q 'a wave with a verifier' skills/stages/work/references/work-full.md && ! grep -q 'formerly mono-harness' AGENTS.md && ! grep -q 'risk-judge eval was later deleted' AGENTS.md` `grep -q 'that can be undone inside SCOPE' skills/poteto/NOTICE.md && bash scripts/ci/test-notice-pin.sh` `cd cli && bun test tests/unit` `bash scripts/ci/test-plan-invariants.sh` `bash scripts/ci/test-skill-scripts.sh`
 
 ## Log
+- 2026-12-23T11:49:45Z — apply — start — wave 1 to 3 run by the Lead in this session; no sub-agent writes
+- 2026-12-23T11:49:45Z — apply — decision — TRM: medium: tests and plan rules cover the edited surfaces and master 2eeffd6c is green; base rc=1 is the text checks failing before the edits, as intended
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: apply
-- lifecycle_status: planned
+- lifecycle_status: in-progress
 - blockers: none
 - open_items: none
 - exact_next_action: work full phase apply
