@@ -13,7 +13,7 @@
     "@informalsystems/quint": "0.35.0",
     "bun-types": "^1.3.13",
     "fast-check": "5.0.1",
-    "tla": "0.0.23",
+    "tla": "3.0.0",
     "typescript": "^7.0.2"
   }
 }
