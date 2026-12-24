@@ -45,7 +45,7 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 |---|---|---|---|
 | `cli/src/check/formal.ts` | fits: classify is a pure function of one finished run and the declared violation signal | none: the outcome is a pure function of one run; the timer/close/error race has a done guard and nothing a model adds | none: as quint; the real gap (timeout sends SIGTERM only) is liveness under a child that ignores TERM, shown by a direct repro below |
 | `cli/src/check/index.ts` | none: a five-case dispatch switch that lazy-imports a module, no input space | none: no state | none: no state |
-| `cli/src/check/panel.ts` | fits: pyLoads(pyDumps(v)) must round-trip every Python-shaped value | none: a byte-parity port of pure Python functions, no state or concurrency | none: as quint |
+| `cli/src/check/panel.ts` | fits: printRaw then parseRaw must give back every JSON value | none: pure functions, no state or concurrency | none: as quint |
 | `cli/src/check/proof.ts` | none: parse is unexported getopts glue already pinned by proof.test.ts; the rest spawns sh per command, so its inputs are processes, not values | none: no state beyond one child process | none: as quint |
 | `cli/src/check/risk.ts` | fits: a version-only package.json change is exempt iff it bumps to a strictly later semver | none: the facts are a pure function of one git diff, no state machine | none: as quint |
 | `cli/src/check/worktree.ts` | none: create and remove are git and chmod side effects; the one pure part is a path-shape regex pinned by worktree.test.ts | none: git owns the worktree list, the code owns no state | none: as quint |
@@ -103,7 +103,7 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 | file | tool | coverage | runtime | ci | bugs |
 |---|---|---|---|---|---|
 | `cli/src/check/formal.ts` | fast-check | real code, sampled 1000 runs: classify agrees with FORMAL_HELP's five-rule table, no violation without a declared signal, every outcome reached | 0.4s | yes | term-only-timeout (fixed) |
-| `cli/src/check/panel.ts` | fast-check | real code, sampled 1000 runs: round-trip of null, bool, int, float (integral, -0.0, NaN, infinities), binary strings with lone surrogates, lists, ordered dicts | 0.3s | yes | none |
+| `cli/src/check/panel.ts` | fast-check | real code, sampled 1000 runs: round-trip of null, bool, integers of any size, floats (integral, -0.0, NaN, infinities), binary strings with lone surrogates, lists, objects with their key order | 0.3s | yes | none |
 | `cli/src/check/risk.ts` | fast-check | real code, sampled 40 runs (one temp git repo each): exempt iff SemVer 2.0.0 precedence goes up, build metadata ignored | 1.2s | yes | glob-exit-3 (fixed) |
 | `cli/src/git/group.ts` | fast-check | real code, sampled 200 stages of up to 12 paths: order-free, one sorted line per file, deps by basename, a test follows its staged source, non-vacuous | 0.17s | yes | none |
 | `cli/src/installer/ci-template.ts` | tla-ts | extracted real code with stubs, exhaustive to 4 steps over install/uninstall/old install/edit, 30 states: never touches foreign bytes, removes its own unchanged template | 2.5s | yes | none |

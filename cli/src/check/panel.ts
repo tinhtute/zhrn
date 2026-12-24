@@ -1,350 +1,115 @@
-// `zhrn check panel`: a port of the retired panel-merge script.
-// Same verdict, same stdout and stderr bytes (golden parity:
-// cli/tests/fixtures/check/panel-merge-cases). The script's Python semantics are
-// reproduced on purpose: reports parse into Python-shaped values (int vs float,
-// dict key order, duplicate keys), output is `json.dump(..., indent=2)` with
-// ensure_ascii, and equality, truthiness and ordering follow Python rules.
-// Imports nothing from src/plan (R9).
+// `zhrn check panel`: merge check-panel reviewer reports into one verdict.
+// Effect Schema checks the shape of a report; what is printed is the report as it was
+// written (extra keys, key order, 1.0 against 1), never the decoded value.
+// Imports nothing from src/plan (R9), and only `zhrn check panel` loads Effect.
 
 import { readFileSync } from 'node:fs'
+import * as Result from 'effect/Result'
+import * as Schema from 'effect/Schema'
 
 const PROG = 'zhrn check panel'
 const MAX_REVIEWERS = 3
-const LINE_GAP = 3n
-const SEVERITY: Record<string, bigint> = { critical: 3n, major: 2n, minor: 1n }
-const AXES = ['Spec', 'Standards']
+const LINE_GAP = 3
+const SEVERITY = { critical: 3, major: 2, minor: 1 }
 
-// ---------------------------------------------------------------- Python values
+// ---------------------------------------------------------------- JSON that prints back as written
 
-/** A Python float; a bare bigint is a Python int. */
-export class PyFloat {
-  constructor(readonly v: number) {}
-}
-export type PyVal = null | boolean | bigint | PyFloat | string | PyVal[] | PyDict
-export type PyDict = Map<string, PyVal>
+/**
+ * JSON in which every string and key starts with "s" and every number is a string that
+ * starts with "n". JSON.parse alone would round big integers, turn 1.0 into 1, move keys
+ * such as "2" to the front and refuse NaN.
+ */
+export type Raw = null | boolean | string | Raw[] | { [key: string]: Raw }
+export type Json = null | boolean | bigint | number | string | Json[] | { [key: string]: Json }
 
-/** An exception the Python script would raise uncaught (it would exit 1 with a traceback). */
-export class PyCrash extends Error {}
+const TOKEN = /"([^"\\]*(?:\\[^][^"\\]*)*)"|NaN|-?Infinity|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?/g
+const TAGGED = /"([sn])([^"\\]*(?:\\[^][^"\\]*)*)"/g
 
-const isDict = (v: PyVal): v is PyDict => v instanceof Map
-const isNum = (v: PyVal): v is boolean | bigint | PyFloat => typeof v === 'boolean' || typeof v === 'bigint' || v instanceof PyFloat
-
-function typeName(v: PyVal): string {
-  if (v === null) return 'NoneType'
-  if (typeof v === 'boolean') return 'bool'
-  if (typeof v === 'bigint') return 'int'
-  if (v instanceof PyFloat) return 'float'
-  if (typeof v === 'string') return 'str'
-  if (Array.isArray(v)) return 'list'
-  return 'dict'
+/** One spelling per number: digits for an integer, a fraction or an exponent for a float. */
+function numberText(source: string): string {
+  if (/^-?\d+$/.test(source)) return String(BigInt(source))
+  const f = Number(source)
+  const abs = Math.abs(f)
+  if (abs !== 0 && (abs < 1e-4 || (abs >= 1e16 && abs < Infinity))) return f.toExponential().replace(/(e[+-])(\d)$/, '$10$2')
+  const text = Object.is(f, -0) ? '-0' : String(f)
+  return Number.isInteger(f) ? `${text}.0` : text
 }
 
-const get = (d: PyDict, key: string, dflt: PyVal = null): PyVal => (d.has(key) ? (d.get(key) as PyVal) : dflt)
-
-function truthy(v: PyVal): boolean {
-  if (v === null) return false
-  if (typeof v === 'boolean') return v
-  if (typeof v === 'bigint') return v !== 0n
-  if (v instanceof PyFloat) return v.v !== 0
-  if (typeof v === 'string' || Array.isArray(v)) return v.length > 0
-  return v.size > 0
+/** Throws a SyntaxError on anything but one JSON value (NaN and Infinity are accepted). */
+export function parseRaw(text: string): Raw {
+  const tagged = text.replace(TOKEN, (token, body?: string) => (body === undefined ? `"n${numberText(token)}"` : `"s${body}"`))
+  return JSON.parse(tagged, (key, value) => {
+    if (key.startsWith('n')) throw new SyntaxError('a key must be a string')
+    return value
+  })
 }
 
-/** Compare two Python numbers exactly; NaN yields null (every comparison false). */
-function numCmp(a: boolean | bigint | PyFloat, b: boolean | bigint | PyFloat): -1 | 0 | 1 | null {
-  const n = (x: boolean | bigint | PyFloat): bigint | number => (typeof x === 'boolean' ? (x ? 1n : 0n) : x instanceof PyFloat ? x.v : x)
-  const x = n(a)
-  const y = n(b)
-  if (typeof x === 'bigint' && typeof y === 'bigint') return x < y ? -1 : x > y ? 1 : 0
-  if (typeof x === 'number' && typeof y === 'number') {
-    if (Number.isNaN(x) || Number.isNaN(y)) return null
-    return x < y ? -1 : x > y ? 1 : 0
+/** Two-space indent, ASCII only. */
+export function printRaw(raw: Raw): string {
+  return JSON.stringify(raw, null, 2)
+    .replace(TAGGED, (_, tag: string, body: string) => (tag === 's' ? `"${body}"` : body))
+    .replace(/[^\x00-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+}
+
+/** The value itself: a bigint for an integer, a number for a float. */
+export function plain(raw: Raw): Json {
+  if (typeof raw === 'string') {
+    const body = raw.slice(1)
+    return raw.startsWith('s') ? body : /^-?\d+$/.test(body) ? BigInt(body) : Number(body)
   }
-  const flip = typeof x === 'number'
-  const i = (flip ? y : x) as bigint
-  const f = (flip ? x : y) as number
-  let c: -1 | 0 | 1
-  if (Number.isNaN(f)) return null
-  if (!Number.isFinite(f)) c = f > 0 ? -1 : 1
-  else {
-    const fl = Math.floor(f)
-    const bf = BigInt(fl)
-    c = i < bf ? -1 : i > bf ? 1 : f === fl ? 0 : -1
-  }
-  return flip ? ((-c) as -1 | 0 | 1) : c
+  if (Array.isArray(raw)) return raw.map(plain)
+  if (raw === null || typeof raw === 'boolean') return raw
+  return Object.fromEntries(Object.entries(raw).map(([key, value]) => [key.slice(1), plain(value)]))
 }
 
-/** Python `==`. */
-function pyEq(a: PyVal, b: PyVal): boolean {
-  if (isNum(a) && isNum(b)) return numCmp(a, b) === 0
-  if (a === null || b === null) return a === b
-  if (typeof a === 'string' || typeof b === 'string') return a === b
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => pyEq(x, b[i] as PyVal))
-  if (isDict(a) && isDict(b)) {
-    if (a.size !== b.size) return false
-    for (const [k, v] of a) if (!b.has(k) || !pyEq(v, b.get(k) as PyVal)) return false
-    return true
-  }
-  return false
+// ---------------------------------------------------------------- comparing values a report may hold
+
+type Dict<T> = { [key: string]: T }
+const isDict = <T>(v: T | undefined): v is T & Dict<T> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isNumber = (v: Json): v is boolean | bigint | number => ['boolean', 'bigint', 'number'].includes(typeof v)
+/** Absent, null, false, zero or empty. */
+const isBlank = (v: Json | undefined): boolean => (typeof v === 'object' && v !== null ? Object.keys(v).length === 0 : !v && !Number.isNaN(v))
+
+/** Deep equality in which 1, 1.0 and true are equal. */
+function same(a: Json, b: Json): boolean {
+  if (isNumber(a) && isNumber(b)) return a == b
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return a === b
+  const [x, y] = [a as Dict<Json>, b as Dict<Json>]
+  const keys = Object.keys(x)
+  return Array.isArray(a) === Array.isArray(b) && keys.length === Object.keys(y).length && keys.every((k) => Object.hasOwn(y, k) && same(x[k] as Json, y[k] as Json))
 }
 
-/** Compare strings by code point, as Python does (JS `<` compares UTF-16 units). */
-function strCmp(a: string, b: string): number {
-  const x = Array.from(a)
-  const y = Array.from(b)
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    const d = (x[i] as string).codePointAt(0)! - (y[i] as string).codePointAt(0)!
-    if (d !== 0) return d
-  }
-  return x.length - y.length
+/** Numbers by value, strings by code point, lists by their first difference; anything else has no order. */
+function less(a: Json, b: Json): boolean {
+  if (isNumber(a) && isNumber(b)) return a < b
+  if (typeof a === 'string' && typeof b === 'string') return less(Array.from(a, (c) => c.codePointAt(0)!), Array.from(b, (c) => c.codePointAt(0)!))
+  if (!Array.isArray(a) || !Array.isArray(b)) throw new TypeError(`findings cannot be ordered: ${typeof a} against ${typeof b}`)
+  const i = a.findIndex((v, n) => n >= b.length || !same(v, b[n] as Json))
+  return i === -1 ? a.length < b.length : i < b.length && less(a[i] as Json, b[i] as Json)
 }
 
-/** Python `a < b`, raising the TypeError Python raises for unorderable types. */
-function pyLt(a: PyVal, b: PyVal, op = '<'): boolean {
-  if (isNum(a) && isNum(b)) return numCmp(a, b) === -1
-  if (typeof a === 'string' && typeof b === 'string') return strCmp(a, b) < 0
-  if (Array.isArray(a) && Array.isArray(b)) return seqLt(a, b)
-  throw new PyCrash(`TypeError: '${op}' not supported between instances of '${typeName(a)}' and '${typeName(b)}'`)
+/** `a` starts at most LINE_GAP lines after `b` ends. */
+function startsNear(a: Json, b: Json): boolean {
+  if (!isNumber(a) || !isNumber(b)) throw new TypeError('a finding has a line that is not a number')
+  const limit = typeof b === 'number' ? b + LINE_GAP : BigInt(b) + BigInt(LINE_GAP)
+  return (a as bigint) <= limit
 }
 
-/** Python sequence `<`: first unequal pair decides, else the shorter sequence is less. */
-function seqLt(a: PyVal[], b: PyVal[]): boolean {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (!pyEq(a[i] as PyVal, b[i] as PyVal)) return pyLt(a[i] as PyVal, b[i] as PyVal)
-  }
-  return a.length < b.length
-}
+// ---------------------------------------------------------------- the shape of a report
 
-/** Python `x + 3` for the line arithmetic in same(). */
-function addGap(x: PyVal): bigint | PyFloat {
-  if (typeof x === 'boolean') return (x ? 1n : 0n) + LINE_GAP
-  if (typeof x === 'bigint') return x + LINE_GAP
-  if (x instanceof PyFloat) return new PyFloat(x.v + Number(LINE_GAP))
-  if (typeof x === 'string' || Array.isArray(x)) throw new PyCrash(`TypeError: can only concatenate ${typeName(x)} (not "int") to ${typeName(x)}`)
-  throw new PyCrash(`TypeError: unsupported operand type(s) for +: '${typeName(x)}' and 'int'`)
-}
+const Status = Schema.Struct({ status: Schema.String })
+const Tokens = Schema.Struct({ tokens: Schema.Union([Schema.BigInt.check(Schema.isGreaterThanOrEqualToBigInt(0n)), Schema.Boolean]) })
+const Finding = Schema.Struct({
+  axis: Schema.Literals(['Spec', 'Standards']),
+  severity: Schema.Literals(['critical', 'major', 'minor']),
+  file: Schema.optionalKey(Schema.Unknown),
+  req_id: Schema.optionalKey(Schema.Unknown),
+}).check(Schema.makeFilter((f) => !isBlank(f.file as Json) || (f.axis === 'Spec' && !isBlank(f.req_id as Json)) || 'Expected a file, or a req_id on the Spec axis'))
 
-/** Python `a <= b` where b is a number. */
-function pyLe(a: PyVal, b: bigint | PyFloat): boolean {
-  if (!isNum(a)) throw new PyCrash(`TypeError: '<=' not supported between instances of '${typeName(a)}' and '${typeName(b)}'`)
-  const c = numCmp(a, b)
-  return c === -1 || c === 0
-}
-
-/** Python iteration over `findings`: a list yields items, a str or dict yields str. */
-function iterate(v: PyVal): PyVal[] {
-  if (Array.isArray(v)) return v
-  if (typeof v === 'string') return Array.from(v)
-  if (isDict(v)) return [...v.keys()]
-  throw new PyCrash(`TypeError: '${typeName(v)}' object is not iterable`)
-}
-
-function asDict(v: PyVal): PyDict {
-  if (isDict(v)) return v
-  throw new PyCrash(`AttributeError: '${typeName(v)}' object has no attribute 'get'`)
-}
-
-/** Python repr(float). */
-function floatRepr(f: number): string {
-  if (Number.isNaN(f)) return 'nan'
-  if (!Number.isFinite(f)) return f > 0 ? 'inf' : '-inf'
-  if (f === 0) return Object.is(f, -0) ? '-0.0' : '0.0'
-  const [mant, exp] = Math.abs(f).toExponential().split('e') as [string, string]
-  const digits = mant.replace('.', '')
-  const decpt = Number(exp) + 1
-  const sign = f < 0 ? '-' : ''
-  if (decpt > -4 && decpt <= 16) {
-    if (decpt <= 0) return `${sign}0.${'0'.repeat(-decpt)}${digits}`
-    if (decpt >= digits.length) return `${sign}${digits}${'0'.repeat(decpt - digits.length)}.0`
-    return `${sign}${digits.slice(0, decpt)}.${digits.slice(decpt)}`
-  }
-  const e = decpt - 1
-  const m = digits.length > 1 ? `${digits[0]}.${digits.slice(1)}` : digits
-  return `${sign}${m}e${e < 0 ? '-' : '+'}${String(Math.abs(e)).padStart(2, '0')}`
-}
-
-/** Python repr(str), approximating str.isprintable with Unicode general categories. */
-function strRepr(s: string): string {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'"
-  let out = q
-  for (const ch of s) {
-    const cp = ch.codePointAt(0)!
-    if (ch === q || ch === '\\') out += '\\' + ch
-    else if (ch === '\n') out += '\\n'
-    else if (ch === '\r') out += '\\r'
-    else if (ch === '\t') out += '\\t'
-    else if (cp < 0x20 || cp === 0x7f || (cp > 0x7f && ch !== ' ' && /^[\p{C}\p{Z}]$/u.test(ch))) {
-      out += cp < 0x100 ? `\\x${cp.toString(16).padStart(2, '0')}` : cp < 0x10000 ? `\\u${cp.toString(16).padStart(4, '0')}` : `\\U${cp.toString(16).padStart(8, '0')}`
-    } else out += ch
-  }
-  return out + q
-}
-
-/** Python repr() of a JSON-shaped value. */
-function pyRepr(v: PyVal): string {
-  if (v === null) return 'None'
-  if (typeof v === 'boolean') return v ? 'True' : 'False'
-  if (typeof v === 'bigint') return v.toString()
-  if (v instanceof PyFloat) return floatRepr(v.v)
-  if (typeof v === 'string') return strRepr(v)
-  if (Array.isArray(v)) return `[${v.map(pyRepr).join(', ')}]`
-  return `{${[...v].map(([k, x]) => `${strRepr(k)}: ${pyRepr(x)}`).join(', ')}}`
-}
-
-/** Python str() of a JSON-shaped value (used by the f-string in check_report). */
-const pyStr = (v: PyVal): string => (typeof v === 'string' ? v : pyRepr(v))
-
-// ---------------------------------------------------------------- json.load / json.dump
-
-class JSONDecodeError extends Error {}
-
-/** Python's json.loads (strict): ints stay ints, NaN/Infinity accepted, last duplicate key wins in first position. */
-export function pyLoads(s: string): PyVal {
-  let i = 0
-  const fail = (): never => {
-    throw new JSONDecodeError(`at ${i}`)
-  }
-  const ws = (): void => {
-    while (i < s.length && ' \t\n\r'.includes(s[i] as string)) i++
-  }
-  const NUM = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y
-  const value = (): PyVal => {
-    const c = s[i]
-    if (c === '"') return str()
-    if (c === '{') {
-      i++
-      const d: PyDict = new Map()
-      ws()
-      if (s[i] === '}') {
-        i++
-        return d
-      }
-      for (;;) {
-        if (s[i] !== '"') fail()
-        const k = str()
-        ws()
-        if (s[i] !== ':') fail()
-        i++
-        ws()
-        d.set(k, value())
-        ws()
-        if (s[i] === '}') {
-          i++
-          return d
-        }
-        if (s[i] !== ',') fail()
-        i++
-        ws()
-      }
-    }
-    if (c === '[') {
-      i++
-      const a: PyVal[] = []
-      ws()
-      if (s[i] === ']') {
-        i++
-        return a
-      }
-      for (;;) {
-        ws()
-        a.push(value())
-        ws()
-        if (s[i] === ']') {
-          i++
-          return a
-        }
-        if (s[i] !== ',') fail()
-        i++
-      }
-    }
-    for (const [lit, v] of [['null', null], ['true', true], ['false', false], ['NaN', new PyFloat(NaN)], ['Infinity', new PyFloat(Infinity)], ['-Infinity', new PyFloat(-Infinity)]] as const) {
-      if (s.startsWith(lit, i)) {
-        i += lit.length
-        return v
-      }
-    }
-    NUM.lastIndex = i
-    const m = NUM.exec(s)
-    if (!m) return fail()
-    i += m[0].length
-    return m[1] !== undefined || m[2] !== undefined ? new PyFloat(Number(m[0])) : BigInt(m[0])
-  }
-  const ESC: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' }
-  const str = (): string => {
-    i++
-    let out = ''
-    for (;;) {
-      if (i >= s.length) fail()
-      const c = s[i] as string
-      if (c === '"') {
-        i++
-        return out
-      }
-      if (c.charCodeAt(0) < 0x20) fail()
-      if (c !== '\\') {
-        out += c
-        i++
-        continue
-      }
-      const e = s[i + 1]
-      if (e === undefined) return fail()
-      if (e === 'u') {
-        const hex = s.slice(i + 2, i + 6)
-        if (!/^[0-9a-fA-F]{4}$/.test(hex)) fail()
-        out += String.fromCharCode(parseInt(hex, 16))
-        i += 6
-      } else if (e in ESC) {
-        out += ESC[e]
-        i += 2
-      } else fail()
-    }
-  }
-  ws()
-  if (i >= s.length) fail()
-  const v = value()
-  ws()
-  if (i !== s.length) fail()
-  return v
-}
-
-/** json.dumps string with ensure_ascii: every UTF-16 unit outside ' '..'~' is escaped. */
-function dumpStr(s: string): string {
-  let out = '"'
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i] as string
-    const c = s.charCodeAt(i)
-    if (ch === '"') out += '\\"'
-    else if (ch === '\\') out += '\\\\'
-    else if (c >= 0x20 && c <= 0x7e) out += ch
-    else if (ch === '\n') out += '\\n'
-    else if (ch === '\r') out += '\\r'
-    else if (ch === '\t') out += '\\t'
-    else if (ch === '\b') out += '\\b'
-    else if (ch === '\f') out += '\\f'
-    else out += `\\u${c.toString(16).padStart(4, '0')}`
-  }
-  return out + '"'
-}
-
-/** json.dump(v, indent=2). */
-export function pyDumps(v: PyVal, level = 0): string {
-  if (v === null) return 'null'
-  if (typeof v === 'boolean') return v ? 'true' : 'false'
-  if (typeof v === 'bigint') return v.toString()
-  if (v instanceof PyFloat) {
-    if (Number.isNaN(v.v)) return 'NaN'
-    if (!Number.isFinite(v.v)) return v.v > 0 ? 'Infinity' : '-Infinity'
-    return floatRepr(v.v)
-  }
-  if (typeof v === 'string') return dumpStr(v)
-  const inner = '  '.repeat(level + 1)
-  const outer = '  '.repeat(level)
-  if (Array.isArray(v)) {
-    if (v.length === 0) return '[]'
-    return `[\n${v.map((x) => inner + pyDumps(x, level + 1)).join(',\n')}\n${outer}]`
-  }
-  if (v.size === 0) return '{}'
-  return `{\n${[...v].map(([k, x]) => `${inner}${dumpStr(k)}: ${pyDumps(x, level + 1)}`).join(',\n')}\n${outer}}`
+/** Why `value` does not fit, on one line, or null. */
+function misfit(schema: Schema.ConstraintDecoder<unknown>, value: unknown): string | null {
+  const result = Schema.decodeUnknownResult(schema)(value)
+  return Result.isFailure(result) ? `bad report: ${result.failure.message.replace(/\s*\n\s*/g, ' ')}` : null
 }
 
 // ---------------------------------------------------------------- the merge
@@ -364,131 +129,107 @@ const ERRNO: Record<string, string> = {
   EPERM: 'PermissionError',
 }
 
-/** load(): the parsed report, or the reason it is unavailable. */
-export function loadReport(path: string): { data: PyDict | null; err: string | null } {
-  let bytes: Uint8Array
+/** The parsed report, or the reason it is unavailable. */
+function loadReport(path: string): Dict<Raw> | string {
   try {
-    bytes = readFileSync(path)
+    const raw = parseRaw(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path)))
+    return isDict<Raw>(raw) ? raw : 'unavailable: not an object'
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? ''
-    return { data: null, err: `unavailable: ${ERRNO[code] ?? 'OSError'}` }
+    if (error instanceof SyntaxError) return 'unavailable: JSONDecodeError'
+    const { code = '', syscall } = error as NodeJS.ErrnoException
+    if (code === 'ERR_ENCODING_INVALID_ENCODED_DATA') return 'unavailable: UnicodeDecodeError'
+    if (syscall === undefined) throw error
+    return `unavailable: ${ERRNO[code] ?? 'OSError'}`
   }
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
-  } catch {
-    return { data: null, err: 'unavailable: UnicodeDecodeError' }
-  }
-  let data: PyVal
-  try {
-    data = pyLoads(text)
-  } catch (error) {
-    if (!(error instanceof JSONDecodeError)) throw error
-    return { data: null, err: 'unavailable: JSONDecodeError' }
-  }
-  if (!isDict(data)) return { data: null, err: 'unavailable: not an object' }
-  return { data, err: null }
 }
 
-function checkReport(data: PyDict, opts: PanelOptions, spent: bigint): string | null {
-  const status = get(data, 'status')
-  if (status !== 'ok') return `status: ${pyStr(status)}`
-  if (!pyEq(get(data, 'base_sha'), opts.base) || !pyEq(get(data, 'head_sha'), opts.head)) return 'sha mismatch'
-  if (opts.diffHash !== undefined && !pyEq(get(data, 'diff_hash'), opts.diffHash)) return 'diff hash mismatch'
-  const tokens = get(data, 'tokens')
-  if ((typeof tokens !== 'bigint' && typeof tokens !== 'boolean') || (typeof tokens === 'bigint' && tokens < 0n)) return 'tokens missing'
-  if (spent + BigInt(tokens) > opts.budget) return 'over budget'
-  for (const item of iterate(get(data, 'findings', []))) {
-    const f = asDict(item)
-    const axis = get(f, 'axis')
-    if (typeof axis !== 'string' || !AXES.includes(axis)) return 'bad finding'
-    const sev = get(f, 'severity')
-    if (Array.isArray(sev) || isDict(sev)) throw new PyCrash(`TypeError: unhashable type: '${typeName(sev)}'`)
-    if (typeof sev !== 'string' || !Object.hasOwn(SEVERITY, sev)) return 'bad finding'
-    if (!truthy(get(f, 'file')) && !(pyEq(axis, 'Spec') && truthy(get(f, 'req_id')))) return 'finding without file or requirement'
+/** The report's findings; empty text or an empty object counts as none. */
+function findingsOf(report: Dict<Json>): Dict<Json>[] {
+  const { findings = [] } = report
+  if (Array.isArray(findings)) return findings as Dict<Json>[]
+  if ((typeof findings === 'string' || isDict(findings)) && isBlank(findings)) return []
+  throw new TypeError('findings is not a list')
+}
+
+function checkReport(report: Dict<Json>, opts: PanelOptions, spent: bigint): string | null {
+  const noStatus = misfit(Status, report)
+  if (noStatus !== null) return noStatus
+  if (report.status !== 'ok') return `status: ${report.status}`
+  if (report.base_sha !== opts.base || report.head_sha !== opts.head) return 'sha mismatch'
+  if (opts.diffHash !== undefined && report.diff_hash !== opts.diffHash) return 'diff hash mismatch'
+  const noTokens = misfit(Tokens, report)
+  if (noTokens !== null) return noTokens
+  if (spent + BigInt(report.tokens as bigint) > opts.budget) return 'over budget'
+  for (const [i, finding] of findingsOf(report).entries()) {
+    if (!isDict<Json>(finding)) throw new TypeError(`finding ${i} is not an object`)
+    const reason = misfit(Finding, finding)
+    if (reason === null) continue
+    const { axis, severity } = finding
+    if ((axis === 'Spec' || axis === 'Standards') && typeof severity === 'object' && severity !== null) throw new TypeError(`finding ${i} has a severity that is not text`)
+    return `${reason} in finding ${i}`
   }
   return null
 }
 
-function same(a: PyDict, b: PyDict): boolean {
-  if (!pyEq(get(a, 'axis'), get(b, 'axis'))) return false
-  const af = get(a, 'file')
-  const bf = get(b, 'file')
-  if (!truthy(af) || !truthy(bf)) return !truthy(af) && !truthy(bf) && pyEq(get(a, 'req_id'), get(b, 'req_id'))
-  if (!pyEq(af, bf)) return false
-  const a0 = get(a, 'line_start', 0n)
-  const a1 = get(a, 'line_end', a0)
-  const b0 = get(b, 'line_start', 0n)
-  const b1 = get(b, 'line_end', b0)
-  return pyLe(a0, addGap(b1)) && pyLe(b0, addGap(a1))
+interface Item {
+  raw: Dict<Raw>
+  finding: Dict<Json>
+  idx: number
 }
 
-const sevOf = (f: PyDict): bigint => SEVERITY[get(f, 'severity') as string] as bigint
+function sameFinding(a: Dict<Json>, b: Dict<Json>): boolean {
+  if (a.axis !== b.axis) return false
+  if (isBlank(a.file) || isBlank(b.file)) return isBlank(a.file) && isBlank(b.file) && same(a.req_id ?? null, b.req_id ?? null)
+  if (!same(a.file as Json, b.file as Json)) return false
+  const { line_start: a0 = 0n, line_end: a1 = a0 } = a
+  const { line_start: b0 = 0n, line_end: b1 = b0 } = b
+  return startsNear(a0, b1) && startsNear(b0, a1)
+}
 
-function merge(valid: PyDict[]): PyDict[] {
-  const groups: { kept: PyDict; idx: number; reviewers: Set<number> }[] = []
+const rank = (item: Item): number => SEVERITY[item.finding.severity as keyof typeof SEVERITY]
+const reviewerOf = (report: Dict<Raw>, fallback: string): Raw => (Object.hasOwn(report, 'sreviewer') ? (report.sreviewer as Raw) : `s${fallback}`)
+
+function merge(valid: Dict<Raw>[]): Raw[] {
+  const groups: { kept: Item; reviewers: Set<number> }[] = []
   valid.forEach((report, idx) => {
-    for (const item of iterate(get(report, 'findings', []))) {
-      const f = item as PyDict
-      const group = groups.find((g) => same(g.kept, f))
+    findingsOf(plain(report) as Dict<Json>).forEach((finding, i) => {
+      const item: Item = { raw: (report.sfindings as Dict<Raw>[])[i] as Dict<Raw>, finding, idx }
+      const group = groups.find((g) => sameFinding(g.kept.finding, finding))
       if (group === undefined) {
-        groups.push({ kept: f, idx, reviewers: new Set([idx]) })
-        continue
+        groups.push({ kept: item, reviewers: new Set([idx]) })
+        return
       }
       group.reviewers.add(idx)
-      const rank = sevOf(f)
-      const kept = sevOf(group.kept)
-      if (rank > kept || (rank === kept && idx < group.idx)) {
-        group.kept = f
-        group.idx = idx
-      }
-    }
+      if (rank(item) > rank(group.kept)) group.kept = item
+    })
   })
-  const n = valid.length
-  const out = groups.map((g) => {
-    const f: PyDict = new Map(g.kept)
-    f.set('reviewer', get(valid[g.idx] as PyDict, 'reviewer', String(g.idx)))
-    f.set('agreed', `${g.reviewers.size}/${n}`)
-    const file = get(f, 'file')
-    const key: PyVal[] = [-sevOf(f), -BigInt(g.reviewers.size), BigInt(g.idx), truthy(file) ? file : '', get(f, 'line_start', 0n)]
-    return { key, f }
+  const sorted = groups.map(({ kept, reviewers }) => {
+    const { file, line_start = 0n } = kept.finding
+    const key: Json[] = [-rank(kept), -reviewers.size, kept.idx, isBlank(file) ? '' : (file as Json), line_start]
+    const reviewer = reviewerOf(valid[kept.idx] as Dict<Raw>, String(kept.idx))
+    return { key, raw: { ...kept.raw, sreviewer: reviewer, sagreed: `s${reviewers.size}/${valid.length}` } }
   })
-  // Array.prototype.sort is stable; the comparator is Python tuple `<`.
-  out.sort((x, y) => (seqLt(x.key, y.key) ? -1 : seqLt(y.key, x.key) ? 1 : 0))
-  return out.map((t) => t.f)
+  sorted.sort((x, y) => (less(x.key, y.key) ? -1 : less(y.key, x.key) ? 1 : 0))
+  return sorted.map((s) => s.raw)
 }
 
-/** The script's main() after argument parsing: stdout and stderr text, rc 0. */
+/** Check and merge the reports at `paths`: stdout and stderr text, rc 0. */
 export function mergePanel(paths: string[], opts: PanelOptions): { stdout: string; stderr: string; rc: number } {
-  const valid: PyDict[] = []
-  const rejected: PyVal[] = []
+  const valid: Dict<Raw>[] = []
+  const rejected: Raw[] = []
   let spent = 0n
   paths.forEach((path, i) => {
-    if (i >= MAX_REVIEWERS) {
-      rejected.push(new Map<string, PyVal>([['reviewer', path], ['reason', 'over reviewer limit']]))
-      return
-    }
-    const { data, err: loadErr } = loadReport(path)
-    const err = loadErr ?? checkReport(data as PyDict, opts, spent)
-    if (err !== null) {
-      const name = data !== null && truthy(data) ? get(data, 'reviewer', path) : path
-      rejected.push(new Map<string, PyVal>([['reviewer', name], ['reason', err]]))
-      return
-    }
-    const tokens = get(data as PyDict, 'tokens') as bigint | boolean
-    spent += BigInt(tokens)
-    valid.push(data as PyDict)
+    const raw = i < MAX_REVIEWERS ? loadReport(path) : 'over reviewer limit'
+    if (typeof raw === 'string') return void rejected.push({ sreviewer: `s${path}`, sreason: `s${raw}` })
+    const report = plain(raw) as Dict<Json>
+    const reason = checkReport(report, opts, spent)
+    if (reason !== null) return void rejected.push({ sreviewer: reviewerOf(raw, path), sreason: `s${reason}` })
+    spent += BigInt(report.tokens as bigint)
+    valid.push(raw)
   })
-  const total = Math.min(paths.length, MAX_REVIEWERS)
-  const panel = valid.length >= 2 ? 'ok' : `degraded (${valid.length}/${total})`
-  const doc: PyDict = new Map<string, PyVal>([
-    ['panel', panel],
-    ['valid', valid.map((r) => get(r, 'reviewer', ''))],
-    ['rejected', rejected],
-    ['tokens', spent],
-    ['findings', merge(valid)],
-  ])
-  return { stdout: pyDumps(doc) + '\n', stderr: `panel: ${panel}\n`, rc: 0 }
+  const verdict = valid.length >= 2 ? 'ok' : `degraded (${valid.length}/${Math.min(paths.length, MAX_REVIEWERS)})`
+  const doc = { spanel: `s${verdict}`, svalid: valid.map((r) => reviewerOf(r, '')), srejected: rejected, stokens: `n${spent}`, sfindings: merge(valid) }
+  return { stdout: `${printRaw(doc)}\n`, stderr: `panel: ${verdict}\n`, rc: 0 }
 }
 
 // ---------------------------------------------------------------- argparse
@@ -557,7 +298,7 @@ export function parseArgs(argv: string[]): Parsed {
         continue
       }
       if (k.opt === '--help') {
-        if (k.explicit !== undefined) throw new UsageError(`argument -h/--help: ignored explicit argument ${strRepr(k.explicit)}`)
+        if (k.explicit !== undefined) throw new UsageError(`argument -h/--help: ignored explicit argument '${k.explicit}'`)
         return { help: true }
       }
       let value = k.explicit
@@ -567,7 +308,7 @@ export function parseArgs(argv: string[]): Parsed {
       }
       const dest = DEST[k.opt] as 'base' | 'head' | 'diffHash' | 'budget'
       if (dest === 'budget') {
-        if (!/^\s*[+-]?\d+(?:_\d+)*\s*$/.test(value)) throw new UsageError(`argument --budget: invalid int value: ${strRepr(value)}`)
+        if (!/^\s*[+-]?\d+(?:_\d+)*\s*$/.test(value)) throw new UsageError(`argument --budget: invalid int value: '${value}'`)
         got.budget = BigInt(value.trim().replaceAll('_', ''))
       } else got[dest] = value
       continue
@@ -608,7 +349,7 @@ export function panel(argv: string[]): { stdout: string; stderr: string; rc: num
   return mergePanel(parsed.reports, parsed.opts)
 }
 
-/** `zhrn check panel <argv>`; resolves the exit code. A PyCrash propagates, as the script's traceback would. */
+/** `zhrn check panel <argv>`; resolves the exit code. A value nothing can iterate or order throws (exit 3). */
 export async function runPanel(argv: string[]): Promise<number> {
   const { stdout, stderr, rc } = panel(argv)
   process.stdout.write(stdout)
