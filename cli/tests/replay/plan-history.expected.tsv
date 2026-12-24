@@ -1,0 +1,13 @@
+# Differences from the baseline that tests/replay/plan-history.ts allows. Anything else fails, and so does
+# a class that matches nothing or has a wrong count. Add a line only for a change the owner accepted.
+# Tab-separated:
+#   class      a short name
+#   surface    guard | block | next | status | migrate
+#   predicate  any; absent (a plan the commit or file holds has no block); block (none does)
+#   rc         the new exit code (for block: 0 parsed, 1 not parsed, 3 threw)
+#   answer     each line the new answer adds, spelled out; <slug> is the plan's slug, <*> any text;
+#              - when the new answer only loses lines
+#   lost       none: every old line is still there; any: old lines may be gone
+#   count      how many differences match
+#   reason     why it is allowed, with the PR
+#class	surface	predicate	rc	answer	lost	count	reason
