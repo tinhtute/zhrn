@@ -53,7 +53,7 @@ needs `in-your-own-words` and `reframe`. Installing over SSH needs local keys.
 ```bash
 npx skills add git@github.com:tinhtute/zhrn.git --list   # list only
 npx skills add git@github.com:tinhtute/zhrn.git -a claude-code pi -g -y
-bash scripts/install-agents.sh    # scout, worker, engineer, sub-lead, verifier, architect
+bash scripts/install-agents.sh    # scout, worker, engineer, verifier, architect
 ```
 
 In a consumer repo, the `onboard` skill sets up the rest. Claude Code setup
@@ -67,7 +67,7 @@ and prints a ✓/✗ table (`--verify`: table only).
 Start a task with `/poteto <task>`. The router picks one playbook in
 `skills/poteto` and runs the skills its steps name.
 
-![poteto routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
+![poteto routes a task to one of sixteen playbooks, each a chain of skills](site/assets/workflow.png)
 
 ![zhrn installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
 
