@@ -1,10 +1,10 @@
 # zhrn as an autopilot for FDE work: start here
 
-State on 2026-12-23: the owner has started the plan. Step 0 is done in PR #453, which waits for the owner's merge. PRs 1 and 4a come next, from `master` after that merge.
+State on 2026-12-24: the owner has started the plan and chosen packages to replace some of zhrn's own code. Step 0 is done in PR #453, which waits for the owner's merge. PRs 1 and 4a come next, from `master` after that merge.
 
 | File | What it holds |
 |---|---|
-| [plan.md](plan.md) | the plan: thirteen small PRs, their order, and what the owner still decides |
+| [plan.md](plan.md) | the plan: fourteen small PRs, their order, and what the owner still decides |
 | [prs/](prs/) | per PR: requirements with acceptance commands, tasks, owners, files, risks |
 | [prs/cut-list.txt](prs/cut-list.txt) | the 43 files PR 1 deletes, approved by the owner on 2026-12-23 |
 | [audits/](audits/) | 72 audit records with exact old and new text, and two patches |
@@ -26,7 +26,7 @@ State on 2026-12-23: the owner has started the plan. Step 0 is done in PR #453, 
    `owner.patch` applies only on top of `safe.patch`. The owner accepted all 14 of its edits. Both patches applied to `2eeffd6c`.
 5. The lane is high-risk, so the lock writes only the Goal, and `to-plan` writes the phases from [prs/](prs/).
 
-## Decided by the owner, 2026-12-22 and 2026-12-23
+## Decided by the owner, 2026-12-22 to 2026-12-24
 
 Do not reopen these when planning. "Revised" marks a decision the owner changed later; the text here is the current one.
 
@@ -42,6 +42,7 @@ Do not reopen these when planning. "Revised" marks a decision the owner changed 
 10. Estimates use agent time, not a human calendar. When the requirement is A, offer to research a deeper A first; never build the bigger version unasked.
 11. zhrn takes pstack's name wherever both mean the same thing.
 12. **New: agents wait for a person less.** Every human wait that goes gets a machine check in its place. A clear request needs no goal confirmation.
+13. **New: well-known packages replace some of zhrn's own code.** Effect, `picomatch` and git's own batch mode; the list, versions and conditions are in [prs/01c-packages.md](prs/01c-packages.md). The latency limit is 25 ms, measured on the kind of binary zhrn releases.
 
 ## Limits
 

@@ -244,7 +244,7 @@ interface FormalCheck {
 - R4: the replay catches a broken rule. acceptance: `cd cli && bun tests/replay/plan-history.ts --self-test`
 - R5: existing plan behaviour holds. acceptance: `cd cli && bun run typecheck && bun test tests/unit/plan`; `bash scripts/ci/test-plan-guard.sh`; `bash scripts/ci/test-plan-merge.sh`
 - R6: formal checks and invariant rows still bind to real code. acceptance: `bash scripts/ci/test-formal-pilot.sh`; `bash scripts/ci/test-formal-pilot.sh --check-report`; `bash scripts/ci/test-plan-invariants.sh`
-- R7: latency holds. acceptance: `bash scripts/ci/bench-plan-latency.sh --gate`, run alone
+- R7: latency holds. acceptance: `bash scripts/ci/bench-plan-latency.sh --gate`, run alone, with the 25 ms limit and release build from PR 1c
 
 The formal pilot has a 240 s budget. Other script runtimes are unmeasured. Do not use the full `bun test` as an acceptance: 215 s alone, 308 s with three at once.
 

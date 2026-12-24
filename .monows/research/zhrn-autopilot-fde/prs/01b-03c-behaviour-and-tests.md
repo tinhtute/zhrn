@@ -54,9 +54,11 @@ REQUIREMENTS
 - R1: a script plants one break at a time in a scratch copy and records which unit tests and shell suites fail. | acceptance: `bash scripts/ci/measure-tests.sh --self-test` (new)
 - R2: every deleted test names the test that still catches the same breaks. | acceptance: `bash scripts/ci/measure-tests.sh --covered`
 - R3: the list from 1b is unchanged and passes. | acceptance: `bash scripts/ci/test-behaviour-list.sh`
+- R4: CI runs `knip`, `shellcheck` and `actionlint`, each at a pinned version. | acceptance: `bash scripts/ci/test-lint-tools.sh` (new), which passes on the clean tree and fails on one planted problem per tool
 
 TASKS
 - Measure once beside PRs 1 and 4a. It is read-only, and shows what a run costs and where the overlap is.
+- Read the licences of the three tools before adding them. Review each `knip` hit before deleting anything: it reported 32 unused exports and 12 unused types, some of them wrong.
 - Measure again after 3b, because 3a and 3b change the code. Delete only on this second result.
 
 NON-GOALS: changing product code; deleting a check on the list from 1b.

@@ -2,9 +2,9 @@
 
 **What ní gets:** a job runs from requirement to production on its own and stops once, before the deploy. Less code, the same behaviour, more checks by machine.
 **What it can't promise:** the deploy yes is a line in the plan. The CLI can't tell who typed it, so an agent could type it itself. The line is visible in the PR.
-**State, 23 Dec 2026:** step 0 is done and waits for ní's merge in PR #453. Ní has approved the 43 files of PR 1 and started the plan.
+**State, 24 Dec 2026:** step 0 is done and waits for ní's merge in PR #453. Ní has approved the 43 files of PR 1, started the plan, and chosen packages to replace some of zhrn's own code.
 **Next action:** when #453 is merged, start PRs 1 and 4a from the new `master`, with `to-plan` for each.
-**Agent time:** the eleven PRs of the first version were estimated at 6 to 9 hours. PRs 1b and 3c, any module rewrites, the added checks in 3b, 4b and 7, and ní's merges and two releases come on top, with no estimate yet.
+**Agent time:** the eleven PRs of the first version were estimated at 6 to 9 hours. PRs 1b, 1c and 3c, the module rewrites, the added checks in 3b, 4b and 7, and ní's merges and two releases come on top, with no estimate yet.
 **Details:** this file is the short version. In the repo, the folder `.monows/research/zhrn-autopilot-fde/` holds the requirements, acceptance commands, tasks, owners and files per PR (`prs/`), and every audit finding with its exact edit (`audits/`).
 
 ## Three rules for the whole rewrite
@@ -37,6 +37,25 @@
 - Deploy or release: one yes from ní, bound to the approved commit. That yes also covers the merge. Then the agent checks the live version and rolls back on failure.
 - People are still needed for logins, permissions and work on the customer's side.
 
+## Packages instead of our own code
+Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`.
+
+| Own code | Replaced by |
+|---|---|
+| reading files from git for a plan | one long-running `git cat-file`, no package |
+| checking a reviewer panel's report | Effect `Schema` |
+| the two runners that stop a command after a time limit | `effect/process` |
+| matching path patterns | `picomatch` |
+| lock, wait and retry | Effect core |
+| flag parsing outside `zhrn plan` | `effect/cli` |
+
+- **Three runtime dependencies, exact versions:** `effect` and `@effect/platform-bun` 4.2.2, `picomatch` 4.0.7. Today zhrn has none.
+- **Three tools for CI:** `knip` finds unused code, `shellcheck` checks the shell scripts, `actionlint` checks the workflows. A person or agent reviews each `knip` hit before anything is deleted.
+- **Gain:** about 1,500 lines, which would bring `cli/src` from 11,094 to about 9,600. An estimate from samples.
+- **The latency check was measuring the wrong thing.** It builds with bytecode, and releases don't. PR 1c makes it build what we release, and the limit goes from 15 to 25 ms.
+- **Effect stays out of `zhrn plan` for now.** On a release build, the new git reader and Effect core together take 25.0 to 27.0 ms, even with the faster build PR 1c proposes. The reader alone takes 22.5 to 23.3.
+- **Three behaviours change on purpose,** each in its own PR: patterns such as `!(…)` are refused, a malformed panel report gets a different reason text, and help and usage text outside `zhrn plan` changes.
+
 ## What the three audits found
 Read-only, 72 records: **25 safe to apply, 18 for ní, 13 to measure first, 16 dropped.** A few appear in two audits.
 - **`migrate` (10): almost nothing.** Zhrn has no code that calls Claude, and its agents use family names like `opus`, so they already get the newest models.
@@ -44,29 +63,30 @@ Read-only, 72 records: **25 safe to apply, 18 for ní, 13 to measure first, 16 d
 - **`harness-audit` (23): mostly needless stops.** Writers must stop even for choices they could undo, and can't say "my environment is broken".
 - **Both sets of edits exist as patches** made on `8e6b5350`: `audits/safe.patch` and `audits/owner.patch`. Both still apply to `2eeffd6c`. Tui tried them only in a scratch copy of `8e6b5350`; there, with both applied, all 1,114 unit tests, the 55 plan-rule checks and the skill and agent checks passed.
 
-## The work: thirteen small PRs, then a real job
+## The work: fourteen small PRs, then a real job
 Each line is one plan and one PR. All touch high-risk paths, so each gets a separate reviewer agent. A time in brackets is the first version's estimate, before the changes above.
 - **0. `audit-edits`** (done, PR #453): apply the safe patch and all 14 owner edits, and fix `NOTICE.md:21` to match H01. *Check: the patch's own checks and the full test set pass.*
 - **1. `cut-unused`** (1 h 15, approved 23 Dec): delete exactly 43 files, 2,997 lines: `zhrn teamwork` with its tests and playbook (39 files), the `sub-lead` agent, two git guides, one librarian file nothing links to. *Check: the list of deleted files matches the approved hash, and nothing live names them.*
 - **1b. `behaviour-list`** (no estimate): fix the list of behaviours, and give every module a verdict: keep, delete or rewrite. *Check: the list passes on today's code and fails on a broken copy.*
+- **1c. `released-latency`** (no estimate): the latency check builds the same way as a release, with a limit of 25 ms. *Check: it passes on today's code and fails on a copy slowed on purpose.*
 - **2. `pstack-names`** (45 min): 31 files move, no aliases. *Check: no old name is left outside history, and a reinstall over the old names leaves only the new ones.*
 - **3a. `core-plan-model`** (1 h): one reader for all plan state, and duplicate functions merged. An unknown format version gets refused; today it slips through as "no plan". *Check: zero differences on every past plan commit.*
 - **3b. `run-contract`** (1 h 30): the plan records how far to go, who decides and who accepts. The reader for old-shape plans goes. *Check: a run to production can't close without the deploy yes on the approved commit and a passing check of the live version.*
-- **3c. `test-cleanup`** (no estimate): delete tests and scripts that only repeat others. *Check: every planted break that was caught before is still caught.*
+- **3c. `test-cleanup`** (no estimate): delete tests and scripts that only repeat others, and add `knip`, `shellcheck` and `actionlint` to CI. *Check: every planted break that was caught before is still caught.*
 - **4a. `policy-record`** (20 min): the final shape of the formal-check policy file. It must be right before the first one is committed.
 - **4b. `formal-domains`** (1 h): the skill `create-formal-verification-skill`, zhrn's installer as the first domain, and the run flow of 3b as zhrn's first TLA+ domain. Quint goes. *Check: a copy with one broken promise is refused, and the clean copy passes.*
 - **5. `principles-in-steps`** (1 h 30): 22 of pstack's 24 principles, each named once in the step it decides. Plans list what runs at once and agent time from past runs. A newer model version triggers a reminder to audit again.
 - **6. `sharper-intake`** (1 h): a clear request runs without a question. An unclear one gets a prototype, a small TLA+ model, and one round of plain questions. `sharpen` still offers a deeper A.
 - **7. `autonomous-run`** (1 h): replaces `autopilot`, and lets a run merge on machine checks. *Check: a scratch job stops once before a fake deploy, refuses any commit but the approved one, rolls back a bad deploy, and reports a planted broken environment.*
 - **8. `checks-in-step`** (1 h 15): a PR that changes covered code reruns that domain's checks, with or without a plan. *Check: a stale check is refused, a fresh one passes.*
-- **Module rewrites:** 3a and 3b rewrite the plan modules. Any other module PR 1b marks "rewrite" gets its own small PR after 3c, so the final count is known only after 1b.
+- **Module rewrites:** 3a and 3b rewrite the plan modules. The package replacements are seven more small PRs after 3c, in the order given in `prs/01c-packages.md`. Any other module PR 1b marks "rewrite" gets its own small PR after 3c, so the final count is known only after 1b.
 - **9. One real job in a real app.** `zbrain` unless ní picks another. No time yet, because there is nothing to base it on.
 
 ## Order
 1. **0**, alone.
 2. **1 and 4a** at once (they share only one README table). Beside them, a read-only measurement of which tests catch what, for 3c.
 3. **Ní releases and installs.** 0.49.0 refuses the policy file that 4b commits, and after that every plan gate commit.
-4. **1b.**
+4. **1b and 1c** at once.
 5. **2 and 3a** at once.
 6. **3b.**
 7. **Ní releases and installs.** The older version refuses plans in the new form.
@@ -95,6 +115,7 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 - A clear request no longer waits for ní to confirm the goal, and a merge no longer waits for ní's label once this rewrite is done.
 - The deploy yes is bound to one commit, and a run closes only after a check of the live version.
 - Two releases are part of the order.
+- Well-known packages replace some of zhrn's own code (decided 2026-12-24). That adds PR 1c and seven module rewrites.
 - From the research, 3b takes the ready set (`next` lists every phase that can run) and 7 takes the stand-ins for outside services. `plan asks` is dropped: with one round of questions, the `a:` lines are enough.
 
 ## Names
@@ -109,7 +130,7 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 - No release, install or merge by agents during this rewrite.
 
 ## Ní decides
-**Answered:** `distilled-eval` is closed (#449), all 14 owner edits go in, Quint goes, the 43 files of PR 1 go (`prs/cut-list.txt`), and the trial may be on an app other than `zbrain`.
+**Answered:** `distilled-eval` is closed (#449), all 14 owner edits go in, Quint goes, the 43 files of PR 1 go (`prs/cut-list.txt`), the trial may be on an app other than `zbrain`, and zhrn uses the packages above with a 25 ms latency limit.
 
 **Needed before its own PR**
 1. **PR 1b: the ceiling of 11,094 lines for `cli/src`, and 9,000 as the stretch?** Tui suggests yes to the ceiling, and looking at 9,000 again once 1b has measured.
@@ -120,8 +141,11 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 6. **PR 6: build scratch prototypes without asking, and install the TLA+ package in the scratch folder only?** Tui suggests yes.
 7. **PR 7: fix related problems without asking,** if undoable, needed for the goal, and in their own PR? Tui suggests yes.
 8. **Trial: which app, and which job?**
+9. **PR 1c: build releases with `--splitting`,** so each command loads only its own code? Tui suggests yes. Without it the new git reader took 24.5 to 30.7 ms, over the limit in most runs.
+10. **`effect-lock`: keep Effect out of `zhrn plan`, or raise the limit to about 30 ms?** Tui suggests keeping it out.
+11. **`effect-cli`: may help and usage text change outside `zhrn plan`?** Tui suggests deciding when that PR comes; it is the last one.
 
 **Any time**
 
-9. **Measure effort levels?** About an hour beside other work, and it uses real tokens. Without it, the levels stay as they are.
-10. **Replay past jobs with the old and new zhrn** as a deeper final test? Tui suggests yes: about 20 minutes of research first.
+12. **Measure effort levels?** About an hour beside other work, and it uses real tokens. Without it, the levels stay as they are.
+13. **Replay past jobs with the old and new zhrn** as a deeper final test? Tui suggests yes: about 20 minutes of research first.
