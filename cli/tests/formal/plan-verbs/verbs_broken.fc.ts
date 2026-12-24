@@ -5,4 +5,4 @@ import { main } from '../_lib/fc'
 import { mutant } from '../_lib/mutant'
 import { verbsProps } from './verbs.props'
 
-await main(async () => verbsProps(await mutant<typeof Verbs>('src/plan/verbs.ts', [['if (!laneOk(block, ph.name)) return refuse(', 'if (false) return refuse(']])), 100)
+await main(async () => verbsProps(await mutant<typeof Verbs>('src/plan/verbs.ts', [['if (!laneOk(block, name)) return refuse(', 'if (false) return refuse(']])), 100)

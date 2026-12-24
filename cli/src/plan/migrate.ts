@@ -3,7 +3,8 @@
 // It builds the state block from the old body and puts it in front of the
 // original text, so the migrated file is serializeBlock(block) + original and
 // stripping the block (text.slice(parseBlock(text).end)) gives the original
-// bytes back. The body is read here and nowhere else; nothing in it changes.
+// bytes back. Nothing in the body changes. Its Log and Validation sections are
+// read through model.ts; only this file knows the old frontmatter and phase lines.
 //
 // Sources (orchestrator decisions MG1–MG4, 2026-12-05):
 //   lane    the old frontmatter's `lane:` line
@@ -22,6 +23,7 @@
 
 import { BASELINE } from './baseline'
 import { afterCycle, parseBlock, proofSetHash, serializeBlock } from './block'
+import { readBody, REQUIRED_CLASSES, type ValidationEntry } from './model'
 import { FULL_SHA, JUDGES, LANES, MODES, PROOF_CLASSES, type Block, type Lane, type Phase, type ProofClass, type ProofSet, type VLine } from './types'
 
 /** The old plan cannot be migrated; field and rule read like a Refusal. */
@@ -43,11 +45,6 @@ export interface Migration {
   issues: string[]
 }
 
-const LANE_CLASSES: Record<Lane, ProofClass[]> = {
-  tiny: ['output'],
-  normal: ['output', 'unit'],
-  'high-risk': ['output', 'unit', 'integration'],
-}
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const PRINTABLE = /^[\x20-\x7e]+$/
@@ -59,53 +56,26 @@ interface OldPhase {
   checkSpans: string[]
 }
 
-interface OldEntry {
-  line: number
-  head: string
-  subs: string[]
-}
-
 function spans(text: string): string[] {
   return [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1] as string)
 }
 
-function field(subs: string[], key: string): string | null {
-  for (const sub of subs) {
-    const match = sub.replace(/`/g, '').match(new RegExp(`^\\s{2,}- ${key}:\\s*(.*)$`))
-    if (match) return (match[1] as string).trim()
-  }
-  return null
+interface OldPlan {
+  lane: string | null
+  status: string | null
+  phases: OldPhase[]
+  entries: ValidationEntry[]
+  baselines: { sha: string; rc: number }[]
 }
 
-function readOld(text: string): { lane: string | null; status: string | null; phases: OldPhase[]; entries: OldEntry[]; baselines: { sha: string; rc: number }[] } {
+function readOld(text: string): OldPlan {
   const lines = text.split('\n')
-  let lane: string | null = null
-  let status: string | null = null
-  let start = 0
-  if (lines[0] === '---') {
-    const close = lines.indexOf('---', 1)
-    if (close > 0) {
-      for (const line of lines.slice(1, close)) {
-        if (line.startsWith('lane:')) lane = line.slice(5).trim()
-        if (line.startsWith('status:')) status = line.slice(7).trim()
-      }
-      start = close + 1
-    }
-  }
+  const close = lines[0] === '---' ? lines.indexOf('---', 1) : -1
+  const header = (key: string): string | null => lines.slice(1, Math.max(close, 1)).filter((line) => line.startsWith(`${key}:`)).at(-1)?.slice(key.length + 1).trim() ?? null
   const phases: OldPhase[] = []
-  const entries: OldEntry[] = []
-  const baselines: { sha: string; rc: number }[] = []
-  let section = ''
   let phase: OldPhase | null = null
-  let entry: OldEntry | null = null
-  for (let index = start; index < lines.length; index += 1) {
-    const line = lines[index] as string
-    if (line.startsWith('## ')) {
-      section = line.slice(3).trim()
-      phase = null
-      entry = null
-      continue
-    }
+  for (const [index, line] of lines.entries()) {
+    if (index <= close) continue
     const slug = line.match(/^- phase_slug: `([^`]+)`/)
     if (slug) {
       phase = { name: slug[1] as string, line: index + 1, dependsOn: [], checkSpans: [] }
@@ -113,50 +83,44 @@ function readOld(text: string): { lane: string | null; status: string | null; ph
       continue
     }
     if (/^\S/.test(line)) phase = null
-    if (phase) {
-      const depends = line.match(/^ {2}- .*\bdepends_on:\s*(.*)$/)
-      if (depends) {
-        const value = (depends[1] as string).replace(/`/g, '').split('|')[0] as string
-        phase.dependsOn = value.split(',').map((name) => name.trim()).filter((name) => name !== '' && name !== 'none')
-      }
-      const check = line.match(/^ {2}- phase check:\s*(.*)$/)
-      if (check) phase.checkSpans = spans(check[1] as string)
+    if (phase === null) continue
+    const depends = line.match(/^ {2}- .*\bdepends_on:\s*(.*)$/)
+    if (depends) {
+      const value = (depends[1] as string).replace(/`/g, '').split('|')[0] as string
+      phase.dependsOn = value.split(',').map((name) => name.trim()).filter((name) => name !== '' && name !== 'none')
     }
-    if (section === 'Validation') {
-      if (line.startsWith('- ')) {
-        entry = { line: index + 1, head: line, subs: [] }
-        entries.push(entry)
-      } else if (entry && /^\s{2,}\S/.test(line)) {
-        entry.subs.push(line)
-      } else if (line.trim() !== '') {
-        entry = null
-      }
-    }
-    if (section === 'Log' && line.startsWith('- ')) {
-      const base = line.match(BASELINE)
-      if (base) baselines.push({ sha: base[1] as string, rc: Number(base[2]) })
-    }
+    const check = line.match(/^ {2}- phase check:\s*(.*)$/)
+    if (check) phase.checkSpans = spans(check[1] as string)
   }
-  return { lane, status, phases, entries, baselines }
+  // Old plans may have spaces around a section name; the lines keep their numbers.
+  const body = readBody(text.replace(/^## [^\S\n]*(Log|Validation)[^\S\n]*$/gm, '## $1'), 0)
+  const baselines = body.log().map((entry) => BASELINE.exec(entry.raw)).filter((match) => match !== null)
+  return {
+    lane: header('lane'),
+    status: header('status'),
+    phases,
+    entries: body.validation(),
+    baselines: baselines.map((match) => ({ sha: match[1] as string, rc: Number(match[2]) })),
+  }
 }
 
-function classesOf(subs: string[]): ProofClass[] | null {
-  const value = field(subs, 'proof_classes')
-  if (value === null) return null
-  const listed = (value.split('(')[0] as string).split(',').map((name) => name.trim())
+const headOf = (entry: ValidationEntry): string => entry.raw.split('\n')[0] as string
+
+function classesOf(entry: ValidationEntry): ProofClass[] | null {
+  const listed = (entry.field('proof_classes') ?? '').replace(/\(.*/, '').split(',').map((name) => name.trim())
   const classes = PROOF_CLASSES.filter((name) => listed.includes(name))
   return classes.length > 0 ? classes : null
 }
 
-function entryProofs(subs: string[]): string[] {
+function entryProofs(entry: ValidationEntry): string[] {
   // Same rule as the old hook (zhrn_entry_proofs): a sub-bullet that opens with a backticked command.
-  return subs.map((sub) => sub.match(/^\s{2,}- `([^`]+)`/)).filter((match) => match !== null).map((match) => match[1] as string)
+  return [...entry.raw.matchAll(/^[^\S\n]{2,}- `([^`\n]+)`/gm)].map((match) => match[1] as string)
 }
 
 /** Builds the block from an old-shape plan. Throws MigrateError when no valid block can be built. */
 export function planMigration(text: string): Migration {
   const existing = parseBlock(text)
-  if (existing.ok || existing.reason === 'malformed') {
+  if (existing.ok || existing.reason !== 'absent') {
     throw new MigrateError('block', 'the plan already opens with a zhrn-plan block')
   }
   const old = readOld(text)
@@ -184,12 +148,12 @@ export function planMigration(text: string): Migration {
   })
 
   // Validation entries that name a declared phase, in file order.
-  const byPhase = new Map<string, OldEntry[]>()
-  const owned: { entry: OldEntry; phase: string }[] = []
+  const byPhase = new Map<string, ValidationEntry[]>()
+  const owned: { entry: ValidationEntry; phase: string }[] = []
   for (const entry of old.entries) {
-    const named = entry.head.match(/\bphase `([^`]+)`/)
+    const named = headOf(entry).match(/\bphase `([^`]+)`/)
     if (!named) {
-      const verdict = /\bverdict:/.test(entry.head.replace(/`/g, '')) ? '' : ' and no verdict: field'
+      const verdict = /\bverdict:/.test(headOf(entry).replace(/`/g, '')) ? '' : ' and no verdict: field'
       issues.push(`line ${entry.line}: Validation entry names no phase \`<name>\`${verdict}; no v line`)
       continue
     }
@@ -205,7 +169,7 @@ export function planMigration(text: string): Migration {
   const sets = new Map<string, ProofSet>()
   for (const phase of old.phases) {
     const latest = byPhase.get(phase.name)?.at(-1)
-    const fromEntry = latest ? entryProofs(latest.subs) : []
+    const fromEntry = latest ? entryProofs(latest) : []
     const candidates = fromEntry.length > 0 ? fromEntry : phase.checkSpans
     const proofs: string[] = []
     for (const proof of candidates) {
@@ -213,19 +177,19 @@ export function planMigration(text: string): Migration {
       else proofs.push(proof)
     }
     if (proofs.length === 0) throw new MigrateError('p.proofs', `phase ${phase.name} has no backticked proof`)
-    const classes = (latest ? classesOf(latest.subs) : null) ?? LANE_CLASSES[laneValue]
+    const classes = (latest ? classesOf(latest) : null) ?? [...REQUIRED_CLASSES[laneValue]]
     sets.set(phase.name, { kind: 'p', phase: phase.name, seq: 1, classes, proofs })
   }
 
   const vLines: VLine[] = []
   const seqs = new Map<string, number>()
   for (const { entry, phase } of owned) {
-    const head = entry.head.replace(/`/g, '')
+    const head = headOf(entry).replace(/`/g, '')
     const verdict = head.match(/\bverdict:\s*(APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES)\b/)?.[1]
     const mode = head.match(/\bmode:\s*([a-z-]+)/)?.[1]
-    const judge = field(entry.subs, 'judge')?.split(/\s/)[0]
-    const judgeModel = field(entry.subs, 'judge_model')?.split(/\s/)[0]
-    const judgedSha = field(entry.subs, 'judged_sha')?.split(/\s/)[0]
+    const judge = entry.field('judge')?.split(/\s/)[0]
+    const judgeModel = entry.field('judge_model')?.split(/\s/)[0]
+    const judgedSha = entry.field('judged_sha')?.split(/\s/)[0]
     const missing: string[] = []
     if (verdict === undefined) missing.push('verdict')
     if (mode === undefined || !(MODES as readonly string[]).includes(mode)) missing.push('mode')

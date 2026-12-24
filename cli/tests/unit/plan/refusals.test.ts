@@ -14,6 +14,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   planExists: () => REFUSALS.planExists('post-cutover-hardening'),
   blockAbsent: () => REFUSALS.blockAbsent(p),
   blockMalformed: () => REFUSALS.blockMalformed('v.seq', 17, 'must be a positive integer without a leading zero', '.monows/plans/active/post-cutover-hardening.md'),
+  blockUnsupported: () => REFUSALS.blockUnsupported('zhrn-plan', 12, 'this zhrn reads only zhrn-plan: 1 on line 2, install a newer zhrn'),
   unknownPhase: () => REFUSALS.unknownPhase('shp', ['build', 'ship'], p),
   noProofs: () => REFUSALS.noProofs(ph, `zhrn plan amend ${ph} --classes unit --proof <cmd>${p}`),
   noClasses: () => REFUSALS.noClasses(ph, `zhrn plan new post-cutover-hardening ... --phase ${ph} --classes unit --proof <cmd>`),

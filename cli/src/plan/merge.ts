@@ -179,7 +179,7 @@ export function runMergeWith(io: MergeIo, O: string, A: string, B: string, P: st
   const pa = io.codec.parseBlock(a)
   const pb = io.codec.parseBlock(b)
   for (const [name, parsed] of [['ancestor', po], ['ours', pa], ['theirs', pb]] as const) {
-    if (!parsed.ok && parsed.reason === 'malformed') {
+    if (!parsed.ok && parsed.reason !== 'absent') {
       return refuse(io, { field: parsed.field, rule: `${name} line ${parsed.line}: ${parsed.rule}`, next })
     }
   }

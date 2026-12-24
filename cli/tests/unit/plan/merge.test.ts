@@ -350,6 +350,17 @@ describe('runMergeWith', () => {
     expect(bad.err).toStartWith('refused: v: theirs line 5: ')
   })
 
+  test('an unknown version on any side, or on all three: exit 1, %A untouched', () => {
+    const now = file(block([]))
+    const newer = now.replace('zhrn-plan: 1', 'zhrn-plan: 2')
+    for (const [name, o, a, b] of [['ancestor', newer, now, now], ['ours', now, newer, now], ['theirs', now, now, newer], ['ancestor', newer, newer, newer + 'x\n']] as const) {
+      const r = drive(o, a, b)
+      expect(r.code).toBe(1)
+      expect(r.out).toBe(a)
+      expect(r.err).toStartWith(`refused: zhrn-plan: ${name} line 2: this zhrn reads only zhrn-plan: 1`)
+    }
+  })
+
   test('an unreadable file: exit 3', () => {
     let err = ''
     const code = runMergeWith({ codec, stderr: (t) => void (err += t) }, join(dir, 'missing'), join(dir, 'missing'), join(dir, 'missing'), 'p.md')
