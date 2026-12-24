@@ -177,6 +177,8 @@ mode_default() {
   expect "proof hash naming no proof set refused" 1 "^refused: demo v build 2: " guard
   block normal "$rc1" "v: build 2 APPROVED gate same-session" | stage
   expect "malformed line refused" 1 "^refused: demo " guard
+  block normal "$rc1" | sed 's/^zhrn-plan: 1$/zhrn-plan: 2/' | stage
+  expect "unknown format version refused" 1 "^refused: demo zhrn-plan: line 2: .*; next: zhrn --version" guard
   block normal "$rc1" "$(vline ship 1 APPROVED gate same-session)" | stage
   expect "after: ship waits for build" 1 "^refused: demo v ship 1: .*build" guard
   block normal "$rc1" "$(vline build 2 APPROVED full same-session)" | stage
@@ -720,6 +722,12 @@ mode_trailer() {
   printf 'docs(plan): gate\n' > "$msg"
   expect "prepare on a gate commit" 0 "" guard --trailer prepare "$msg"
   expect "the trailer names the phase of the last line the commit adds" 0 "^Plan: demo phase: ship$" cat "$msg"
+
+  block normal | sed 's/^zhrn-plan: 1$/zhrn-plan: 2/' | stage
+  printf 'docs(plan): newer\n' > "$msg"
+  expect "prepare refuses an unknown format version" 1 "^refused: demo zhrn-plan: line 2: " guard --trailer prepare "$msg"
+  check "the refused message is unchanged" test "$(cat "$msg")" = "docs(plan): newer"
+  expect "check refuses an unknown format version" 1 "^refused: demo zhrn-plan: line 2: " guard --trailer check "$msg"
 }
 
 # ── --range ─────────────────────────────────────────────────────────────────
@@ -741,6 +749,9 @@ mode_range() {
   expect "range with a gate line accepted, proofs re-run" 0 "$PROOF" guard --range "$c1..$c2"
   expect "range over both commits accepted" 0 "" guard --range "$c0..$c2"
   expect "range holding a hand-edited line refused" 1 "^refused: demo v build 1: " guard --range "$c2..$c3"
+  block normal "$ok" | sed 's/^zhrn-plan: 1$/zhrn-plan: 2/' | stage
+  commit "newer format"
+  expect "range with an unknown format version refused" 1 "^refused: demo zhrn-plan: line 2: " guard --range "$c3..HEAD"
   expect "range from the empty tree (a new ref) accepted" 0 "" guard --range "$EMPTY_TREE..$c1"
   expect "range without a plan change passes" 0 "" guard --range "$c0..$c0"
   expect "range with an unknown base exits 3" 3 "^error: zhrn plan guard: " guard --range "nope..$c1"

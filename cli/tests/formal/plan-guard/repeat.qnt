@@ -1,5 +1,5 @@
 // Quint, pass variant: a hand model of the repeat rule in cli/src/plan/guard.ts
-// (checkBlock repeatRefusal, guard.ts:630-647) and phaseDone (trailer.ts:24-30).
+// (checkBlock repeatRefusal) and phaseDone (cli/src/plan/model.ts).
 // Coverage: hand model, randomized simulation, one phase, one branch (not the real code;
 // no merge parents, and every v line counts as committed).
 // ps: the phase's proof-set hashes in seq order. vs: its approvable v lines as

@@ -1,7 +1,7 @@
 ---- MODULE repeat ----
 \* TLA-ts, pass variant: the repeat rule holds, so Inv (phaseDone => the current set was judged) holds.
 \* Hand model of the repeat rule in cli/src/plan/guard.ts (checkBlock repeatRefusal,
-\* guard.ts:630-647) and phaseDone (trailer.ts:24-30). Coverage: hand model, exhaustive
+\* closure in guard.ts) and phaseDone (model.ts). Coverage: hand model, exhaustive
 \* over hashes {0,1,2}, at most 5 proof sets and 4 approvable v lines, one phase, one branch.
 \* ps: proof-set hashes in seq order; vs: approvable v lines as <<hash, judged seq>>.
 EXTENDS Naturals, Sequences
