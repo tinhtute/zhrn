@@ -17,19 +17,30 @@
 //                  (a High-risk line added where none was drops each Always-review glob it omits),
 //                  in AGENTS.md needs an owner decision line that is exactly the approval of that glob
 //   H3  mode full forbids a same-session judge
-//   POLICY        .monows/proof-policy.json at the base names classes for changed paths; an approvable line's
-//                 set lists them and holds a zhrn check formal --expect pass and --expect violation command
-//   POLICY WEAKEN an entry removed from, or lowered in, .monows/proof-policy.json needs an owner decision line
+//   POLICY        .monows/proof-policy.json at the base names code domains; on a changed path one matches, an
+//                 approvable line's set lists the domain's class and holds each of its check commands
+//   POLICY WEAKEN any part of a domain removed or lowered in .monows/proof-policy.json needs an owner decision line
 // Nothing read from the environment relaxes a rule here. ZHRN_DEFAULT_BRANCH
 // only names the branch a range forks from; the pre-push hook also reads it to
 // pass --no-proofs, and only for a ref proven not to be the default.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
-import { GlobError, globMatches, pathLists } from '../paths'
+import { globMatches, pathLists } from '../paths'
 import { baseFromLog } from './baseline'
 import { currentProofSet, endLine, isEndLine, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
 import { createGitReader } from './gitread'
+import {
+  POLICY_FILE,
+  POLICY_SHAPE,
+  matchedDomains,
+  parseProofPolicy,
+  policyLosses,
+  policyShortfall,
+  shellWord,
+  simpleCommands,
+  type PolicyDomain,
+} from './policy'
 import { findRoot } from './select'
 import builtinModels from '../../../models.json'
 import { checkMessage, phaseDone, prepareMessage, trailerPhase, type PlanTrailer } from './trailer'
@@ -55,6 +66,9 @@ import {
   type Refusal,
   type VLine,
 } from './types'
+
+// check/formal.ts imports the wrapper's option parser from here.
+export { DEFAULT_FORMAL_TIMEOUT, parseFormalArgs, type FormalArgs, type FormalOptions } from './policy'
 
 // ── Seams ───────────────────────────────────────────────────────────────────
 
@@ -114,8 +128,8 @@ export interface RuleEnv {
   noDefaultBranch?: boolean
   /** --no-proofs (pre-push): a cannot-fail proof is still refused; the others are not re-executed. */
   skipProofs?: boolean
-  /** POLICY: the classes .monows/proof-policy.json at the base requires for the changed paths, or why it cannot tell (fail closed). Unset: none. */
-  proofPolicy?(): ProofClass[] | string
+  /** POLICY: the domains of .monows/proof-policy.json at the base that the changed paths match, or why it cannot tell (fail closed). Unset: none. */
+  proofPolicy?(): PolicyDomain[] | string
 }
 
 // ── Shared rules ────────────────────────────────────────────────────────────
@@ -125,9 +139,6 @@ const REQUIRED_CLASSES: Record<Lane, ProofClass[]> = {
   normal: ['output', 'unit'],
   'high-risk': ['output', 'unit', 'integration'],
 }
-
-/** The proof policy: path globs that require a proof class, read at the range base (formal-gate R7). */
-export const POLICY_FILE = '.monows/proof-policy.json'
 
 /** check-risk.md "Always-review paths": the built-in list; AGENTS.md adds its own. The proof policy raises the lane too. */
 const RISKY_GLOBS = [
@@ -249,77 +260,6 @@ function cargoTestsPassed(output: string): number {
   return passed
 }
 
-export const DEFAULT_FORMAL_TIMEOUT = 280
-export type FormalOptions = {
-  expect: 'pass' | 'violation' | undefined
-  timeout: number
-  violationExit: number | undefined
-  violationMatch: RegExp | undefined
-  command: string[]
-}
-export type FormalArgs = { help: true } | ({ help: false } & FormalOptions) | null
-
-/**
- * The options of `zhrn check formal <argv>`; null is a usage error. One parser for both readers:
- * the formal wrapper runs with it, and wrapperExpects reads a proof's wrapper options with it, so the two cannot drift.
- */
-export function parseFormalArgs(argv: string[]): FormalArgs {
-  const parsed = parseFormalOptions(argv)
-  // --expect violation with no declared signal could never be satisfied honestly: fail closed.
-  if (parsed !== null && !parsed.help && parsed.expect === 'violation' && parsed.violationExit === undefined && parsed.violationMatch === undefined) {
-    return null
-  }
-  return parsed
-}
-
-function parseFormalOptions(argv: string[]): FormalArgs {
-  const opts: FormalOptions = {
-    expect: undefined,
-    timeout: DEFAULT_FORMAL_TIMEOUT,
-    violationExit: undefined,
-    violationMatch: undefined,
-    command: [],
-  }
-  let i = 0
-  const value = (): string | undefined => argv[++i]
-  for (; i < argv.length; i++) {
-    const arg = argv[i] as string
-    if (arg === '--') {
-      opts.command = argv.slice(i + 1)
-      return opts.command.length === 0 ? null : { help: false, ...opts }
-    }
-    if (arg === '-h' || arg === '--help') return { help: true }
-    if (arg === '--expect') {
-      const v = value()
-      // a second --expect would let the text `--expect violation` stand in a command that expects pass
-      if (opts.expect !== undefined || (v !== 'pass' && v !== 'violation')) return null
-      opts.expect = v
-    } else if (arg === '-t' || (arg.startsWith('-t') && arg.length > 2)) {
-      const v = arg === '-t' ? value() : arg.slice(2)
-      if (v === undefined || !/^\d+(\.\d+)?$/.test(v)) return null
-      opts.timeout = Number(v)
-    } else if (arg === '--violation-exit') {
-      const v = value()
-      // 126 and 127 classify as tool missing first, so they could never mean violation.
-      if (v === undefined || !/^\d+$/.test(v)) return null
-      const n = Number(v)
-      if (n < 1 || n > 255 || n === 126 || n === 127) return null
-      opts.violationExit = n
-    } else if (arg === '--violation-match') {
-      const v = value()
-      if (v === undefined || v === '') return null
-      try {
-        opts.violationMatch = new RegExp(v, 'm')
-      } catch {
-        return null
-      }
-    } else {
-      return null
-    }
-  }
-  return null // no `--`: the command boundary is required
-}
-
 /** R7 then R2 over a proof list; one refusal per proof that is trivial, fails or tests nothing. */
 function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: string): Refusal[] {
   const refusals: Refusal[] = []
@@ -345,186 +285,24 @@ function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: stri
   return refusals
 }
 
-// ── POLICY: .monows/proof-policy.json (formal-gate R7) ─────────────────────
-//
-// Shape, and nothing else (an unknown key, a second spelling or a bad value does not parse, fail closed):
-//   {"version": 1, "rules": [{"glob": "cli/src/plan/**", "class": "model"}, ...]}
-// glob is a cli/src/paths glob matched against repository-relative changed paths; class is one of
-// PROOF_CLASSES. An empty rules list requires nothing. The policy is read at the range base (--range: the
-// base; --staged: the fork point from the default branch, as models.json), never at the head.
-
-export interface PolicyRule {
-  glob: string
-  class: ProofClass
-}
-
-/** The rules of a policy text, or why it does not parse. */
-export function parseProofPolicy(text: string): PolicyRule[] | string {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch (e) {
-    return 'invalid JSON (' + (e instanceof Error ? e.message : String(e)) + ')'
-  }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return 'not a JSON object'
-  const top = parsed as Record<string, unknown>
-  const extra = Object.keys(top).filter((k) => k !== 'version' && k !== 'rules')
-  if (extra.length > 0) return 'unknown key ' + extra[0]
-  if (top['version'] !== 1) return 'version is not 1'
-  if (!Array.isArray(top['rules'])) return 'rules is not a list'
-  const rules: PolicyRule[] = []
-  for (const [i, raw] of (top['rules'] as unknown[]).entries()) {
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return 'rules[' + i + '] is not an object'
-    const rule = raw as Record<string, unknown>
-    const keys = Object.keys(rule)
-    if (keys.length !== 2 || typeof rule['glob'] !== 'string' || typeof rule['class'] !== 'string') return 'rules[' + i + '] is not exactly {"glob", "class"} strings'
-    const glob = rule['glob']
-    const cls = rule['class']
-    if (glob === '') return 'rules[' + i + '] has an empty glob'
-    if (!(PROOF_CLASSES as readonly string[]).includes(cls)) return 'rules[' + i + '] class ' + cls + ' is not one of ' + PROOF_CLASSES.join(',')
-    try {
-      globMatches(glob, POLICY_FILE)
-    } catch (e) {
-      return 'rules[' + i + '] glob ' + glob + ': ' + (e instanceof Error ? e.message : String(e))
-    }
-    rules.push({ glob, class: cls as ProofClass })
-  }
-  return rules
-}
-
-/** The classes rules require for the changed paths; null paths (no range) match every rule (fail closed). */
-export function policyClasses(rules: PolicyRule[], paths: string[] | null): ProofClass[] | string {
-  try {
-    return PROOF_CLASSES.filter((c) => rules.some((r) => r.class === c && (paths === null || paths.some((p) => globMatches(r.glob, p)))))
-  } catch (e) {
-    if (e instanceof GlobError) return POLICY_FILE + ': ' + e.message
-    throw e
-  }
-}
-
-/**
- * The shell words of a command, split into simple commands at &&, ||, ;, |, & and line breaks outside
- * quotes; single and double quotes and backslash escapes as sh reads them. Null when a quote is open
- * or the command uses a construct read here as nothing (backticks, $( ), a subshell): never a wrapper.
- * `ops` receives each operator that ends a non-empty simple command, so a caller can tell a chain whose
- * exit status is the last command's (&& only) from one that throws a status away (||, ;, |, &).
- */
-export function simpleCommands(command: string, ops: string[] = []): string[][] | null {
-  const commands: string[][] = []
-  let words: string[] = []
-  let word: string | null = null
-  const end = (): void => {
-    if (word !== null) words.push(word)
-    word = null
-  }
-  const split = (op: string | null): void => {
-    end()
-    if (words.length > 0) {
-      commands.push(words)
-      if (op !== null) ops.push(op)
-    } else if (op !== null && op !== '\n') ops.push(op)
-    words = []
-  }
-  for (let i = 0; i < command.length; i += 1) {
-    const c = command[i] as string
-    if (c === "'") {
-      const close = command.indexOf("'", i + 1)
-      if (close === -1) return null
-      word = (word ?? '') + command.slice(i + 1, close)
-      i = close
-    } else if (c === '"') {
-      let j = i + 1
-      let text = ''
-      for (; j < command.length && command[j] !== '"'; j += 1) {
-        const d = command[j] as string
-        if (d === '`' || (d === '$' && command[j + 1] === '(')) return null
-        if (d === '\\' && j + 1 < command.length && '$`"\\\n'.includes(command[j + 1] as string)) {
-          text += command[j + 1]
-          j += 1
-        } else text += d
-      }
-      if (j >= command.length) return null
-      word = (word ?? '') + text
-      i = j
-    } else if (c === '\\') {
-      if (i + 1 >= command.length) return null
-      word = (word ?? '') + command[i + 1]
-      i += 1
-    } else if (c === '`' || c === '(' || c === ')' || (c === '$' && command[i + 1] === '(')) {
-      return null
-    } else if (c === ';' || c === '&' || c === '|' || c === '\n') {
-      const doubled = (c === '&' || c === '|') && command[i + 1] === c
-      split(doubled ? c + c : c)
-      if (doubled) i += 1
-    } else if (c === ' ' || c === '\t') {
-      end()
-    } else {
-      word = (word ?? '') + c
-    }
-  }
-  split(null)
-  return commands
-}
-
-/** How a simple command names zhrn: a word whose basename is zhrn or zhrn-dev, or bun [run] [--bun] <.../cli.ts or zhrn*.js>. */
-function zhrnAt(words: string[]): number {
-  let i = 0
-  while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i] as string)) i += 1
-  const base = (w: string | undefined): string => (w ?? '').slice((w ?? '').lastIndexOf('/') + 1)
-  if (/^zhrn(-dev)?$/.test(base(words[i]))) return i + 1
-  if (base(words[i]) !== 'bun') return -1
-  i += 1
-  while (words[i] === 'run' || words[i] === '--bun') i += 1
-  return /^(cli\.ts|zhrn[A-Za-z0-9._-]*\.js)$/.test(base(words[i])) ? i + 1 : -1
-}
-
-/**
- * POLICY: the --expect outcomes a proof command asks zhrn check formal for, read from its text alone
- * (never run). A simple command counts only when its command word is zhrn (see zhrnAt) followed by
- * check formal, and its options parse with parseFormalArgs, the parser zhrn check formal itself uses
- * (cli/src/check/formal.ts): one --expect, -t <seconds>, --violation-exit <1-255, not 126 or 127>,
- * --violation-match <regex>, nothing else, and a command after --. --expect violation counts only with
- * --violation-exit or --violation-match; -h never counts.
- * Whether the wrapped command is a real checker is not judged here (NG7).
- */
-export function wrapperExpects(command: string): Set<'pass' | 'violation'> {
-  const found = new Set<'pass' | 'violation'>()
-  const ops: string[] = []
-  const commands = simpleCommands(command, ops)
-  // Only an && chain fails when the wrapper fails; ||, ;, |, & or a line break let its verdict go unseen.
-  if (commands === null || ops.some((op) => op !== '&&')) return found
-  for (const words of commands) {
-    const at = zhrnAt(words)
-    if (at === -1 || words[at] !== 'check' || words[at + 1] !== 'formal') continue
-    const parsed = parseFormalArgs(words.slice(at + 2))
-    if (parsed === null || parsed.help || parsed.expect === undefined) continue
-    found.add(parsed.expect)
-  }
-  return found
-}
-
-/** POLICY on one approvable line: its set lists every class the policy requires and holds the wrapper pair. */
+/** POLICY on one approvable line: its set lists the class and holds every check command of each matched domain. */
 function policyRefusal(field: string, phase: string, lane: Lane | null, classes: string[], proofs: string[], env: RuleEnv, next?: string): Refusal | null {
-  const need = env.proofPolicy?.() ?? []
-  if (typeof need === 'string') {
-    return { field, rule: 'POLICY: ' + need + ' (failed closed)', next: next ?? 'fix ' + POLICY_FILE + ' on the default branch so that it parses, then gate again' }
+  const domains = env.proofPolicy?.() ?? []
+  if (typeof domains === 'string') {
+    return { field, rule: 'POLICY: ' + domains + ' (failed closed)', next: next ?? 'fix ' + POLICY_FILE + ' on the default branch so that it parses, then gate again' }
   }
-  if (need.length === 0) return null
-  const missing = need.filter((c) => !classes.includes(c))
-  const held = new Set(proofs.flatMap((command) => [...wrapperExpects(command)]))
-  const lacks = (['pass', 'violation'] as const).filter((e) => !held.has(e))
-  if (missing.length === 0 && lacks.length === 0) return null
+  const lacks = policyShortfall(domains, classes, proofs)
+  if (lacks.classes.length === 0 && lacks.checks.length === 0) return null
   const problems = [
-    ...(missing.length > 0 ? ['lacks class ' + missing.join(',')] : []),
-    ...lacks.map((e) => 'lacks a wrapper --expect ' + e + ' command' + (e === 'violation' ? ' (with --violation-exit or --violation-match)' : '')),
+    ...(lacks.classes.length > 0 ? ['lacks class ' + lacks.classes.join(',')] : []),
+    ...lacks.checks.map((c) => 'lacks the check ' + shellWord(c)),
   ]
-  const want = PROOF_CLASSES.filter((c) => (lane !== null && REQUIRED_CLASSES[lane].includes(c)) || need.includes(c) || classes.includes(c))
+  const want = PROOF_CLASSES.filter((c) => (lane !== null && REQUIRED_CLASSES[lane].includes(c)) || lacks.classes.includes(c) || classes.includes(c))
   return {
     field,
-    rule: 'POLICY: changed paths match ' + POLICY_FILE + ' rules that require class ' + need.join(',') + '; the proof set ' + problems.join('; '),
-    next:
-      next ??
-      'zhrn plan amend ' + phase + ' --classes ' + want.join(',') + " --proof 'zhrn check formal --expect pass -- <cmd>' --proof 'zhrn check formal --expect violation --violation-exit <n> -- <cmd>'",
+    rule: 'POLICY: changed paths match ' + POLICY_FILE + ' domain ' + domains.map((d) => d.name).join(', ') + '; the proof set ' + problems.join('; '),
+    // amend replaces the whole set, so the command repeats the proofs the set already holds
+    next: next ?? 'zhrn plan amend ' + phase + ' --classes ' + want.join(',') + [...proofs, ...lacks.checks].map((c) => ' --proof ' + shellWord(c)).join(''),
   }
 }
 
@@ -1235,8 +1013,8 @@ interface Gate {
   exempt: string[]
   prepare(): Promise<void>
   judgeRange(): JudgeRange | string
-  /** POLICY: the classes the policy at the base requires for lanePaths, or why it cannot tell. */
-  policy(): Promise<ProofClass[] | string>
+  /** POLICY: the domains of the policy at the base that lanePaths match, or why it cannot tell. */
+  policy(): Promise<PolicyDomain[] | string>
 }
 
 /** A decision line the owner wrote through zhrn plan log: "- <stamp> — <phase> — decision — owner ...". */
@@ -1332,14 +1110,16 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
 }
 
 /**
- * POLICY WEAKEN: a change to .monows/proof-policy.json that weakens an entry needs the owner's approval of it,
- * as a decision line added to a plan ## Log in the same diff (the R6 SELF-GRANT line format):
- *   "approve removing <glob> <class> from .monows/proof-policy.json"
- * An entry (glob, class) of the base is weakened when the head holds no rule with the same glob and a class at
- * or after it in PROOF_CLASSES order (output < unit < integration < property < model < proof): the entry was
- * removed, its glob changed (narrowed or not), or its class lowered. A deleted or renamed file removes every
- * entry. A head that does not parse is refused. A base without the file, or one that does not parse, has
- * nothing to weaken, so a first policy and a repair pass (gates at a base that does not parse stay refused).
+ * POLICY WEAKEN: a change to .monows/proof-policy.json that takes something away from a domain of the base needs
+ * the owner's approval of that part, as a decision line added to a plan ## Log in the same diff (the R6
+ * SELF-GRANT line format). policyLosses names the parts; the phrase is one of:
+ *   "approve removing <name> from .monows/proof-policy.json"               the whole domain
+ *   "approve removing <name> glob <glob> from .monows/proof-policy.json"
+ *   "approve removing <name> class <class> from .monows/proof-policy.json" the class moved earlier
+ *   "approve removing <name> check <n> from .monows/proof-policy.json"     the base's n-th check, dropped or edited
+ * A deleted or renamed file removes every domain. A head that does not parse is refused. A base without the
+ * file, or one that does not parse (a version 1 file is one), has nothing to compare, so a first policy, a repair
+ * and the move to version 2 pass; approving gates at a base that does not parse stay refused.
  */
 async function policyWeakening(deps: GuardDeps, base: string, head: string, plans: ChangedPlan[]): Promise<Refusal[]> {
   const baseText = await readBlob(deps, base, POLICY_FILE)
@@ -1347,34 +1127,29 @@ async function policyWeakening(deps: GuardDeps, base: string, head: string, plan
   const headText = await readBlob(deps, head, POLICY_FILE)
   const after = headText === null ? [] : parseProofPolicy(headText)
   if (typeof after === 'string') {
-    return [{ field: POLICY_FILE, rule: 'POLICY: the new ' + POLICY_FILE + ' does not parse: ' + after, next: 'write it as {"version":1,"rules":[{"glob":"<glob>","class":"<class>"}]}' }]
+    return [{ field: POLICY_FILE, rule: 'POLICY: the new ' + POLICY_FILE + ' does not parse: ' + after, next: 'write it as ' + POLICY_SHAPE }]
   }
   if (typeof before === 'string') return []
-  const rank = (c: ProofClass): number => PROOF_CLASSES.indexOf(c)
   const approved = await ownerApprovals(deps, base, head, plans)
   const refusals: Refusal[] = []
-  const seen = new Set<string>()
-  for (const rule of before) {
-    const key = rule.glob + ' ' + rule.class
-    if (seen.has(key) || after.some((r) => r.glob === rule.glob && rank(r.class) >= rank(rule.class))) continue
-    seen.add(key)
-    const phrase = ['approve', 'removing', rule.glob, rule.class, 'from', POLICY_FILE]
-    if (approved(phrase)) continue
+  for (const { part, was } of policyLosses(before, after)) {
+    const phrase = 'approve removing ' + part + ' from ' + POLICY_FILE
+    if (approved(phrase.split(/[\s`]+/))) continue
     refusals.push({
       field: POLICY_FILE,
-      rule: 'POLICY WEAKEN: removes ' + key + ' (an entry dropped, or its class lowered) without an owner decision line "' + phrase.join(' ') + '" in a plan ## Log in the same change',
-      next: 'restore ' + key + ' in ' + POLICY_FILE + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
+      rule: 'POLICY WEAKEN: removes ' + part + (was === undefined ? '' : ' (' + was + ')') + ' without an owner decision line "' + phrase + '" in a plan ## Log in the same change',
+      next: 'restore ' + part + ' in ' + POLICY_FILE + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase + '" in this change',
     })
   }
   return refusals
 }
 
 /**
- * POLICY: the rules at rev; null when the file is absent there (no requirement), a problem when it cannot be
+ * POLICY: the domains at rev; null when the file is absent there (no requirement), a problem when it cannot be
  * read or does not parse (fail closed). With the in-process reader, null is git's "no such blob or revision"
  * and a failed read throws; without it, git ls-tree tells absent from unreadable.
  */
-async function policyAt(deps: GuardDeps, rev: string): Promise<PolicyRule[] | string | null> {
+async function policyAt(deps: GuardDeps, rev: string): Promise<PolicyDomain[] | string | null> {
   let text: string | null
   if (deps.reader !== undefined) {
     try {
@@ -1391,8 +1166,8 @@ async function policyAt(deps: GuardDeps, rev: string): Promise<PolicyRule[] | st
     text = await readBlob(deps, rev, POLICY_FILE)
     if (text === null) return POLICY_FILE + ' cannot be read at ' + rev.slice(0, 12)
   }
-  const rules = parseProofPolicy(text)
-  return typeof rules === 'string' ? POLICY_FILE + ' at ' + rev.slice(0, 12) + ' does not parse: ' + rules : rules
+  const domains = parseProofPolicy(text)
+  return typeof domains === 'string' ? POLICY_FILE + ' at ' + rev.slice(0, 12) + ' does not parse: ' + domains : domains
 }
 
 async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
@@ -1422,9 +1197,9 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         const policy = basePolicyOf(models, absentAt(deps, base, models))
         return { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
-      const policy = lazy(async (): Promise<ProofClass[] | string> => {
-        const rules = await policyAt(deps, base)
-        return rules === null ? [] : typeof rules === 'string' ? rules : policyClasses(rules, changed.paths)
+      const policy = lazy(async (): Promise<PolicyDomain[] | string> => {
+        const domains = await policyAt(deps, base)
+        return domains === null ? [] : typeof domains === 'string' ? domains : matchedDomains(domains, changed.paths)
       })
       return { lanePaths: () => changed.paths, noDefault: false, globs, exempt, prepare: async () => {}, judgeRange, policy }
     }
@@ -1453,10 +1228,10 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     })
     // POLICY at the fork point, as models.json. No fork point: no requirement here, since every approvable line
     // is then refused already (the lane is high-risk, so R3 refuses same-session and R8 finds no judge range).
-    const policy = lazy(async (): Promise<ProofClass[] | string> => {
+    const policy = lazy(async (): Promise<PolicyDomain[] | string> => {
       const lower = await forkPoint()
-      const rules = lower === null ? null : await policyAt(deps, lower)
-      return rules === null ? [] : typeof rules === 'string' ? rules : policyClasses(rules, rules.length === 0 ? [] : lanePaths())
+      const domains = lower === null ? null : await policyAt(deps, lower)
+      return domains === null ? [] : typeof domains === 'string' ? domains : matchedDomains(domains, domains.length === 0 ? [] : lanePaths())
     })
     const prepare = lazy(async (): Promise<void> => {
       if (from === null) return

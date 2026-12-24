@@ -1,0 +1,54 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=1
+phase: record
+p: record 1 output,unit,integration	cd cli && test -f tests/unit/plan/policy.test.ts && bun run typecheck && bun test tests/unit/plan/policy.test.ts tests/unit/plan/guard.test.ts	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-guard.sh --range	bash scripts/ci/test-formal-pilot.sh --check-report
+---
+---
+status: active
+lane: high-risk
+---
+# Policy record: the formal-check policy file, version 2
+
+## Goal
+- outcome: `.monows/proof-policy.json` has its final shape, version 2 with one entry per code domain, and the plan guard enforces each matching domain's own check commands.
+- success_signal: a gate on a path a domain covers is refused until the proof set holds that domain's exact check commands, and a version 1 file is refused with the edit that converts it.
+- actors: agents that gate plans in a repository with a policy file; the owner, who approves a weakened entry.
+- authority: the zhrn autopilot rewrite spec, PR 4, requirements R1 and R2, "THE RECORD" and task T0; the released version 1 format, `CHANGELOG.md` 0.48.0.
+- requirements:
+  - R1: a version 2 policy holds one entry per domain (name, globs, class, checks); the parser rejects an unknown key, a repeated name, and a `checks` list without both an `--expect pass` and an `--expect violation` wrapper | acceptance: `cd cli && bun test tests/unit/plan/policy.test.ts` | source: spec PR 4 R1
+  - R2: a version 1 file is refused with the exact edit named, and a diff that replaces it with a valid version 2 passes | acceptance: `cd cli && bun test tests/unit/plan/policy.test.ts` | source: spec PR 4 R2
+  - R3: an approving gate on a changed path that a domain matches needs the domain's class and each of its check commands, byte for byte; a wrapper around `true` does not stand in for them | acceptance: `bash scripts/ci/test-plan-guard.sh` | source: spec PR 4 T0 and FACTS
+  - R4: dropping or lowering any part of a domain needs an owner decision line for that part | acceptance: `bash scripts/ci/test-plan-guard.sh` | source: spec PR 4 T0
+  - R5: a repository without a policy file gets the same answers as before | acceptance: `bash scripts/ci/test-plan-guard.sh` and `bash scripts/ci/test-plan-guard.sh --range` | source: brief acceptance
+- non-goals:
+  - NG1: a `.monows/proof-policy.json` file in this repository; the first domain adds it.
+  - NG2: a compatibility layer for version 1.
+  - NG3: the version 1 wording in `skills/stages/check/references/`, which a later step rewrites.
+
+## Phases and Verification
+- approach: move the policy parser and the wrapper-text reader from `guard.ts` to `cli/src/plan/policy.ts`, and compare domains there; `guard.ts` keeps the git reads and the refusals. Rejected: a parser that reads both versions, since no repository is known to hold a version 1 file.
+- risks: the parser needs the wrapper reader and `guard.ts` needs both → the reader moves with the parser, so there is no import cycle; `check/formal.ts` imports the option parser from `guard.ts` → `guard.ts` re-exports it.
+- seams: existing: `runGuard`, `checkBlock`, `checkOldShape`, `scripts/ci/test-plan-guard.sh`. New: `parseProofPolicy`, `matchedDomains`, `policyLosses` in `cli/src/plan/policy.ts`.
+- constraints: `src/plan` imports nothing from `src/check`; no edit to `cli/src/plan/{types,block,model,verbs,merge,migrate}.ts`.
+- recovery: revert the commit; no file format on disk depends on it yet.
+- phase_slug: `record`
+  status: planned
+  - goal: R1, R2, R3, R4, R5 | depends_on: none
+  - surfaces: `cli/src/plan/policy.ts`, `cli/src/plan/guard.ts`, their unit tests, `scripts/ci/test-plan-guard.sh`, the triage row for `policy.ts` | avoided: `skills/**`, `AGENTS.md`, `CHANGELOG.md`
+  - escalate_when: a repository is found that holds a version 1 policy file.
+  - wave 1:
+    - T1 version 2 record (owner: engineer, writes the surfaces above only) — output: parser, domain demand and weakening rule — check: `cd cli && test -f tests/unit/plan/policy.test.ts && bun run typecheck && bun test tests/unit/plan/policy.test.ts tests/unit/plan/guard.test.ts` — stop_if: a repository without a policy file changes its answers
+  - phase check: `cd cli && test -f tests/unit/plan/policy.test.ts && bun run typecheck && bun test tests/unit/plan/policy.test.ts tests/unit/plan/guard.test.ts` `bash scripts/ci/test-plan-guard.sh` `bash scripts/ci/test-plan-guard.sh --range` `bash scripts/ci/test-formal-pilot.sh --check-report`
+
+## Log
+
+## Validation
+
+## Current State and Next Action
+- active_phase: record
+- lifecycle_status: in-progress
+- blockers: none
+- open_items: none
+- exact_next_action: check phase record (an independent verifier gates it)
