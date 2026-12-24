@@ -4,6 +4,7 @@ lane: high-risk
 base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=0
 phase: gate
 p: gate 1 output,unit,integration	bash scripts/ci/bench-plan-latency.sh --flags-selftest	bash scripts/ci/bench-plan-latency.sh --selftest	cd cli && bun test tests/unit/cli.test.ts && bun run typecheck	bash scripts/ci/test-zhrn-ts.sh --release	grep -A 2 'dependency-name: "tla"' .github/dependabot.yml | grep -qF '>= 1.0.0'
+v: gate 1 APPROVED full independent opus 36a1ab3c5921f91c7379873d67d70406f30dc791 1a269eea5a07
 ---
 # The latency gate times the kind of binary a release ships
 
@@ -44,12 +45,28 @@ p: gate 1 output,unit,integration	bash scripts/ci/bench-plan-latency.sh --flags-
 - 2026-12-24T12:48:48Z — gate/T1 — done — flags, limit and release build tests pass; mutations go red: --bytecode in bench_build, a bench flag list without --splitting, REL_LIMIT_MS=15
 - 2026-12-24T12:48:48Z — gate/T2 — done — ignore rule for tla >= 1.0.0
 - 2026-12-24T12:48:48Z — gate — decision — the Linux release binaries were built on macOS but not run; the smoke step skips outside linux/x64
+- 2026-12-24T14:22:26Z — gate — decision — verifier (rw-vlat, opus, independent) APPROVED on c06c0470..36a1ab3c with nine mutations of its own; R4 was run by the coordinator, not the verifier: `bench-plan-latency.sh --gate` alone on macOS arm64 passed (worst verb +22.79 ms of 25), and a copy slowed by 40 ms per start failed on every verb
+- 2026-12-24T14:22:26Z — gate — decision — follow-ups, none blocking: a later direct `bun build` call in the bench would pass the flags self-test; `flags_of` drops the value of a flag written as two arguments; the unit test skips `plan gate`, `amend`, `merge`, `close` and `migrate` (the gate run covers all but migrate); comments in cli/src/cli.ts:6 and cli/src/plan/merge.ts:5 still say --bytecode; nothing starts the linux_arm64 binary
 
 ## Validation
+- 2026-12-24T14:22:26Z — phase `gate` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/bench-plan-latency.sh --flags-selftest` — exit 0
+  - `bash scripts/ci/bench-plan-latency.sh --selftest` — exit 0
+  - `cd cli && bun test tests/unit/cli.test.ts && bun run typecheck` — exit 0; 15 pass, 0 fail
+  - `bash scripts/ci/test-zhrn-ts.sh --release` — exit 0, twice; same sha256 for all three binaries both times
+  - `grep -A 2 'dependency-name: "tla"' .github/dependabot.yml | grep -qF '>= 1.0.0'` — exit 0
+  - scope: on target — 5 files
+  - proof_classes: output, unit, integration
+  - requirements: R1 met | R2 met | R3 met | R4 met (coordinator's run) | R5 met
+  - rollback_point: c06c0470
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 36a1ab3c5921f91c7379873d67d70406f30dc791
+  - proof_gaps: the Linux binaries were built, not run; judge independence is declared, not proven
 
 ## Current State and Next Action
 - active_phase: gate
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: R4 is run by the coordinator
-- exact_next_action: independent check of phase gate, then R4 by the coordinator
+- open_items: none
+- exact_next_action: close the plan
