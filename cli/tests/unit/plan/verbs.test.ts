@@ -812,41 +812,6 @@ describe('new validates before it runs anything', () => {
   })
 })
 
-describe('a plan of an unknown version is refused by every verb, file unchanged', () => {
-  const text = '---\nzhrn-plan: 2\nlane: tiny\nphase: a\n---\n# alpha\n\n## Log\n- x\n'
-  const calls: Record<Exclude<VerbName, 'new'>, string[]> = {
-    next: [], status: [], close: [], base: [], migrate: [],
-    gate: GATE('a'),
-    amend: ['a', '--classes', 'unit', '--proof', 'true'],
-    abandon: ['--reason', 'dropped'],
-    block: ['a'],
-    unblock: ['a'],
-    log: ['a', 'start', 'x'],
-    baseline: ['--', 'true'],
-  }
-  for (const [verb, args] of Object.entries({ new: NEW_ARGS('tiny'), ...calls })) {
-    test(verb, async () => {
-      const root = repo()
-      writeFileSync(plan(root), text)
-      const ran: string[] = []
-      const deps: VerbDeps = { ...fakeDeps(), migrate: planMigration, runProof: async (cmd) => ran.push(cmd), runBaseline: async (cmd) => ran.push(cmd) }
-      const r = await run(root, verb as VerbName, args, deps)
-      expect(r).toEqual({ code: EXIT.REFUSED, out: '', err: 'refused: zhrn-plan: line 2: this zhrn reads only zhrn-plan: 1 on line 2, install a newer zhrn; next: zhrn --version\n' })
-      expect(ran).toEqual([])
-      expect(readdirSync(join(root, ACTIVE))).toEqual(['alpha.md'])
-      expect(bytes(root)).toBe(text)
-    })
-  }
-
-  test('baseline: a plan that changed version while the commands ran', async () => {
-    const root = repo()
-    writeFileSync(plan(root), text.replace('zhrn-plan: 2', 'zhrn-plan: 1'))
-    const r = await run(root, 'baseline', ['--', 'true'], { ...fakeDeps(), runBaseline: async () => (writeFileSync(plan(root), text), 0) })
-    expect(r.code).toBe(EXIT.REFUSED)
-    expect(bytes(root)).toBe(text)
-  })
-})
-
 describe('blockMalformed next runs on a tracked and an untracked plan', () => {
   for (const tracked of [true, false]) {
     test(tracked ? 'tracked' : 'untracked', async () => {

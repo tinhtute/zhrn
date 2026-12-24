@@ -8,9 +8,10 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isEndLine, parseBlock, serializeBlock } from './block'
+import { isEndLine, serializeBlock } from './block'
+import { readPlan } from './model'
 import { EXIT } from './types'
-import type { Base, Block, BlockRecord, ParseResult, Phase, Refusal } from './types'
+import type { Base, Block, BlockRecord, Phase, Refusal } from './types'
 
 // ── Block union (pure) ──────────────────────────────────────────────────────
 
@@ -138,15 +139,7 @@ export function mergeBody(o: string, a: string, b: string): BodyMerge | null {
 
 // ── Driver ──────────────────────────────────────────────────────────────────
 
-/** The two functions of block.ts the driver needs. */
-export interface BlockCodec {
-  parseBlock(text: string): ParseResult
-  /** The whole block, both delimiter lines included: file = serializeBlock(block) + body. */
-  serializeBlock(block: Block): string
-}
-
 export interface MergeIo {
-  codec: BlockCodec
   stderr(text: string): void
 }
 
@@ -175,9 +168,9 @@ export function runMergeWith(io: MergeIo, O: string, A: string, B: string, P: st
     io.stderr(`zhrn plan merge: ${error instanceof Error ? error.message : String(error)}\n`)
     return EXIT.INTERNAL
   }
-  const po = io.codec.parseBlock(o)
-  const pa = io.codec.parseBlock(a)
-  const pb = io.codec.parseBlock(b)
+  const po = readPlan(o)
+  const pa = readPlan(a)
+  const pb = readPlan(b)
   for (const [name, parsed] of [['ancestor', po], ['ours', pa], ['theirs', pb]] as const) {
     if (!parsed.ok && parsed.reason !== 'absent') {
       return refuse(io, { field: parsed.field, rule: `${name} line ${parsed.line}: ${parsed.rule}`, next })
@@ -187,16 +180,16 @@ export function runMergeWith(io: MergeIo, O: string, A: string, B: string, P: st
   let head = ''
   let bodies: [string, string, string]
   if (pa.ok && pb.ok) {
-    const merged = mergeBlocks(po.ok ? po.block : null, pa.block, pb.block)
+    const merged = mergeBlocks(po.ok ? po.plan.block : null, pa.plan.block, pb.plan.block)
     if (!merged.ok) return refuse(io, { field: merged.field, rule: merged.rule, next })
     try {
-      head = io.codec.serializeBlock(merged.block)
+      head = serializeBlock(merged.block)
     } catch (error) {
       // The union does not fit the grammar, e.g. a line of a phase the merged phase list dropped.
       return refuse(io, { field: 'block', rule: error instanceof Error ? error.message : String(error), next })
     }
     // An ancestor without a block is the old shape or an empty file: all of it is body.
-    bodies = [po.ok ? o.slice(po.end) : o, a.slice(pa.end), b.slice(pb.end)]
+    bodies = [po.ok ? o.slice(po.plan.end) : o, a.slice(pa.plan.end), b.slice(pb.plan.end)]
   } else if (!pa.ok && !pb.ok && !po.ok) {
     bodies = [o, a, b]
   } else {
@@ -220,6 +213,5 @@ export function runMergeWith(io: MergeIo, O: string, A: string, B: string, P: st
 
 /** The driver as git calls it: `zhrn plan merge %O %A %B %P`. */
 export function runMerge(O: string, A: string, B: string, P: string): Promise<number> {
-  const io: MergeIo = { codec: { parseBlock, serializeBlock }, stderr: (text) => void process.stderr.write(text) }
-  return Promise.resolve(runMergeWith(io, O, A, B, P))
+  return Promise.resolve(runMergeWith({ stderr: (text) => void process.stderr.write(text) }, O, A, B, P))
 }

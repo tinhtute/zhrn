@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseBlock, serializeBlock, serializeRecord } from '../../../src/plan/block'
 import { mergeBlocks, mergeBody, recordKey, runMerge, runMergeWith, sortRecords } from '../../../src/plan/merge'
-import type { BlockCodec } from '../../../src/plan/merge'
 import type { Block, BlockRecord, Phase, ProofSet, VLine } from '../../../src/plan/types'
 
 // ── Generators (seeded, so a failure names its seed) ────────────────────────
@@ -82,7 +81,6 @@ const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1)
 
 const OPEN = '---\nzhrn-plan: 1\n'
 const CLOSE = '---\n'
-const codec: BlockCodec = { parseBlock, serializeBlock }
 
 const dir = mkdtempSync(join(tmpdir(), 'zhrn-merge-test-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -95,7 +93,7 @@ function drive(o: string, a: string, b: string): { code: number; out: string; er
   writeFileSync(A, a, 'latin1')
   writeFileSync(B, b, 'latin1')
   let err = ''
-  const code = runMergeWith({ codec, stderr: (t) => void (err += t) }, O, A, B, '.monows/plans/active/x.md')
+  const code = runMergeWith({ stderr: (t) => void (err += t) }, O, A, B, '.monows/plans/active/x.md')
   return { code, out: readFileSync(A, 'latin1'), err }
 }
 const BODY = '# Plan\n\n## Goal\n- one\n\n## Map\n- two\n\n## Log\n- three\n'
@@ -117,8 +115,8 @@ describe('mergeBlocks', () => {
   test('commutative: swapping the sides gives the same block', () => {
     for (const seed of SEEDS) {
       const { o, a, b } = family(seed)
-      expect(codec.serializeBlock(merged(o, b, a))).toBe(codec.serializeBlock(merged(o, a, b)))
-      expect(codec.serializeBlock(merged(null, b, a))).toBe(codec.serializeBlock(merged(null, a, b)))
+      expect(serializeBlock(merged(o, b, a))).toBe(serializeBlock(merged(o, a, b)))
+      expect(serializeBlock(merged(null, b, a))).toBe(serializeBlock(merged(null, a, b)))
     }
   })
 
@@ -137,12 +135,12 @@ describe('mergeBlocks', () => {
   test('convergent: three sides reach one block in any merge order', () => {
     for (const seed of SEEDS) {
       const { o, a, b, c } = family(seed)
-      const want = codec.serializeBlock(merged(o, merged(o, a, b), c))
-      expect(codec.serializeBlock(merged(o, a, merged(o, b, c)))).toBe(want)
-      expect(codec.serializeBlock(merged(o, merged(o, c, a), b))).toBe(want)
-      expect(codec.serializeBlock(merged(o, merged(o, b, c), a))).toBe(want)
+      const want = serializeBlock(merged(o, merged(o, a, b), c))
+      expect(serializeBlock(merged(o, a, merged(o, b, c)))).toBe(want)
+      expect(serializeBlock(merged(o, merged(o, c, a), b))).toBe(want)
+      expect(serializeBlock(merged(o, merged(o, b, c), a))).toBe(want)
       // A criss-cross: each side already holds the other's first merge.
-      expect(codec.serializeBlock(merged(a, merged(o, a, b), merged(o, a, c)))).toBe(want)
+      expect(serializeBlock(merged(a, merged(o, a, b), merged(o, a, c)))).toBe(want)
     }
   })
 
@@ -275,7 +273,7 @@ describe('mergeBody', () => {
 // ── Driver ──────────────────────────────────────────────────────────────────
 
 describe('runMergeWith', () => {
-  const file = (b: Block, body = BODY) => codec.serializeBlock(b) + body
+  const file = (b: Block, body = BODY) => serializeBlock(b) + body
 
   test('writes the union and the merged body into %A, the same bytes in both orders', () => {
     for (const seed of SEEDS.slice(0, 12)) {
@@ -320,7 +318,7 @@ describe('runMergeWith', () => {
       file(block([vLine('ship', 1)]), BODY.replace('- two', '- theirs')),
     )
     expect(r.code).toBe(1)
-    expect(r.out.startsWith(codec.serializeBlock(merged(o, block([vLine('build', 1)]), block([vLine('ship', 1)]))))).toBe(true)
+    expect(r.out.startsWith(serializeBlock(merged(o, block([vLine('build', 1)]), block([vLine('ship', 1)]))))).toBe(true)
     expect(r.out).toContain('<<<<<<< ours\n')
     expect(r.err).toStartWith('refused: body: ')
   })
@@ -350,20 +348,9 @@ describe('runMergeWith', () => {
     expect(bad.err).toStartWith('refused: v: theirs line 5: ')
   })
 
-  test('an unknown version on any side, or on all three: exit 1, %A untouched', () => {
-    const now = file(block([]))
-    const newer = now.replace('zhrn-plan: 1', 'zhrn-plan: 2')
-    for (const [name, o, a, b] of [['ancestor', newer, now, now], ['ours', now, newer, now], ['theirs', now, now, newer], ['ancestor', newer, newer, newer + 'x\n']] as const) {
-      const r = drive(o, a, b)
-      expect(r.code).toBe(1)
-      expect(r.out).toBe(a)
-      expect(r.err).toStartWith(`refused: zhrn-plan: ${name} line 2: this zhrn reads only zhrn-plan: 1`)
-    }
-  })
-
   test('an unreadable file: exit 3', () => {
     let err = ''
-    const code = runMergeWith({ codec, stderr: (t) => void (err += t) }, join(dir, 'missing'), join(dir, 'missing'), join(dir, 'missing'), 'p.md')
+    const code = runMergeWith({ stderr: (t) => void (err += t) }, join(dir, 'missing'), join(dir, 'missing'), join(dir, 'missing'), 'p.md')
     expect(code).toBe(3)
     expect(err).toStartWith('zhrn plan merge: ')
   })

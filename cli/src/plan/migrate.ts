@@ -22,8 +22,8 @@
 // `status: completed` gets no close line (its SHA is not in the file).
 
 import { BASELINE } from './baseline'
-import { afterCycle, parseBlock, proofSetHash, serializeBlock } from './block'
-import { readBody, REQUIRED_CLASSES, type ValidationEntry } from './model'
+import { afterCycle, proofSetHash, serializeBlock } from './block'
+import { readBody, readPlan, REQUIRED_CLASSES, type ValidationEntry } from './model'
 import { FULL_SHA, JUDGES, LANES, MODES, PROOF_CLASSES, type Block, type Lane, type Phase, type ProofClass, type ProofSet, type VLine } from './types'
 
 /** The old plan cannot be migrated; field and rule read like a Refusal. */
@@ -119,7 +119,7 @@ function entryProofs(entry: ValidationEntry): string[] {
 
 /** Builds the block from an old-shape plan. Throws MigrateError when no valid block can be built. */
 export function planMigration(text: string): Migration {
-  const existing = parseBlock(text)
+  const existing = readPlan(text)
   if (existing.ok || existing.reason !== 'absent') {
     throw new MigrateError('block', 'the plan already opens with a zhrn-plan block')
   }
