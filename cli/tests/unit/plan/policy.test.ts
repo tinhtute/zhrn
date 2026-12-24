@@ -150,12 +150,21 @@ describe('R2: a version 1 file', () => {
       const bare = await staged(V1)(next, { range })
       expect(bare.code).toBe(1)
       expect(bare.err).toStartWith('refused: ' + POLICY_FILE + ': POLICY WEAKEN: removes the version 1 rules without an owner decision line "' + approval + '"')
+      expect(bare.err).toContain('; next: write them as version 2 domains in ' + POLICY_FILE + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + approval + '"')
       expect((await staged(V1)(next, { range, owner: 'approve removing core from ' + POLICY_FILE })).code).toBe(1)
       expect(await staged(V1)(next, { range, owner: approval })).toEqual({ code: 0, err: '' })
     })
 
     test('replacing it with a version 2 that has domains needs none', async () => {
       expect(await staged(V1)(text(CORE), { range })).toEqual({ code: 0, err: '' })
+    })
+
+    test.each<[string, string | null]>([
+      ['repairing', text(CORE)],
+      ['emptying', text()],
+      ['deleting', null],
+    ])('%s a base policy with invalid JSON needs none', async (_name, next) => {
+      expect(await staged('{"version":2,')(next, { range })).toEqual({ code: 0, err: '' })
     })
   })
 })
