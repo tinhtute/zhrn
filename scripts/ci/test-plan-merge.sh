@@ -283,7 +283,7 @@ for (const slug of readdirSync(corpus).sort()) {
       writeFileSync(A, x, 'latin1')
       writeFileSync(B, y, 'latin1')
       let err = ''
-      const code = runMergeWith({ codec: { parseBlock, serializeBlock }, stderr: (s: string) => void (err += s) }, O, A, B, 'plan.md')
+      const code = runMergeWith({ stderr: (s: string) => void (err += s) }, O, A, B, 'plan.md')
       return { code, err, out: readFileSync(A, 'latin1') }
     }
     const ab = drive(a.text, b.text, 'ab')
@@ -375,7 +375,7 @@ function merge(o: string, x: string, y: string, tag: string) {
   writeFileSync(A, x, 'latin1')
   writeFileSync(B, y, 'latin1')
   let err = ''
-  const code = runMergeWith({ codec: { parseBlock, serializeBlock }, stderr: (s: string) => void (err += s) }, O, A, B, P)
+  const code = runMergeWith({ stderr: (s: string) => void (err += s) }, O, A, B, P)
   return { code, err, out: readFileSync(A, 'latin1') }
 }
 

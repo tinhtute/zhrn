@@ -27,7 +27,6 @@ import {
   endLine,
   lastVLine,
   nextSeq,
-  parseBlock,
   proofSetHash,
   serializeBlock,
 } from './block'
@@ -506,7 +505,7 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
   const bodyOf = (): string => {
     if (!existsSync(path)) return `# ${slug}\n`
     const text = readFileSync(path, 'latin1')
-    const existing = parseBlock(text)
+    const existing = readPlan(text)
     if (existing.ok || existing.reason === 'malformed') throw new Refused(REFUSALS.planExists(slug))
     if (existing.reason !== 'absent') throw new Refused(unreadable(target, ctx, existing))
     return text
@@ -696,8 +695,8 @@ function baselineRefused(ctx: PlanContext, message: string): number {
  * only the Log is written.
  */
 function refuseUnloggable(text: string, sel: Selected, ctx: PlanContext): void {
-  const parsed = parseBlock(text)
-  if (parsed.ok) refuseEnded(parsed.block, sel.p)
+  const parsed = readPlan(text)
+  if (parsed.ok) refuseEnded(parsed.plan.block, sel.p)
   else if (parsed.reason !== 'absent' && parsed.reason !== 'malformed') throw new Refused(unreadable(sel, ctx, parsed))
 }
 
@@ -842,7 +841,7 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
 function runMigrate(sel: Selected, rest: string[], ctx: PlanContext, migrate: NonNullable<VerbDeps['migrate']>): number {
   if (rest.length > 0) throw new Usage('zhrn plan migrate takes no arguments besides --plan')
   const raw = readFileSync(sel.path)
-  const existing = parseBlock(raw.toString('latin1'))
+  const existing = readPlan(raw.toString('latin1'))
   if (existing.ok) return refuse(ctx, REFUSALS.alreadyMigrated(sel.p))
   if (existing.reason !== 'absent') return refuse(ctx, unreadable(sel, ctx, existing))
   const decoded = raw.toString('utf8')

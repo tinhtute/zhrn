@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runGuard } from '../../../src/plan/guard'
+import { runMergeWith } from '../../../src/plan/merge'
+import { MigrateError, planMigration } from '../../../src/plan/migrate'
+import { EXIT, PLAN_VERBS, type VerbName } from '../../../src/plan/types'
+import { runVerbWith } from '../../../src/plan/verbs'
 
 // A plan in a format version this zhrn does not know is refused, never read as a plan without a block.
 const PATH = '.monows/plans/active/demo.md'
@@ -120,4 +124,65 @@ describe('zhrn plan guard refuses an unknown format version', () => {
       expect(await r.guard('--staged')).toEqual({ code: 0, err: '' })
     }
   })
+})
+
+describe('every plan verb refuses an unknown format version and leaves the file unchanged', () => {
+  const text = plan('2', '# demo\n\n## Log\n- x\n')
+  const phases = ['--lane', 'tiny', '--phase', 'build', '--classes', 'output', '--proof', 'true']
+  const args: Record<VerbName, string[]> = {
+    next: [], status: [], close: [], base: [], migrate: [],
+    new: ['demo', ...phases],
+    gate: ['build', '--verdict', 'APPROVED', '--mode', 'gate', '--judge', 'independent', '--judge-model', 'opus'],
+    amend: ['build', '--classes', 'output', '--proof', 'true'],
+    abandon: ['--reason', 'dropped'],
+    block: ['build'],
+    unblock: ['build'],
+    log: ['build', 'start', 'x'],
+    baseline: ['--', 'true'],
+  }
+  const call = async (verb: VerbName, before: string, during: (path: string) => void = () => {}) => {
+    const root = mkdtempSync(join(tmpdir(), 'zhrn-unsupported-'))
+    const path = join(root, PATH)
+    mkdirSync(join(root, '.git'))
+    mkdirSync(join(path, '..'), { recursive: true })
+    writeFileSync(path, before)
+    let out = ''
+    let ran = 0
+    const proof = async (): Promise<number> => (ran++, during(path), 0)
+    const ctx = { cwd: root, env: {}, stdout: (t: string) => void (out += t), stderr: (t: string) => void (out += t) }
+    const code = await runVerbWith(verb, args[verb], ctx, { resolveHead: async () => 'c'.repeat(40), runProof: proof, runBaseline: proof, migrate: planMigration })
+    return { code, out, ran, files: readdirSync(join(path, '..')), text: readFileSync(path, 'utf8') }
+  }
+  const REFUSED = { code: EXIT.REFUSED, out: 'refused: zhrn-plan: line 2: this zhrn reads only zhrn-plan: 1 on line 2, install a newer zhrn; next: zhrn --version\n', files: ['demo.md'], text }
+
+  for (const verb of PLAN_VERBS) {
+    test(verb, async () => {
+      expect(await call(verb, text)).toEqual({ ...REFUSED, ran: 0 })
+    })
+  }
+
+  test('new and baseline: the version changed while the commands ran', async () => {
+    const change = (path: string): void => writeFileSync(path, text)
+    expect(await call('new', '# demo\n', change)).toEqual({ ...REFUSED, ran: 1 })
+    expect(await call('baseline', text.replace('zhrn-plan: 2', 'zhrn-plan: 1'), change)).toMatchObject({ code: EXIT.REFUSED, files: ['demo.md'], text })
+  })
+})
+
+test('merge refuses an unknown format version on any side, and leaves %A unchanged', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'zhrn-unsupported-'))
+  const [O, A, B] = ['o', 'a', 'b'].map((name) => join(dir, name)) as [string, string, string]
+  for (const [name, o, a, b] of [['ancestor', V2, V1, V1], ['ours', V1, V2, V1], ['theirs', V1, V1, V2], ['ancestor', V2, V2, V2 + 'x\n'], ['theirs', '# demo\n', '# demo\n', V2]] as const) {
+    writeFileSync(O, o)
+    writeFileSync(A, a)
+    writeFileSync(B, b)
+    let err = ''
+    expect(runMergeWith({ stderr: (text) => void (err += text) }, O, A, B, PATH)).toBe(EXIT.REFUSED)
+    expect(err).toStartWith('refused: zhrn-plan: ' + name + ' line 2: this zhrn reads only zhrn-plan: 1')
+    expect(readFileSync(A, 'utf8')).toBe(a)
+  }
+})
+
+test('planMigration refuses an unknown format version', () => {
+  expect(() => planMigration(V2)).toThrow(MigrateError)
+  expect(() => planMigration('---\nstatus: active\nlane: tiny\nzhrn-plan: 2\n---\n# demo\n')).toThrow(MigrateError)
 })
