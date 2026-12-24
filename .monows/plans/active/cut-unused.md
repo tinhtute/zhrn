@@ -1,0 +1,66 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=1
+phase: cut
+p: cut 1 output,unit,integration	test "$(git diff --name-only --no-renames --diff-filter=D c06c047033dbd905b2dca7a28e037e1fd01d5332 HEAD | LC_ALL=C sort | git hash-object --stdin)" = f7937c94e22db5a9a5bd41532106272673471c77	! git grep -n -I -i teamwork -- . ":!.monows/plans" ":!.monows/research/poteto-distilled" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures/check" ":!cli/tests/unit/plan/block.test.ts" ":!scripts/ci/fixtures/upstream-ledger" ":!site"	cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime	! git grep -nE "TeamworkRuntime|src/teamwork|zhrn-stub|ZHRN_STUB|kind" -- cli/src/runtime	bash scripts/ci/test-formal-pilot.sh --check-report	! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"	bash scripts/ci/test-reinstall-all.sh	bash scripts/ci/test-agent-models.sh && ! git grep -nE "judge_profile|judgeProfiles" -- models.json scripts skills agents	grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh	! git grep -nE "L5|Standing Orders|ZHRN_SUPERVISOR_TICK" -- skills/stages skills/poteto	! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"
+---
+---
+status: planned
+lane: high-risk
+---
+# Cut unused: remove the teamwork verb, the sub-lead agent, two git guides and one librarian file
+
+## Goal
+- outcome: the 43 unused files the owner approved for removal, and every live mention of them, are gone; nothing else behaves differently.
+- success_signal: every requirement check fails on c06c0470 or covers a new case, and passes on the branch; the CLI, skill, plan-invariant and formal suites exit 0.
+- actors: agents that load these skills; the owner's machine, where the retired agent may still be installed.
+- authority: PR 1 of the owner-approved cut list in the full-rewrite research (`prs/01-02-cut-and-names.md`, `prs/cut-list.txt`), with its corrections block.
+- requirements:
+  - R1: exactly the 43 files on the approved list are deleted | acceptance: `test "$(git diff --name-only --no-renames --diff-filter=D c06c047033dbd905b2dca7a28e037e1fd01d5332 HEAD | LC_ALL=C sort | git hash-object --stdin)" = f7937c94e22db5a9a5bd41532106272673471c77` | source: spec PR 1 R1
+  - R2: no live file names teamwork | acceptance: `! git grep -n -I -i teamwork -- . ":!.monows/plans" ":!.monows/research/poteto-distilled" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures/check" ":!cli/tests/unit/plan/block.test.ts" ":!scripts/ci/fixtures/upstream-ledger" ":!site"` | source: spec PR 1 R2
+  - R3: the CLI routes and the runtime module keep their tested behavior; `zhrn teamwork` is an unknown command | acceptance: `cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime` | source: spec PR 1 R3
+  - R4: the runtime profiles name no deleted adapter and carry no `kind` field | acceptance: `! git grep -nE "TeamworkRuntime|src/teamwork|zhrn-stub|ZHRN_STUB|kind" -- cli/src/runtime` | source: spec PR 1 R4
+  - R5: the formal pilot report matches the tracked source files | acceptance: `bash scripts/ci/test-formal-pilot.sh --check-report` | source: spec PR 1 R5
+  - R6: no live file names the sub-lead agent, apart from the installer that retires it and its test | acceptance: `! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"` | source: spec PR 1 R6
+  - R7: a reinstall retires an installed harness sub-lead agent, keeps a user agent of the same name, and `--verify` reports a leftover | acceptance: `bash scripts/ci/test-reinstall-all.sh` | source: spec PR 1 R7
+  - R8: the agent policy holds without the judge profiles | acceptance: `bash scripts/ci/test-agent-models.sh && ! git grep -nE "judge_profile|judgeProfiles" -- models.json scripts skills agents` | source: spec PR 1 R8
+  - R9: the Never Block on the Human rule moves to the swarm brief and NOTICE names its source; each NOTICE fixture fails for its own reason | acceptance: `grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh` | source: spec PR 1 R9
+  - R10: trust level L5 and Standing Orders are gone from the stage and poteto skills | acceptance: `! git grep -nE "L5|Standing Orders|ZHRN_SUPERVISOR_TICK" -- skills/stages skills/poteto` | source: spec PR 1 R10
+  - R11: no skill or contract text points at a deleted guide or a decision record that is not in the repository | acceptance: `! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"` | source: spec PR 1 R11
+- non-goals:
+  - NG1: renames or new verbs; `check-review.md`, `site/`, and the rules in `cli/src/runtime/detect.ts`.
+  - NG2: history: completed plans, released CHANGELOG entries, evals, frozen fixtures, dated research.
+  - NG3: `judge_profile` parsing in `cli/src/plan/guard.ts`, which a later step owns.
+  - NG4: decision-record numbers in code comments and tests.
+
+## Phases and Verification
+- approach: one phase, because the deletions and the mentions must land together for the checks to hold. Rejected: one phase per area (the negative checks span all of them).
+- risks: a user's own agent named sub-lead is renamed → the installer retires only a file with the harness description, and a case covers it; a cited upstream commit leaves NOTICE → the ledger self-test runs.
+- seams: existing: `bun test`, `test-reinstall-all.sh`, `test-notice-pin.sh`, `test-agent-models.sh`, `test-formal-pilot.sh`. New: `install-agents.sh --retired`, a read-only list that `reinstall-all.sh` uses.
+- constraints: AGENTS.md, README.md and CHANGELOG.md are edited by the coordinator; R6 passes only after those two sub-lead mentions are gone.
+- recovery: revert the branch's commits; a retired agent file is renamed, never deleted.
+- phase_slug: `cut`
+  status: planned
+  - goal: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11 | depends_on: none
+  - surfaces: `cli/src/{cli,cli-installer}.ts`, `cli/src/runtime/`, `cli/src/teamwork/`, `cli/docs/CONTRACT.md`, `cli/tests/`, `skills/`, `agents/`, `models.json`, `scripts/` | avoided: `cli/src/{plan,check,paths}/`, `.github/`, `.monows/plans/completed/`
+  - escalate_when: a deleted file turns out to be loaded by something outside the list.
+  - wave 1:
+    - T1 remove the teamwork verb and its runtime traces (owner: cut worker, writes `cli/`, `.monows/research/tla-ts/README.md` only) — output: R3, R4, R5 pass — check: `cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime` — stop_if: a module outside `cli/src/teamwork` needs it
+    - T2 remove the teamwork playbook, L5 and Standing Orders (owner: cut worker, writes `skills/poteto/`, `skills/stages/`, the NOTICE test and its fixtures only) — output: R9, R10 pass — check: `grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh` — stop_if: a commit the upstream ledger cites would leave NOTICE
+    - T3 remove the two git guides and the librarian examples (owner: cut worker, writes `skills/tools/`, `.claude/skills/verify-zhrn/`, `.monows/PROJECT.md` only) — output: R11 passes — check: `! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"` — stop_if: a live link still needs a guide
+    - T4 remove the sub-lead agent and the judge profiles; retire installed copies (owner: cut worker, writes `agents/`, `models.json`, `scripts/`, the two skill references that name them only) — output: R7, R8 pass — check: `bash scripts/ci/test-reinstall-all.sh` — stop_if: a user's own agent would be renamed
+  - wave 2:
+    - T5 edit the held files (owner: coordinator, writes AGENTS.md, README.md, CHANGELOG.md only) — output: R2, R6 pass — check: `! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"` — stop_if: none
+  - phase check: `test "$(git diff --name-only --no-renames --diff-filter=D c06c047033dbd905b2dca7a28e037e1fd01d5332 HEAD | LC_ALL=C sort | git hash-object --stdin)" = f7937c94e22db5a9a5bd41532106272673471c77` `! git grep -n -I -i teamwork -- . ":!.monows/plans" ":!.monows/research/poteto-distilled" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures/check" ":!cli/tests/unit/plan/block.test.ts" ":!scripts/ci/fixtures/upstream-ledger" ":!site"` `cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime` `! git grep -nE "TeamworkRuntime|src/teamwork|zhrn-stub|ZHRN_STUB|kind" -- cli/src/runtime` `bash scripts/ci/test-formal-pilot.sh --check-report` `! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"` `bash scripts/ci/test-reinstall-all.sh` `bash scripts/ci/test-agent-models.sh && ! git grep -nE "judge_profile|judgeProfiles" -- models.json scripts skills agents` `grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh` `! git grep -nE "L5|Standing Orders|ZHRN_SUPERVISOR_TICK" -- skills/stages skills/poteto` `! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"`
+
+## Log
+
+## Validation
+
+## Current State and Next Action
+- active_phase: cut
+- lifecycle_status: planned
+- blockers: none
+- open_items: T5 waits for the coordinator
+- exact_next_action: work full phase cut
