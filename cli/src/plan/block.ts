@@ -12,23 +12,29 @@
 //   zhrn-plan: 1                                   marker; always line 2
 //   lane: tiny|normal|high-risk
 //   base: <sha> rc=<0-255>                         optional; written by `new` or `base`
-//   phase: <name>                                  one or more, in plan order
+//   until: verified|pr|merged|live                 optional: the run contract, always with roles
+//   roles: <decides> <accepts>                     directly after until; role names, neither is "agent"
+//   phase: <name>                                  in plan order; none in a draft or before the phases are planned
 //   after: <name> <p1>,<p2>                        optional; directly after its phase line (Q17)
 //   p: <phase> <seq> <classes><TAB><cmd>[<TAB><cmd>...]
 //   v: <phase> <seq> <verdict> <mode> <judge> <judge-model> <judged-sha> <proof-hash>
+//   a: <ask> <seq> <yes|no> <role> <sha> <contract-hash>   only in a block with a contract
 //   close: <sha>                                   the plan is done
 //   abandon: <sha><TAB><reason>                    the plan is dropped, phases as they are
 //   ---
 //
-// Sections come in that order: marker, lane, base, every phase (each with its
-// after line), then the records p and v in any order, then at most one end line,
-// close or abandon, always the last record. A verb appends its one line directly
+// Sections come in that order: marker, lane, base, until and roles, every phase (each
+// with its after line), then the records p, v and a in any order, then at most one end
+// line, close or abandon, always the last record. Without a phase only a and abandon may follow. A verb appends its one line directly
 // above the closing delimiter; the merge driver may emit the records sorted by
 // (phase, seq) instead. Both orders parse, and `records`
 // keeps file order. Order of effect comes from seq, never from line position.
 //
 //   <name>         [a-z0-9][a-z0-9-]*, unique among phase lines
-//   <seq>          1 or more, no leading zero; unique per (p|v, phase)
+//                  with a contract, no phase is named after an <ask>: the commit trailer names either
+//   <seq>          1 or more, no leading zero; unique per (p|v, phase) and per (a, ask)
+//   <ask>          goal|deploy|accept|live
+//   <contract-hash>   contractHash() of model.ts when the answer was given
 //   <classes>      output|unit|integration|property|model|proof joined by ",", in that order, each once
 //   <cmd>          a proof command: printable ASCII, no tab, no leading or trailing space
 //   <reason>       why the plan is dropped: spelled like a <cmd>, never empty
@@ -53,22 +59,26 @@
 
 import { createHash } from 'node:crypto'
 import {
+  ASKS,
   FULL_SHA,
   JUDGES,
   LANES,
   MODES,
   PROOF_CLASSES,
+  UNTIL,
   VERDICTS,
   type Base,
   type Block,
   type BlockError,
   type BlockRecord,
+  type Contract,
   type EndLine,
   type Lane,
   type ParseResult,
   type Phase,
   type ProofClass,
   type ProofSet,
+  type Until,
   type VLine,
 } from './types'
 
@@ -180,12 +190,25 @@ function parseVLine(rest: string): RecordResult {
   return { ok: true, record: { ...base, mode, judge, judgeModel, judgedSha, proofHash } }
 }
 
-/** Parses one `p`, `v`, `close` or `abandon` line, given without its line break. */
+function parseAnswer(rest: string): RecordResult {
+  const [ask = '', seq = '', answer = '', by = '', sha = '', contractHash = '', ...more] = rest.split(' ')
+  if (contractHash === '' || more.length > 0 || rest.includes('\t')) return fault('a', 'needs <ask> <seq> <yes|no> <role> <sha> <contract-hash>')
+  if (!isOneOf(ASKS, ask)) return fault('a.ask', `must be one of ${ASKS.join('|')}`)
+  if (!SEQ.test(seq)) return fault('a.seq', 'must be a positive integer without a leading zero')
+  if (answer !== 'yes' && answer !== 'no') return fault('a.answer', 'must be yes or no')
+  if (!NAME.test(by)) return fault('a.role', 'must match [a-z0-9][a-z0-9-]*')
+  if (!FULL_SHA.test(sha)) return fault('a.sha', 'must be 40 or 64 lowercase hex characters')
+  if (!HASH.test(contractHash)) return fault('a.contract-hash', 'must be 12 lowercase hex characters')
+  return { ok: true, record: { kind: 'a', ask, seq: Number(seq), answer, by, sha, contractHash } }
+}
+
+/** Parses one `p`, `v`, `a`, `close` or `abandon` line, given without its line break. */
 export function parseRecord(line: string): RecordResult {
   if (line.includes('\n') || line.includes('\r')) return fault('line', 'must not contain a line break')
   if (!PRINTABLE_OR_TAB.test(line)) return fault('line', 'must be printable ASCII')
   if (line.startsWith('p: ')) return parseProofSet(line.slice(3))
   if (line.startsWith('v: ')) return parseVLine(line.slice(3))
+  if (line.startsWith('a: ')) return parseAnswer(line.slice(3))
   if (line.startsWith('close: ')) {
     const sha = line.slice(7)
     if (!FULL_SHA.test(sha)) return fault('close', 'must be 40 or 64 lowercase hex characters')
@@ -200,7 +223,12 @@ export function parseRecord(line: string): RecordResult {
     }
     return { ok: true, record: { kind: 'abandon', sha: line.slice(9, tab), reason } }
   }
-  return fault('line', 'must be a p, v, close or abandon line')
+  return fault('line', 'must be a p, v, a, close or abandon line')
+}
+
+/** What a line before the end line counts its seq in: the phase of a `p` or `v` line, the ask of an `a` line. */
+export function recordTopic(record: Exclude<BlockRecord, EndLine>): string {
+  return record.kind === 'a' ? record.ask : record.phase
 }
 
 /** True for the line that ends a plan: close or abandon. */
@@ -212,6 +240,7 @@ function recordLine(record: BlockRecord): string {
   if (record.kind === 'close') return `close: ${record.sha}`
   if (record.kind === 'abandon') return `abandon: ${record.sha}\t${record.reason}`
   if (record.kind === 'p') return `p: ${record.phase} ${record.seq} ${proofPayload(record)}`
+  if (record.kind === 'a') return `a: ${record.ask} ${record.seq} ${record.answer} ${record.by} ${record.sha} ${record.contractHash}`
   const dash = (value: string | null): string => value ?? '-'
   return [
     'v:',
@@ -268,6 +297,8 @@ export function parseBlock(text: string): ParseResult {
 
   let lane: Lane | null = null
   let base: Base | null = null
+  let until: Until | null = null
+  let contract: Contract | null = null
   const phases: Phase[] = []
   const names = new Set<string>()
   const afterLines: { line: number; phase: Phase }[] = []
@@ -293,8 +324,23 @@ export function parseBlock(text: string): ParseResult {
       lane = value
       continue
     }
+    if (until !== null && contract === null) {
+      const [key, decides = '', accepts = '', ...more] = line.split(' ')
+      if (key !== 'roles:' || more.length > 0 || ![decides, accepts].every((role) => NAME.test(role) && role !== 'agent')) {
+        return bad('roles', 'must be roles: <decides> <accepts> directly below until, neither of them agent')
+      }
+      contract = { until, decides, accepts }
+      continue
+    }
+    if (line.startsWith('until: ')) {
+      const value = line.slice(7)
+      if (contract !== null || phases.length > 0 || records.length > 0) return bad('until', 'at most one until line, above every phase and record')
+      if (!isOneOf(UNTIL, value)) return bad('until', `must be one of ${UNTIL.join('|')}`)
+      until = value
+      continue
+    }
     if (line.startsWith('base: ')) {
-      if (base !== null || phases.length > 0) return bad('base', 'at most one base line, directly after lane')
+      if (base !== null || contract !== null || phases.length > 0 || records.length > 0) return bad('base', 'at most one base line, directly after lane')
       const fields = line.slice(6).split(' ')
       const [sha, rc] = fields
       if (fields.length !== 2 || sha === undefined || rc === undefined || !FULL_SHA.test(sha) || !rc.startsWith('rc=') || !RC.test(rc.slice(3)) || Number(rc.slice(3)) > 255) {
@@ -308,6 +354,7 @@ export function parseBlock(text: string): ParseResult {
       const name = line.slice(7)
       if (!NAME.test(name)) return bad('phase', 'must match [a-z0-9][a-z0-9-]*')
       if (names.has(name)) return bad('phase', `${name} is declared twice`)
+      if (contract !== null && isOneOf(ASKS, name)) return bad('phase', `${name} is an answer of the contract, name the phase otherwise`)
       names.add(name)
       phases.push({ name, after: [] })
       lastWasPhase = true
@@ -329,7 +376,7 @@ export function parseBlock(text: string): ParseResult {
       afterLines.push({ line: lineNo, phase })
       continue
     }
-    if (phases.length === 0) return bad('phase', 'at least one phase line must follow lane and base')
+    if (phases.length === 0 && !/^(a|abandon): /.test(line)) return bad('phase', 'at least one phase line must follow lane and base')
     if (ended !== null) return bad(ended, 'must be the last record')
     const parsed = parseRecord(line)
     if (!parsed.ok) return bad(parsed.field, parsed.rule)
@@ -337,16 +384,19 @@ export function parseBlock(text: string): ParseResult {
     if (isEndLine(record)) {
       ended = record.kind
     } else {
-      if (!names.has(record.phase)) return bad(`${record.kind}.phase`, `${record.phase} is not a declared phase`)
-      const key = `${record.kind} ${record.phase} ${record.seq}`
-      if (seen.has(key)) return bad(`${record.kind}.seq`, `${record.phase} ${record.seq} appears twice`)
+      if (record.kind === 'a') {
+        if (contract === null) return bad('a', 'an answer needs the until and roles lines')
+      } else if (!names.has(record.phase)) return bad(`${record.kind}.phase`, `${record.phase} is not a declared phase`)
+      const topic = recordTopic(record)
+      const key = `${record.kind} ${topic} ${record.seq}`
+      if (seen.has(key)) return bad(`${record.kind}.seq`, `${topic} ${record.seq} appears twice`)
       seen.add(key)
     }
     records.push(record)
   }
 
   if (lane === null) return bad('lane', `line 3 must be lane: ${LANES.join('|')}`)
-  if (phases.length === 0) return bad('phase', 'at least one phase line must follow lane and base')
+  if (until !== null && contract === null) return bad('roles', 'a roles line must follow until')
   for (const entry of afterLines) {
     const unknown = entry.phase.after.find((name) => !names.has(name))
     if (unknown !== undefined) {
@@ -360,7 +410,7 @@ export function parseBlock(text: string): ParseResult {
       return { ok: false, reason: 'malformed', line: at.line, field: 'after', rule: `after: lines form a cycle through ${cycle}` }
     }
   }
-  return { ok: true, block: { version: 1, lane, base, phases, records }, end: pos }
+  return { ok: true, block: { version: 1, lane, base, contract, phases, records }, end: pos }
 }
 
 /** A phase on an after: cycle, or null when the after: graph is acyclic. */
@@ -398,6 +448,7 @@ export function isPhaseName(name: string): boolean {
 export function serializeBlock(block: Block): string {
   const lines: string[] = [DELIMITER, MARKER, `lane: ${block.lane}`]
   if (block.base !== null) lines.push(`base: ${block.base.sha} rc=${block.base.rc}`)
+  if (block.contract !== null) lines.push(`until: ${block.contract.until}`, `roles: ${block.contract.decides} ${block.contract.accepts}`)
   for (const phase of block.phases) {
     lines.push(`phase: ${phase.name}`)
     if (phase.after.length > 0) lines.push(`after: ${phase.name} ${phase.after.join(',')}`)

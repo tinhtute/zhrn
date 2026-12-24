@@ -4,10 +4,13 @@
 // block alone (next, status, gate, trailer) never pays for the body. It must not
 // import guard.ts: `next` would load the guard.
 //
-// Text may be UTF-8 or latin1 (one character per byte, as the verbs read it).
+// Text may be UTF-8 or latin1 (one character per byte, as the verbs read it), but
+// the contract hash covers the bytes of the file, so it needs latin1.
 
+import { createHash } from 'node:crypto'
 import { currentProofSet, lastVLine, parseBlock, proofSetHash } from './block'
-import type { Block, BlockError, Lane, ProofClass, ProofSet, Verdict, VLine } from './types'
+import { ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR } from './types'
+import type { AnswerLine, Ask, Block, BlockError, Contract, Lane, ProofClass, ProofSet, Verdict, VLine } from './types'
 
 /** `  - R1: <text> | acceptance: \`<cmd>\`; \`<cmd>\` | source: <source>` */
 export interface Requirement {
@@ -21,6 +24,8 @@ export interface Requirement {
 export interface Goal {
   /** The lines after `## Goal` up to the next `## `, trailing blank lines dropped; no final line break. */
   bytes: string
+  /** The 1-based line in the file of a second `## Goal`, which no reader looks into; null when there is one Goal. */
+  second: number | null
   outcome: string | null
   successSignal: string | null
   requirements: Requirement[]
@@ -114,6 +119,60 @@ export function phaseStates(block: Block): PhaseState[] {
   return block.phases.map(({ name, after }) => ({ name, after, set: currentProofSet(block, name), last: lastVLine(block, name), status: phaseStatus(block, name) }))
 }
 
+// ── Contract ────────────────────────────────────────────────────────────────
+
+/**
+ * The hash an `a` line carries: the first 12 hex characters of SHA-256 over the bytes
+ * of the until line, the roles line and every Goal line, each with its line break,
+ * trailing blank lines dropped. Throws on a Goal that was not read as latin1.
+ */
+export function contractHash(contract: Contract, goal: Goal): string {
+  if (/[^\0-\xff]/.test(goal.bytes)) throw new Error('the contract hash needs plan text read as latin1')
+  return createHash('sha256').update(`until: ${contract.until}\nroles: ${contract.decides} ${contract.accepts}\n${goal.bytes}\n`, 'latin1').digest('hex').slice(0, 12)
+}
+
+/** The answer in effect: the ask's `a` line with the highest seq, or null. */
+export function lastAnswer(block: Block, ask: Ask): AnswerLine | null {
+  let last: AnswerLine | null = null
+  for (const record of block.records) {
+    if (record.kind === 'a' && record.ask === ask && (last === null || record.seq > last.seq)) last = record
+  }
+  return last
+}
+
+/** The answer in effect is a yes to the Goal, until and roles as they are now. Always false with two `## Goal` sections. */
+export function answered(plan: Plan, ask: Ask): boolean {
+  const { contract } = plan.block
+  const goal = plan.goal()
+  const last = lastAnswer(plan.block, ask)
+  return contract !== null && goal !== null && goal.second === null && last?.answer === 'yes' && last.contractHash === contractHash(contract, goal)
+}
+
+/** Whether `by` may answer the ask. Deploy and live are asked only when until is live; `agent` alone answers live, by running the check. */
+export function mayAnswer(contract: Contract, ask: Ask, by: string): boolean {
+  if (ask === 'goal') return by === contract.decides || by === 'agent'
+  if (ask === 'accept') return by === contract.accepts
+  return contract.until === 'live' && by === (ask === 'deploy' ? contract.decides : 'agent')
+}
+
+/**
+ * The paths that differ at `sha` from the commit of the deploy yes or of the accept yes,
+ * this plan's own file left out: empty means `sha` is what was approved. Null is a refusal:
+ * one of the two is not a current yes, or `diff` returned null because git cannot
+ * resolve a commit. `diff` lists both paths of a rename.
+ */
+export function changedSinceApproval(plan: Plan, slug: string, sha: string, diff: (from: string, to: string) => string[] | null): string[] | null {
+  const own = [ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR].map((dir) => `${dir}/${slug}.md`)
+  const changed = new Set<string>()
+  for (const ask of ['deploy', 'accept'] as const) {
+    const approved = answered(plan, ask) ? lastAnswer(plan.block, ask) : null
+    const paths = approved === null ? null : diff(approved.sha, sha)
+    if (paths === null) return null
+    for (const path of paths) if (!own.includes(path)) changed.add(path)
+  }
+  return [...changed].sort()
+}
+
 // ── Body ────────────────────────────────────────────────────────────────────
 
 function once<T>(read: () => T): () => T {
@@ -145,7 +204,7 @@ function requirement(item: string): Requirement | null {
   return { id: m[1] as string, text, checks: [...acceptance.matchAll(/`([^`]+)`/g)].map((c) => c[1] as string), source }
 }
 
-function parseGoal(lines: string[]): Goal {
+function parseGoal(lines: string[], second: number | null): Goal {
   // `- key: value` with `  - item` lines below it; any other line continues the one above.
   const keys = new Map<string, string[]>()
   let items: string[] = []
@@ -160,6 +219,7 @@ function parseGoal(lines: string[]): Goal {
   const listed = (key: string): string[] => keys.get(key)?.slice(1) ?? []
   return {
     bytes: lines.join('\n').replace(/(?:\n[^\S\n]*)+$/, ''),
+    second,
     outcome: value('outcome'),
     successSignal: value('success_signal'),
     requirements: listed('requirements').map(requirement).filter((r) => r !== null),
@@ -192,9 +252,10 @@ export function readBody(text: string, from: number): PlanBody {
     goal: once(() => {
       const start = lines().indexOf('## Goal')
       if (start === -1) return null
+      const second = lines().indexOf('## Goal', start + 1)
       const rest = lines().slice(start + 1)
       const end = rest.findIndex((line) => line.startsWith('## '))
-      return parseGoal(end === -1 ? rest : rest.slice(0, end))
+      return parseGoal(end === -1 ? rest : rest.slice(0, end), second === -1 ? null : text.slice(0, from).split('\n').length + second)
     }),
     log: once(() => {
       // Text read one character per byte spells the dash as three characters; in any other text those three are not a dash.

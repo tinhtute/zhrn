@@ -59,7 +59,7 @@ const baseArb: Arbitrary<Base | null> = oneof(constant(null), record({ sha: cons
 
 function sides(m: MergeModule): Arbitrary<[Block, Block, Block]> {
   const recs = uniqueArray(anyRecord, { maxLength: 4, selector: m.recordKey })
-  const block = (records: BlockRecord[], lane: Block['lane'], base: Base | null): Block => ({ version: 1, lane, base, phases: PHASES, records })
+  const block = (records: BlockRecord[], lane: Block['lane'], base: Base | null): Block => ({ version: 1, lane, base, contract: null, phases: PHASES, records })
   // a and b each keep part of o and add their own records: mostly clean merges, some clashes.
   return tuple(recs, constantFrom(...LANES), baseArb).chain(([o, lane, base]) => {
     const side = tuple(subarray(o), recs, oneof(constant(lane), constantFrom(...LANES)), oneof(constant(base), baseArb)).map(([kept, added, l, b]) => {

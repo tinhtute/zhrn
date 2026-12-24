@@ -29,7 +29,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { globMatches, pathLists } from '../paths'
 import { baseFromLog, secondLogLine } from './baseline'
-import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, serializeRecord } from './block'
+import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, recordTopic, serializeRecord } from './block'
 import { createGitReader } from './gitread'
 import { approvable, phaseDone, phaseStates, readBody, readPlan, REQUIRED_CLASSES, type LogEntry, type ValidationEntry } from './model'
 import {
@@ -341,7 +341,7 @@ function gateCommand(phase: string, lane: Lane): string {
 }
 
 function recordLabel(record: BlockRecord): string {
-  return isEndLine(record) ? record.kind : record.kind + ' ' + record.phase + ' ' + record.seq
+  return isEndLine(record) ? record.kind : record.kind + ' ' + recordTopic(record) + ' ' + record.seq
 }
 
 /** R3, H3, R8 on one new gate line; the first problem only, as the hook did. */

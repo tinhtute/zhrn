@@ -11,15 +11,17 @@ import { join } from 'node:path'
 import { isEndLine, serializeBlock } from './block'
 import { readPlan } from './model'
 import { EXIT } from './types'
-import type { Base, Block, BlockRecord, Phase, Refusal } from './types'
+import type { Base, Block, BlockRecord, EndLine, Phase, Refusal } from './types'
 
 // ── Block union (pure) ──────────────────────────────────────────────────────
 
 export type BlockMerge = { ok: true; block: Block } | { ok: false; field: string; rule: string }
 
+const topic = (r: Exclude<BlockRecord, EndLine>): string => (r.kind === 'a' ? r.ask : r.phase)
+
 /** The identity of a record: `p` and `v` lines each count seq per phase; a plan ends once, so close and abandon share one key. */
 export function recordKey(r: BlockRecord): string {
-  return isEndLine(r) ? 'close' : `${r.kind}\t${r.phase}\t${r.seq}`
+  return isEndLine(r) ? 'close' : `${r.kind}\t${topic(r)}\t${r.seq}`
 }
 
 /** Field-by-field text of a record; equal text means the lines serialize to equal bytes. */
@@ -29,6 +31,8 @@ function recordText(r: BlockRecord): string {
       return JSON.stringify(['p', r.phase, r.seq, r.classes, r.proofs])
     case 'v':
       return JSON.stringify(['v', r.phase, r.seq, r.verdict, r.mode, r.judge, r.judgeModel, r.judgedSha, r.proofHash])
+    case 'a':
+      return JSON.stringify(['a', r.ask, r.seq, r.answer, r.by, r.sha, r.contractHash])
     case 'close':
       return JSON.stringify(['close', r.sha])
     case 'abandon':
@@ -37,7 +41,7 @@ function recordText(r: BlockRecord): string {
 }
 
 function recordName(r: BlockRecord): string {
-  return isEndLine(r) ? 'close' : `${r.phase} ${r.kind} seq ${r.seq}`
+  return isEndLine(r) ? 'close' : `${topic(r)} ${r.kind} seq ${r.seq}`
 }
 
 const baseText = (b: Base | null): string => (b === null ? 'null' : JSON.stringify([b.sha, b.rc]))
@@ -63,7 +67,7 @@ function pick<T>(o: T | undefined, a: T, b: T, text: (v: T) => string): { ok: tr
 export function sortRecords(records: BlockRecord[]): BlockRecord[] {
   return [...records].sort((x, y) => {
     if (isEndLine(x) || isEndLine(y)) return (isEndLine(x) ? 1 : 0) - (isEndLine(y) ? 1 : 0)
-    if (x.phase !== y.phase) return x.phase < y.phase ? -1 : 1
+    if (topic(x) !== topic(y)) return topic(x) < topic(y) ? -1 : 1
     if (x.seq !== y.seq) return x.seq - y.seq
     return (x.kind === 'p' ? 0 : 1) - (y.kind === 'p' ? 0 : 1)
   })
@@ -77,6 +81,7 @@ export function sortRecords(records: BlockRecord[]): BlockRecord[] {
  * phases) that the two sides changed differently.
  */
 export function mergeBlocks(o: Block | null, a: Block, b: Block): BlockMerge {
+  if (a.contract || b.contract) return { ok: false, field: 'until', rule: 'a plan with a run contract is merged by hand' }
   const lane = pick(o?.lane, a.lane, b.lane, (v) => v)
   if (!lane.ok) return { ok: false, field: 'lane', rule: 'both sides changed it differently' }
   const base = pick(o?.base, a.base, b.base, baseText)
@@ -103,7 +108,7 @@ export function mergeBlocks(o: Block | null, a: Block, b: Block): BlockMerge {
     return { ok: false, field: recordName(record), rule: isEndLine(record) ? 'closed or abandoned differently on each side' : 'duplicate seq with different bytes' }
   }
   const records = sortRecords([...seen.values()].map((s) => s.record))
-  return { ok: true, block: { version: 1, lane: lane.value, base: base.value, phases: phases.value, records } }
+  return { ok: true, block: { version: 1, lane: lane.value, base: base.value, contract: null, phases: phases.value, records } }
 }
 
 // ── Body: git merge-file ────────────────────────────────────────────────────

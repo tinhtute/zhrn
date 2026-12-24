@@ -80,6 +80,7 @@ describe('body', () => {
   test('goal', () => {
     expect(readBody(BODY, 0).goal()).toEqual({
       bytes: BODY.slice(BODY.indexOf('- outcome'), BODY.indexOf('\n\n\n## Log')),
+      second: null,
       outcome: 'one reader, wrapped here',
       successSignal: '0 differences',
       requirements: [

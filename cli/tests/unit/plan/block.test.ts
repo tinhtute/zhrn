@@ -278,7 +278,7 @@ describe('refused input', () => {
     ['closing delimiter without a line break', HEAD + '---', 'block', 6],
     ['missing lane', '---\nzhrn-plan: 1\nphase: a\n---\n', 'lane', 3],
     ['unknown lane', '---\nzhrn-plan: 1\nlane: huge\nphase: a\n---\n', 'lane', 3],
-    ['no phase', '---\nzhrn-plan: 1\nlane: tiny\n---\n', 'phase', 4],
+    ['a record before any phase', '---\nzhrn-plan: 1\nlane: tiny\n' + P + '\n---\n', 'phase', 4],
     ['duplicate phase', withLines().replace('phase: b', 'phase: a'), 'phase', 5],
     ['bad phase name', withLines().replace('phase: b', 'phase: B'), 'phase', 5],
     ['base after a phase', withLines(`base: ${SHA} rc=0`), 'base', 6],

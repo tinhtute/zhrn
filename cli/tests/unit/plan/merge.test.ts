@@ -63,7 +63,7 @@ function shuffled<T>(items: T[], rnd: () => number): T[] {
 /** A block as a verb leaves it: lines in the order given, `close` last as the grammar wants. */
 function block(given: BlockRecord[]): Block {
   const records = [...given.filter((r) => r.kind !== 'close'), ...given.filter((r) => r.kind === 'close')]
-  return { version: 1, lane: 'normal', base: { sha: sha(1), rc: 0 }, phases: PHASES, records }
+  return { version: 1, lane: 'normal', base: { sha: sha(1), rc: 0 }, contract: null, phases: PHASES, records }
 }
 /** An ancestor and three descendants, each the ancestor plus its own lines in append order. */
 function family(seed: number): { o: Block; a: Block; b: Block; c: Block } {
@@ -397,7 +397,7 @@ describe('runMerge (block.ts, as git calls it)', () => {
 
 describe('mergeBlocks refusal order (refusal-order)', () => {
   test('several clashing keys: both argument orders name the lexicographically first key', () => {
-    const blk = (records: BlockRecord[]): Block => ({ version: 1, lane: 'normal', base: null, phases: PHASES, records })
+    const blk = (records: BlockRecord[]): Block => ({ version: 1, lane: 'normal', base: null, contract: null, phases: PHASES, records })
     const a = blk([vLine('build', 1, 1), vLine('ship', 1, 1)])
     const b = blk([vLine('ship', 1, 2), vLine('build', 1, 2)])
     const x = mergeBlocks(null, a, b)
