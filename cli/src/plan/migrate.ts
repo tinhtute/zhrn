@@ -235,7 +235,7 @@ export function planMigration(text: string): Migration {
 
   const cycle = afterCycle(phases)
   if (cycle !== null) throw new MigrateError('after', `depends_on cycle through ${cycle}`)
-  const block: Block = { version: 1, lane: laneValue, base, phases, records: [...sets.values(), ...vLines] }
+  const block: Block = { version: 1, lane: laneValue, base, contract: null, phases, records: [...sets.values(), ...vLines] }
   return { text: serializeBlock(block) + text, block, issues }
 }
 

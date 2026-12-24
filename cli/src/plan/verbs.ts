@@ -495,7 +495,7 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
     const set = sets[i] as { classes: ProofClass[]; proofs: string[] }
     return { kind: 'p', phase: ph.name, seq: 1, classes: set.classes, proofs: set.proofs }
   })
-  serializeBlock({ version: 1, lane, base: { sha: '0'.repeat(40), rc: 0 }, phases, records }) // throws BlockFormatError
+  serializeBlock({ version: 1, lane, base: { sha: '0'.repeat(40), rc: 0 }, contract: null, phases, records }) // throws BlockFormatError
 
   const root = findRoot(ctx.cwd)
   if (root === null) throw new Error('not inside a git repository')
@@ -517,7 +517,7 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
   if (head === null) return refuse(ctx, REFUSALS.headUnresolved())
   let rc = 0
   for (const set of sets) for (const cmd of set.proofs) rc = Math.max(rc, await deps.runProof(cmd, root, ctx.env))
-  const text = serializeBlock({ version: 1, lane, base: { sha: head, rc }, phases, records })
+  const text = serializeBlock({ version: 1, lane, base: { sha: head, rc }, contract: null, phases, records })
   await writing(target, ctx, () => mkdirSync(dirname(path), { recursive: true }))
   // The proofs ran unlocked; the body is read again under the lock, right before the write.
   return locked(target, ctx, deps, ['new', args], () => {

@@ -2,9 +2,9 @@
 // against the module so the pass check runs them on the real file and the broken
 // check on a mutant of it. Coverage: property, sampled, real code.
 
-import { array, constant, constantFrom, integer, oneof, option, record, string, stringMatching, subarray, uniqueArray, property, type Arbitrary } from 'fast-check'
+import { array, boolean, constant, constantFrom, integer, oneof, option, record, string, stringMatching, subarray, uniqueArray, property, type Arbitrary } from 'fast-check'
 import type * as BlockModule from '../../../src/plan/block'
-import type { Block, BlockRecord, EndLine } from '../../../src/plan/types'
+import { ASKS, UNTIL, type Block, type BlockRecord, type Contract, type EndLine } from '../../../src/plan/types'
 import type { Prop } from '../_lib/fc'
 
 type M = Pick<typeof BlockModule, 'parseBlock' | 'serializeBlock' | 'blockEnd'>
@@ -55,9 +55,26 @@ export const blockArb: Arbitrary<Block> = uniqueArray(name, { minLength: 1, maxL
       } as BlockRecord)
     }
     if (b.end !== null) records.push(b.end)
-    return { version: 1, lane: b.lane, base: b.base, phases: names.map((n) => ({ name: n, after: [] })), records } as Block
+    return { version: 1, lane: b.lane, base: b.base, contract: null, phases: names.map((n) => ({ name: n, after: [] })), records } as Block
   }),
 )
+
+const role = name.filter((n) => n !== 'agent')
+export const contractArb: Arbitrary<Contract> = record({ until: constantFrom(...UNTIL), decides: role, accepts: role })
+export const answerArb = record({ kind: constant('a' as const), ask: constantFrom(...ASKS), answer: constantFrom('yes' as const, 'no' as const), by: name, sha, contractHash: stringMatching(/^[0-9a-f]{12}$/) })
+
+/** Blocks with a contract, some of them before their phases: answers stand before, between and after the p and v lines. */
+export const contractBlockArb: Arbitrary<Block> = record({ b: blockArb, contract: contractArb, answers: array(record({ a: answerArb, at: integer({ min: 0, max: 10 }) }), { maxLength: 5 }), bare: boolean() })
+  .filter(({ b }) => !b.phases.some((p) => (ASKS as readonly string[]).includes(p.name)))
+  .map(({ b, contract, answers, bare }) => {
+    const records: BlockRecord[] = bare ? [] : b.records.filter((r) => r.kind === 'p' || r.kind === 'v')
+    for (const [i, { a, at }] of answers.entries()) {
+      const { kind, ask, ...rest } = a
+      records.splice(at, 0, { kind, ask, seq: i + 1, ...rest })
+    }
+    const last = b.records.filter((r) => r.kind === 'abandon' || (r.kind === 'close' && !bare))
+    return { ...b, contract, phases: bare ? [] : b.phases, records: [...records, ...last] }
+  })
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 
@@ -79,5 +96,19 @@ export function blockProps(m: M): Record<string, Prop> {
       const recs = batch.flatMap((b) => b.records)
       return recs.some((r) => r.kind === 'p' && r.proofs.length > 1) && recs.some((r) => r.kind === 'v') && recs.some((r) => r.kind === 'close') && recs.some((r) => r.kind === 'abandon')
     }),
+  }
+}
+
+export function contractProps(m: M): Record<string, Prop> {
+  return {
+    roundTrip: property(contractBlockArb, string(), (b, body) => {
+      const text = m.serializeBlock(b)
+      const parsed = m.parseBlock(text + body)
+      return parsed.ok && same(parsed.block, b) && parsed.end === text.length
+    }),
+    // Non-vacuous: the generator reaches answers with and without phases, and abandoned drafts.
+    nonVacuous: property(array(contractBlockArb, { minLength: 50, maxLength: 50 }), (batch) =>
+      [true, false].every((bare) => batch.some((b) => (b.phases.length === 0) === bare && b.records.some((r) => r.kind === 'a'))) && batch.some((b) => b.phases.length === 0 && b.records.some((r) => r.kind === 'abandon')),
+    ),
   }
 }
