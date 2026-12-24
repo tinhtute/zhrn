@@ -1,0 +1,155 @@
+# Modules of zhrn: what each keeps, and its verdict
+
+The rewrite must keep every behaviour listed here. The list has four parts:
+
+- the 55 plan rules: `scripts/ci/test-plan-invariants.sh`
+- every past plan commit and plan file: `cli/tests/replay/plan-history.ts`
+- the 30 risk goldens: `cli/tests/replay/risk-history.ts`
+- the output, exit code and written files of every command: `cli/tests/replay/commands.ts`
+
+`bash scripts/ci/test-behaviour-list.sh --all` runs all four. Without `--all` it checks this file, the frozen answers, the size of `cli/src` and the commands.
+
+## Target size
+
+`cli/src` may hold at most 11,094 lines. The target after the rewrites is about 9,600: the package rewrites are estimated to remove 1,500. That estimate comes from samples, not finished code. The rewrites of the plan modules are not counted, because nobody has measured them.
+
+## Verdicts
+
+- **keep**: small fixes only.
+- **rewrite**: replaced from scratch, and the new code must give the answers listed here.
+- **delete**: removed, with nothing in its place. No file has this verdict today.
+
+Why each rewrite:
+
+- `plan/guard.ts`, `plan/verbs.ts`, `plan/migrate.ts`, `plan/baseline.ts`: each reads the plan body its own way; one shared model replaces them.
+- `plan/gitread.ts`: one long-running git process replaces the hand-written object reader.
+- `paths/index.ts`: a glob package replaces the matcher.
+- `check/panel.ts`: a schema package replaces the hand-written report parser.
+- `check/proof.ts`, `check/formal.ts`: one process runner replaces the two.
+- `check/index.ts`, `git/index.ts`, `pr/index.ts`, `cli-installer.ts`: a command-line package replaces the flag parsing. This changes help text and maybe the usage exit code, so it needs the owner's yes first.
+
+`installer/legacy.ts` (244 lines) serves only layouts from v0.40 and older. It can go when the owner decides to stop supporting them.
+
+`cli/src/teamwork/` has no row: the PR that removes unused code deletes it.
+
+## Modules
+
+| File | Behaviour it keeps | Check | Verdict |
+|---|---|---|---|
+| `cli/src/check/formal.ts` | Runs one checker and exits 0 pass, 10 violation, 20 timeout, 30 tool missing, 40 spec error. Reports a violation only on a signal the caller declared. Kills the process group on timeout. | `cli/tests/unit/check/formal.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/check/index.ts` | Sends `zhrn check` to risk, panel, proof, formal or worktree, loading only that module. Unknown name: usage, exit 2. | `cli/tests/unit/check/index.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/check/panel.ts` | Merges reviewer reports into one verdict with the same bytes as the recorded goldens. A bad or missing report degrades the panel at exit 0. | `cli/tests/unit/check/panel.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/check/proof.ts` | Runs each proof through `sh -c`, output merged, all of them even after a failure. Exit 1 if any fails; 124 on timeout, 128 plus signal when killed. No orphan is left after SIGKILL. | `cli/tests/unit/check/proof.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/check/risk.ts` | Prints the risk facts of a range as JSON: counted lines, risky paths, exempt paths, version-only bumps. Reads the path lists from the base commit. | `cli/tests/unit/check/risk.test.ts`, `cli/tests/replay/risk-history.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/check/worktree.ts` | Creates a detached read-only worktree under TMPDIR, and removes only a linked one at that layout. | `cli/tests/unit/check/worktree.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/cli-installer.ts` | Parses install, update and uninstall arguments, prints help and version. Exit 0, 1 refused, 2 usage. | `cli/tests/unit/cli.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/cli.ts` | Dispatches each command group before the installer loads, so `zhrn plan` pays only for plan code. An unexpected error in a group exits 3. | `cli/tests/unit/cli.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/git/group.ts` | Prints each staged file with its kind: deps, config, test, docs or code. A lockfile keeps its manifest, a co-located test its source. | `cli/tests/unit/git/git.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/git/index.ts` | Sends `zhrn git` to scan or group. Unknown name: usage, exit 2. | `cli/tests/unit/git/git.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/git/scan.ts` | Finds secrets and risky file names in the staged files. Prints file and line, never the value. Exit 1 on a hit, 3 when the search could not run. | `cli/tests/unit/git/git.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/installer/check.ts` | Reports managed files that differ from this binary, for one repository or all registered ones. Writes nothing. | `cli/tests/unit/installer/update.test.ts`, `cli/tests/integration/lifecycle.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/installer/ci-template.ts` | Writes the CI workflow only where no file exists, refreshes its own older copy, and removes it only while its bytes are the recorded ones. | `cli/tests/unit/installer/consumer.test.ts`, `scripts/ci/test-plan-consumer.sh` | keep |
+| `cli/src/installer/consumer.ts` | Wires five git hooks, one .gitattributes line and the merge driver. Never overwrites or removes a hook zhrn did not write or the user edited. | `cli/tests/unit/installer/consumer.test.ts`, `scripts/ci/test-plan-consumer.sh` | keep |
+| `cli/src/installer/install.ts` | Installs the managed set, saves originals once, reports active plans. Refuses before any write when a target is blocked. | `cli/tests/unit/installer/install.test.ts`, `cli/tests/integration/lifecycle.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/installer/legacy.ts` | Migrates or cleans the layout from v0.40 and older. Refuses when both layouts exist or a recovery is unsettled. | `cli/tests/unit/installer/legacy.test.ts` | keep |
+| `cli/src/installer/manifest.ts` | Reads and writes the base manifest. Refuses unreadable metadata instead of treating it as absent. | `cli/tests/unit/installer/uninstall.test.ts`, `cli/tests/integration/lifecycle.test.ts` | keep |
+| `cli/src/installer/ownership.ts` | Records once whether zhrn created each file or found it. Keeps malformed rows and treats an ambiguous row as unknown. | `cli/tests/unit/installer/ownership.test.ts` | keep |
+| `cli/src/installer/paths.ts` | Names every managed path, and refuses two paths that share one saved-original name. | `cli/tests/unit/installer/paths.test.ts`, `cli/tests/unit/installer/legacy.test.ts` | keep |
+| `cli/src/installer/registry.ts` | Keeps the per-user list of repositories under a lock: waits for a live holder, takes over from a dead one, loses no entry. | `cli/tests/unit/installer/registry.test.ts` | keep |
+| `cli/src/installer/retirement.ts` | Removes a procedure file zhrn no longer ships, only when zhrn created it and it is unedited. | `cli/tests/unit/installer/update.test.ts` | keep |
+| `cli/src/installer/uninstall.ts` | Removes what install created and restores saved originals. Keeps edited files, consumer lines and unknown bytes. | `cli/tests/unit/installer/uninstall.test.ts`, `cli/tests/integration/lifecycle.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/installer/update.ts` | Refreshes the managed files, never PROJECT.md. Refuses an edited AGENTS.md block without `--force`, a symlink, and text that is not UTF-8. | `cli/tests/unit/installer/update.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/paths/index.ts` | Reads the path lists of AGENTS.md. Matches globs as bash does: `*` crosses `/`, classes, anchored. Throws on a pattern bash itself reads differently per platform. | `cli/tests/unit/paths/paths.test.ts`, `cli/tests/replay/risk-history.ts` | rewrite |
+| `cli/src/plan/baseline.ts` | Derives the base from `baseline:` Log lines, lists the gate commands, and finds where a Log line goes. | `cli/tests/unit/plan/baseline.test.ts`, `cli/tests/unit/plan/base.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/plan/block.ts` | Parses and writes the state block byte for byte, and refuses a malformed one with its line. Hashes a proof set. | `cli/tests/unit/plan/block.test.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | keep |
+| `cli/src/plan/gitread.ts` | Reads objects, refs and the index as git does, in every repository layout, and falls back to git where it cannot. | `cli/tests/unit/plan/gitread.test.ts`, `cli/tests/replay/plan-history.ts` | rewrite |
+| `cli/src/plan/guard.ts` | Refuses a staged diff or range that edits plan state by hand, lowers a lane, breaks append-only history, grants itself an exemption, or cites a failing proof. | `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | rewrite |
+| `cli/src/plan/index.ts` | Sends `zhrn plan` to a verb, guard or merge. Exit 0, 1 refused, 2 usage. | `cli/tests/replay/commands.ts`, `cli/tests/unit/plan/verbs.test.ts` | keep |
+| `cli/src/plan/merge.ts` | Merges two sides of a plan: block lines by key, the same result in any order, body through git. Refuses two different lines with one key. | `cli/tests/unit/plan/merge.test.ts`, `scripts/ci/test-plan-merge.sh`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/plan/migrate.ts` | Builds a block from the old plan shape without touching the original text. Reports what the old text does not say. | `cli/tests/unit/plan/migrate.test.ts`, `cli/tests/replay/plan-history.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/plan/refuse.ts` | Prints each refusal as one line: field, rule, one valid next command. | `cli/tests/unit/plan/refusals.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/plan/select.ts` | Finds the active plans, and asks for `--plan` only when there are several. | `cli/tests/unit/plan/select.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/plan/trailer.ts` | Writes and checks the `Plan:` commit trailer and the conventional subject. | `cli/tests/unit/plan/trailer.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/plan/types.ts` | Holds the allowed lanes, verdicts, modes, judges and proof classes. | `cli/tests/unit/plan/block.test.ts`, `cli/tests/replay/plan-history.ts` | keep |
+| `cli/src/plan/verbs.ts` | Runs each plan verb: new, next, status, gate, amend, close, abandon, block, unblock, migrate, base, log, baseline. Writes atomically under a lock and only after every check passes. | `cli/tests/unit/plan/verbs.test.ts`, `cli/tests/replay/commands.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | rewrite |
+| `cli/src/pr/index.ts` | Sends `zhrn pr` to state. Unknown name: usage, exit 2. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/pr/state.ts` | Prints one row per pull request, in argument order, with its check counts. One failed read gives an ERROR row and exit 1. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/projection/documents.ts` | Replaces only the marked AGENTS.md block, refuses an unclosed marker, and embeds the workflow byte for byte. | `cli/tests/unit/projection/documents.test.ts`, `cli/tests/unit/docs/agents-mirror.test.ts` | keep |
+| `cli/src/routes.ts` | Lists the installer verbs, so help and dispatch agree. | `cli/tests/unit/cli.test.ts` | keep |
+| `cli/src/runtime/cli.ts` | Parses `zhrn runtime detect` and prints text or JSON. Usage error: exit 2. | `cli/tests/unit/runtime/detect.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/runtime/detect.ts` | Finds host and terminal from environment markers, inner host first. `ZHRN_HOST` and `ZHRN_TERMINAL` override; an unknown name is refused. | `cli/tests/unit/runtime/detect.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/runtime/profile.ts` | Checks the profile data and names the field that failed. | `cli/tests/unit/runtime/profile.test.ts` | keep |
+| `cli/src/runtime/runtimes.json` | States every operation of each supported host, or why it is unsupported. | `cli/tests/unit/runtime/profile.test.ts` | keep |
+| `cli/src/transaction/plan.ts` | Writes a set of files all or nothing, inside the repository root only, under a lock. Rolls back on failure and records the recovery. | `cli/tests/unit/transaction/plan.test.ts`, `cli/tests/integration/lifecycle.test.ts` | keep |
+| `cli/src/types.d.ts` | Lets TypeScript import Markdown as text. | `cli/tsconfig.json` through `bun run typecheck` | keep |
+| `scripts/ci/bench-plan-latency.sh` | Measures each plan verb against a hello binary and gates the difference. | `scripts/ci/bench-plan-latency.sh` with `--selftest` | keep |
+| `scripts/ci/bench-plan.sh` | Rebuilds the replay plans and checks the before table, the effort limit and the output-size limit. | `scripts/ci/bench-plan.sh` with `--check` | keep |
+| `scripts/ci/bundle.pl` | Packs a fixture tree into one file and unpacks it byte for byte. | `scripts/ci/test-skill-scripts.sh`, `scripts/ci/validate-skills.sh` | keep |
+| `scripts/ci/fixtures/bad-skill/SKILL.md` | Input: a skill that must be refused. | `scripts/ci/validate-skills.sh`, `scripts/ci/test-guards.sh` | keep |
+| `scripts/ci/fixtures/brief-card/missing-done-check.md` | Input: a brief without its done check; refused. | `scripts/ci/test-brief-card.sh` | keep |
+| `scripts/ci/fixtures/conventional-subjects.tsv` | Input: commit subjects, accepted and refused. | `scripts/ci/test-guards.sh` | keep |
+| `scripts/ci/fixtures/notice-pin/borrowed-fields.md` | Input: a notice with the fault "borrowed fields"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/fixtures/notice-pin/commit-is-version.md` | Input: a notice with the fault "commit is version"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/fixtures/notice-pin/dropped-row.md` | Input: a notice with the fault "dropped row"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/fixtures/notice-pin/no-commit.md` | Input: a notice with the fault "no commit"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/fixtures/notice-pin/no-copyright.md` | Input: a notice with the fault "no copyright"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/fixtures/notice-pin/unlisted-row.md` | Input: a notice with the fault "unlisted row"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/fixtures/notice-pin/untracked-path.md` | Input: a notice with the fault "untracked path"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/fixtures/self-grant/AGENTS-nohigh.md` | Input for the self-granted exemption cases: AGENTS nohigh. | `scripts/ci/test-guards.sh` | keep |
+| `scripts/ci/fixtures/self-grant/AGENTS.md` | Input for the self-granted exemption cases: AGENTS. | `scripts/ci/test-guards.sh` | keep |
+| `scripts/ci/fixtures/self-grant/plan.md` | Input for the self-granted exemption cases: plan. | `scripts/ci/test-guards.sh` | keep |
+| `scripts/ci/fixtures/skill-cap/hard-cap/SKILL.md` | Input: a skill over the hard size limit; refused. | `scripts/ci/validate-skills.sh` | keep |
+| `scripts/ci/fixtures/skill-cap/soft-cap/SKILL.md` | Input: a skill over the soft size limit; warned. | `scripts/ci/validate-skills.sh` | keep |
+| `scripts/ci/fixtures/skills.bundle` | Input: packed skills with good and bad metadata. | `scripts/ci/validate-skills.sh`, `scripts/ci/test-skill-scripts.sh` | keep |
+| `scripts/ci/fixtures/upstream-ledger/bad-date.md` | Input: a ledger with the fault "bad date"; refused. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/fixtures/upstream-ledger/duplicate-sha.md` | Input: a ledger with the fault "duplicate sha"; refused. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/fixtures/upstream-ledger/no-notice-row.md` | Input: a ledger with the fault "no notice row"; refused. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/fixtures/upstream-ledger/no-separator.md` | Input: a ledger with the fault "no separator"; refused. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/fixtures/upstream-ledger/no-verdict.md` | Input: a ledger with the fault "no verdict"; refused. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/fixtures/upstream-ledger/rows-after-blank.md` | Input: a ledger with the fault "rows after blank"; refused. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/fixtures/writing-rules/bad-e1-no-pointer.md` | Input: text that breaks rule E1; refused. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/fixtures/writing-rules/bad-e2-number.md` | Input: text that breaks rule E2; refused. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/fixtures/writing-rules/bad-e3-first-person.md` | Input: text that breaks rule E3; refused. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/fixtures/writing-rules/bad-e4-person.md` | Input: text that breaks rule E4; refused. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/fixtures/writing-rules/good-handoff.md` | Input: text that follows the rules; accepted. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/fixtures/writing-rules/good-pr-body.md` | Input: text that follows the rules; accepted. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/plan-invariants.tsv` | Holds the 55 plan rules, each with the proof that shows it. | `scripts/ci/test-plan-invariants.sh`, `cli/tests/unit/ci/plan-invariants.test.ts` | keep |
+| `scripts/ci/test-agent-models.sh` | Refuses an agent whose model differs from its tier in models.json, or that has no row there. | `scripts/ci/test-agent-models.sh` | keep |
+| `scripts/ci/test-behaviour-list.sh` | Checks this file, the frozen answers and the size of `cli/src`; `--all` runs the whole list. | `scripts/ci/test-behaviour-list.sh` with `--table-selftest`, `--frozen-selftest` and `--size-selftest` | keep |
+| `scripts/ci/test-brief-card.sh` | Checks the brief card, and that a card missing a rule is refused. | `scripts/ci/test-brief-card.sh` | keep |
+| `scripts/ci/test-formal-pilot.sh` | Runs every formal check and its broken variant, and checks the triage report. | `scripts/ci/test-formal-pilot.sh` | keep |
+| `scripts/ci/test-guards.sh` | Tests the installed git hooks in throwaway repositories: secrets, hollow tests, skills, delegation to the plan guard. | `scripts/ci/test-guards.sh` | keep |
+| `scripts/ci/test-install-zhrn.sh` | Tests the release installer against stub downloads, refusals included. | `scripts/ci/test-install-zhrn.sh` | keep |
+| `scripts/ci/test-notice-pin.sh` | Refuses an adapted file without its commit, version, licence and copyright in the notice. | `scripts/ci/test-notice-pin.sh` | keep |
+| `scripts/ci/test-plan-consumer.sh` | Installs zhrn in a throwaway repository and takes one plan through every hook, then uninstalls. | `scripts/ci/test-plan-consumer.sh` | keep |
+| `scripts/ci/test-plan-guard.sh` | Tests the plan guard on staged diffs, trailers and ranges, refused and accepted. | `scripts/ci/test-plan-guard.sh` | keep |
+| `scripts/ci/test-plan-invariants.sh` | Runs the proof of every plan rule, and refuses a proof that tests nothing. | `scripts/ci/test-plan-invariants.sh`, `cli/tests/unit/ci/plan-invariants.test.ts` | keep |
+| `scripts/ci/test-plan-merge.sh` | Merges plans between two clones, in both orders, and checks the refused clash. | `scripts/ci/test-plan-merge.sh` | keep |
+| `scripts/ci/test-reinstall-all.sh` | Tests the reinstall script with stub tools and no real home folder. | `scripts/ci/test-reinstall-all.sh` | keep |
+| `scripts/ci/test-skill-scripts.sh` | Tests each skill script with one hit and one miss. | `scripts/ci/test-skill-scripts.sh` | keep |
+| `scripts/ci/test-writing-rules.sh` | Checks the writing rules, and that text breaking one is refused. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/test-zhrn-ts.sh` | Runs typecheck, the unit tests and the release dry run. | `scripts/ci/test-zhrn-ts.sh` | keep |
+| `scripts/ci/upstream-intake.py` | Prints which adapted files are behind upstream. Reads only, and refuses `--apply`. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/upstream-ledger.py` | Refuses a ledger row with a bad date, a repeated commit, no verdict or no notice entry. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
+| `scripts/ci/validate-skill.sh` | Refuses a skill with broken frontmatter; warns on the rest. | `scripts/ci/validate-skills.sh`, `scripts/ci/test-guards.sh` | keep |
+| `scripts/ci/validate-skills.sh` | Validates every tracked skill, and its own bad fixtures first. | `scripts/ci/validate-skills.sh` | keep |
+| `scripts/install-agents.sh` | Installs the agents, backs up a file that differs, retires old names without deleting them. | `.github/workflows/cli-ci.yml`, job agent-models | keep |
+| `scripts/install-git-hooks.sh` | Installs the hooks: plan guard, secret scan, hollow tests, skill validation. Refuses to commit without a recent enough zhrn. | `scripts/ci/test-guards.sh`, `scripts/ci/test-plan-invariants.sh` | keep |
+| `scripts/install-zhrn.sh` | Downloads, verifies and installs a release, and refuses one from before the rename. | `scripts/ci/test-install-zhrn.sh` | keep |
+| `scripts/reinstall-all.sh` | Reinstalls everything on the machine, then compares every installed file with the repository. | `scripts/ci/test-reinstall-all.sh` | keep |
+| `scripts/workflow/bun-hollow-tests.ts` | Reports a new test that asserts nothing. | `scripts/ci/test-guards.sh` | keep |
+
+## Allowed differences
+
+A diff that changes `cli/src` and a recorded answer needs one new row here per changed answer. The key is the one the check prints, such as `command:plan-next`. A row counts only in the diff that adds it. Differences in the plan replay go in `cli/tests/replay/plan-history.expected.tsv` instead.
+
+| Key | Reason | PR |
+|---|---|---|
+
+## Size overruns
+
+Each row allows that many lines above the ceiling, for as long as the path exists.
+
+| Path | Lines | Reason | Paid back by |
+|---|---|---|---|
+| `cli/src/teamwork/` | 1177 | the ceiling was set without this folder, which is still here | the PR that removes unused code |
