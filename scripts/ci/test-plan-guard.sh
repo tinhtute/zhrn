@@ -537,6 +537,9 @@ gate_with() { # <classes> <proof>...: stage src/a.ts, then amend build to that s
   pblock output,unit "$PROOF" "p: build 2 $classes$TAB$proofs" "$(vline build 1 APPROVED gate same-session "$(pset_hash "$classes" "$@")")" | stage
 }
 RULE=$(policy_v2 "$(domain 'src/**' model)")
+V1='{"version":1,"rules":[{"glob":"src/**","class":"model"}]}'
+V1_APPROVE="approve removing the version 1 rules from .monows/proof-policy.json"
+V1_WEAKEN="^refused: \.monows/proof-policy\.json: POLICY WEAKEN: removes the version 1 rules without"
 
 policy_findings() {
   policy_repo "$WORK/p0" ""
@@ -577,7 +580,7 @@ policy_findings() {
   expect "R7 policy: an unknown class in the policy is refused (fail closed)" 1 "^refused: demo v build 1: POLICY: .*does not parse" guard
   git reset -q --hard
 
-  policy_repo "$WORK/p2c" '{"version":1,"rules":[{"glob":"src/**","class":"model"}]}'
+  policy_repo "$WORK/p2c" "$V1"
   pblock output,unit "$PROOF" | stage
   commit new
   gate_with output,unit,model "$DPASS" "$DVIOL"
@@ -586,6 +589,16 @@ policy_findings() {
   printf '%s\n' "$RULE" > "$POLICY"
   git add "$POLICY"
   expect "R7 policy: a diff that replaces version 1 with a valid version 2 allowed" 0 "" guard
+  printf '%s\n' "$(policy_v2)" > "$POLICY"
+  git add "$POLICY"
+  expect "R7 policy: emptying a version 1 policy without an owner line refused" 1 "$V1_WEAKEN" guard
+  { pblock output,unit "$PROOF"; owner_line "$V1_APPROVE"; } | stage
+  expect "R7 policy: emptying a version 1 policy with the owner line allowed" 0 "" guard
+  git reset -q --hard
+  git rm -q "$POLICY"
+  expect "R7 policy: deleting a version 1 policy without an owner line refused" 1 "$V1_WEAKEN" guard
+  { pblock output,unit "$PROOF"; owner_line "$V1_APPROVE"; } | stage
+  expect "R7 policy: deleting a version 1 policy with the owner line allowed" 0 "" guard
   git reset -q --hard
 
   policy_repo "$WORK/p3" "$RULE"
@@ -770,6 +783,21 @@ mode_range() {
   r3=$(git rev-parse HEAD)
   expect "R7 policy (range): a policy deleted at the head still binds from the base" 1 "^refused: demo v build 1: POLICY: .*lacks class model" guard --range "$r1..$r3"
   if grep -q 'POLICY WEAKEN' <<< "$OUT"; then fail "R7 policy (range): the owner-approved deletion is no weakening refusal"; else pass "R7 policy (range): the owner-approved deletion is no weakening refusal"; fi
+
+  # A version 1 file at the range base: deleted, then replaced with no domains.
+  local how v0
+  for how in deleting emptying; do
+    policy_repo "$WORK/range-v1-$how" "$V1"
+    pblock output,unit "$PROOF" | stage
+    commit new
+    v0=$(git rev-parse HEAD)
+    if [ "$how" = deleting ]; then git rm -q "$POLICY"; else policy_v2 > "$POLICY" && git add "$POLICY"; fi
+    commit "drop version 1"
+    expect "R7 policy (range): $how a version 1 policy without an owner line refused" 1 "$V1_WEAKEN" guard --range "$v0..HEAD"
+    { pblock output,unit "$PROOF"; owner_line "$V1_APPROVE"; } | stage
+    commit "owner line"
+    expect "R7 policy (range): $how a version 1 policy with the owner line allowed" 0 "" guard --range "$v0..HEAD"
+  done
 }
 
 "mode_$MODE"

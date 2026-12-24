@@ -33,6 +33,7 @@ import { createGitReader } from './gitread'
 import {
   POLICY_FILE,
   POLICY_SHAPE,
+  VERSION_1,
   matchedDomains,
   parseProofPolicy,
   policyLosses,
@@ -1117,9 +1118,11 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
  *   "approve removing <name> glob <glob> from .monows/proof-policy.json"
  *   "approve removing <name> class <class> from .monows/proof-policy.json" the class moved earlier
  *   "approve removing <name> check <n> from .monows/proof-policy.json"     the base's n-th check, dropped or edited
- * A deleted or renamed file removes every domain. A head that does not parse is refused. A base without the
- * file, or one that does not parse (a version 1 file is one), has nothing to compare, so a first policy, a repair
- * and the move to version 2 pass; approving gates at a base that does not parse stay refused.
+ *   "approve removing the version 1 rules from .monows/proof-policy.json"  a version 1 base left with no domain
+ * A deleted or renamed file removes every domain. A head that does not parse is refused. The rules of a version 1
+ * base are not read, so a version 2 with any domain replaces them without a line. A base without the file, or one
+ * that does not parse otherwise, has nothing to compare, so a first policy and a repair pass; approving gates at a
+ * base that does not parse stay refused.
  */
 async function policyWeakening(deps: GuardDeps, base: string, head: string, plans: ChangedPlan[]): Promise<Refusal[]> {
   const baseText = await readBlob(deps, base, POLICY_FILE)
@@ -1129,16 +1132,17 @@ async function policyWeakening(deps: GuardDeps, base: string, head: string, plan
   if (typeof after === 'string') {
     return [{ field: POLICY_FILE, rule: 'POLICY: the new ' + POLICY_FILE + ' does not parse: ' + after, next: 'write it as ' + POLICY_SHAPE }]
   }
-  if (typeof before === 'string') return []
+  const losses = typeof before !== 'string' ? policyLosses(before, after) : before === VERSION_1 && after.length === 0 ? [{ part: 'the version 1 rules' }] : []
+  if (losses.length === 0) return []
   const approved = await ownerApprovals(deps, base, head, plans)
   const refusals: Refusal[] = []
-  for (const { part, was } of policyLosses(before, after)) {
+  for (const { part, was } of losses) {
     const phrase = 'approve removing ' + part + ' from ' + POLICY_FILE
     if (approved(phrase.split(/[\s`]+/))) continue
     refusals.push({
       field: POLICY_FILE,
       rule: 'POLICY WEAKEN: removes ' + part + (was === undefined ? '' : ' (' + was + ')') + ' without an owner decision line "' + phrase + '" in a plan ## Log in the same change',
-      next: 'restore ' + part + ' in ' + POLICY_FILE + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase + '" in this change',
+      next: (before === VERSION_1 ? 'write them as version 2 domains' : 'restore ' + part) + ' in ' + POLICY_FILE + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase + '" in this change',
     })
   }
   return refusals

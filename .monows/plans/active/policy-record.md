@@ -20,7 +20,7 @@ lane: high-risk
   - R1: a version 2 policy holds one entry per domain (name, globs, class, checks); the parser rejects an unknown key, a repeated name, and a `checks` list without both an `--expect pass` and an `--expect violation` wrapper | acceptance: `cd cli && bun test tests/unit/plan/policy.test.ts` | source: spec PR 4 R1
   - R2: a version 1 file is refused with the exact edit named, and a diff that replaces it with a valid version 2 passes | acceptance: `cd cli && bun test tests/unit/plan/policy.test.ts` | source: spec PR 4 R2
   - R3: an approving gate on a changed path that a domain matches needs the domain's class and each of its check commands, byte for byte; a wrapper around `true` does not stand in for them | acceptance: `bash scripts/ci/test-plan-guard.sh` | source: spec PR 4 T0 and FACTS
-  - R4: dropping or lowering any part of a domain needs an owner decision line for that part | acceptance: `bash scripts/ci/test-plan-guard.sh` | source: spec PR 4 T0
+  - R4: dropping or lowering any part of a domain needs an owner decision line for that part, and so does deleting a version 1 file or replacing it with an empty `domains` list | acceptance: `bash scripts/ci/test-plan-guard.sh` | source: spec PR 4 T0
   - R5: a repository without a policy file gets the same answers as before | acceptance: `bash scripts/ci/test-plan-guard.sh` and `bash scripts/ci/test-plan-guard.sh --range` | source: brief acceptance
 - non-goals:
   - NG1: a `.monows/proof-policy.json` file in this repository; the first domain adds it.
