@@ -15,5 +15,8 @@
     "fast-check": "5.0.1",
     "tla": "0.0.23",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "effect": "4.2.2"
   }
 }
