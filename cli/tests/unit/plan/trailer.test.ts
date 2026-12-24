@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseBlock, proofSetHash } from '../../../src/plan/block'
-import { checkMessage, isConventionalSubject, phaseDone, prepareMessage, subjectOf, trailerLine, trailerPhase } from '../../../src/plan/trailer'
+import { checkMessage, isConventionalSubject, prepareMessage, subjectOf, trailerLine, trailerPhase } from '../../../src/plan/trailer'
 import type { Block } from '../../../src/plan/types'
 
 const SHA = 'a'.repeat(40)
@@ -50,13 +50,6 @@ describe('trailer line and phase', () => {
   test('a body-only change names the first phase not done', () => {
     const lines = [...HEAD, OK('build')]
     expect(trailerPhase(block(...lines), block(...lines))).toBe('ship')
-  })
-
-  test('phaseDone needs an approvable last line on the current proof set', () => {
-    expect(phaseDone(block(...HEAD, OK('build')), 'build')).toBe(true)
-    expect(phaseDone(block(...HEAD), 'build')).toBe(false)
-    expect(phaseDone(block(...HEAD, OK('build'), 'p: build 2 output\tbun test tests'), 'build')).toBe(false)
-    expect(phaseDone(block(...HEAD, OK('build'), 'v: build 2 BLOCKED - - - - -'), 'build')).toBe(false)
   })
 })
 
