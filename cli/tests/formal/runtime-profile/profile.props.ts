@@ -16,7 +16,7 @@ const marker = record({ env: constantFrom('A_ID', 'B_ID', 'TERM'), equals: optio
 const ops = constant(Object.fromEntries(RUNTIME_OPS.map((op) => [op, `do ${op}`])))
 /** A valid runtimes.json: names often collide, so the duplicate rule is exercised (unique here by construction). */
 const valid: Arbitrary<{ version: 1; runtimes: Raw[] }> = uniqueArray(constantFrom('pi', 'codex', 't3', 'rex', 'herdr'), { minLength: 1, maxLength: 4 }).chain((names) =>
-  tuple(...names.map((name) => record({ name: constant(name), axis: constantFrom('host', 'terminal'), kind: constantFrom('code', 'profile'), detect: array(marker, { minLength: 1, maxLength: 2 }), ops }))).map(
+  tuple(...names.map((name) => record({ name: constant(name), axis: constantFrom('host', 'terminal'), detect: array(marker, { minLength: 1, maxLength: 2 }), ops }))).map(
     (runtimes) => ({ version: 1 as const, runtimes: runtimes as Raw[] }),
   ),
 )
@@ -30,7 +30,6 @@ const DEFECTS: Record<string, (r: Raw[], i: number) => Raw[]> = {
   blankOp: (r, i) => r.map((x, k) => (k === i ? { ...x, ops: { ...(x.ops as Raw), tick: '  ' } } : x)),
   unknownOp: (r, i) => r.map((x, k) => (k === i ? { ...x, ops: { ...(x.ops as Raw), teleport: 'no' } } : x)),
   badAxis: (r, i) => r.map((x, k) => (k === i ? { ...x, axis: 'both' } : x)),
-  badKind: (r, i) => r.map((x, k) => (k === i ? { ...x, kind: 'stub' } : x)),
 }
 const defective = tuple(valid, constantFrom(...Object.keys(DEFECTS)), integer({ min: 0, max: 3 })).map(([v, d, i]) => ({
   version: 1,

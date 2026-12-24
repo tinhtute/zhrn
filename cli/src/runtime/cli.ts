@@ -14,7 +14,7 @@ exit: 0 ok (nothing matched is not an error), 2 usage, 3 internal error
 
 function lines(label: string, profile: RuntimeProfile | undefined, none: string): string {
   if (profile === undefined) return `${label}: ${none}\n`
-  return `${label}: ${profile.name} (${profile.kind})\n` + RUNTIME_OPS.map((op) => `  ${op}: ${profile.ops[op]}\n`).join('')
+  return `${label}: ${profile.name}\n` + RUNTIME_OPS.map((op) => `  ${op}: ${profile.ops[op]}\n`).join('')
 }
 
 export function runRuntimeCli(args: string[], env: Record<string, string | undefined> = process.env): number {

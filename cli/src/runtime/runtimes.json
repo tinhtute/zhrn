@@ -4,29 +4,27 @@
     {
       "name": "pi",
       "axis": "host",
-      "kind": "code",
       "detect": [
         {
           "env": "PI_SESSION_ID"
         }
       ],
       "ops": {
-        "spawn": "the controller starts the pi TeamworkRuntime adapter (cli/src/teamwork/pi.ts): pi --mode rpc --session-id <id> with the worktree as cwd",
+        "spawn": "the controller starts pi --mode rpc --session-id <id> with the worktree as cwd",
         "send": "the controller sends an RPC prompt, steer or follow_up record",
         "inspect": "the controller sends RPC get_state and counts the session file's persisted turns",
         "stop": "the controller sends RPC abort, then SIGTERM",
         "pickup": "the controller restarts pi with the same --session-id and the pickup prompt",
-        "background": "the adapter host owns the process",
+        "background": "the controller owns the pi process and keeps it running",
         "isolation": "unsupported: the controller creates each worktree and starts the session with it as cwd",
         "read_only": "unsupported: project trust only controls resource loading; it is not a sandbox",
-        "tick": "the controller or adapter host sends each tick",
+        "tick": "the controller sends each tick",
         "pr_wait": "gh pr checks --watch --interval 30"
       }
     },
     {
       "name": "codex",
       "axis": "host",
-      "kind": "profile",
       "detect": [
         {
           "env": "CODEX_SESSION_ID"
@@ -48,7 +46,6 @@
     {
       "name": "t3",
       "axis": "host",
-      "kind": "profile",
       "detect": [
         {
           "env": "CLAUDE_CODE_ENTRYPOINT",
@@ -74,7 +71,6 @@
     {
       "name": "claude-code",
       "axis": "host",
-      "kind": "profile",
       "detect": [
         {
           "env": "CLAUDECODE"
@@ -96,18 +92,17 @@
     {
       "name": "rex",
       "axis": "terminal",
-      "kind": "code",
       "detect": [
         {
           "env": "REX_BLOCK"
         }
       ],
       "ops": {
-        "spawn": "zhrn's rex adapter (cli/src/teamwork/rex.ts): rex new zhrn-<name>-<session> --cwd <dir> --shell none --env ZHRN_STUB_SESSION=<session> --json -- <agent command> <first prompt>, so the agent is the block's only program",
-        "send": "rex send -b <block> -- <text> plus a carriage return: the text is typed as one line into the agent; a gone block (rc 3) refuses and names pickup",
-        "inspect": "rex block inspect <block> --json: rc 0 live, rc 3 gone, and the session rex keeps after its program exits is killed; turns from the agent's .zhrn-stub/<session>.turns",
+        "spawn": "rex new zhrn-<name>-<session> --cwd <dir> --shell none --json -- <agent command> <first prompt>, so the agent is the block's only program",
+        "send": "rex send -b <block> -- <text> plus a carriage return: the text is typed as one line into the agent; a gone block (rc 3) needs pickup",
+        "inspect": "rex block inspect <block> --json: rc 0 live, rc 3 gone (rex keeps the session after its program exits: kill it); judge progress by side effects (git, Log, PR)",
         "stop": "rex kill <session>",
-        "pickup": "a new rex session running the agent command under the same session id with the pickup prompt; returns once that prompt is a persisted turn",
+        "pickup": "a new rex session running the agent command under the same session id with the pickup prompt",
         "background": "every rex session runs detached from the caller",
         "isolation": "unsupported: --cwd only; the controller creates the worktree",
         "read_only": "unsupported: a terminal grants the agent's own permissions",
@@ -118,7 +113,6 @@
     {
       "name": "herdr",
       "axis": "terminal",
-      "kind": "code",
       "detect": [
         {
           "env": "HERDR_PANE_ID"
@@ -128,11 +122,11 @@
         }
       ],
       "ops": {
-        "spawn": "zhrn's herdr adapter (cli/src/teamwork/herdr.ts): herdr workspace create --cwd <dir> --label zhrn-<name>-<session> --no-focus, then herdr pane run <pane> with exec and the agent command and its first prompt, so the pane closes when the agent exits",
-        "send": "herdr pane run <pane> <text> once pane list shows the pane: the text is typed as one line into the agent; an exited agent refuses and names pickup",
-        "inspect": "the pane's terminal id in herdr pane list --workspace <workspace>; turns from the agent's .zhrn-stub/<session>.turns",
+        "spawn": "herdr workspace create --cwd <dir> --label zhrn-<name>-<session> --no-focus, then herdr pane run <pane> with exec and the agent command and its first prompt, so the pane closes when the agent exits",
+        "send": "herdr pane run <pane> <text> once pane list shows the pane: the text is typed as one line into the agent; an exited agent needs pickup",
+        "inspect": "the pane's terminal id in herdr pane list --workspace <workspace>; judge progress by side effects (git, Log, PR)",
         "stop": "herdr workspace close <workspace>",
-        "pickup": "a new workspace running the agent command under the same session id with the pickup prompt; returns once that prompt is a persisted turn",
+        "pickup": "a new workspace running the agent command under the same session id with the pickup prompt",
         "background": "every herdr workspace runs in the herdr server, detached from the caller",
         "isolation": "unsupported: --cwd only; herdr worktree or the controller creates the worktree",
         "read_only": "unsupported: a terminal grants the agent's own permissions",

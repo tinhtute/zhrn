@@ -19,7 +19,6 @@ describe('runtimes.json profile', () => {
 
   test('the T3 profile carries the host rules that differ from Claude Code', () => {
     const t3 = profiles.find((profile) => profile.name === 't3')
-    expect(t3?.kind).toBe('profile')
     expect(t3?.ops.read_only).toStartWith('unsupported')
     expect(t3?.ops.background).toContain('delegate_task')
     expect(t3?.ops.pr_wait).toContain('watch_pull_request')
@@ -29,11 +28,10 @@ describe('runtimes.json profile', () => {
   })
 
   test('a malformed profile is refused with the field that failed', () => {
-    const good = { name: 'x', axis: 'host', kind: 'profile', detect: [{ env: 'X' }], ops: Object.fromEntries(RUNTIME_OPS.map((op) => [op, 'do it'])) }
+    const good = { name: 'x', axis: 'host', detect: [{ env: 'X' }], ops: Object.fromEntries(RUNTIME_OPS.map((op) => [op, 'do it'])) }
     expect(() => parseProfiles(JSON.stringify({ version: 1, runtimes: [good] }))).not.toThrow()
     const missingOp = { ...good, ops: { ...good.ops, pr_wait: undefined } }
     expect(() => parseProfiles(JSON.stringify({ version: 1, runtimes: [missingOp] }))).toThrow('x: ops.pr_wait')
-    expect(() => parseProfiles(JSON.stringify({ version: 1, runtimes: [{ ...good, kind: 'magic' }] }))).toThrow('x: kind')
     expect(() => parseProfiles(JSON.stringify({ version: 1, runtimes: [{ ...good, detect: [] }] }))).toThrow('x: detect')
     expect(() => parseProfiles(JSON.stringify({ version: 1, runtimes: [good, good] }))).toThrow('duplicate runtime x')
   })

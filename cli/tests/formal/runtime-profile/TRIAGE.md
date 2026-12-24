@@ -10,4 +10,4 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/runtime/profile.ts` | fast-check | real code, sampled 200 runs: valid files parse unchanged from object and text, each of 8 single defects and bad roots are refused, non-vacuous | 0.29s | yes | none |
+| `cli/src/runtime/profile.ts` | fast-check | real code, sampled 200 runs: valid files parse unchanged from object and text, each of 7 single defects and bad roots are refused, non-vacuous | 0.29s | yes | none |
