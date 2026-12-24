@@ -1,0 +1,68 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=1
+phase: model
+p: model 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/unsupported.test.ts	cd cli && bun test tests/unit/plan/one-reader.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --self-test	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-merge.sh	bash scripts/ci/test-formal-pilot.sh	bash scripts/ci/test-formal-pilot.sh --check-report	bash scripts/ci/test-plan-invariants.sh --list
+---
+---
+status: active
+lane: high-risk
+---
+# Core plan model: one reader for all plan state
+
+## Goal
+- outcome: all plan state is read through one model, `cli/src/plan/model.ts`, and a plan with an unknown format version is refused on every path, with no other change in answers except the two guard changes named below.
+- success_signal: the replay of every past plan commit reports 0 differences from c06c047033dbd905b2dca7a28e037e1fd01d5332.
+- actors: agents that run `zhrn plan`; the pre-commit guard, the commit trailer and the merge driver; later changes that add lines to the format.
+- authority: PLAN 3a of the rewrite spec (`prs/03-core.md`), as revised after the owner's review of 2026-12-22.
+- requirements:
+  - R1: every plan verb, the three guard modes, merge and migrate refuse an unknown version and leave the file unchanged | acceptance: `cd cli && bun test tests/unit/plan/unsupported.test.ts` | source: PLAN 3a R1
+  - R2: only `block.ts`, `model.ts` and `baseline.ts` parse blocks or the Goal, Log and Validation sections | acceptance: `cd cli && bun test tests/unit/plan/one-reader.test.ts` | source: PLAN 3a R2
+  - R3: same answers as the baseline on the whole corpus, zero exceptions | acceptance: `cd cli && bun tests/replay/plan-history.ts` | source: PLAN 3a R3
+  - R4: the replay catches a broken rule | acceptance: `cd cli && bun tests/replay/plan-history.ts --self-test` | source: PLAN 3a R4
+  - R5: existing plan behaviour holds | acceptance: `cd cli && bun run typecheck && bun test tests/unit/plan` and `bash scripts/ci/test-plan-guard.sh` and `bash scripts/ci/test-plan-merge.sh` | source: PLAN 3a R5
+  - R6: formal checks and invariant rows still bind to real code | acceptance: `bash scripts/ci/test-formal-pilot.sh` and `bash scripts/ci/test-formal-pilot.sh --check-report` and `bash scripts/ci/test-plan-invariants.sh --list`; the full `bash scripts/ci/test-plan-invariants.sh` takes about as long as the 300 s proof limit, so it is run by hand and its result goes in the Log | source: PLAN 3a R6
+  - R7: latency holds within the 25 ms limit | acceptance: the latency gate, run alone on a quiet machine; it is not a proof, because its result depends on machine speed | source: PLAN 3a R7
+- guard changes: two answers differ from the baseline on text that no past commit holds, so the replay still reports 0 differences:
+  - G1: decision and owner lines that differ only in trailing whitespace count as equal.
+  - G2: the first empty or wrong judge line of a Validation entry decides; the guard no longer falls through to a second one.
+- non-goals:
+  - NG1: the run contract, new block lines or new verbs (PLAN 3b).
+  - NG2: refusing plans without a block.
+  - NG3: wiring the check, git or pr verbs to the model.
+  - NG4: a release, or deleting a tracked file.
+
+## Phases and Verification
+- approach: write the model beside the block parser and freeze its signatures, then move the guard half and the verb half onto it at the same time, then test across the paths. Rejected: one change per reader, because the duplicate rules would stay until the last one.
+- risks: a moved scanner changes an edge case → the replay shows it, and the phase stops on any difference; body reads slow `next` or `gate` → body sections are lazy and R7 is measured before the merge.
+- seams: existing: `runVerbWith`, `runGuard`, `planMigration`, `mergeBlocks`, `parseBlock`. New: `readPlan` and `readBody` in `model.ts`.
+- constraints: `baseline.ts` stays free of imports; `model.ts` never imports the guard; the format stays version 1 and every existing block keeps its bytes.
+- recovery: revert the commits of this plan; no file format changed, so no plan needs repair.
+- phase_slug: `model`
+  status: planned
+  - goal: R1, R2, R3, R4, R5, R6, R7 | depends_on: none
+  - surfaces: `cli/src/plan/**`, `cli/tests/unit/plan/**`, `cli/tests/formal/plan-*`, `scripts/ci/test-plan-guard.sh`, `scripts/ci/test-plan-merge.sh` | avoided: `cli/src/check/**`, `cli/src/git/**`, `cli/src/pr/**`, `.monows/plans/completed/`
+  - escalate_when: the replay reports a difference, or an existing block serialises to other bytes.
+  - wave 1:
+    - T1 the `unsupported` reason and the model (owner: verbs writer, writes `cli/src/plan/{types,block,model}.ts`, their tests and formal folders only) — output: frozen signatures — check: `cd cli && bun test tests/unit/plan/block.test.ts tests/unit/plan/model.test.ts` — stop_if: an existing block serialises to other bytes
+  - wave 2:
+    - T3 guard and trailer on the model (owner: guard writer, writes `cli/src/plan/{guard,trailer}.ts`, their tests, formal folders and `scripts/ci/test-plan-guard.sh` only) — output: the guard refuses an unknown version in its three modes — check: `cd cli && bun test tests/unit/plan/guard.test.ts tests/unit/plan/trailer.test.ts` — stop_if: the replay differs
+    - T4 verbs, merge and migrate on the model (owner: verbs writer, writes `cli/src/plan/{verbs,merge,migrate,baseline,refuse}.ts`, their tests, formal folders and `scripts/ci/test-plan-merge.sh` only) — output: each path refuses an unknown version — check: `cd cli && bun test tests/unit/plan/verbs.test.ts tests/unit/plan/merge.test.ts tests/unit/plan/migrate.test.ts` — stop_if: the replay differs, or the model needs a new signature
+  - wave 3:
+    - T5 the cross-path tests (owner: guard writer, writes `cli/tests/unit/plan/{unsupported,one-reader}.test.ts` only) — output: R1 and R2 have a test each — check: `cd cli && bun test tests/unit/plan/unsupported.test.ts tests/unit/plan/one-reader.test.ts` — stop_if: a path still reads an unknown version as no block
+  - wave 4:
+    - T6 join both halves with the replay, and run the shared checks (owner: Lead, writes the shared rows and docs only) — output: every phase check exits 0 — check: `bash scripts/ci/test-plan-invariants.sh` — stop_if: a check that passes on the baseline fails here
+  - phase check: `cd cli && bun test tests/unit/plan/unsupported.test.ts` `cd cli && bun test tests/unit/plan/one-reader.test.ts` `cd cli && bun tests/replay/plan-history.ts` `cd cli && bun tests/replay/plan-history.ts --self-test` `cd cli && bun run typecheck && bun test tests/unit/plan` `bash scripts/ci/test-plan-guard.sh` `bash scripts/ci/test-plan-merge.sh` `bash scripts/ci/test-formal-pilot.sh` `bash scripts/ci/test-formal-pilot.sh --check-report` `bash scripts/ci/test-plan-invariants.sh --list`
+
+## Log
+- 2026-12-24T13:03:49Z — model — decision — TRM: medium: unit, formal and replay checks cover the plan paths; the base rc is not 0 because the R1 to R4 test files do not exist there, as intended
+
+## Validation
+
+## Current State and Next Action
+- active_phase: model
+- lifecycle_status: planned
+- blockers: none
+- open_items: T3, T5 and T6
+- exact_next_action: work full phase model
