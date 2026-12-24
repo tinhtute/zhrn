@@ -23,7 +23,7 @@ const CHECKS_SHAPE = '"checks":["zhrn check formal --expect pass -- <cmd>","zhrn
 export const POLICY_SHAPE = '{"version":2,"domains":[{"name":"<name>","globs":["<glob>"],"class":"<class>",' + CHECKS_SHAPE + '}]}'
 
 /** The one edit that turns a version 1 file into version 2; there is no reader for version 1. */
-const VERSION_1 =
+export const VERSION_1 =
   'version 1 is no longer read; set "version" to 2, rename "rules" to "domains", and replace each {"glob":"<glob>","class":"<class>"} with {"name":"<name>","globs":["<glob>"],"class":"<class>",' + CHECKS_SHAPE + '}'
 
 export interface PolicyDomain {

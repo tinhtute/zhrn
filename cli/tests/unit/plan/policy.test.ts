@@ -86,28 +86,40 @@ describe('R2: a version 1 file', () => {
   const dirs: string[] = []
   afterAll(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })))
 
-  /** A repository whose default branch holds `base` as its policy; the result stages `next` and runs the guard. */
-  function staged(base: string | null): (next: string) => Promise<{ code: number; err: string }> {
+  type Change = { owner?: string; range?: boolean }
+  /**
+   * A repository whose default branch holds `base` as its policy; the result stages `next` (null deletes the file)
+   * and runs the guard, over the committed change with `range`. `owner` adds a plan with that owner decision line.
+   */
+  function staged(base: string | null): (next: string | null, change?: Change) => Promise<{ code: number; err: string }> {
     const dir = mkdtempSync(join(tmpdir(), 'zhrn-policy-'))
     dirs.push(dir)
     const env = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
-    const git = (...args: string[]): void => {
+    const git = (...args: string[]): string => {
       const r = Bun.spawnSync(['git', ...args], { cwd: dir, env, stderr: 'pipe' })
       if (r.exitCode !== 0) throw new Error('git ' + args.join(' ') + ': ' + r.stderr.toString())
+      return r.stdout.toString().trim()
     }
-    const put = (policy: string): void => {
-      mkdirSync(join(dir, '.monows'), { recursive: true })
-      writeFileSync(join(dir, POLICY_FILE), policy)
-      git('add', POLICY_FILE)
+    const put = (policy: string, path = POLICY_FILE): void => {
+      mkdirSync(join(dir, path, '..'), { recursive: true })
+      writeFileSync(join(dir, path), policy)
+      git('add', path)
     }
     git('init', '-q', '-b', 'master')
     if (base !== null) put(base)
     git('commit', '-q', '--allow-empty', '-m', 'chore: init')
     git('update-ref', 'refs/remotes/origin/master', 'HEAD')
-    return async (next) => {
-      put(next)
+    const start = git('rev-parse', 'HEAD')
+    return async (next, { owner, range = false } = {}) => {
+      if (next === null) git('rm', '-q', '-f', POLICY_FILE)
+      else put(next)
+      if (owner !== undefined) {
+        const block = '---\nzhrn-plan: 1\nlane: normal\nbase: ' + start + ' rc=0\nphase: build\np: build 1 output,unit\ttest -f a\n---\n'
+        put(block + '# demo\n\n## Log\n- 2026-12-24T00:00:00Z — build — decision — owner 2026-12-24: ' + owner + '\n', '.monows/plans/active/demo.md')
+      }
+      if (range) git('commit', '-q', '-m', 'chore: policy')
       let err = ''
-      const code = await runGuard(['--staged'], { cwd: dir, env, stdout: () => {}, stderr: (s) => { err += s } })
+      const code = await runGuard(range ? ['--range', start + '..HEAD'] : ['--staged'], { cwd: dir, env, stdout: () => {}, stderr: (s) => { err += s } })
       return { code, err }
     }
   }
@@ -127,5 +139,23 @@ describe('R2: a version 1 file', () => {
     const replace = staged(V1)
     expect(await replace(text(CORE))).toEqual({ code: 0, err: '' })
     expect((await replace(text({ ...CORE, checks: [PASS] }))).code).toBe(1)
+  })
+
+  describe.each([['--staged', false], ['--range', true]])('%s', (_mode, range) => {
+    const approval = 'approve removing the version 1 rules from ' + POLICY_FILE
+    test.each<[string, string | null]>([
+      ['deleting it', null],
+      ['replacing it with an empty domains list', text()],
+    ])('%s needs the owner line', async (_name, next) => {
+      const bare = await staged(V1)(next, { range })
+      expect(bare.code).toBe(1)
+      expect(bare.err).toStartWith('refused: ' + POLICY_FILE + ': POLICY WEAKEN: removes the version 1 rules without an owner decision line "' + approval + '"')
+      expect((await staged(V1)(next, { range, owner: 'approve removing core from ' + POLICY_FILE })).code).toBe(1)
+      expect(await staged(V1)(next, { range, owner: approval })).toEqual({ code: 0, err: '' })
+    })
+
+    test('replacing it with a version 2 that has domains needs none', async () => {
+      expect(await staged(V1)(text(CORE), { range })).toEqual({ code: 0, err: '' })
+    })
   })
 })
