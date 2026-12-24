@@ -5,6 +5,7 @@ base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=0
 phase: gate
 p: gate 1 output,unit,integration	bash scripts/ci/bench-plan-latency.sh --flags-selftest	bash scripts/ci/bench-plan-latency.sh --selftest	cd cli && bun test tests/unit/cli.test.ts && bun run typecheck	bash scripts/ci/test-zhrn-ts.sh --release	grep -A 2 'dependency-name: "tla"' .github/dependabot.yml | grep -qF '>= 1.0.0'
 v: gate 1 APPROVED full independent opus 36a1ab3c5921f91c7379873d67d70406f30dc791 1a269eea5a07
+close: a4523c367d162b7ed6a60911582f80ba9597df9d
 ---
 # The latency gate times the kind of binary a release ships
 
@@ -31,7 +32,7 @@ v: gate 1 APPROVED full independent opus 36a1ab3c5921f91c7379873d67d70406f30dc79
 - constraints: no edit under `cli/src/`; the gate itself is never a proof command.
 - recovery: revert the commit; released binaries are unaffected until the next release.
 - phase_slug: `gate`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4, R5 | depends_on: none
   - surfaces: `scripts/ci/bench-plan-latency.sh`, `cli/scripts/release.ts`, `cli/tests/unit/cli.test.ts`, `.github/dependabot.yml` | avoided: `cli/src/**`, `.github/workflows/**`, `AGENTS.md`
   - escalate_when: a command does not start from the split binary, two builds differ, or the gate misses 25 ms on an idle macOS machine.
@@ -41,12 +42,10 @@ v: gate 1 APPROVED full independent opus 36a1ab3c5921f91c7379873d67d70406f30dc79
   - phase check: `bash scripts/ci/bench-plan-latency.sh --flags-selftest` `bash scripts/ci/bench-plan-latency.sh --selftest` `cd cli && bun test tests/unit/cli.test.ts && bun run typecheck` `bash scripts/ci/test-zhrn-ts.sh --release` `grep -A 2 'dependency-name: "tla"' .github/dependabot.yml | grep -qF '>= 1.0.0'`
 
 ## Log
-- 2026-12-24T12:48:48Z — gate — start — bench flags from release.ts, --splitting, 25 ms limit
-- 2026-12-24T12:48:48Z — gate/T1 — done — flags, limit and release build tests pass; mutations go red: --bytecode in bench_build, a bench flag list without --splitting, REL_LIMIT_MS=15
-- 2026-12-24T12:48:48Z — gate/T2 — done — ignore rule for tla >= 1.0.0
 - 2026-12-24T12:48:48Z — gate — decision — the Linux release binaries were built on macOS but not run; the smoke step skips outside linux/x64
 - 2026-12-24T14:22:26Z — gate — decision — verifier (rw-vlat, opus, independent) APPROVED on c06c0470..36a1ab3c with nine mutations of its own; R4 was run by the coordinator, not the verifier: `bench-plan-latency.sh --gate` alone on macOS arm64 passed (worst verb +22.79 ms of 25), and a copy slowed by 40 ms per start failed on every verb
 - 2026-12-24T14:22:26Z — gate — decision — follow-ups, none blocking: a later direct `bun build` call in the bench would pass the flags self-test; `flags_of` drops the value of a flag written as two arguments; the unit test skips `plan gate`, `amend`, `merge`, `close` and `migrate` (the gate run covers all but migrate); comments in cli/src/cli.ts:6 and cli/src/plan/merge.ts:5 still say --bytecode; nothing starts the linux_arm64 binary
+- 2026-12-24T14:24:37Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-24T14:22:26Z — phase `gate` — verdict: APPROVED — mode: full
@@ -65,8 +64,8 @@ v: gate 1 APPROVED full independent opus 36a1ab3c5921f91c7379873d67d70406f30dc79
   - proof_gaps: the Linux binaries were built, not run; judge independence is declared, not proven
 
 ## Current State and Next Action
-- active_phase: gate
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
 - open_items: none
-- exact_next_action: close the plan
+- exact_next_action: none (closed; the PR waits for the owner)
