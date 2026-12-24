@@ -4,6 +4,7 @@ lane: high-risk
 base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=1
 phase: cut
 p: cut 1 output,unit,integration	test "$(git diff --name-only --no-renames --diff-filter=D c06c047033dbd905b2dca7a28e037e1fd01d5332 HEAD | LC_ALL=C sort | git hash-object --stdin)" = f7937c94e22db5a9a5bd41532106272673471c77	! git grep -n -I -i teamwork -- . ":!.monows/plans" ":!.monows/research/poteto-distilled" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures/check" ":!cli/tests/unit/plan/block.test.ts" ":!scripts/ci/fixtures/upstream-ledger" ":!site"	cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime	! git grep -nE "TeamworkRuntime|src/teamwork|zhrn-stub|ZHRN_STUB|kind" -- cli/src/runtime	bash scripts/ci/test-formal-pilot.sh --check-report	! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"	bash scripts/ci/test-reinstall-all.sh	bash scripts/ci/test-agent-models.sh && ! git grep -nE "judge_profile|judgeProfiles" -- models.json scripts skills agents	grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh	! git grep -nE "L5|Standing Orders|ZHRN_SUPERVISOR_TICK" -- skills/stages skills/poteto	! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"
+v: cut 1 APPROVED full independent opus 6fc3fb325f1c6f10faa1780e1894ebd207fd2e94 a8e0e5b72a7e
 ---
 ---
 status: in-progress
@@ -61,12 +62,36 @@ lane: high-risk
 - 2026-12-24T14:22:14Z — cut/T2 — done — teamwork playbook, L5 and Standing Orders removed; R9, R10 exit 0
 - 2026-12-24T14:22:14Z — cut/T3 — done — git guides and librarian examples removed; R11 exit 0
 - 2026-12-24T14:22:14Z — cut/T4 — done — sub-lead and judge profiles removed, installed copies retired; R7, R8 exit 0
+- 2026-12-24T14:52:18Z — cut — decision — T5 done by the coordinator: AGENTS.md, README.md and CHANGELOG.md
+- 2026-12-24T14:52:18Z — cut — decision — moved onto feat/released-latency (4b5300f7) before publishing; only cli.test.ts needed a change, and the teamwork row of its release-build test went
+- 2026-12-24T14:52:18Z — cut — decision — verifier (rw-vcut, opus, independent) APPROVED c06c0470..e9bb0357 with three mutations of its own, then 4b5300f7..6fc3fb32 after the move
+- 2026-12-24T14:52:18Z — cut — decision — follow-up, not blocking: install-agents.sh matches the harness description on any line, so a user sub-lead.md that quotes it would be renamed too
 
 ## Validation
+- 2026-12-24T14:52:18Z — phase `cut` — verdict: APPROVED — mode: full
+  - `test "$(git diff --name-only --no-renames --diff-filter=D c06c047033dbd905b2dca7a28e037e1fd01d5332 HEAD | LC_ALL=C sort | git hash-object --stdin)" = f7937c94e22db5a9a5bd41532106272673471c77` — exit 0
+  - `! git grep -n -I -i teamwork -- . ":!.monows/plans" ":!.monows/research/poteto-distilled" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures/check" ":!cli/tests/unit/plan/block.test.ts" ":!scripts/ci/fixtures/upstream-ledger" ":!site"` — exit 0
+  - `cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime` — exit 0
+  - `! git grep -nE "TeamworkRuntime|src/teamwork|zhrn-stub|ZHRN_STUB|kind" -- cli/src/runtime` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh --check-report` — exit 0
+  - `! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"` — exit 0
+  - `bash scripts/ci/test-reinstall-all.sh` — exit 0
+  - `bash scripts/ci/test-agent-models.sh && ! git grep -nE "judge_profile|judgeProfiles" -- models.json scripts skills agents` — exit 0
+  - `grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh` — exit 0
+  - `! git grep -nE "L5|Standing Orders|ZHRN_SUPERVISOR_TICK" -- skills/stages skills/poteto` — exit 0
+  - `! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"` — exit 0
+  - scope: on target — the 43 listed files and the live mentions of them
+  - proof_classes: output, unit, integration
+  - requirements: R1 to R11 met
+  - rollback_point: 4b5300f7
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 6fc3fb325f1c6f10faa1780e1894ebd207fd2e94
+  - proof_gaps: the linux_amd64 smoke test runs only in CI; the full formal pilot was run by the author, not the verifier; judge independence is declared, not proven
 
 ## Current State and Next Action
 - active_phase: cut
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: T5 waits for the coordinator
-- exact_next_action: coordinator applies T5, then an independent check of phase cut
+- open_items: close the plan
+- exact_next_action: zhrn plan close --plan cut-unused
