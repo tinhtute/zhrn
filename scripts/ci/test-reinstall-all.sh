@@ -82,6 +82,7 @@ new_repo() { # fresh fixture repo + empty install dirs; sets REPO and exports st
   echo ref >"$REPO/skills/stages/foo/references/a.md"
   echo agent >"$REPO/agents/bar.md"
   cat >"$REPO/scripts/install-agents.sh" <<'EOF'
+[ "${1:-}" != --retired ] || exit 0
 mkdir -p "$CLAUDE_DIR/agents" && cp agents/*.md "$CLAUDE_DIR/agents/"
 EOF
   cat >"$REPO/scripts/install-git-hooks.sh" <<'EOF'
@@ -329,6 +330,31 @@ EXTRA_PATH="$old_bin" run --no-pull
 check "failed zhrn install: run fails, retired binary reported kept" 1 "$RC" "$OUT" "✗ zhrn failed" "✗ retired $old_bin/zharness  kept: zhrn install failed"
 kept=1; [ -x "$old_bin/zharness" ] && ! grep -qF "retired binary trashed" <<<"$OUT" && kept=0
 check "failed zhrn install: retired zharness still on PATH" 0 "$kept" ""
+
+# 17. A dropped agent (sub-lead) with the harness description is reported by --verify and
+#     retired by a reinstall; a user's own agent of that name is neither.
+real_agents_repo() { # new_repo with the real install-agents.sh in place of the stub
+  new_repo
+  cp "$(dirname "$SCRIPT_UNDER_TEST")/install-agents.sh" "$REPO/scripts/install-agents.sh"
+  git -C "$REPO" -c user.name=t -c user.email=t@t commit -qam "real install-agents"
+  mkdir -p "$CLAUDE_DIR/agents"
+}
+real_agents_repo
+printf -- '---\nname: sub-lead\ndescription: Sub-coordinator for a mono swarm program — owns one slice\n---\n' >"$CLAUDE_DIR/agents/sub-lead.md"
+run --verify
+check "retired agent: --verify reports the leftover" 1 "$RC" "$OUT" "✗ retired $CLAUDE_DIR/agents/sub-lead.md  still installed"
+kept=1; [ -f "$CLAUDE_DIR/agents/sub-lead.md" ] && kept=0
+check "retired agent: --verify changes nothing" 0 "$kept" ""
+run --no-pull
+check "retired agent: reinstall ok" 0 "$RC" "$OUT" "✓ agent   bar"
+gone=1; [ ! -e "$CLAUDE_DIR/agents/sub-lead.md" ] && [ "$(compgen -G "$CLAUDE_DIR/agents/sub-lead.md.retired.*" | wc -l | tr -d " ")" = 1 ] && gone=0
+check "retired agent: renamed, not deleted" 0 "$gone" ""
+real_agents_repo
+printf -- '---\nname: sub-lead\ndescription: My own agent\n---\n' >"$CLAUDE_DIR/agents/sub-lead.md"
+run --no-pull
+check "own sub-lead agent: not reported as a leftover" 0 "$RC" "$OUT" "✓ agent   bar"
+kept=1; grep -q "My own agent" "$CLAUDE_DIR/agents/sub-lead.md" && kept=0
+check "own sub-lead agent: kept" 0 "$kept" ""
 
 echo "passed=$PASSED failed=$FAILED"
 [ "$FAILED" = 0 ]

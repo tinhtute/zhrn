@@ -224,6 +224,11 @@ done
 while IFS= read -r dir; do
   [ -z "$dir" ] || row 1 retired "$dir" "still installed"
 done <<<"$(retired_dirs)"
+if retired_agents="$(CLAUDE_DIR="$CLAUDE_DIR" bash scripts/install-agents.sh --retired)"; then
+  while IFS= read -r agent; do
+    [ -z "$agent" ] || row 1 retired "$agent" "still installed"
+  done <<<"$retired_agents"
+else row 1 retired agents "install-agents.sh --retired failed"; fi
 
 hook="$(git rev-parse --path-format=absolute --git-path hooks)/pre-commit"
 if grep -q 'ZGUARD-CORE-BEGIN' "$hook" 2>/dev/null; then row 0 hook pre-commit

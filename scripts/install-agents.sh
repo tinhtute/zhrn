@@ -2,12 +2,13 @@
 # install-agents.sh — Install the harness agents (agents/*.md) for Claude Code.
 # Safe to run multiple times: an identical file is left alone, a differing one
 # is backed up as <name>.md.backup.<timestamp> before it is overwritten.
-# The pre-rename agents (mono-scout, mono-worker, mono-lead, mono-verifier, and lead, now engineer) are retired, never deleted:
-# each is renamed to <name>.md.retired.<timestamp>. `lead` is a generic name, so a lead.md is retired only when it
-# carries the harness agent's description; any other lead.md is the user's own and is kept.
+# Agents renamed or dropped here (LEGACY_AGENTS) are retired, never deleted: each is renamed to
+# <name>.md.retired.<timestamp>. An entry that names a description is retired only when the
+# file carries it; any other file of that name is the user's own and is kept.
 #
 # Usage:
 #   bash scripts/install-agents.sh
+#   bash scripts/install-agents.sh --retired   # only list the retired agents still installed; change nothing
 #   CLAUDE_DIR=/some/dir bash scripts/install-agents.sh   # default: $HOME/.claude
 
 set -euo pipefail
@@ -16,8 +17,31 @@ REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 DEST_DIR="$CLAUDE_DIR/agents"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-LEGACY_AGENTS="mono-scout mono-worker mono-lead mono-verifier lead"
-LEAD_MARKER='^description: Implementation delegate for a mono fanout wave'
+# <name>=<start of the harness agent's description>; empty: the name alone is enough.
+LEGACY_AGENTS=(
+  "mono-scout="
+  "mono-worker="
+  "mono-lead="
+  "mono-verifier="
+  "lead=Implementation delegate for a mono fanout wave"
+  "sub-lead=Sub-coordinator for a mono swarm program"
+)
+
+is_harness_agent() { # is_harness_agent <file> <marker>
+  [ -z "$2" ] || grep -q "^description: $2" "$1"
+}
+
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --retired ]; }; then
+  echo "usage: bash scripts/install-agents.sh [--retired]" >&2
+  exit 2
+fi
+if [ "${1:-}" = --retired ]; then
+  for entry in "${LEGACY_AGENTS[@]}"; do
+    legacy="$DEST_DIR/${entry%%=*}.md"
+    if [ -f "$legacy" ] && is_harness_agent "$legacy" "${entry#*=}"; then echo "$legacy"; fi
+  done
+  exit 0
+fi
 
 mkdir -p "$DEST_DIR"
 count=0
@@ -45,10 +69,10 @@ if [ "$count" -eq 0 ]; then
 fi
 
 retired=0
-for name in $LEGACY_AGENTS; do
-  legacy="$DEST_DIR/$name.md"
+for entry in "${LEGACY_AGENTS[@]}"; do
+  legacy="$DEST_DIR/${entry%%=*}.md"
   [ -f "$legacy" ] || continue
-  if [ "$name" = lead ] && ! grep -q "$LEAD_MARKER" "$legacy"; then
+  if ! is_harness_agent "$legacy" "${entry#*=}"; then
     echo "  · kept: $legacy (not the harness agent)"
     continue
   fi
