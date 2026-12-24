@@ -248,13 +248,30 @@ describe('the body is never read', () => {
 
 describe('refused input', () => {
   test('no new-shape block is absent, not malformed', () => {
-    const absent = ['', '# Plan\n', '---\nstatus: active\nlane: high-risk\n---\n# Plan\n', '---\nzhrn-plan: 2\nlane: tiny\n---\n']
+    const absent = ['', '# Plan\n', '---\nstatus: active\nlane: high-risk\n---\n# Plan\n', '---\nstatus: active\n---\nzhrn-plan: 2\n', 'zhrn-plan: 2\n', '---\nzhrn-plan: 1']
     for (const text of absent) {
       const result = parseBlock(text)
       expect(result.ok).toBe(false)
       if (!result.ok) expect(result.reason).toBe('absent')
     }
   })
+
+  const unsupported: [string, string, number][] = [
+    ['version 2', '---\nzhrn-plan: 2\nlane: tiny\n---\n', 2],
+    ['version 10', '---\nzhrn-plan: 10\nlane: tiny\n---\n', 2],
+    ['no space after the colon', '---\nzhrn-plan:1\nlane: tiny\n---\n', 2],
+    ['a trailing space', '---\nzhrn-plan: 1 \nlane: tiny\n---\n', 2],
+    ['the marker on line 3', '---\nlane: tiny\nzhrn-plan: 1\n---\n', 3],
+    ['no closing delimiter', '---\nlane: tiny\nzhrn-plan: 2\n', 3],
+    ['CRLF', '---\r\nzhrn-plan: 2\r\n---\r\n', 2],
+    ['a byte order mark', '\u{feff}---\nzhrn-plan: 2\n---\n', 2],
+    ['blank lines above', '\n\n---\nzhrn-plan: 2\n---\n', 4],
+  ]
+  for (const [name, text, line] of unsupported) {
+    test(`an unknown version is unsupported: ${name}`, () => {
+      expect(parseBlock(text)).toMatchObject({ ok: false, reason: 'unsupported', line, field: 'zhrn-plan' })
+    })
+  }
 
   const cases: [string, string, string, number][] = [
     ['no closing delimiter', HEAD + P + '\n', 'block', 7],

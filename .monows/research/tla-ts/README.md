@@ -76,6 +76,7 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 | `cli/src/plan/index.ts` | none: CLI dispatch glue; its properties belong to the verbs and guard it calls | none: no state of its own |
 | `cli/src/plan/merge.ts` | fits: mergeBlocks is a pure block union over parsed records | fits: the "Block union (pure)" section extracts and checks unchanged |
 | `cli/src/plan/migrate.ts` | fits: planMigration is a pure one-shot transform whose output the block parser and baseFromLog can check | none: one-shot text transform, no state |
+| `cli/src/plan/model.ts` | fits: readBody is a pure scan, so each entry can be checked against the line it cites | none: a reader, no state; phaseDone is modelled in plan-guard |
 | `cli/src/plan/policy.ts` | none: a strict parser, list differences and an option reader; a property would restate each rule, and policy.test.ts holds an allowed and a refused case per rule | none: no state |
 | `cli/src/plan/refuse.ts` | fits: fit() clips a refusal to a 160-byte line, a byte bound a generator can push | none: formatting only, no state |
 | `cli/src/plan/select.ts` | none: about 40 lines of three-branch flag and plan selection; a property would only restate it, and the unit tests cover it | none: no state |
@@ -114,13 +115,14 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 | `cli/src/installer/update.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): no-op after install, refuses an edited block, non-vacuous | 0.8s | yes | update-uninstalled (open) |
 | `cli/src/paths/index.ts` | fast-check | real code, sampled 2000 runs over a 16-character glob alphabet: an escaped path matches itself and only itself (case-sensitive), `*` matches all, `dir/*` iff the path starts with `dir/`, pathLists matches a reference parser | 0.1s | yes | none |
 | `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs (fixed) |
-| `cli/src/plan/block.ts` | fast-check | real code, sampled 300 runs: roundTrip (parse∘serialize, end, blockEnd), non-vacuous | 0.7s | yes | none |
+| `cli/src/plan/block.ts` | fast-check | real code, sampled 300 runs: roundTrip (parse∘serialize, end, blockEnd), newerRefused (versions 2-99 are unsupported), non-vacuous | 0.7s | yes | none |
 | `cli/src/plan/gitread.ts` | fast-check | real code against git, sampled 4 seeded 20-commit DAGs x 40 pairs, loose and after repack (packs, deltas): agreesWithGit, non-vacuous (fast path answers most reads) | 1.1s | yes | none |
 | `cli/src/plan/guard.ts` | fast-check | real code, sampled 500 runs: R7 sound and complete against a sh evaluator (trivial.fc.ts), R6 monotone and AGENTS.md never exempt (lane.fc.ts), non-vacuous | 0.17s | yes | r7-gap (fixed) |
 | `cli/src/plan/guard.ts` | tla-ts | hand model of repeatRefusal and phaseDone, one phase, one branch, exhaustive over hashes {0,1,2}, at most 5 sets and 4 v lines, 1571 states | 0.4s | yes | none |
 | `cli/src/plan/merge.ts` | fast-check | real code, sampled 200 runs: commutative, union, canonical, idempotent, non-vacuous | 0.2s | yes | refusal-order (fixed) |
 | `cli/src/plan/merge.ts` | tla-ts | extracted real code (types as any), exhaustive over a 3-record pool, 2048 states: commutative, idempotent | 6.2s | yes | none |
 | `cli/src/plan/migrate.ts` | fast-check | real code, sampled 200 old-shape plans (1-3 phases, 0-3 baselines on one SHA): migrates (parses, keeps body, p set per phase, base = baseFromLog), non-vacuous | 0.11s | yes | none |
+| `cli/src/plan/model.ts` | fast-check | real code, sampled 200 bodies of 8 to 24 lines: entriesMatchLines (every entry of every exact section, at its line), non-vacuous | 0.1s | yes | none |
 | `cli/src/plan/refuse.ts` | fast-check | real code, sampled 200 BMP-only rules up to 200 units through REFUSALS.blockMalformed: oneLineFits, non-vacuous | 0.05s | yes | split-surrogate (fixed) |
 | `cli/src/plan/trailer.ts` | fast-check | real code, sampled 1000 runs: idempotent, satisfiesCheck, non-vacuous | 0.25s | yes | none |
 | `cli/src/plan/verbs.ts` | fast-check | real code, sampled 100 scenarios of 1-14 verbs: refusals keep bytes, one record per accept, close, abandon and gate guards, next line is accepted | 0.1s | yes | none |

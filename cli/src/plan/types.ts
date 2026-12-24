@@ -136,8 +136,11 @@ export interface BlockError {
    * absent: the text holds no `---\nzhrn-plan: 1\n` opening (no frontmatter, or
    * the old `status:`/`lane:` shape). malformed: it does, and a line breaks the
    * grammar; an opening behind a BOM, blank lines or CRLF is malformed too.
+   * unsupported: the opening frontmatter has a `zhrn-plan:` line that is not
+   * exactly `zhrn-plan: 1` on line 2, so a newer zhrn wrote it. Never read it
+   * as absent; switch on reason exhaustively.
    */
-  reason: 'absent' | 'malformed'
+  reason: 'absent' | 'malformed' | 'unsupported'
   /** 1-based line of the offence. */
   line: number
   /** The key or field at fault, as a Refusal names it. */

@@ -10,4 +10,4 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/plan/block.ts` | fast-check | real code, sampled 300 runs: roundTrip (parse∘serialize, end, blockEnd), non-vacuous | 0.7s | yes | none |
+| `cli/src/plan/block.ts` | fast-check | real code, sampled 300 runs: roundTrip (parse∘serialize, end, blockEnd), newerRefused (versions 2-99 are unsupported), non-vacuous | 0.7s | yes | none |
