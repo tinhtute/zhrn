@@ -16,17 +16,14 @@ import {
   exemptGlobs,
   judgeModelAllowed,
   judgePolicyOf,
-  parseProofPolicy,
-  POLICY_FILE,
-  policyClasses,
   proofIsTrivial,
   raiseLane,
   reviewGlobs,
   runGuard,
   type JudgeRange,
   type RuleEnv,
-  wrapperExpects,
 } from '../../../src/plan/guard'
+import { POLICY_FILE, wrapperExpects, type PolicyDomain } from '../../../src/plan/policy'
 import { GlobError } from '../../../src/paths'
 import { PROOF_CLASSES, type Block, type Lane, type PlanContext, type ProofClass } from '../../../src/plan/types'
 
@@ -1659,35 +1656,7 @@ describe('R7 proof policy', () => {
   const WP = 'zhrn check formal --expect pass -- true'
   const WV = 'zhrn check formal --expect violation --violation-exit 1 -- false'
 
-  test('parseProofPolicy accepts only {version:1, rules:[{glob, class}]}', () => {
-    expect(parseProofPolicy('{"version":1,"rules":[{"glob":"src/**","class":"model"}]}')).toEqual([{ glob: 'src/**', class: 'model' }])
-    expect(parseProofPolicy('{"version":1,"rules":[]}')).toEqual([])
-    for (const bad of [
-      '{',
-      '[]',
-      '{"version":2,"rules":[]}',
-      '{"rules":[]}',
-      '{"version":1,"rules":{}}',
-      '{"version":1,"rules":[],"extra":1}',
-      '{"version":1,"rules":[{"glob":"src/**","class":"modle"}]}',
-      '{"version":1,"rules":[{"glob":"","class":"model"}]}',
-      '{"version":1,"rules":[{"glob":"src/**","class":"model","why":"x"}]}',
-      '{"version":1,"rules":[{"glob":"src/**"}]}',
-    ]) {
-      expect(typeof parseProofPolicy(bad)).toBe('string')
-    }
-  })
-
-  test('policyClasses: matched rules in canonical order; null paths match every rule', () => {
-    const rules = [
-      { glob: 'src/**', class: 'proof' as ProofClass },
-      { glob: 'src/a.ts', class: 'model' as ProofClass },
-      { glob: 'docs/**', class: 'property' as ProofClass },
-    ]
-    expect(policyClasses(rules, ['src/a.ts'])).toEqual(['model', 'proof'])
-    expect(policyClasses(rules, ['README.md'])).toEqual([])
-    expect(policyClasses(rules, null)).toEqual(['property', 'model', 'proof'])
-  })
+  const DOMAIN: PolicyDomain = { name: 'core', globs: ['src/**'], class: 'model', checks: [WP, WV] }
 
   test('wrapperExpects reads the command word and flags as text, never runs them', () => {
     const at = (c: string): string[] => [...wrapperExpects(c)].sort()
@@ -1711,19 +1680,19 @@ describe('R7 proof policy', () => {
   })
 
   test('checkOldShape: an unmigrated entry the policy binds is refused with migrate as the next step', () => {
-    const out = checkOldShape(oldPlan('normal', []), oldPlan('normal', [ENTRY]), probe({ proofPolicy: () => ['model'] }).env)
+    const out = checkOldShape(oldPlan('normal', []), oldPlan('normal', [ENTRY]), probe({ proofPolicy: () => [DOMAIN] }).env)
     expect(out).toHaveLength(1)
-    expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' rules that require class model')
+    expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' domain core; the proof set lacks class model')
     expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
   })
 
   test('checkOldShape: the policy binds a plan with no lane line, or an unknown lane, and runs no proof', () => {
     const noLane = (v: string[]): string => oldPlan('normal', v).replace('lane: normal\n', '')
     for (const [before, after] of [[noLane([]), noLane([ENTRY])], [oldPlan('bogus', []), oldPlan('bogus', [ENTRY])]] as const) {
-      const p = probe({ proofPolicy: () => ['model'] })
+      const p = probe({ proofPolicy: () => [DOMAIN] })
       const out = checkOldShape(before, after, p.env)
       expect(out).toHaveLength(1)
-      expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' rules that require class model')
+      expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' domain core; the proof set lacks class model')
       expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
       expect(p.ran).toEqual([])
     }
@@ -1732,22 +1701,39 @@ describe('R7 proof policy', () => {
   test('checkBlock refuses an approvable gate the policy binds, names what is missing, and passes the full pair', () => {
     const hp = hash('output,unit', 'bun test')
     const v = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hp
-    const need = probe({ proofPolicy: () => ['model'] })
+    const need = probe({ proofPolicy: () => [DOMAIN] })
     const out = rules(block(...HEAD, ...P), block(...HEAD, ...P, v), need)
     expect(out).toHaveLength(1)
-    expect(out[0]).toContain('POLICY: changed paths match ' + POLICY_FILE + ' rules that require class model')
-    expect(out[0]).toContain('lacks class model')
-    expect(out[0]).toContain('lacks a wrapper --expect pass command')
-    expect(out[0]).toContain('lacks a wrapper --expect violation command')
+    expect(out[0]).toContain('POLICY: changed paths match ' + POLICY_FILE + ' domain core; the proof set lacks class model')
+    expect(out[0]).toContain("lacks the check '" + WP + "'")
+    expect(out[0]).toContain("lacks the check '" + WV + "'")
     expect(need.ran).toEqual([])
     const full = ['p: build 1 output,unit,model\t' + WP + '\t' + WV, 'p: ship 1 output,unit\tbun test']
     const vf = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash('output,unit,model', WP, WV)
-    expect(rules(block(...HEAD, ...full), block(...HEAD, ...full, vf), probe({ proofPolicy: () => ['model'] }))).toEqual([])
+    expect(rules(block(...HEAD, ...full), block(...HEAD, ...full, vf), probe({ proofPolicy: () => [DOMAIN] }))).toEqual([])
     const broken = rules(block(...HEAD, ...P), block(...HEAD, ...P, v), probe({ proofPolicy: () => 'x does not parse' }))
     expect(broken).toEqual(['demo v build 1: POLICY: x does not parse (failed closed)'])
     expect(rules(block(...HEAD, ...P), block(...HEAD, ...P, v), probe({ proofPolicy: () => [] }))).toEqual([])
     const rc = 'v: build 1 REQUEST_CHANGES gate same-session m ' + SHA + ' ' + hp
-    expect(rules(block(...HEAD, ...P), block(...HEAD, ...P, rc), probe({ proofPolicy: () => ['model'] }))).toEqual([])
+    expect(rules(block(...HEAD, ...P), block(...HEAD, ...P, rc), probe({ proofPolicy: () => [DOMAIN] }))).toEqual([])
+  })
+
+  test('checkBlock: another wrapper pair never stands in for the domain checks; next is an amend that passes', () => {
+    const own = [WP.replace('-- true', "-- sh -c 'test -f a'"), WV]
+    const env = { proofPolicy: () => [{ ...DOMAIN, checks: own }] }
+    const gate = (proofs: string[]): [Block, Block] => {
+      const lines = [...HEAD, 'p: build 1 output,unit,model\t' + proofs.join('\t'), P[1]!]
+      return [block(...lines), block(...lines, 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash('output,unit,model', ...proofs))]
+    }
+    const p = probe(env)
+    const [old, next] = gate([WP, WV])
+    const out = checkBlock(old, next, p.env)
+    expect(out).toHaveLength(1)
+    expect(out[0]!.rule).toEndWith("the proof set lacks the check 'zhrn check formal --expect pass -- sh -c '\\''test -f a'\\'''")
+    expect(p.ran).toEqual([])
+    const words = Bun.spawnSync(['sh', '-c', 'printf "%s\\n" ' + out[0]!.next.slice('zhrn plan amend '.length)]).stdout.toString().trimEnd().split('\n')
+    expect(words).toEqual(['build', '--classes', 'output,unit,model', '--proof', WP, '--proof', WV, '--proof', own[0]!])
+    expect(rules(...gate([WP, WV, own[0]!]), probe(env))).toEqual([])
   })
 
   test('raiseLane: the policy file raises to high-risk even when an exempt glob matches it', () => {
@@ -1757,21 +1743,21 @@ describe('R7 proof policy', () => {
   test('runGuard: a staged policy weakening needs the owner line; the gate path stays within two git spawns', async () => {
     const r = repo()
     const LOG = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
-    const owner = '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve removing src/** model from ' + POLICY_FILE + '\n'
+    const owner = '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve removing core glob src/** from ' + POLICY_FILE + '\n'
     const policy = (text: string): void => {
       mkdirSync(join(r.dir, '.monows'), { recursive: true })
       writeFileSync(join(r.dir, POLICY_FILE), text)
       r.git('add', POLICY_FILE)
     }
     const OKP = ['p: build 1 output,unit\ttest -f README.md', 'p: ship 1 output,unit\ttest -f README.md']
-    policy('{"version":1,"rules":[{"glob":"src/**","class":"model"}]}\n')
+    policy(JSON.stringify({ version: 2, domains: [{ ...DOMAIN, globs: ['src/**', 'lib/**'] }] }))
     r.plan(planText(...HEAD, ...OKP) + LOG)
     r.git('commit', '-q', '-m', 'docs: seed')
     r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
-    policy('{"version":1,"rules":[]}\n')
+    policy(JSON.stringify({ version: 2, domains: [{ ...DOMAIN, globs: ['lib/**'] }] }))
     const bare = await r.guard('--staged')
     expect(bare.code).toBe(1)
-    expect(bare.err).toContain('refused: ' + POLICY_FILE + ': POLICY WEAKEN: removes src/** model')
+    expect(bare.err).toContain('refused: ' + POLICY_FILE + ': POLICY WEAKEN: removes core glob src/**')
     r.plan(planText(...HEAD, ...OKP) + LOG + owner)
     expect((await r.guard('--staged')).code).toBe(0)
     r.git('reset', '-q', '--hard', 'HEAD')
