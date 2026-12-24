@@ -8,6 +8,7 @@ metadata:
 ---
 
 `git` owns no harness state, and a repository without the harness never blocks it, but `cm`/`cp` stop when the `zhrn` binary is missing (Steps 2–3). `cm`/`cp` follow the steps below. `pr`/`merge`: read `{baseDir}/references/workflow.md` now and follow it.
+
 <security>
 - Block destructive operations without confirmation
 </security>

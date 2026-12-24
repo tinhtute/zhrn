@@ -5,7 +5,7 @@
 ### Removed
 - `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. The `teamwork` playbook, trust level L5 and the `sub-lead` agent go with it; `autopilot` and `swarm` stay. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
 - `models.json` no longer has `judgeProfiles`, and the check skill no longer documents `judge_profile:`.
-- The `git` skill's `branch-management.md` and `gh-cli-guide.md` references.
+- The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 
 ### Changed
 - `zhrn runtime detect` drops the `kind` field: the text output no longer prints `(code)` or `(profile)` after the profile name, and `--json` has no `kind`. The pi, rex and herdr operations name the commands to run instead of the removed adapters.
