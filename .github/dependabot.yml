@@ -4,6 +4,10 @@ updates:
     directory: "/cli"
     schedule:
       interval: "weekly"
+    ignore:
+      # From 1.0.0 on, the name tla on npm is another author's unrelated package.
+      - dependency-name: "tla"
+        versions: [">= 1.0.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
