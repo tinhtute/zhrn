@@ -1,5 +1,5 @@
 // TLA-ts, pass variant: the real block-state helpers and nextLine of
-// cli/src/plan/verbs.ts and cli/src/plan/block.ts, extracted at run time.
+// cli/src/plan/{verbs,model,block}.ts, extracted at run time.
 // Coverage: model, exhaustive to a bounded depth, real code (types erased to any).
 // One substitution: proofSetHash is the real proofPayload without the sha256 step
 // (node:crypto does not load in TLA-ts); both sides of every hash compare use it.
@@ -8,7 +8,8 @@
 // (MAX = 4: 1086 states in about 4 s; MAX = 6 did not finish in 300 s).
 // The invariants check that each command nextLine suggests is one the verbs would accept.
 // @any Block BlockRecord Phase Lane Verdict ProofSet VLine EndLine
-// @decl src/plan/verbs.ts APPROVABLE isDone isBlocked laneOk laneGate nextLine
+// @decl src/plan/verbs.ts isBlocked laneOk laneGate nextLine
+// @decl src/plan/model.ts approvable phaseDone
 // @decl src/plan/block.ts proofPayload currentProofSet lastVLine nextSeq isEndLine endLine
 // @decl src/plan/types.ts END_WORD
 
@@ -43,8 +44,8 @@ export const unblock = (ph: 'a' | 'b') => push(v(ph, 'UNBLOCKED', null, null))
 export const abandon = () => push({ kind: 'abandon', sha: 'c0ffee0', reason: 'dropped' })
 
 const line = () => nextLine(blk(), '')
-const allClosable = () => PHASES.every((ph) => isDone(blk(), ph.name) && laneOk(blk(), ph.name))
-const depsDone = (ph: any) => ph.after.every((d: string) => isDone(blk(), d))
+const allClosable = () => PHASES.every((ph) => phaseDone(blk(), ph.name) && laneOk(blk(), ph.name))
+const depsDone = (ph: any) => ph.after.every((d: string) => phaseDone(blk(), d))
 
 /** close is suggested only when every phase is done and lane-ok (verbClose's guard). */
 export const closeOnlyWhenClosable = () => !line().includes('next: zhrn plan close') || allClosable()

@@ -2,4 +2,4 @@
 // whose after-deps are done, so it suggests gating b before a. `gateOnlyWhenReady`
 // must fail (exit 12).
 // @base verbs.tlats
-// @mutate ["open.find((ph) => ph.after.every((d) => isDone(block, d))) ?? (open[0] as Phase)", "(open[open.length - 1] as Phase)"]
+// @mutate ["open.find((ph) => ph.after.every((d) => phaseDone(block, d))) ?? (open[0] as Phase)", "(open[open.length - 1] as Phase)"]

@@ -9,12 +9,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { array, asyncProperty, constant, constantFrom, oneof, record, type Arbitrary } from 'fast-check'
 import { endLine, parseBlock } from '../../../src/plan/block'
+import { phaseDone } from '../../../src/plan/model'
 import type * as Verbs from '../../../src/plan/verbs'
 import type { VerbDeps } from '../../../src/plan/verbs'
 import { EXIT, JUDGES, LANES, MODES, type Block, type PlanContext, type VerbName } from '../../../src/plan/types'
 import type { Prop } from '../_lib/fc'
 
-type VerbModule = Pick<typeof Verbs, 'runVerbWith' | 'isDone' | 'laneOk' | 'isBlocked' | 'nextLine'>
+type VerbModule = Pick<typeof Verbs, 'runVerbWith' | 'laneOk' | 'isBlocked' | 'nextLine'>
 
 const HEAD = 'c0ffee'.padEnd(40, '0')
 const PHASES = ['build', 'ship'] as const
@@ -69,7 +70,7 @@ async function fresh(m: VerbModule, lane: string): Promise<Plan> {
 }
 
 /** Every phase done and lane-ok: what `close` must see before it writes. */
-const closable = (m: VerbModule, b: Block): boolean => b.phases.every((ph) => m.isDone(b, ph.name) && m.laneOk(b, ph.name))
+const closable = (m: VerbModule, b: Block): boolean => b.phases.every((ph) => phaseDone(b, ph.name) && m.laneOk(b, ph.name))
 
 /** The safety rules each step of a random verb sequence must keep; null when it kept them. */
 function stepFault(m: VerbModule, cmd: Cmd, code: number, before: { block: Block; body: string; bytes: string }, plan: Plan): string | null {
@@ -88,7 +89,7 @@ function stepFault(m: VerbModule, cmd: Cmd, code: number, before: { block: Block
     const phase = cmd.args[0] as string
     if (m.isBlocked(b, phase)) return `gate accepted on blocked ${phase}`
     const deps = b.phases.find((ph) => ph.name === phase)?.after ?? []
-    if (!deps.every((d) => m.isDone(b, d))) return `gate accepted on ${phase} before its after: phases are done`
+    if (!deps.every((d) => phaseDone(b, d))) return `gate accepted on ${phase} before its after: phases are done`
   }
   return null
 }

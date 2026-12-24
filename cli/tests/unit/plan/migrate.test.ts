@@ -210,5 +210,7 @@ describe('synthetic plans', () => {
     expect(() => migrate(migrated)).toThrow(MigrateError)
     expect(() => migrate(plan('tiny', '').replace('lane: tiny\n', ''))).toThrow(MigrateError)
     expect(() => migrate('# no frontmatter\n')).toThrow(MigrateError)
+    expect(() => migrate(migrated.replace('zhrn-plan: 1', 'zhrn-plan: 2'))).toThrow('block: the plan already opens with a zhrn-plan block')
+    expect(() => migrate(plan('tiny', '').replace('lane: tiny\n', 'lane: tiny\nzhrn-plan: 2\n'))).toThrow(MigrateError)
   })
 })

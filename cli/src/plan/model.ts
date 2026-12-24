@@ -133,7 +133,7 @@ function validationEntry(line: number, raw: string): ValidationEntry {
   const plain = raw.replace(/`/g, '')
   // "phase" as a word: "multiphase foo" or "sub-phase foo" names no phase.
   const phase = /^(?:.*?[^\w-])?phase (\S+)/.exec(plain)?.[1] ?? null
-  return { line, raw, phase, field: (name) => new RegExp(`^\\s{2,}- ${name}:(.*)$`, 'm').exec(plain)?.[1]?.trim() ?? null }
+  return { line, raw, phase, field: (name) => new RegExp(`^[^\\S\\n]{2,}- ${name}:(.*)$`, 'm').exec(plain)?.[1]?.trim() ?? null }
 }
 
 function requirement(item: string): Requirement | null {

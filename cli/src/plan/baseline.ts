@@ -87,6 +87,19 @@ export function hasLog(plan: string): boolean {
   return records(plan).includes('## Log')
 }
 
+/** Where a line added to the `## Log` after offset `end` goes: past its last non-empty line (its heading when empty); null without one. */
+export function logInsertion(text: string, end: number): { pos: number; newlineBefore: boolean } | null {
+  let at: { pos: number; newlineBefore: boolean } | null = null
+  let offset = end
+  for (const line of text.slice(end).split('\n')) {
+    const stop = offset + line.length
+    if (at !== null && line !== '## Log' && line.startsWith('## ')) break
+    if (line === '## Log' || (at !== null && line !== '')) at = { pos: Math.min(stop + 1, text.length), newlineBefore: stop === text.length }
+    offset = stop + 1
+  }
+  return at
+}
+
 /** One Log line: `- <UTC> — <phase> — decision — baseline: <sha> <cmd> rc=<n>`, newline-terminated. */
 export function baselineEntry(at: Date, phase: string, sha: string, cmd: string, rc: number): string {
   const utc = at.toISOString().replace(/\.\d{3}Z$/, 'Z')
