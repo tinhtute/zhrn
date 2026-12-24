@@ -14,7 +14,7 @@
 #
 # Usage: bash scripts/ci/test-notice-pin.sh [NOTICE.md]
 # With no argument it checks the real NOTICE and first proves that every fixture
-# under scripts/ci/fixtures/notice-pin/ fails. Exit 1 on any missing row or field.
+# under scripts/ci/fixtures/notice-pin/ fails for its own reason only. Exit 1 on any missing row or field.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -32,7 +32,7 @@ skills/stages/retro/references/codify.md|skills/stages/retro/references/codify.m
 skills/stages/recall/SKILL.md|skills/stages/recall
 skills/reason/reframe/SKILL.md|skills/reason/reframe
 skills/reason/in-your-own-words/SKILL.md|skills/reason/in-your-own-words
-skills/poteto/playbooks/teamwork.md|playbooks/teamwork.md
+skills/stages/work/references/work-swarm.md|skills/stages/work/references/work-swarm.md
 skills/poteto/playbooks/autopilot.md|autopilot.md
 skills/tools/create-verify/SKILL.md|skills/tools/create-verify
 skills/tools/create-verify/references/feature-map.md|references/feature-map.md
@@ -115,9 +115,26 @@ if [ "$#" -gt 0 ]; then
   check "$1"; echo "✅ $1: $checked adapted paths, each with a complete row"; exit 0
 fi
 
+# shellcheck disable=SC2016 # literal backticks
+expected() { # <fixture name>: the exact problems its one defect causes
+  case $1 in
+    borrowed-fields | unlisted-row) echo '❌ no clause naming `skills/tools/git/SKILL.md` carries: commit, version, license, copyright holder' ;;
+    commit-is-version) echo '❌ no clause naming `skills/tools/onboard` carries: commit' ;;
+    dropped-row) echo '❌ adapted file has no NOTICE row: skills/poteto/playbooks/hillclimb.md (`playbooks/hillclimb.md`)
+❌ adapted file has no NOTICE row: skills/poteto/playbooks/pause.md (`pause.md`)' ;;
+    no-commit) echo '❌ no clause naming `pause.md` carries: commit
+❌ no clause naming `playbooks/hillclimb.md` carries: commit' ;;
+    no-copyright) echo '❌ no clause naming `skills/stages/check/references/check-exercise.md` carries: copyright holder' ;;
+    untracked-path) echo '❌ NOTICE row names a path that is not tracked: playbooks/ghost.md' ;;
+    *) echo "no expected message for fixture $1" ;;
+  esac
+}
+
 fx_bad=0
 for fx in scripts/ci/fixtures/notice-pin/*.md; do
-  if check "$fx" >/dev/null; then echo "❌ fixture accepted but must fail: $fx"; fx_bad=1; fi
+  if got=$(check "$fx"); then echo "❌ fixture accepted but must fail: $fx"; fx_bad=1; continue; fi
+  want=$(expected "$(basename "$fx" .md)")
+  [ "$got" = "$want" ] || { printf '❌ %s failed for another reason; want:\n%s\ngot:\n%s\n' "$fx" "$want" "$got"; fx_bad=1; }
 done
 [ "$fx_bad" -eq 0 ] || exit 1
 check skills/poteto/NOTICE.md

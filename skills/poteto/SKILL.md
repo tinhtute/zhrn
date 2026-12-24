@@ -1,6 +1,6 @@
 ---
 name: poteto
-description: "Entry router: match a task to one of seventeen playbooks (feature, bug-fix, refactoring, perf, research, ship, ...) and run its skill steps as a todo list. Use when the route is unclear."
+description: "Entry router: match a task to one of sixteen playbooks (feature, bug-fix, refactoring, perf, research, ship, ...) and run its skill steps as a todo list. Use when the route is unclear."
 argument-hint: "[task]"
 metadata:
   version: "1.0.0"
@@ -27,7 +27,6 @@ Ask the user only through the agent's question tool (Claude Code `AskUserQuestio
 | Pause, "stop here", save state to resume later | [playbooks/pause.md](playbooks/pause.md) |
 | Learn from recent sessions, retrospective | [playbooks/retro.md](playbooks/retro.md) |
 | One in-session wave of parallel sub-agents, swarm | [playbooks/swarm.md](playbooks/swarm.md) |
-| Multi-day program of many units or PRs, "teamwork" | [playbooks/teamwork.md](playbooks/teamwork.md) |
 | Carry a queue of PRs to verified (merge only in `full`), "autopilot" | [playbooks/autopilot.md](playbooks/autopilot.md) |
 | Write or repair a brief, prompt or task description before a plan locks | [references/brief.md](references/brief.md): a card, not a playbook; apply it, no todo list |
 

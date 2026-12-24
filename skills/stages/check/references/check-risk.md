@@ -18,7 +18,7 @@ The path lists come from the base branch's `AGENTS.md` § Unattended Shipping: `
 | Plan | the diff does something the PR's plan or Goal did not set out to do, or omits a planned phase, without saying so in the PR body |
 
 ## Degrade
-A risk verdict never raises a run's trust level. A **needs-review** verdict, or a fail-closed one, on a run at L4 or L5 degrades that run one level for the rest of the phase (the `work` skill's `work-swarm.md` reference, § Trust ladder): Land stops auto-merging and the PR waits for the owner. The verdict values stay **low risk** and **needs-review**; the degrade is logged as a `decision` in the plan `## Log`.
+A risk verdict never raises a run's trust level. A **needs-review** verdict, or a fail-closed one, on a run at L4 degrades that run one level for the rest of the phase (the `work` skill's `work-swarm.md` reference, § Trust ladder): Land stops auto-merging and the PR waits for the owner. The verdict values stay **low risk** and **needs-review**; the degrade is logged as a `decision` in the plan `## Log`.
 ## Judgment Test
 When no check hits, the verdict is **low risk** only if the judge can name what the checks would miss in this diff and why a person reading it would not catch more: a behavior change hidden in a small diff, a public contract, data written in a new shape, a path nothing exercised. Cannot name it, or what it names needs a person → **needs-review**. Doubt means review.
 ## Judge

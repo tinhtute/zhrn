@@ -10,6 +10,4 @@
 
 A design bakeoff (several candidates for one artifact) runs `arena` instead of steps 3–5.
 
-A long or multi-day run of many units or PRs runs [teamwork.md](teamwork.md) instead.
-
 Reply: units integrated, blocked and pending, with each one's model, branch and SHA.
