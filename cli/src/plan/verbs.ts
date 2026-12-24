@@ -32,7 +32,7 @@ import {
   proofSetHash,
   serializeBlock,
 } from './block'
-import { createGitReader } from './gitread'
+import { readHead } from './gitread'
 import { MigrateError, planMigration } from './migrate'
 import { formatRefusal, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
@@ -76,8 +76,7 @@ export interface VerbDeps {
 
 export const defaultDeps: VerbDeps = {
   async resolveHead(root) {
-    // In-process on the allowlisted layout, git CLI otherwise (gitread.ts, R10).
-    const sha = await createGitReader(root).resolve('HEAD')
+    const sha = await readHead(root)
     return sha !== null && FULL_SHA.test(sha) ? sha : null
   },
   async runProof(cmd, root, env) {

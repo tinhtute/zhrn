@@ -1,17 +1,19 @@
-// Differential test for the in-process git reader (R10, Q22): every case either equals
-// git's own bytes on the fast path or proves that the git CLI fallback was taken.
+// The git reader against git itself: every answer equals what a one-off git command gives, over the
+// repository layouts git supports, and every way the git process can fail is an error, never "absent".
 
 import { afterAll, describe, expect, test } from 'bun:test'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, isAbsolute, join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
-import { createGitReader, type GitReadTrace } from '../../../src/plan/gitread'
+import { createGitReader, readHead } from '../../../src/plan/gitread'
 
 const TIMEOUT = 60_000
 const READER = resolve(import.meta.dir, '../../../src/plan/gitread.ts')
+const CLI = resolve(import.meta.dir, '../../../src/cli.ts')
+const GIT = Bun.which('git') ?? 'git'
 const ROOT = mkdtempSync(join(realpathSync(tmpdir()), 'zhrn-gitread-'))
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }))
 
@@ -28,7 +30,8 @@ Object.assign(ENV, {
 })
 
 function git(cwd: string, ...args: string[]): Buffer {
-  const r = spawnSync('git', args, { cwd, env: ENV, maxBuffer: 1 << 28 })
+  // A hook that never ends (a reader that holds the event loop) fails the test instead of hanging it.
+  const r = spawnSync('git', args, { cwd, env: ENV, maxBuffer: 1 << 28, timeout: 30_000 })
   if (r.status !== 0) throw new Error('git ' + args.join(' ') + ' failed: ' + r.stderr.toString())
   return r.stdout
 }
@@ -63,406 +66,349 @@ function repo(name: string, ...initArgs: string[]): string {
   return dir
 }
 
-function traced(cwd: string, env: Record<string, string> = ENV) {
-  const trace: GitReadTrace[] = []
-  return { reader: createGitReader(cwd, { env, trace: (e) => trace.push(e) }), trace, last: () => trace[trace.length - 1] }
-}
+const bytes = (value: Uint8Array | null): Buffer | null => (value === null ? null : Buffer.from(value))
+const text = (value: Uint8Array | null): string | null => bytes(value)?.toString() ?? null
 
-function bytes(value: Uint8Array | null): Buffer | null {
-  return value === null ? null : Buffer.from(value)
-}
-
-/** readIndexFile, readAt and resolve against git, with the path each one must take. */
-async function differential(cwd: string, paths: string[], revs: string[], via: 'fast' | 'cli', env: Record<string, string> = ENV): Promise<GitReadTrace[]> {
-  const { reader, trace } = traced(cwd, env)
+/** Every path in the index and at every revision, and every revision, against git. */
+async function same(cwd: string, paths: string[], revs: string[], env: Record<string, string> = ENV): Promise<void> {
+  const reader = createGitReader(cwd, { env })
   for (const path of paths) {
-    expect(bytes(await reader.readIndexFile(path))).toEqual(blobOracle(cwd, env, ':' + path))
+    expect(bytes(await reader.readIndexFile(path))).toEqual(blobOracle(cwd, env, ':0:' + path))
     for (const rev of revs) expect(bytes(await reader.readAt(rev, path))).toEqual(blobOracle(cwd, env, rev + ':' + path))
   }
   for (const rev of revs) expect(await reader.resolve(rev)).toBe(oracle(cwd, env, 'rev-parse', '--verify', '-q', rev)?.toString().trim() ?? null)
-  expect(trace.length).toBe(paths.length * (1 + revs.length) + revs.length)
-  expect(trace.map((e) => e.via)).toEqual(trace.map(() => via))
-  return trace
 }
 
-interface HookResult {
-  env: { GIT_INDEX_FILE: string | null; GIT_DIR: string | null }
-  cwd: string
-  files: Record<string, { reader: string | null; git: string | null }>
-  head: string | null
-  gitHead: string | null
-  trace: GitReadTrace[]
+function stage(dir: string, path: string, content: string | Buffer, env: Record<string, string> = ENV): void {
+  writeFileSync(join(dir, path), content)
+  const r = spawnSync('git', ['add', '--', path], { cwd: dir, env })
+  if (r.status !== 0) throw new Error('git add failed: ' + r.stderr.toString())
 }
 
-/** Installs a pre-commit hook that runs the reader and git side by side, inside the commit. */
-function installHook(repoDir: string, paths: string[]): () => HookResult {
-  const out = mkdir('hook-out')
-  const script = join(out, 'hook.ts')
-  writeFileSync(
-    script,
-    [
-      'import { spawnSync } from "node:child_process"',
-      'import { writeFileSync } from "node:fs"',
-      'import { createGitReader } from ' + JSON.stringify(READER),
-      'const paths: string[] = ' + JSON.stringify(paths),
-      'const trace: unknown[] = []',
-      'const reader = createGitReader(process.cwd(), { trace: (e) => trace.push(e) })',
-      'const files: Record<string, unknown> = {}',
-      'for (const p of paths) {',
-      '  const mine = await reader.readIndexFile(p)',
-      '  const theirs = spawnSync("git", ["show", ":" + p])',
-      '  files[p] = { reader: mine === null ? null : Buffer.from(mine).toString("base64"), git: theirs.status === 0 ? theirs.stdout.toString("base64") : null }',
-      '}',
-      'const head = await reader.resolve("HEAD")',
-      'const gitHead = spawnSync("git", ["rev-parse", "--verify", "-q", "HEAD"])',
-      'writeFileSync(' + JSON.stringify(join(out, 'result.json')) + ', JSON.stringify({',
-      '  env: { GIT_INDEX_FILE: process.env.GIT_INDEX_FILE ?? null, GIT_DIR: process.env.GIT_DIR ?? null },',
-      '  cwd: process.cwd(), files, head, gitHead: gitHead.status === 0 ? gitHead.stdout.toString().trim() : null, trace,',
-      '}))',
-      '',
-    ].join('\n'),
-  )
-  const hooks = resolve(repoDir, git(repoDir, 'rev-parse', '--git-common-dir').toString().trim(), 'hooks')
-  mkdirSync(hooks, { recursive: true })
-  const hook = join(hooks, 'pre-commit')
-  writeFileSync(hook, '#!/bin/sh\nexec "' + process.execPath + '" "' + script + '"\n')
-  chmodSync(hook, 0o755)
-  return () => JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')) as HookResult
+/** An environment whose `git cat-file` is this shell script; every other git command is the real one. */
+function shim(catFile: string): Record<string, string> {
+  const dir = mkdir('shim')
+  writeFileSync(join(dir, 'git'), '#!/bin/sh\n[ "$1" = cat-file ] || exec "' + GIT + '" "$@"\n' + catFile + '\n')
+  chmodSync(join(dir, 'git'), 0o755)
+  return { ...ENV, PATH: dir + ':' + ENV.PATH }
 }
 
-function decode(value: string | null | undefined): string | null {
-  return value == null ? null : Buffer.from(value, 'base64').toString()
-}
+const PATHS = ['a.md', 'b.md', 'dir/nested.md', 'dir', 'missing.md', 'a.md/x']
 
-function expectHookFast(result: HookResult, expected: Record<string, string>): void {
-  for (const [path, content] of Object.entries(expected)) {
-    expect(decode(result.files[path]?.git)).toBe(content)
-    expect(decode(result.files[path]?.reader)).toBe(content)
-  }
-  expect(result.head).toBe(result.gitHead)
-  expect(result.head).toMatch(/^[0-9a-f]{40}$/)
-  expect(result.trace.length).toBe(Object.keys(expected).length + 1)
-  expect(result.trace.filter((e) => e.via !== 'fast')).toEqual([])
-}
-
-describe('fast path equals git inside a commit', () => {
-  test('plain commit reads the staged index', () => {
+describe('same answers as git in every layout', () => {
+  test('plain, loose then packed with deltas, packed refs and tags', async () => {
     const dir = repo('plain')
-    const result = installHook(dir, ['a.md', 'b.md'])
-    writeFileSync(join(dir, 'a.md'), 'a staged\n')
-    git(dir, 'add', 'a.md')
-    writeFileSync(join(dir, 'a.md'), 'a worktree only\n')
-    git(dir, 'commit', '-q', '-m', 'plain')
-    const r = result()
-    expect(r.cwd).toBe(dir)
-    expect(basename(r.env.GIT_INDEX_FILE ?? '')).toBe('index')
-    expectHookFast(r, { 'a.md': 'a staged\n', 'b.md': 'b v0\n' })
+    const lines = Array.from({ length: 2000 }, (_, i) => 'line ' + i + ' ' + randomBytes(12).toString('hex'))
+    for (let v = 0; v < 4; v++) {
+      lines[v * 300] = 'edit ' + v
+      stage(dir, 'big.txt', lines.join('\n') + '\n')
+      git(dir, 'commit', '-q', '-m', 'v' + v)
+    }
+    git(dir, 'tag', '-a', '-m', 'annotated', 'v1', 'HEAD~1')
+    stage(dir, 'a.md', 'a staged\n')
+    const revs = ['HEAD', 'HEAD~2', 'main', 'refs/heads/main', 'refs/tags/v1', 'HEAD^{tree}', 'refs/heads/none', 'nope']
+    await same(dir, [...PATHS, 'big.txt', './a.md', '/a.md', 'dir/../a.md', ''], revs)
+    git(dir, 'gc', '-q', '--aggressive')
+    expect(existsSync(join(dir, '.git', 'refs', 'heads', 'main'))).toBe(false)
+    await same(dir, [...PATHS, 'big.txt'], revs)
+    // rev-parse echoes a full id unchecked; the reader says whether the object exists.
+    expect(await createGitReader(dir, { env: ENV }).resolve('0'.repeat(39) + '1')).toBeNull()
   }, TIMEOUT)
 
-  test('commit -a reads index.lock through GIT_INDEX_FILE', () => {
-    const dir = repo('commit-a')
-    const result = installHook(dir, ['a.md', 'b.md', 'dir/nested.md'])
-    writeFileSync(join(dir, 'a.md'), 'a via commit -a\n')
-    writeFileSync(join(dir, 'dir', 'nested.md'), 'nested via commit -a\n')
-    // Nothing is staged: .git/index still holds v0, only index.lock has the new content.
-    expect(git(dir, 'show', ':a.md').toString()).toBe('a v0\n')
-    git(dir, 'commit', '-q', '-a', '-m', 'all')
-    const r = result()
-    expect(basename(r.env.GIT_INDEX_FILE ?? '')).toBe('index.lock')
-    expectHookFast(r, { 'a.md': 'a via commit -a\n', 'b.md': 'b v0\n', 'dir/nested.md': 'nested via commit -a\n' })
-  }, TIMEOUT)
-
-  test('commit <path> reads next-index-*.lock through GIT_INDEX_FILE', () => {
-    const dir = repo('commit-path')
-    const result = installHook(dir, ['a.md', 'b.md'])
-    // a.md is staged in .git/index but is not part of this commit: the temporary index
-    // holds HEAD's a.md, so a reader that ignored GIT_INDEX_FILE would return 'a staged'.
-    writeFileSync(join(dir, 'a.md'), 'a staged\n')
-    git(dir, 'add', 'a.md')
-    writeFileSync(join(dir, 'b.md'), 'b via commit path\n')
-    git(dir, 'commit', '-q', '-m', 'partial', 'b.md')
-    const r = result()
-    expect(basename(r.env.GIT_INDEX_FILE ?? '')).toMatch(/^next-index-\d+\.lock$/)
-    expectHookFast(r, { 'a.md': 'a v0\n', 'b.md': 'b via commit path\n' })
-    expect(git(dir, 'show', ':a.md').toString()).toBe('a staged\n')
-  }, TIMEOUT)
-
-  test('relative GIT_INDEX_FILE is honoured at the worktree root and refused below it', async () => {
-    const dir = repo('relative-index')
-    writeFileSync(join(dir, 'a.md'), 'a in the alternate index\n')
-    const env = { ...ENV, GIT_INDEX_FILE: '.git/alt-index' }
-    git(dir, 'read-tree', '--index-output=.git/alt-index', 'HEAD')
-    spawnSync('git', ['add', 'a.md'], { cwd: dir, env })
-    expect(oracle(dir, env, 'show', ':a.md')?.toString()).toBe('a in the alternate index\n')
-    expect(oracle(dir, ENV, 'show', ':a.md')?.toString()).toBe('a v0\n')
-    await differential(dir, ['a.md'], [], 'fast', env)
-    const trace = await differential(join(dir, 'dir'), ['a.md'], [], 'cli', env)
-    expect(trace[0]?.reason).toContain('relative GIT_INDEX_FILE')
-  }, TIMEOUT)
-})
-
-describe('fast path equals git on other layouts', () => {
-  test('linked worktree (commondir), also inside commit -a', async () => {
+  test('linked worktree: its own index and HEAD, not the main one', async () => {
     const dir = repo('main-wt')
     const wt = join(mkdir('linked'), 'wt')
     git(dir, 'worktree', 'add', '-q', '-b', 'side', wt)
-    // extensions.worktreeConfig stays on the allowlist: it adds config.worktree and moves no file this reader opens.
-    git(dir, 'config', 'extensions.worktreeConfig', 'true')
-    git(wt, 'config', '--worktree', 'core.sparseCheckout', 'false')
-    writeFileSync(join(wt, 'a.md'), 'a staged in the linked worktree\n')
-    git(wt, 'add', 'a.md')
-    // The main worktree's index and HEAD must not leak in.
-    writeFileSync(join(dir, 'a.md'), 'a staged in the main worktree\n')
-    git(dir, 'add', 'a.md')
+    stage(wt, 'a.md', 'a staged in the linked worktree\n')
+    stage(dir, 'a.md', 'a staged in the main worktree\n')
     git(dir, 'commit', '-q', '-m', 'main moves on')
-    expect(git(wt, 'show', ':a.md').toString()).toBe('a staged in the linked worktree\n')
-    expect(git(wt, 'rev-parse', 'HEAD').toString()).not.toBe(git(dir, 'rev-parse', 'HEAD').toString())
-    await differential(wt, ['a.md', 'dir/nested.md', 'missing.md'], ['HEAD', 'refs/heads/side', 'refs/heads/main'], 'fast')
-    await differential(join(wt, 'dir'), ['a.md'], ['HEAD'], 'fast')
-
-    const result = installHook(wt, ['a.md', 'b.md'])
-    writeFileSync(join(wt, 'b.md'), 'b via commit -a in the linked worktree\n')
-    git(wt, 'commit', '-q', '-a', '-m', 'linked')
-    const r = result()
-    expect(basename(r.env.GIT_INDEX_FILE ?? '')).toBe('index.lock')
-    expect(r.env.GIT_INDEX_FILE).toContain('/worktrees/')
-    expectHookFast(r, { 'a.md': 'a staged in the linked worktree\n', 'b.md': 'b via commit -a in the linked worktree\n' })
+    await same(wt, PATHS, ['HEAD', 'refs/heads/side', 'refs/heads/main'])
+    await same(join(wt, 'dir'), PATHS, ['HEAD'])
+    expect(text(await createGitReader(wt, { env: ENV }).readIndexFile('a.md'))).toBe('a staged in the linked worktree\n')
+    expect(await readHead(wt, ENV)).toBe(git(wt, 'rev-parse', 'HEAD').toString().trim())
   }, TIMEOUT)
 
-  test('submodule: inside it on the fast path, its gitlink through git', async () => {
-    const sub = repo('sub-origin')
-    const dir = repo('super')
-    git(dir, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', sub, 'sub')
-    git(dir, 'commit', '-q', '-m', 'add submodule')
-    const inside = join(dir, 'sub')
-    expect(readFileSync(join(inside, '.git'), 'utf8')).toMatch(/^gitdir: /)
-    writeFileSync(join(inside, 'a.md'), 'a staged in the submodule\n')
-    git(inside, 'add', 'a.md')
-    expect(git(inside, 'show', ':a.md').toString()).toBe('a staged in the submodule\n')
-    await differential(inside, ['a.md', 'dir/nested.md'], ['HEAD'], 'fast')
-    await differential(dir, ['.gitmodules', 'a.md'], ['HEAD'], 'fast')
-    // The gitlink entry names a commit that lives in the submodule's object store.
-    const { reader, last } = traced(dir)
-    expect(await reader.readIndexFile('sub')).toBeNull()
-    expect(oracle(dir, ENV, 'cat-file', 'blob', ':sub')).toBeNull()
-    expect(last()).toEqual({ op: 'readIndexFile', via: 'cli', reason: 'unsupported: gitlink' })
-    expect(await reader.readAt('HEAD', 'sub')).toBeNull()
-    expect(last()).toEqual({ op: 'readAt', via: 'cli', reason: 'unsupported: gitlink' })
-    expect(await reader.readAt('HEAD', 'sub/a.md')).toBeNull()
-    expect(oracle(dir, ENV, 'cat-file', 'blob', 'HEAD:sub/a.md')).toBeNull()
-    expect(last()).toEqual({ op: 'readAt', via: 'cli', reason: 'unsupported: gitlink' })
-    expect(await reader.readIndexFile('sub/a.md')).toBeNull()
-    expect(last()).toEqual({ op: 'readIndexFile', via: 'fast' })
-  }, TIMEOUT)
-
-  test('packed objects with deltas, packed-refs, tags and large blobs', async () => {
-    const dir = repo('packed')
-    const lines = Array.from({ length: 2000 }, (_, i) => 'line ' + i + ' ' + randomBytes(12).toString('hex'))
-    const revs: string[] = []
-    for (let v = 0; v < 6; v++) {
-      lines[v * 300] = 'edit ' + v
-      writeFileSync(join(dir, 'big.txt'), lines.join('\n') + '\n')
-      if (v === 0) writeFileSync(join(dir, 'bin.dat'), randomBytes(300_000))
-      git(dir, 'add', '.')
-      git(dir, 'commit', '-q', '-m', 'v' + v)
-      revs.push(git(dir, 'rev-parse', 'HEAD').toString().trim())
+  test('GIT_INDEX_FILE, absolute and relative', async () => {
+    const dir = repo('index-file')
+    git(dir, 'read-tree', '--index-output=.git/alt-index', 'HEAD')
+    for (const file of [join(dir, '.git/alt-index'), '.git/alt-index']) {
+      const env = { ...ENV, GIT_INDEX_FILE: file }
+      stage(dir, 'a.md', 'staged in ' + file, env)
+      await same(dir, PATHS, ['HEAD'], env)
+      expect(text(await createGitReader(dir, { env }).readIndexFile('a.md'))).toBe('staged in ' + file)
     }
-    git(dir, 'tag', '-a', '-m', 'annotated', 'v1', revs[1] ?? '')
-    // Loose first: the incompressible blob crosses the pack reader's chunk bound either way.
-    await differential(dir, ['big.txt', 'bin.dat'], [...revs, 'HEAD', 'refs/tags/v1'], 'fast')
-
-    git(dir, 'repack', '-a', '-d', '-f', '-q', '--depth=50', '--window=10')
-    git(dir, 'pack-refs', '--all', '--prune')
-    git(dir, 'prune-packed')
-    expect(readdirSync(join(dir, '.git', 'objects')).filter((n) => /^[0-9a-f]{2}$/.test(n))).toEqual([])
-    expect(existsSync(join(dir, '.git', 'refs', 'heads', 'main'))).toBe(false)
-    const idx = readdirSync(join(dir, '.git', 'objects', 'pack')).find((n) => n.endsWith('.idx')) ?? ''
-    const verify = git(dir, 'verify-pack', '-v', join('.git', 'objects', 'pack', idx)).toString()
-    expect(verify).toMatch(/^[0-9a-f]{40} blob +\d+ \d+ \d+ \d+ [0-9a-f]{40}$/m) // a deltified blob
-    await differential(dir, ['big.txt', 'bin.dat', 'dir/nested.md', 'dir', 'missing.md', 'a.md/x'], [...revs, 'HEAD', 'refs/heads/main', 'refs/tags/v1'], 'fast')
-  }, TIMEOUT)
-})
-
-describe('fallback to the git CLI is taken and equals git', () => {
-  test('split index (link extension)', async () => {
-    const dir = repo('split')
-    git(dir, 'update-index', '--split-index')
-    writeFileSync(join(dir, 'a.md'), 'a staged over a split index\n')
-    git(dir, 'add', 'a.md')
-    expect(readdirSync(join(dir, '.git')).some((n) => n.startsWith('sharedindex.'))).toBe(true)
-    expect(readFileSync(join(dir, '.git', 'index')).includes('link')).toBe(true)
-    expect(git(dir, 'show', ':a.md').toString()).toBe('a staged over a split index\n')
-    const trace = await differential(dir, ['a.md', 'b.md', 'missing.md'], [], 'cli')
-    for (const e of trace) expect(e.reason).toBe('unsupported: split index (link extension)')
-    // Object and ref reads do not touch the index and stay fast.
-    const { reader, last } = traced(dir)
-    expect(bytes(await reader.readAt('HEAD', 'a.md'))).toEqual(git(dir, 'show', 'HEAD:a.md'))
-    expect(last()?.via).toBe('fast')
   }, TIMEOUT)
 
-  test('forced read error: a corrupt loose object that git still reads from a pack', async () => {
-    const dir = repo('read-error')
-    writeFileSync(join(dir, 'a.md'), 'a staged, then corrupted on disk\n')
-    git(dir, 'add', 'a.md')
-    const oid = git(dir, 'rev-parse', ':a.md').toString().trim()
-    const loose = join(dir, '.git', 'objects', oid.slice(0, 2), oid.slice(2))
-    await differential(dir, ['a.md'], [], 'fast')
-    spawnSync('git', ['pack-objects', '-q', join('.git', 'objects', 'pack', 'pack')], { cwd: dir, env: ENV, input: oid + '\n' })
-    chmodSync(loose, 0o644)
-    writeFileSync(loose, 'this is not zlib data')
-    expect(git(dir, 'show', ':a.md').toString()).toBe('a staged, then corrupted on disk\n')
-    const trace = await differential(dir, ['a.md'], [], 'cli')
-    expect(trace[0]?.reason).toMatch(/^read error: /)
-
-  }, TIMEOUT)
-
-  test('layouts and revisions off the allowlist', async () => {
-    const stage = (dir: string) => {
-      writeFileSync(join(dir, 'a.md'), 'a staged\n')
-      git(dir, 'add', 'a.md')
-    }
-    const reasonOf = async (dir: string, env: Record<string, string> = ENV) => (await differential(dir, ['a.md', 'missing.md'], ['HEAD'], 'cli', env))[0]?.reason
-
+  test('sha256, reftable, split index, index v4, alternates, replace refs', async () => {
+    const sha256 = repo('sha256', '--object-format=sha256')
+    expect(await createGitReader(sha256, { env: ENV }).resolve('HEAD')).toMatch(/^[0-9a-f]{64}$/)
+    const split = repo('split')
+    git(split, 'update-index', '--split-index')
     const v4 = repo('index-v4')
     git(v4, 'update-index', '--index-version', '4')
-    stage(v4)
-    expect((await differential(v4, ['a.md'], [], 'cli'))[0]?.reason).toBe('unsupported: index version 4')
-
-    const sha256 = repo('sha256', '--object-format=sha256')
-    stage(sha256)
-    expect(await reasonOf(sha256)).toBe('unsupported: extension objectformat=sha256')
-
-    if (spawnSync('git', ['init', '-q', '--ref-format=reftable', mkdir('probe')], { env: ENV }).status === 0) {
-      const reftable = repo('reftable', '--ref-format=reftable')
-      stage(reftable)
-      expect(await reasonOf(reftable)).toBe('unsupported: extension refstorage=reftable')
-    }
-
-    const alt = repo('alternates')
-    stage(alt)
-    writeFileSync(join(alt, '.git', 'objects', 'info', 'alternates'), join(v4, '.git', 'objects') + '\n')
-    expect(await reasonOf(alt)).toBe('unsupported: alternates')
-    expect(await reasonOf(v4, { ...ENV, GIT_OBJECT_DIRECTORY: join(v4, '.git', 'objects') })).toBe('unsupported: GIT_OBJECT_DIRECTORY is set')
-
+    const origin = repo('origin')
+    git(origin, 'gc', '-q')
+    const alternates = mkdir('alternates')
+    git(alternates, 'clone', '-q', '--shared', origin, '.')
+    expect(existsSync(join(alternates, '.git/objects/info/alternates'))).toBe(true)
     const replaced = repo('replace')
-    stage(replaced)
-    git(replaced, 'commit', '-q', '-m', 'second')
     git(replaced, 'replace', git(replaced, 'rev-parse', 'HEAD:a.md').toString().trim(), git(replaced, 'rev-parse', 'HEAD:b.md').toString().trim())
-    expect(git(replaced, 'show', 'HEAD:a.md').toString()).toBe('b v0\n')
-    expect(await reasonOf(replaced)).toBe('unsupported: replace refs')
-
-    const plain = repo('revs')
-    stage(plain)
-    git(plain, 'commit', '-q', '-m', 'second')
-    const { reader, trace } = traced(plain)
-    for (const rev of ['HEAD~1', 'main', 'HEAD^{tree}', 'refs/heads/none', 'nope', '0000000000000000000000000000000000000000']) {
-      expect(await reader.resolve(rev)).toBe(oracle(plain, ENV, 'rev-parse', '--verify', '-q', rev + '^{object}')?.toString().trim() ?? null)
-      expect(bytes(await reader.readAt(rev, 'a.md'))).toEqual(blobOracle(plain, ENV, rev + ':a.md'))
+    const dirs = [sha256, split, v4, alternates, replaced]
+    if (spawnSync('git', ['init', '-q', '--ref-format=reftable', mkdir('probe')], { env: ENV }).status === 0) dirs.push(repo('reftable', '--ref-format=reftable'))
+    for (const dir of dirs) {
+      await same(dir, PATHS, ['HEAD', 'refs/heads/main'])
+      stage(dir, 'dir/nested.md', 'nested staged\n')
+      await same(dir, PATHS, ['HEAD'])
+      expect(await readHead(dir, ENV)).toBe(git(dir, 'rev-parse', 'HEAD').toString().trim())
     }
-    expect(trace.filter((e) => e.via !== 'cli')).toEqual([])
-    for (const path of ['./a.md', '/a.md', 'dir/../a.md', '']) {
-      expect(bytes(await reader.readIndexFile(path))).toEqual(oracle(plain, ENV, 'cat-file', 'blob', ':0:' + path))
-      expect(trace[trace.length - 1]?.reason).toBe('unsupported: path is not a clean root-relative path')
-    }
+    expect(readdirSync(join(split, '.git')).some((n) => n.startsWith('sharedindex.'))).toBe(true)
+  }, TIMEOUT)
 
+  test('unborn branch: null; outside a repository: an error', async () => {
     const unborn = mkdir('unborn')
     git(unborn, 'init', '-q', '-b', 'main')
-    const u = traced(unborn)
-    expect(await u.reader.resolve('HEAD')).toBeNull()
-    expect(await u.reader.readIndexFile('a.md')).toBeNull()
-    expect(u.trace.map((e) => e.via)).toEqual(['cli', 'cli']) // no ref and no index file yet
-
-    const outside = traced(mkdir('not-a-repo'), { ...ENV, GIT_CEILING_DIRECTORIES: ROOT })
-    await expect(outside.reader.readIndexFile('a.md')).rejects.toThrow(/git cat-file failed/)
+    const reader = createGitReader(unborn, { env: ENV })
+    expect(await reader.resolve('HEAD')).toBeNull()
+    expect(await reader.readIndexFile('a.md')).toBeNull()
+    expect(await readHead(unborn, ENV)).toBeNull()
+    const outside = createGitReader(mkdir('not-a-repo'), { env: { ...ENV, GIT_CEILING_DIRECTORIES: ROOT } })
+    await expect(outside.readIndexFile('a.md')).rejects.toThrow(/git cat-file failed \(exit 128\)/)
   }, TIMEOUT)
 })
 
-
-describe('mergeBase', () => {
-  const commit = (dir: string, file: string, text: string, msg: string, date: number) => {
-    writeFileSync(join(dir, file), text)
-    git(dir, 'add', file)
-    const r = spawnSync('git', ['commit', '-q', '-m', msg], { cwd: dir, env: { ...ENV, GIT_COMMITTER_DATE: date + ' +0000', GIT_AUTHOR_DATE: date + ' +0000' } })
-    if (r.status !== 0) throw new Error('commit failed: ' + r.stderr.toString())
-    return git(dir, 'rev-parse', 'HEAD').toString().trim()
-  }
-  /** Every pair against `git merge-base`, with the path each one must take. */
-  const against = async (dir: string, pairs: [string, string][], via: 'fast' | 'cli') => {
-    const { reader, trace } = traced(dir)
-    for (const [a, b] of pairs) {
-      expect(await reader.mergeBase(a, b)).toBe(oracle(dir, ENV, 'merge-base', a, b)?.toString().trim() ?? null)
+describe('same answers as git for every entry', () => {
+  test('paths with spaces, quotes, newlines, a final carriage return and bytes that are not UTF-8', async () => {
+    const dir = repo('odd-paths')
+    const oid = git(dir, 'rev-parse', ':a.md').toString().trim()
+    const odd = [' lead and trail ', 'q"uo\'te\\.md', 'new\nline.md', 'cr\r', 'cr\r\nlf.md', 'tab\t.md', 'é — ü.md', 'x missing']
+    const entries = odd.map((p) => Buffer.from('100644 ' + oid + '\t' + p + '\0'))
+    entries.push(Buffer.concat([Buffer.from('100644 ' + oid + '\tcaf'), Buffer.from([0xe9]), Buffer.from('.md\0')]))
+    const r = spawnSync('git', ['update-index', '-z', '--index-info'], { cwd: dir, env: ENV, input: Buffer.concat(entries) })
+    expect(r.status).toBe(0)
+    git(dir, 'commit', '-q', '-m', 'odd')
+    expect(git(dir, 'ls-files', '-z').includes(Buffer.from([0x66, 0xe9, 0x2e]))).toBe(true)
+    const reader = createGitReader(dir, { env: ENV })
+    for (const path of odd) {
+      expect(text(await reader.readIndexFile(path))).toBe('a v0\n')
+      expect(text(await reader.readAt('HEAD', path))).toBe('a v0\n')
     }
-    expect(trace.map((e) => e.op)).toEqual(pairs.map(() => 'mergeBase'))
-    expect(trace.map((e) => e.via)).toEqual(pairs.map(() => via))
-    return trace
+    // Such a name decodes to U+FFFD, which is another path; an absent odd path is absent as well.
+    for (const path of ['caf\u{fffd}.md', 'no\nsuch', 'no\r', 'a.md\0x']) {
+      expect(await reader.readIndexFile(path)).toBeNull()
+      expect(await reader.readAt('HEAD', path)).toBeNull()
+    }
+    expect(text(await reader.readIndexFile('b.md'))).toBe('b v0\n') // the answers are still in step
+    await expect(reader.resolve('HEAD\ninfo HEAD')).rejects.toThrow(/cannot be asked/)
+  }, TIMEOUT)
+
+  test('submodule and symlink entries', async () => {
+    const dir = repo('entries')
+    symlinkSync('a.md', join(dir, 'link'))
+    git(dir, 'add', 'link')
+    git(dir, 'update-index', '--add', '--cacheinfo', '160000,' + '1'.repeat(40) + ',sub')
+    git(dir, 'commit', '-q', '-m', 'entries')
+    await same(dir, ['link', 'sub', 'sub/a.md', 'a.md'], ['HEAD'])
+    const reader = createGitReader(dir, { env: ENV })
+    expect(text(await reader.readIndexFile('link'))).toBe('a.md')
+    expect(await reader.readIndexFile('sub')).toBeNull()
+  }, TIMEOUT)
+
+  test('blobs: empty, with NUL bytes, without a final newline, several MB; reads asked at once', async () => {
+    const dir = repo('blobs')
+    const blobs: Record<string, Buffer> = {
+      empty: Buffer.alloc(0),
+      nul: Buffer.from('a\0b\n\0'),
+      header: Buffer.from('1'.repeat(40) + ' blob 3\nabc\n'),
+      big: randomBytes(5_000_000),
+    }
+    for (const [path, content] of Object.entries(blobs)) stage(dir, path, content)
+    git(dir, 'commit', '-q', '-m', 'blobs')
+    const reader = createGitReader(dir, { env: ENV })
+    const names = [...Object.keys(blobs), ...Object.keys(blobs).reverse()]
+    const got = await Promise.all(names.flatMap((p) => [reader.readIndexFile(p), reader.readAt('HEAD', p)]))
+    names.forEach((p, i) => {
+      for (const one of [got[2 * i], got[2 * i + 1]]) expect(bytes(one ?? null)?.equals(blobs[p] ?? Buffer.alloc(1))).toBe(true)
+    })
+  }, TIMEOUT)
+
+  test('an index changed after the first read is read again', async () => {
+    const dir = repo('index-change')
+    const reader = createGitReader(dir, { env: ENV })
+    expect(text(await reader.readIndexFile('a.md'))).toBe('a v0\n')
+    stage(dir, 'a.md', 'a v1\n')
+    expect(text(await reader.readIndexFile('a.md'))).toBe('a v1\n')
+  }, TIMEOUT)
+})
+
+describe('inside a pre-commit hook', () => {
+  /** Commits with a hook that reads every path; the index git names there, and what was read. */
+  function hooked(dir: string, args: string[]): { index: string; files: Record<string, string | null>; head: string } {
+    const out = mkdir('hook-out')
+    writeFileSync(
+      join(out, 'hook.ts'),
+      `import { createGitReader } from ${JSON.stringify(READER)}
+const reader = createGitReader(process.cwd())
+const files: Record<string, string | null> = {}
+for (const p of ['a.md', 'b.md']) files[p] = Buffer.from((await reader.readIndexFile(p)) ?? 'ABSENT').toString()
+await Bun.write(${JSON.stringify(join(out, 'result.json'))}, JSON.stringify({ index: process.env.GIT_INDEX_FILE, files, head: await reader.resolve('HEAD') }))
+`,
+    )
+    const hook = join(resolve(dir, git(dir, 'rev-parse', '--git-common-dir').toString().trim()), 'hooks', 'pre-commit')
+    mkdirSync(resolve(hook, '..'), { recursive: true })
+    writeFileSync(hook, '#!/bin/sh\nexec "' + process.execPath + '" "' + join(out, 'hook.ts') + '"\n')
+    chmodSync(hook, 0o755)
+    const head = git(dir, 'rev-parse', 'HEAD').toString().trim()
+    git(dir, 'commit', '-q', '-m', 'hooked', ...args)
+    const result = JSON.parse(readFileSync(join(out, 'result.json'), 'utf8'))
+    expect(result.head).toBe(head)
+    return result
   }
-  // main: 1-2-3-M(4)   side: 2-s1-s2, merged into main at M; topic forks at 3.
-  const history = () => {
+
+  test('commit, commit -a and commit <path> each read the index being committed', () => {
+    const dir = repo('hook')
+    stage(dir, 'a.md', 'a staged\n')
+    writeFileSync(join(dir, 'a.md'), 'a worktree only\n')
+    const plain = hooked(dir, [])
+    expect(basename(plain.index)).toBe('index')
+    expect(plain.files).toEqual({ 'a.md': 'a staged\n', 'b.md': 'b v0\n' })
+    const all = hooked(dir, ['-a'])
+    expect(basename(all.index)).toBe('index.lock')
+    expect(all.files).toEqual({ 'a.md': 'a worktree only\n', 'b.md': 'b v0\n' })
+    stage(dir, 'a.md', 'a staged, not committed\n')
+    writeFileSync(join(dir, 'b.md'), 'b by path\n')
+    const partial = hooked(dir, ['b.md'])
+    expect(basename(partial.index)).toMatch(/^next-index-\d+\.lock$/)
+    expect(partial.files).toEqual({ 'a.md': 'a worktree only\n', 'b.md': 'b by path\n' })
+  }, TIMEOUT)
+
+  test('commit -a in a linked worktree', () => {
+    const wt = join(mkdir('hook-linked'), 'wt')
+    git(repo('hook-main'), 'worktree', 'add', '-q', '-b', 'side', wt)
+    writeFileSync(join(wt, 'b.md'), 'b linked\n')
+    const r = hooked(wt, ['-a'])
+    expect(r.index).toContain('/worktrees/')
+    expect(r.files).toEqual({ 'a.md': 'a v0\n', 'b.md': 'b linked\n' })
+  }, TIMEOUT)
+})
+
+describe('mergeBase equals git merge-base', () => {
+  const commitTree = (dir: string, ...parents: string[]): string =>
+    git(dir, 'commit-tree', 'HEAD^{tree}', '-m', 'c' + seq++, ...parents.flatMap((p) => ['-p', p])).toString().trim()
+
+  test('ancestors, forks, merges, two bases, unrelated and long histories', async () => {
     const dir = repo('merge-base')
-    commit(dir, 'a.md', '1\n', 'one', 1_700_000_100)
-    git(dir, 'branch', 'side')
-    commit(dir, 'a.md', '2\n', 'two', 1_700_000_200)
-    git(dir, 'checkout', '-q', 'side')
-    commit(dir, 'b.md', 's1\n', 's1', 1_700_000_250)
-    commit(dir, 'b.md', 's2\n', 's2', 1_700_000_260)
-    git(dir, 'checkout', '-q', 'main')
-    git(dir, 'branch', 'topic')
-    spawnSync('git', ['merge', '-q', '--no-edit', 'side'], { cwd: dir, env: { ...ENV, GIT_COMMITTER_DATE: '1700000300 +0000' } })
-    git(dir, 'checkout', '-q', 'topic')
-    commit(dir, 'c.md', 't\n', 't1', 1_700_000_400)
-    git(dir, 'update-ref', 'refs/remotes/origin/main', 'main')
-    return dir
-  }
-  const PAIRS: [string, string][] = [
-    ['refs/remotes/origin/main', 'HEAD'],
-    ['HEAD', 'refs/heads/main'],
-    ['refs/heads/side', 'refs/heads/topic'],
-    ['refs/heads/side', 'refs/heads/main'], // an ancestor: itself
-    ['HEAD', 'HEAD'],
+    const root = commitTree(dir)
+    const lone = commitTree(dir)
+    const x = commitTree(dir, root)
+    const y = commitTree(dir, root)
+    const xy = commitTree(dir, x, y)
+    const yx = commitTree(dir, y, x)
+    let far = xy
+    for (let i = 0; i < 40; i++) far = commitTree(dir, far)
+    git(dir, 'tag', '-a', '-m', 't', 'tagged', x)
+    const revs = [root, lone, x, y, xy, yx, far, far + '~3', 'tagged']
+    expect(git(dir, 'merge-base', '--all', xy, yx).toString().trim().split('\n').length).toBe(2)
+    const reader = createGitReader(dir, { env: ENV })
+    for (const a of revs) for (const b of revs) expect(await reader.mergeBase(a, b)).toBe(oracle(dir, ENV, 'merge-base', a, b)?.toString().trim() ?? null)
+    expect(await reader.mergeBase(root, lone)).toBeNull()
+    await expect(reader.mergeBase('HEAD', 'refs/heads/none')).rejects.toThrow(/git merge-base failed/)
+
+    // A shallow file cuts history that the objects still hold.
+    writeFileSync(join(dir, '.git', 'shallow'), x + '\n')
+    expect(oracle(dir, ENV, 'merge-base', root, x)).toBeNull()
+    expect(await createGitReader(dir, { env: ENV }).mergeBase(root, x)).toBeNull()
+  }, TIMEOUT)
+})
+
+describe('a failing git is an error on every read, never "absent"', () => {
+  const OID = '1'.repeat(40)
+  const failures: [name: string, env: () => Record<string, string>, error: RegExp][] = [
+    ['git is not installed', () => ({ ...ENV, PATH: mkdir('empty') }), /cannot run git/],
+    ['git is older than 2.36', () => shim('echo "error: unknown option" >&2; exit 129'), /needs git 2\.36 or newer/],
+    ['git is killed', () => shim('read -r line; kill -9 $$'), /git cat-file failed \(SIGKILL\)/],
+    ['git ends before it answers', () => shim('read -r line; echo broken >&2; exit 3'), /git cat-file failed \(exit 3\): broken/],
+    ['git ends inside the content', () => shim('read -r line; printf "' + OID + ' blob 100\\nabc"'), /git cat-file failed \(exit 0\)/],
+    ['git ends inside the header', () => shim('read -r line; printf "' + OID + ' blob"'), /git cat-file failed \(exit 0\)/],
+    ['the header is malformed', () => shim('while read -r line; do echo "' + OID + ' blob many"; done'), /a line that is no answer/],
+    ['the answer is for another name', () => shim('while read -r line; do echo "other missing"; done'), /a line that is no answer/],
+    ['the content is longer than its header says', () => shim('while read -r line; do printf "' + OID + ' blob 3\\nabcd\\n"; done'), /does not end where its header says/],
   ]
+  for (const [name, env, error] of failures) {
+    test(name, async () => {
+      const reader = createGitReader(repo('failing'), { env: env() })
+      await expect(reader.readIndexFile('a.md')).rejects.toThrow(error)
+      await expect(reader.readAt('HEAD', 'a.md')).rejects.toThrow(error)
+      await expect(reader.resolve('HEAD')).rejects.toThrow(error)
+      await expect(reader.mergeBase('HEAD', 'HEAD')).rejects.toThrow(error)
+    }, TIMEOUT)
+  }
 
-  test('loose and packed objects match git merge-base on the fast path', async () => {
-    const dir = history()
-    expect((await against(dir, PAIRS, 'fast')).length).toBe(PAIRS.length)
-    // topic forks at commit two, below the merge on main.
-    expect(await traced(dir).reader.mergeBase('refs/remotes/origin/main', 'HEAD')).toBe(git(dir, 'rev-parse', 'topic~1').toString().trim())
-    git(dir, 'gc', '-q', '--aggressive')
-    expect(existsSync(join(dir, '.git', 'packed-refs'))).toBe(true)
-    expect((await against(dir, PAIRS, 'fast')).length).toBe(PAIRS.length)
+  test('zhrn plan guard refuses with each of them', () => {
+    const dir = repo('guard')
+    const zhrn = (env: Record<string, string>, ...args: string[]) => spawnSync(process.execPath, [CLI, 'plan', ...args], { cwd: dir, env, encoding: 'utf8' })
+    const made = zhrn(ENV, 'new', 'alpha', '--lane', 'high-risk', '--phase', 'one', '--classes', 'unit', '--proof', 'true')
+    expect(made.stderr + made.stdout + made.status).toEndWith('0')
+    git(dir, 'add', '.')
+    expect(zhrn(ENV, 'guard', '--staged').status).toBe(0)
+    for (const [name, env] of failures.slice(1)) {
+      const r = zhrn(env(), 'guard', '--staged')
+      expect([name, r.status === 0]).toEqual([name, false])
+    }
+  }, TIMEOUT)
+})
+
+describe('the git process and the runtime', () => {
+  /** Runs a script with `reader` in scope; every cat-file process writes its pid to a file. */
+  function start(body: string, catFile = 'exec "' + GIT + '" "$@"') {
+    const dir = repo('process')
+    const out = mkdir('process-out')
+    const pids = join(out, 'pids')
+    writeFileSync(join(out, 'run.ts'), `import { createGitReader } from ${JSON.stringify(READER)}\nconst reader = createGitReader(process.cwd())\n${body}\n`)
+    const child = spawn(process.execPath, [join(out, 'run.ts')], { cwd: dir, env: shim('echo $$ >>"' + pids + '"\n' + catFile), stdio: ['ignore', 'pipe', 'inherit'], timeout: 20_000 })
+    let printed = ''
+    child.stdout.on('data', (d) => (printed += d))
+    const closed = new Promise<{ code: number | null; signal: string | null }>((done) => child.on('exit', (code, signal) => done({ code, signal })))
+    const alive = (): number[] =>
+      (existsSync(pids) ? readFileSync(pids, 'utf8').trim().split('\n').map(Number) : []).filter((pid) => {
+        try {
+          return process.kill(pid, 0)
+        } catch {
+          return false
+        }
+      })
+    return { child, closed, printed: () => printed, pids: () => readFileSync(pids, 'utf8').trim().split('\n').length, alive }
+  }
+
+  async function until(what: string, done: () => boolean): Promise<void> {
+    for (const end = Date.now() + 10_000; !done(); await Bun.sleep(10)) if (Date.now() > end) throw new Error('timed out: ' + what)
+  }
+
+  test('a slow answer is waited for, and an idle reader lets the runtime end', async () => {
+    const run = start("console.log(Buffer.from((await reader.readIndexFile('a.md')) ?? 'ABSENT').toString())", 'sleep 1; exec "' + GIT + '" "$@"')
+    expect(await run.closed).toEqual({ code: 0, signal: null })
+    await until('output', () => run.printed() !== '')
+    expect(run.printed()).toBe('a v0\n\n')
+    await until('git to end', () => run.alive().length === 0)
   }, TIMEOUT)
 
-  test('unrelated histories: null, as git merge-base exits 1', async () => {
-    const dir = history()
-    git(dir, 'checkout', '-q', '--orphan', 'lone')
-    commit(dir, 'z.md', 'z\n', 'lone', 1_700_000_500)
-    await against(dir, [['HEAD', 'refs/heads/main']], 'fast')
-    expect(await traced(dir).reader.mergeBase('HEAD', 'refs/heads/main')).toBeNull()
-  }, TIMEOUT)
-
-  test('criss-cross: two merge bases go to the CLI, which picks as git does', async () => {
-    const dir = repo('criss-cross')
-    commit(dir, 'a.md', 'base\n', 'base', 1_700_000_100)
-    git(dir, 'branch', 'b')
-    commit(dir, 'x.md', 'x\n', 'x', 1_700_000_200)
-    git(dir, 'checkout', '-q', 'b')
-    commit(dir, 'y.md', 'y\n', 'y', 1_700_000_210)
-    const env = { ...ENV, GIT_COMMITTER_DATE: '1700000300 +0000' }
-    spawnSync('git', ['merge', '-q', '--no-edit', 'main'], { cwd: dir, env })
-    git(dir, 'checkout', '-q', 'main')
-    spawnSync('git', ['merge', '-q', '--no-edit', 'b~1'], { cwd: dir, env })
-    expect(oracle(dir, ENV, 'merge-base', '--all', 'main', 'b')?.toString().trim().split('\n').length).toBe(2)
-    const trace = await against(dir, [['refs/heads/main', 'refs/heads/b']], 'cli')
-    expect(trace[0]?.reason).toBe('unsupported: more than one merge base candidate')
-  }, TIMEOUT)
-
-  test('off the allowlist: shallow repositories and revision syntax go to the CLI', async () => {
-    const dir = history()
-    const rev = await against(dir, [['main~1', 'HEAD']], 'cli')
-    expect(rev[0]?.reason).toBe('unsupported: revision syntax not on the allowlist')
-    const shallow = mkdir('shallow')
-    git(shallow, 'clone', '-q', '--depth', '2', 'file://' + dir, '.')
-    const s = await against(shallow, [['HEAD', 'HEAD']], 'cli')
-    expect(s[0]?.reason).toBe('unsupported: shallow')
-    await expect(traced(dir).reader.mergeBase('HEAD', 'refs/heads/none')).rejects.toThrow(/git merge-base failed/)
+  test('no git process is left after an exit, a changed index, SIGTERM or SIGKILL, even with a background child', async () => {
+    const read = "await reader.readIndexFile('a.md')\n"
+    const exit = start(read + "Bun.spawnSync(['git', 'rm', '-q', '--cached', 'b.md'])\n" + read + "Bun.spawnSync(['sh', '-c', 'sleep 20 >/dev/null 2>&1 & echo $!'], { stdout: 'inherit' })\nprocess.exit(1)")
+    expect((await exit.closed).code).toBe(1)
+    await until('git to end', () => exit.alive().length === 0)
+    expect(exit.pids()).toBe(2)
+    await until('output', () => exit.printed() !== '')
+    process.kill(Number(exit.printed())) // the background child was still there; throws if it was not
+    for (const signal of ['SIGTERM', 'SIGKILL'] as const) {
+      const idle = start(read + "console.log('ready')\nsetInterval(() => {}, 1000)")
+      await until('ready', () => idle.printed() !== '')
+      const reading = start(read, 'exec cat >/dev/null')
+      await until('git to start', () => reading.alive().length === 1)
+      for (const run of [idle, reading]) {
+        run.child.kill(signal)
+        expect((await run.closed).signal).toBe(signal)
+        await until('git to end', () => run.alive().length === 0)
+      }
+    }
   }, TIMEOUT)
 })
