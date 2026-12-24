@@ -17,39 +17,29 @@ export function tokenize(value: string): string[] {
 
 /**
  * A bash `[[ path == glob ]]` pattern, ported from bash 5.3 lib/glob/sm_loop.c (GMATCH,
- * BRACKMATCH, PATSCAN, EXTMATCH) under the flags [[ ]] passes, FNM_EXTMATCH only, over code
- * points as in a UTF-8 locale. So "*" also crosses "/" (dir/** covers the subtree), extglob
- * ?(..) *(..) +(..) @(..) !(..) is on, a bracket takes [:class:], [.sym.], ranges by code point
- * (globasciiranges) and backslash escapes, an unclosed "[" is literal, and bash's own corner
- * cases (an unclosed group compares literally; "*" before an extglob needs one more character)
- * carry over.
+ * BRACKMATCH) over code points as in a UTF-8 locale. So "*" also crosses "/" (dir/** covers the
+ * subtree), a bracket takes [:class:], [.sym.], ranges by code point (globasciiranges) and
+ * backslash escapes, and an unclosed "[" is literal.
+ *
+ * An extended glob ?(..) *(..) +(..) @(..) !(..) throws GlobError. An opener that is escaped or
+ * inside a bracket is not one, and matches as bash reads it.
  *
  * Where bash asks libc (wcscoll, wctype), the answer differs between macOS and glibc, so there is
  * no bash behaviour to match. A pattern holding such a construct throws GlobError (fail closed):
  * an [=c=] equivalence class, a [.sym.] range endpoint, a class name outside the 12 POSIX classes
  * plus "word" and "ascii". The check is textual and does not track brackets, so it also refuses
- * a few globs bash reads by code point (rel-[.]*\/v[0-9.]*); it never lets one through. Two libc
- * dependences are kept: a [:class:] tested against a character above ASCII reads Unicode
- * categories (bash's own answer varies by platform there), and the literal compare of an
- * unclosed extglob group uses code-point equality where bash calls wcscoll (equal for every
- * string pair a UTF-8 locale does not fold).
- * A match costing more than GLOB_STEP_BUDGET steps also throws. The budget caps steps, not
- * time: a long glob on a long path can still take seconds before it answers or throws.
+ * a few globs bash reads by code point (rel-[.]*\/v[0-9.]*); it never lets one through. One libc
+ * dependence is kept: a [:class:] tested against a character above ASCII reads Unicode
+ * categories (bash's own answer varies by platform there).
  * Change the port only alongside the bash source.
  */
 export function globMatches(glob: string, path: string): boolean {
   const reason = unsupported(glob)
   if (reason !== null) throw new GlobError(glob, reason)
-  const m = new Matcher(glob, path)
-  try {
-    return m.gmatch(0, Array.from(path).length, 0, Array.from(glob).length, null) === 0
-  } catch (e) {
-    if (e instanceof RangeError) throw new GlobError(glob, 'too deep to match')
-    throw e
-  }
+  return new Matcher(glob, path).gmatch(0, 0, null) === 0
 }
 
-/** A glob zhrn refuses to match: a libc-dependent construct, or a match over the step budget. */
+/** A glob zhrn refuses to match: an extended glob or a libc-dependent construct. */
 export class GlobError extends Error {
   constructor(glob: string, reason: string) {
     super(`glob ${JSON.stringify(glob)}: ${reason}`)
@@ -57,18 +47,21 @@ export class GlobError extends Error {
   }
 }
 
-/** Matcher steps (gmatch, patscan and bracket calls) one globMatches call may take; real path globs stay far below it. */
-export const GLOB_STEP_BUDGET = 1_000_000
-
+/** A [.sym.] or [:class:] inside a bracket. */
+const SUB = String.raw`\[(?:\.(?:(?!\.\])[^])*\.|:[^\]]*:)\]`
+/** One escaped character, one closed bracket, or (captured) an extended glob opener outside both. */
+const EXTGLOB = new RegExp(String.raw`\\[^]?|\[[!^]?\]?(?:\\[^]|${SUB}|(?!${SUB})[^\]\\])*\]|([!@?+*]\()`, 'gu')
 const CLASS_NAMES = new Set(['alpha', 'upper', 'lower', 'digit', 'xdigit', 'space', 'print', 'punct', 'graph', 'cntrl', 'blank', 'alnum', 'word', 'ascii'])
 const checked = new Map<string, string | null>()
 
-/** Why a glob holds a libc-dependent construct, or null. Errs toward refusing (fail closed). */
+/** Why a glob is refused, or null. Errs toward refusing (fail closed). */
 function unsupported(glob: string): string | null {
   let reason = checked.get(glob)
   if (reason !== undefined) return reason
   reason = null
-  if (/\[=[^]*?=\]/u.test(glob)) reason = 'looks like an [=c=] equivalence class, which depends on the libc collation'
+  const opener = Array.from(glob.matchAll(EXTGLOB), (m) => m[1]).find((o) => o !== undefined)
+  if (opener !== undefined) reason = `uses the extended glob "${opener}", which zhrn does not support`
+  else if (/\[=[^]*?=\]/u.test(glob)) reason = 'looks like an [=c=] equivalence class, which depends on the libc collation'
   else if (/\[\.[^]*?\.\]-[^\]]|-\\?\[\.[^]*?\.\]/u.test(glob)) reason = 'looks like a [.sym.] range endpoint, which depends on the libc collation'
   else {
     for (const m of glob.matchAll(/\[:([^]*?):\]/gu)) {
@@ -83,7 +76,7 @@ function unsupported(glob: string): string | null {
   return reason
 }
 
-const NUL = '' // the C string terminator: reads past a sub-pattern's end see the rest of the pattern, then NUL
+const NUL = '' // the C string terminator: reads past the end see NUL
 const NOMATCH = 1
 /** smatch.c INVALID (WEOF): an unknown collating symbol, compared as an unsigned wchar, so above every character. */
 const INVALID = 0xffffffff
@@ -92,7 +85,6 @@ type Ends = { pattern: number | null; string: number }
 class Matcher {
   private readonly p: string[]
   private readonly s: string[]
-  private steps = 0
   constructor(glob: string, path: string) {
     this.p = [...Array.from(glob), NUL]
     this.s = [...Array.from(path), NUL]
@@ -102,18 +94,14 @@ class Matcher {
     return this.p[i] ?? NUL
   }
 
-  private step(): void {
-    if (++this.steps > GLOB_STEP_BUDGET) throw new GlobError(this.p.join(''), `over ${GLOB_STEP_BUDGET} steps to match`)
-  }
-
-  gmatch(string: number, se: number, pattern: number, pe: number, ends: Ends | null): number {
-    this.step()
+  gmatch(string: number, pattern: number, ends: Ends | null): number {
+    const se = this.s.length - 1
+    const pe = this.p.length - 1
     let p = pattern
     let n = string
     while (p < pe) {
       let c = this.at(p++)
       let sc = n < se ? (this.s[n] as string) : NUL
-      if (this.at(p) === '(' && c !== NUL && '+*?@!'.includes(c)) return this.extmatch(c, n, se, p, pe)
       switch (c) {
         case '?':
           if (sc === NUL) return NOMATCH
@@ -133,32 +121,20 @@ class Matcher {
           }
           if (p === pe) return 0
           for (c = this.at(p++); c === '?' || c === '*'; c = this.at(p++)) {
-            if (c === '?' && this.at(p) === '(') {
-              if (this.extmatch(c, n, se, p, pe) === 0) return 0
-              p = this.patscan(p + 1, pe, NUL) ?? pe
-            } else if (c === '?') {
+            if (c === '?') {
               if (sc === NUL) return NOMATCH
               n++
               sc = n < se ? (this.s[n] as string) : NUL
-            }
-            if (c === '*' && this.at(p) === '(') {
-              for (let newn = n; newn < se; ++newn) if (this.extmatch(c, newn, se, p, pe) === 0) return 0
-              p = this.patscan(p + 1, pe, NUL) ?? pe
             }
             if (p === pe) break
           }
           if (c === NUL) return 0
           if (p === pe && (c === '?' || c === '*')) return 0
-          if (n === se && (c === '!' || c === '?') && this.at(p) === '(') {
-            --p
-            if (this.extmatch(c, n, se, p, pe) === 0) return c === '!' ? NOMATCH : 0
-            return c === '!' ? 0 : NOMATCH
-          }
           const c1 = c === '\\' ? this.at(p) : c
           const end: Ends = { pattern: null, string: 0 }
           for (--p; n < se; ++n) {
-            if (this.at(p + 1) !== '(' && !'?*+@!'.includes(this.at(p)) && c !== '[' && this.s[n] !== c1) continue
-            if (this.gmatch(n, se, p, pe, end) === 0) {
+            if (c !== '[' && this.s[n] !== c1) continue
+            if (this.gmatch(n, p, end) === 0) {
               if (end.pattern === null) return 0
               break
             }
@@ -203,7 +179,6 @@ class Matcher {
 
   /** BRACKMATCH: `p0` is just past the "["; the index after the bracket, or null for no match. */
   private brackmatch(p0: number, testc: string): number | null {
-    this.step()
     const test = cp(testc)
     const savep = p0
     const unclosed = () => (testc === '[' ? savep : null)
@@ -302,107 +277,6 @@ class Matcher {
       }
     }
     return not ? null : p
-  }
-
-  /** PATSCAN: the index just past the matching ")" (delim NUL) or "|", or null. */
-  private patscan(string: number, end: number, delim: string): number | null {
-    this.step()
-    let pnest = 0
-    let bnest = 0
-    let skip = false
-    let bfirst = -1
-    if (string === end) return null
-    for (let s = string; this.at(s) !== NUL; s++) {
-      if (s >= end) return s
-      if (skip) {
-        skip = false
-        continue
-      }
-      switch (this.at(s)) {
-        case '\\':
-          skip = true
-          break
-        case '[':
-          if (bnest === 0) {
-            bfirst = s + 1
-            if (this.at(bfirst) === '!' || this.at(bfirst) === '^') bfirst++
-            bnest++
-          } else if (this.at(s + 1) === ':' || this.at(s + 1) === '.' || this.at(s + 1) === '=') {
-            const t = this.subbracket(s + 1)
-            if (t !== null) s = t + 2 - 1
-          }
-          break
-        case ']':
-          if (bnest && s !== bfirst) {
-            bnest--
-            bfirst = -1
-          }
-          break
-        case '(':
-          if (bnest === 0) pnest++
-          break
-        case ')':
-          if (bnest === 0 && pnest-- <= 0) return s + 1
-          break
-        case '|':
-          if (bnest === 0 && pnest === 0 && delim === '|') return s + 1
-          break
-      }
-    }
-    return null
-  }
-
-  private extmatch(xc: string, s: number, se: number, p: number, pe: number): number {
-    const prest = this.patscan(p + (this.at(p) === '(' ? 1 : 0), pe, NUL)
-    if (prest === null) {
-      const a = this.p.slice(p - 1, pe).join('')
-      const b = this.s.slice(s, se).join('')
-      return pe - (p - 1) === se - s && a === b ? 0 : NOMATCH
-    }
-    let pnext: number | null
-    switch (xc) {
-      case '+':
-      case '*':
-        if (xc === '*' && this.gmatch(s, se, prest, pe, null) === 0) return 0
-        for (let psub = p + 1; ; psub = pnext) {
-          pnext = this.patscan(psub, pe, '|')
-          if (pnext === null) return NOMATCH
-          for (let srest = s; srest <= se; srest++) {
-            const m1 = this.gmatch(s, srest, psub, pnext - 1, null) === 0
-            if (
-              m1 &&
-              (this.gmatch(srest, se, prest, pe, null) === 0 || (s !== srest && this.gmatch(srest, se, p - 1, pe, null) === 0))
-            )
-              return 0
-          }
-          if (pnext === prest) break
-        }
-        return NOMATCH
-      case '?':
-      case '@':
-        if (xc === '?' && this.gmatch(s, se, prest, pe, null) === 0) return 0
-        for (let psub = p + 1; ; psub = pnext) {
-          pnext = this.patscan(psub, pe, '|')
-          if (pnext === null) return NOMATCH
-          for (let srest = prest === pe ? se : s; srest <= se; srest++) {
-            if (this.gmatch(s, srest, psub, pnext - 1, null) === 0 && this.gmatch(srest, se, prest, pe, null) === 0) return 0
-          }
-          if (pnext === prest) break
-        }
-        return NOMATCH
-      default: // '!'
-        for (let srest = s; srest <= se; srest++) {
-          let m1 = false
-          for (let psub = p + 1; ; psub = pnext) {
-            pnext = this.patscan(psub, pe, '|')
-            if (pnext === null) return NOMATCH
-            if ((m1 = this.gmatch(s, srest, psub, pnext - 1, null) === 0)) break
-            if (pnext === prest) break
-          }
-          if (!m1 && this.gmatch(srest, se, prest, pe, null) === 0) return 0
-        }
-        return NOMATCH
-    }
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { GLOB_STEP_BUDGET, GlobError, globMatches, pathLists, tokenize } from '../../../src/paths'
+import { GlobError, globMatches, pathLists, tokenize } from '../../../src/paths'
 import { raiseLane, reviewGlobs } from '../../../src/plan/guard'
 
 describe('tokenize', () => {
@@ -66,23 +66,11 @@ describe('globMatches', () => {
     ["[![:digit:]]", "a", true],
     ["a[\\]]b", "a]b", true],
     ["a[\\]]b", "a\\b", false],
-    ["@(a|b)", "a", true],
-    ["@(a|b)", "ab", false],
-    ["!(x)", "y", true],
-    ["!(x)", "x", false],
-    ["+(a)", "aaa", true],
-    ["+(a)", "", false],
-    ["*(ab)c", "ababc", true],
-    ["?(x)y", "y", true],
     ["[[.a.]]", "a", true],
     ["[[.hyphen.]]", "-", true],
     ["[[.zzz.]]", "z", false],
     ["?", "😀", true],
     ["??", "😀", false],
-    ["*([)", "", false],
-    ["*([)", "*([)", true],
-    ["**+(|)", "b", false],
-    ["*!(|-)?(.)", "", true],
     ["a\\", "a\\", true],
     ["a[b", "a[b", true],
     ["a[b", "ab", false],
@@ -93,6 +81,21 @@ describe('globMatches', () => {
     ["[a-]", "-", true],
     ["[]a]", "]", true],
     ["[!]a]", "b", true],
+    // Look-alikes of an extended glob: a bare group, an escaped opener, an opener inside a closed bracket.
+    ["(a|b)", "(a|b)", true],
+    ["(a|b)", "a", false],
+    ["app/(group)/**", "app/(group)/p.ts", true],
+    ["a@b", "a@b", true],
+    ["a!b(c)", "a!b(c)", true],
+    ["\\@(a)", "@(a)", true],
+    ["\\@(a)", "a", false],
+    ["@\\(a)", "@(a)", true],
+    ["*\\(a)", "x(a)", true],
+    ["[!(]", "a", true],
+    ["[!(]", "(", false],
+    ["[@(]x", "(x", true],
+    ["[[:alpha:]@(]x", "@x", true],
+    ["[+(]*", "+a", true],
   ]
   test.each(BASH)('%p against %p is %p, as bash [[ == ]]', (glob, path, want) => {
     expect(globMatches(glob, path)).toBe(want)
@@ -111,13 +114,23 @@ describe('globMatches', () => {
     expect(globMatches('[[:punct:]]', '€')).toBe(true) // macOS bash 5.3: false
   })
 
-  test('a match over the step budget or too deep throws GlobError fast instead of hanging', () => {
-    expect(GLOB_STEP_BUDGET).toBe(1_000_000)
+  test('an extended glob throws GlobError naming the pattern and the opener, whatever the path', () => {
+    for (const opener of ['!(', '@(', '?(', '+(', '*(']) {
+      for (const glob of [`${opener}a|b)`, `src/${opener}a).ts`, `**${opener}a)`, `${opener}a`, `[${opener}a)`, `[]${opener}a)`, `[${opener}[.-.]`, `\\\\${opener}a)`]) {
+        for (const path of ['', 'a', glob]) {
+          expect(() => globMatches(glob, path), glob).toThrow(new GlobError(glob, `uses the extended glob "${opener}", which zhrn does not support`))
+        }
+      }
+    }
+    expect(() => globMatches('src/@(a|b)', 'x')).toThrow('glob "src/@(a|b)": uses the extended glob "@(", which zhrn does not support')
+  })
+
+  test('a long path or a long run of brackets answers fast', () => {
     const t = performance.now()
-    expect(() => globMatches('?(a)'.repeat(30), `${'a'.repeat(29)}b`)).toThrow(`over ${GLOB_STEP_BUDGET} steps to match`)
-    expect(() => globMatches('+(a)', 'a'.repeat(100_000))).toThrow(GlobError)
-    expect(performance.now() - t).toBeLessThan(10_000) // a hang guard, not a benchmark
     expect(globMatches('skills/stages/check/**', `skills/stages/check/${'x/'.repeat(5000)}`)).toBe(true)
+    expect(globMatches('*a'.repeat(30), `${'a'.repeat(1000)}b`)).toBe(false)
+    expect(globMatches(`[${'[.a.]'.repeat(200)}`, 'a')).toBe(false)
+    expect(performance.now() - t).toBeLessThan(10_000) // a hang guard, not a benchmark
   })
 
   test('a reversed range matches nothing and does not throw (as bash)', () => {
@@ -177,6 +190,10 @@ describe('guard reads Always-review through the parser', () => {
 
   test('a libc-dependent glob in a path list makes the lane check throw, never pass', () => {
     expect(() => raiseLane('normal', ['a'], reviewGlobs(['- High-risk paths: [[=a=]]']))).toThrow(GlobError)
+  })
+
+  test('an extended glob in a path list makes the lane check throw, never pass', () => {
+    expect(() => raiseLane('normal', ['a'], reviewGlobs(['- High-risk paths: src/!(a)/**']))).toThrow(GlobError)
   })
 
   test('guard keeps the built-in globs first, then each text in order', () => {
