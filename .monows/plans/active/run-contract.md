@@ -4,6 +4,7 @@ lane: high-risk
 base: 3cb8111ec0b6fe49fb77cc04a7fcc98347e89060 rc=2
 phase: contract
 p: contract 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/contract.test.ts	bash scripts/ci/test-formal-pilot.sh	cd cli && bun test tests/unit/plan/lock.test.ts	cd cli && bun test tests/unit/plan/contract-guard.test.ts	cd cli && bun test tests/unit/plan/stop.test.ts	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --forward	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-consumer.sh	cd cli && bun test tests/unit/plan/verbs.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-formal-pilot.sh --check-report
+p: contract 2 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/contract.test.ts	bash scripts/ci/test-formal-pilot.sh	cd cli && bun test tests/unit/plan/lock.test.ts	cd cli && bun test tests/unit/plan/contract-guard.test.ts	cd cli && bun test tests/unit/plan/stop.test.ts	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --forward	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-consumer.sh	cd cli && bun test tests/unit/plan/verbs.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-formal-pilot.sh --check-report	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts
 ---
 ---
 status: active
@@ -72,6 +73,7 @@ lane: high-risk
 - 2026-12-25T16:42:27Z — contract/T5 — done — the stage skills describe draft, lock, answers, may-deploy, the ready set and the refusal of plans without a block; every named verb was run in a throwaway repository
 - 2026-12-25T16:42:27Z — contract/T6 — done — CONTRACT.md, WORKFLOW.md and its mirror, AGENTS.md, CHANGELOG.md; four recorded install answers changed with a reason each; CI runs the --forward replay
 - 2026-12-25T16:42:27Z — contract — decision — restacked on core-plan-model and joined: the guard half (#469) and the verb half (#470) are cherry-picked here, so #468 is the one PR to review and merge
+- 2026-12-25T16:42:37Z — contract — decision — cli/tests/formal/_lib/mutant.ts is in the installer domain of the proof policy, so the proof set gains its two checks byte for byte
 
 ## Validation
 
