@@ -13,8 +13,6 @@ export interface RuntimeProfile {
   name: string
   /** host: the agent harness the session runs in; terminal: the multiplexer around it. */
   axis: 'host' | 'terminal'
-  /** code: a TeamworkRuntime adapter exists for `zhrn teamwork conformance --runtime`; profile: rules only. */
-  kind: 'code' | 'profile'
   /** Any one marker matches. List order is detection priority within an axis. */
   detect: DetectMarker[]
   ops: Record<RuntimeOp, string>
@@ -40,7 +38,6 @@ export function parseProfiles(input: unknown): RuntimeProfile[] {
     if (seen.has(name)) fail('runtimes', `duplicate runtime ${name}`)
     seen.add(name)
     if (raw.axis !== 'host' && raw.axis !== 'terminal') fail(`${name}: axis`, 'must be host or terminal')
-    if (raw.kind !== 'code' && raw.kind !== 'profile') fail(`${name}: kind`, 'must be code or profile')
     if (!Array.isArray(raw.detect) || raw.detect.length === 0) fail(`${name}: detect`, 'must list at least one marker')
     const detect = raw.detect.map((marker: unknown, at: number): DetectMarker => {
       const m = (typeof marker === 'object' && marker !== null ? marker : {}) as Record<string, unknown>
@@ -56,7 +53,7 @@ export function parseProfiles(input: unknown): RuntimeProfile[] {
       if (!isText(value)) fail(`${name}: ops.${op}`, 'must be a non-empty string (write unsupported: <why> when the host has none)')
       ops[op] = value
     }
-    return { name, axis: raw.axis, kind: raw.kind, detect, ops }
+    return { name, axis: raw.axis, detect, ops }
   })
 }
 

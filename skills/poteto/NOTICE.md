@@ -9,7 +9,7 @@
 
 `skills/reason/reframe` (`9e278fe`, v0.15.48) and `skills/reason/in-your-own-words` (`dbf4981`, v0.15.23) copy the body of the `reframe` and `in-your-own-words` skills from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) unchanged (MIT, Copyright 2026 Lauren Tan); only the frontmatter is ours. It drops upstream's `disable-model-invocation: true` so `grill` can call them, which also lets the model trigger them unasked. They keep their pstack names, so installing pstack beside them collides.
 
-`playbooks/teamwork.md` and `autopilot.md` adapt poteto-mode playbooks from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan).
+`playbooks/teamwork.md` and `autopilot.md` adapt poteto-mode playbooks from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan); `skills/stages/work/references/work-swarm.md` takes its Never Block on the Human rule from the same source.
 `skills/tools/create-verify` adapts the `create-verification-skill` (`c49b37a`) and `maintain-verification-skill` (`6714489`) skills from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.51, MIT, Copyright 2026 Lauren Tan); its `references/feature-map.md` adapts upstream's `references/feature-map-example/`. Maintenance leaves proven corrections uncommitted instead of opening a PR. `skills/tools/onboard` takes the verification-skill offer from upstream `setup-pstack` step 7 (upstream commit not recorded, version not recorded, MIT, Copyright 2026 Lauren Tan); its assessment, setup order and ✓/✗ table are ours.
 `.claude/skills/verify-zhrn` adapts the `create-verification-skill` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`aa9d1df`, v0.15.51, MIT, Copyright 2026 Lauren Tan); the `aa9d1df` row below says what it takes.
 `skills/stages/check/references/check-exercise.md` takes its readiness, doctor, dry-run and cleanup rules from the `create-verification-skill` skill of [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`24621db`, as commit `8bc9449` records; version not recorded; MIT, Copyright 2026 Lauren Tan).
@@ -19,7 +19,7 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 | Commit | Change | Verdict | Why |
 |---|---|---|---|
 | `2f87c85` | adds `worker.md` operator rules | adapt | ready-for-review PRs, `type(scope)` titles, a short PR body and evidence in a file fit and go into the work skill's `operator-rules.md`; "the bar in your kickoff is the whole bar" is limited to quality checks and "make any choice you can undo" to a choice that can be undone inside SCOPE and changes no ACCEPTANCE line or public behavior (any other goes to the coordinator or the owner), because the unlimited forms conflict with our fail-closed `stop_if`/`escalate_when` gates and BLOCKED rules; "no worse than base" is not taken |
-| `2f87c85` | deletes the orchestrate playbook | adapt | we fold it into the teamwork playbook, which keeps its rules (canary, a verifier per PR, Standing Orders, Land only) rather than deleting it |
+| `2f87c85` | deletes the orchestrate playbook | adapt | we fold it into the teamwork playbook, which keeps its rules (canary, a verifier per PR, Land only) rather than deleting it |
 | `2f87c85` | Opus-first routing capped at xhigh | reject | `models.json` stays the model policy |
 | `bf0c7cd` | new default models | reject | `models.json` stays the model policy |
 | `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | we ship no `comment-sicko` or `no-comments`; our `how` already explains with the main agent, so nothing carries over |
@@ -37,7 +37,6 @@ Kinds:
 - `homonym`: same name, different concept.
 - `rewrite`: same name and concept, our own text.
 - `parallel`: our name predates the pstack import; the concepts overlap.
-- `narrow`: ours gives one named role what theirs grants every agent.
 
 | Ours | Theirs | Kind | Why | Since |
 |---|---|---|---|---|
@@ -47,7 +46,7 @@ Kinds:
 | playbook `pause` | `pause-safely` | rename | shorter | `13b36da` 2026-11-09 |
 | playbook `swarm` | skill `swarm` | rewrite | a playbook over `work-swarm.md` that runs on `work full`; theirs is one skill | `5ce7106` 2026-11-13 |
 | playbook `autopilot` | `autopilot-full`, `autopilot-stack` | split | one file; the `full` mode decides whether it merges | `f5fdfd7` 2026-11-09 |
-| playbook `teamwork` | playbook `orchestrate` | rename | ours keeps the multi-day program mode under a teamwork name and adds the Supervisor, phase handoff and pickup recovery; theirs deleted that playbook in `2f87c85` | `a9b811f` 2026-12-08 |
+| playbook `teamwork` | playbook `orchestrate` | rename | ours keeps the multi-day program mode under a teamwork name and is rebuilt on the SLP roles (Supervisor, Lead, Peer) of [this article](https://vhlam.com/article/agent-orchestration-multi-agent-slp), in our own words; theirs deleted that playbook in `2f87c85` | `a9b811f` 2026-12-08 |
 | skill `ambition` | `sharpen` | rename | adds lenses and a prompt linter | `0974b3e` 2026-10-30 |
 | skill `technical-writing` | `unslop`, `technical-writing` | split | covers only research drafts and changelogs; shares the name of their broader skill, so installing pstack beside it collides | `32b85fe` 2026-11-16 |
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |
@@ -56,5 +55,4 @@ Kinds:
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
-| agent `sub-lead` | any agent (`worker.md`, `2f87c85`) | narrow | theirs lets any agent start agents; ours lets only this Opus agent spawn, at most three levels below the main conversation, and `worker` and `engineer` never do. Named `sub-lead` because "the Lead" already names the main session | `3e036d6` 2026-12-08 |
 | skill `create-verify` | `create-verification-skill`, `maintain-verification-skill` | split | one skill with `create` and `maintain` modes; writes `.claude/skills/verify-<app>/` and never commits | `b801664` 2026-12-14 |

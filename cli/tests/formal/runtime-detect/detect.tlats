@@ -13,9 +13,9 @@
 class DetectError extends Error {}
 
 const PROFILES = [
-  { name: 't3', axis: 'host', kind: 'profile', detect: [{ env: 'CLAUDE_CODE_ENTRYPOINT', equals: 't3-code' }, { env: 'T3CODE_THREAD_ID' }], ops: {} },
-  { name: 'claude-code', axis: 'host', kind: 'profile', detect: [{ env: 'CLAUDECODE' }], ops: {} },
-  { name: 'rex', axis: 'terminal', kind: 'profile', detect: [{ env: 'REX_BLOCK' }], ops: {} },
+  { name: 't3', axis: 'host', detect: [{ env: 'CLAUDE_CODE_ENTRYPOINT', equals: 't3-code' }, { env: 'T3CODE_THREAD_ID' }], ops: {} },
+  { name: 'claude-code', axis: 'host', detect: [{ env: 'CLAUDECODE' }], ops: {} },
+  { name: 'rex', axis: 'terminal', detect: [{ env: 'REX_BLOCK' }], ops: {} },
 ]
 
 let entry = 'unset'

@@ -18,7 +18,7 @@ Rows run in this order. "Needs" lists what must pass before the fix can run; the
 |---|---|---|---|---|
 | zhrn | machine | `zhrn --version` ≥ the latest from `gh release list -R tinhtute/zhrn -L 1` | `gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh \| bash` | – |
 | skills | machine | `brainstorm`, `to-plan`, `work`, `check`, `handoff`, `recall`, `git` and `create-verify` are in the host's skill directory | `npx skills add git@github.com:tinhtute/zhrn.git -a <host> -g -y` | – |
-| agents | machine | `scout`, `worker`, `engineer`, `sub-lead`, `verifier` and `architect` are in the host's agent directory (Claude Code only) | shallow-clone `tinhtute/zhrn` into a temp dir, run its `scripts/install-agents.sh`, then remove the clone | – |
+| agents | machine | `scout`, `worker`, `engineer`, `verifier` and `architect` are in the host's agent directory (Claude Code only) | shallow-clone `tinhtute/zhrn` into a temp dir, run its `scripts/install-agents.sh`, then remove the clone | – |
 | harness | repo | `zhrn update --check` reports current | no `.monows/WORKFLOW.md`: run `zhrn install`; otherwise run `zhrn update`. A refusal (foreign hook, edited `AGENTS.md` block) is ✗, with zhrn's own message as evidence. Act on its suggested fix only after the owner says yes | zhrn |
 | CLAUDE.md import | repo | there is no `CLAUDE.md`, or it contains `@AGENTS.md` | append `@AGENTS.md` | harness |
 | PROJECT.md | repo | no `<…>` remains in the What, gate-command or Architecture lines that a finding can answer | fill those lines; a gate kind with no tool gets `n/a`. Leave Who, Non-goals and the plan line for `brainstorm lock` | harness |

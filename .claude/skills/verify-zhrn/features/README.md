@@ -15,4 +15,4 @@ One file per area. Each file names its sub-features, the user's path to them, th
 | git scan / group | [git-scan-group.md](git-scan-group.md) | `git-group`, `git-scan-clean`, `git-scan-hit` |
 | pr state | [pr-state.md](pr-state.md) | `pr-state`, `pr-state-error`, `pr-state-gh-args` |
 
-Not driven: `zhrn update`, `plan amend|block|unblock|migrate|base|merge`, `teamwork conformance`. Add a file here when a change touches one of them.
+Not driven: `zhrn update`, `plan amend|block|unblock|migrate|base|merge`. Add a file here when a change touches one of them.
