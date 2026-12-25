@@ -5,9 +5,10 @@ base: eb35e67eece8c45607a8e748859696f46e21bbf6 rc=127
 phase: domain
 p: domain 1 output,unit,integration,property	bash scripts/ci/test-formal-pilot.sh --only transaction-plan	bash scripts/ci/test-formal-domain.sh --clean installer	bash scripts/ci/test-formal-domain.sh --broken installer	bash scripts/ci/test-formal-domain.sh --record installer	test -f skills/tools/create-formal-verification-skill/SKILL.md && bash scripts/ci/validate-skills.sh	grep -q 'formal verify skill' scripts/ci/test-skill-scripts.sh && grep -q 'broken variant' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh	grep -q 'create-formal-verification-skill' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh	test -z "$(git ls-files 'cli/tests/formal/*.qnt')" && bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun test tests/formal)	test -d skills/tools/create-formal-verification-skill && ! grep -rqwiE 'java|tla2tools' skills/tools/create-formal-verification-skill	grep -q 'create-formal-verification-skill' skills/tools/onboard/references/rows.md
 v: domain 1 APPROVED full independent opus 612bbff74dc2115f4505b552da576c04e78b079b 3516977a9671
+close: 67d1ffaaa443e19b6bb8d4b13aa72e1016b5c27b
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Formal domains: checks bound to a code area, the installer first
@@ -64,6 +65,7 @@ Nothing is dropped.
 - 2026-12-25T13:09:40Z — domain — decision — the installer domain keeps its two checks: the pass check already runs the whole installer-* pilot, so the preserved and edits checks and their broken variants run inside it
 - 2026-12-25T13:09:40Z — domain — decision — defect update-uninstalled reproduced and reported, not fixed (NG1); the sequence checks skip that step
 - 2026-12-25T14:34:54Z — domain — decision — review of 88f7a709: the property test gains the user deleting a managed file (Quint had it), --broken needs the violation broken.json names, the check runner joins the domain globs
+- 2026-12-25T14:46:18Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-25T14:44:46Z — phase `domain` — verdict: APPROVED — mode: full
@@ -88,8 +90,8 @@ Nothing is dropped.
   - judged_sha: 612bbff74dc2115f4505b552da576c04e78b079b
 
 ## Current State and Next Action
-- active_phase: domain
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: close the plan
-- exact_next_action: zhrn plan close --plan formal-domains
+- open_items: none
+- exact_next_action: none (closed; the PR waits for the owner)
