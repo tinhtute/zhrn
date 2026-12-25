@@ -45,6 +45,11 @@ lane: high-risk
   - phase check: `cd cli && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test` `cd cli && bun tests/replay/commands.ts` `cd cli && bun tests/replay/commands.ts --self-test` `bash scripts/ci/test-behaviour-list.sh` `bash scripts/ci/test-behaviour-list.sh --frozen-selftest` `bash scripts/ci/test-behaviour-list.sh --size-selftest` `cd cli && bun run typecheck`
 
 ## Log
+- 2026-12-25T14:02:09Z — list — decision — coordinator brief: .github/workflows/cli-ci.yml and AGENTS.md may change on this branch, for the CI step and its gate-command line; other workflows stay avoided
+- 2026-12-25T14:02:09Z — list/T1 — done — result: moved onto #455 and #464, 33 commands and 132 cases, 0 problems; against a build of c06c0470 only top-help, top-none and top-unknown differ, each with an Allowed differences row (#455); plan replay 0 differences; size overrun 72 = 11166 - 11094 lines; source: commands.ts --src on the unpacked baseline
+- 2026-12-25T14:02:09Z — list/T1 — done — result: the plan replay passes full parent ids, so it takes 40 s instead of 193 s and its self-test 44 s instead of 290 s, with the same answers; the self-test was over its 240 s budget on 4 Linux cores
+- 2026-12-25T14:02:09Z — list/T1 — done — result: seven mutations of d06f18e2 in a scratch clone, all refused: a changed message (check worktree), a changed exit code (pr state usage), the policy.ts row dropped, a case and its answer removed beside a source change, one line over the size, a message changed and re-recorded without a row, and a guard that lets a Validation entry go (5 plan commits differ)
+- 2026-12-25T14:02:10Z — list/T2 — done — result: step Behaviour list of the rewrite in job plan-guard-range, run as written in a scratch clone: rc=0 in 91 s; it compares with the PR base branch; --all stays local (689 s before the replay fix; its plan rules alone take over 6 minutes)
 
 ## Validation
 
