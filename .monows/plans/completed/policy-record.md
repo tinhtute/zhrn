@@ -5,9 +5,10 @@ base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=1
 phase: record
 p: record 1 output,unit,integration	cd cli && test -f tests/unit/plan/policy.test.ts && bun run typecheck && bun test tests/unit/plan/policy.test.ts tests/unit/plan/guard.test.ts	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-guard.sh --range	bash scripts/ci/test-formal-pilot.sh --check-report
 v: record 1 APPROVED full independent opus 60995e4f57858d85d68b1c129ed44e90d8247b9c d46fb9569543
+close: a3843a9ba0d49d303f00c2f3495982610a541f9c
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Policy record: the formal-check policy file, version 2
@@ -35,7 +36,7 @@ lane: high-risk
 - constraints: `src/plan` imports nothing from `src/check`; no edit to `cli/src/plan/{types,block,model,verbs,merge,migrate}.ts`.
 - recovery: revert the commit; no file format on disk depends on it yet.
 - phase_slug: `record`
-  status: planned
+  status: done
   - goal: R1, R2, R3, R4, R5 | depends_on: none
   - surfaces: `cli/src/plan/policy.ts`, `cli/src/plan/guard.ts`, their unit tests, `scripts/ci/test-plan-guard.sh`, the triage row for `policy.ts` | avoided: `skills/**`, `AGENTS.md`, `CHANGELOG.md`
   - escalate_when: a repository is found that holds a version 1 policy file.
@@ -46,6 +47,7 @@ lane: high-risk
 ## Log
 - 2026-12-25T12:19:15Z — record — decision — the branch moved from c06c0470 onto PR #455 (4e0f0a81); patch-ids of the three code commits are unchanged and the verifier judged the moved head
 - 2026-12-25T12:19:15Z — record — decision — accepted as follow-ups: a domain may declare a wrapper around true as its own check, and check.md still describes version 1 until the formal-domains change
+- 2026-12-25T12:19:40Z — plan — decision — absorb: CHANGELOG.md entry; the version 2 wording of the check references lands with the formal-domains change
 
 ## Validation
 - 2026-12-25T12:19:15Z — phase `record` — verdict: APPROVED — mode: full
@@ -63,8 +65,8 @@ lane: high-risk
   - proof_gaps: none
 
 ## Current State and Next Action
-- active_phase: record
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: close the plan
-- exact_next_action: zhrn plan close --plan policy-record
+- open_items: none
+- exact_next_action: none (closed; the PR waits for the owner)
