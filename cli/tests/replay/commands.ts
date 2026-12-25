@@ -11,9 +11,9 @@
 // The commands come from the help texts and from the literals the dispatchers compare argv with.
 // Not recorded: zhrn teamwork (the cut-unused PR deletes it) and the text of zhrn runtime detect (it changes there too).
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dir, '..', '..', '..')
 const EXPECTED = join(import.meta.dir, 'commands.expected.json')
@@ -35,10 +35,6 @@ interface Case {
   env?: Record<string, string>
   /** Run in the sandbox root, which is not a repository. */
   outside?: boolean
-  /** Files under the repository whose content is part of the answer. */
-  files?: string[]
-  /** Record git status --porcelain too. */
-  tree?: boolean
   /** Record the exit code alone. */
   rcOnly?: boolean
 }
@@ -46,8 +42,8 @@ interface Answer {
   rc: number
   out: string[]
   err: string[]
+  /** Every file the command wrote, by path from the repository; null when it deleted the file. */
   files?: Record<string, string[] | null>
-  tree?: string[]
 }
 
 // ── The cases ───────────────────────────────────────────────────────────────
@@ -74,6 +70,17 @@ const BLOCK_LESS: Step[] = [
 const NO_BASE: Step[] = [...BLOCK_LESS, "{ printf -- '---\\nzhrn-plan: 1\\nlane: tiny\\nphase: only\\n---\\n'; cat " + PLAN + '; } >next && mv next ' + PLAN]
 const INSTALLED: Step[] = [...REPO, ['install']]
 const BRANCHED: Step[] = [...REPO, 'mkdir -p src && seq 5 >src/new.ts && git add -A && git commit -q -m more']
+// The fork point holds the always-review list; the branch then commits one file, before the plan exists.
+const forked = (path: string): Step[] => [
+  ...REPO,
+  "printf '\\n- Always-review paths: core/**\\n' >>AGENTS.md && git commit -qam policy && git update-ref refs/remotes/origin/main HEAD",
+  'mkdir core docs && echo x >' + path + ' && git add -A && git commit -q -m earlier',
+  ['plan', 'new', 'demo', '--lane', 'normal', '--phase', 'build', '--classes', 'output,unit', '--proof', 'test -f a.txt'],
+  gate('build'),
+  'git add -A',
+]
+// A hand-made worktree in the layout --remove accepts, at a path the argv can name.
+const RO = '../tmp/verify-ro.demo/tree'
 const report = (name: string, reviewer: string, extra = ''): string =>
   'printf \'{"reviewer":"' + reviewer + '","model":"m","base_sha":"b","head_sha":"h","tokens":10,"status":"ok","findings":[{"axis":"Spec","severity":"major","file":"a.txt","line_start":1,"line_end":2,"title":"t"}]' + extra + "}' >" + name
 const PANEL = ['check', 'panel', '--base', 'b', '--head', 'h', '--budget', '100']
@@ -87,26 +94,26 @@ const CASES: Case[] = [
   { id: 'top-none', command: 'zhrn', kind: 'usage', argv: [] },
   { id: 'top-unknown', command: 'zhrn', kind: 'usage', argv: ['frobnicate'] },
 
-  { id: 'install', command: 'install', kind: 'success', before: REPO, argv: ['install'], tree: true, files: ['.gitignore', '.gitattributes'] },
-  { id: 'install-again', command: 'install', kind: 'success', before: INSTALLED, argv: ['install'], tree: true },
+  { id: 'install', command: 'install', kind: 'success', before: REPO, argv: ['install'] },
+  { id: 'install-again', command: 'install', kind: 'success', before: INSTALLED, argv: ['install'] },
   { id: 'install-outside', command: 'install', kind: 'refusal', argv: ['install'], outside: true },
   { id: 'install-usage', command: 'install', kind: 'usage', argv: ['install', '--root'] },
   { id: 'install-unknown-argument', command: 'install', kind: 'usage', argv: ['install', '--bogus'] },
-  { id: 'update', command: 'update', kind: 'success', before: INSTALLED, argv: ['update'], tree: true },
+  { id: 'update', command: 'update', kind: 'success', before: INSTALLED, argv: ['update'] },
   { id: 'update-check', command: 'update', kind: 'success', before: INSTALLED, argv: ['update', '--check'] },
   { id: 'update-check-drift', command: 'update', kind: 'refusal', before: [...INSTALLED, 'echo edited >>.monows/WORKFLOW.md'], argv: ['update', '--check'] },
-  { id: 'update-edited-doc', command: 'update', kind: 'success', before: [...INSTALLED, 'echo edited >>.monows/WORKFLOW.md'], argv: ['update'], tree: true },
-  { id: 'update-unreadable', command: 'update', kind: 'refusal', before: [...INSTALLED, "printf '\\377\\n' >>AGENTS.md"], argv: ['update'], tree: true },
+  { id: 'update-edited-doc', command: 'update', kind: 'success', before: [...INSTALLED, 'echo edited >>.monows/WORKFLOW.md'], argv: ['update'] },
+  { id: 'update-unreadable', command: 'update', kind: 'refusal', before: [...INSTALLED, "printf '\\377\\n' >>AGENTS.md"], argv: ['update'] },
   { id: 'update-usage', command: 'update', kind: 'usage', argv: ['update', '--check', '--force'] },
-  { id: 'uninstall', command: 'uninstall', kind: 'success', before: INSTALLED, argv: ['uninstall'], tree: true },
+  { id: 'uninstall', command: 'uninstall', kind: 'success', before: INSTALLED, argv: ['uninstall'] },
   { id: 'uninstall-outside', command: 'uninstall', kind: 'refusal', argv: ['uninstall'], outside: true },
   { id: 'uninstall-usage', command: 'uninstall', kind: 'usage', argv: ['uninstall', '--bogus'] },
 
   { id: 'plan-help', command: 'plan', kind: 'success', argv: ['plan', '--help'] },
   { id: 'plan-none', command: 'plan', kind: 'usage', argv: ['plan'] },
   { id: 'plan-unknown', command: 'plan', kind: 'usage', argv: ['plan', 'frobnicate'] },
-  { id: 'plan-new', command: 'plan new', kind: 'success', before: REPO, argv: NEW, files: [PLAN] },
-  { id: 'plan-new-failing-proof', command: 'plan new', kind: 'success', before: REPO, argv: [...TINY, '--proof', 'exit 7'], files: [PLAN] },
+  { id: 'plan-new', command: 'plan new', kind: 'success', before: REPO, argv: NEW },
+  { id: 'plan-new-failing-proof', command: 'plan new', kind: 'success', before: REPO, argv: [...TINY, '--proof', 'exit 7'] },
   { id: 'plan-new-exists', command: 'plan new', kind: 'refusal', before: PLANNED, argv: NEW },
   { id: 'plan-new-no-proof', command: 'plan new', kind: 'refusal', before: REPO, argv: ['plan', 'new', 'demo', '--lane', 'tiny', '--phase', 'a', '--classes', 'output'] },
   { id: 'plan-new-usage', command: 'plan new', kind: 'usage', before: REPO, argv: ['plan', 'new', 'demo'] },
@@ -123,46 +130,49 @@ const CASES: Case[] = [
   { id: 'plan-status-block-less', command: 'plan status', kind: 'refusal', before: BLOCK_LESS, argv: ['plan', 'status'] },
   { id: 'plan-status-malformed', command: 'plan status', kind: 'refusal', before: [...PLANNED, "sed 's/^lane: normal/lane: huge/' " + PLAN + ' >next && mv next ' + PLAN], argv: ['plan', 'status'] },
   { id: 'plan-status-usage', command: 'plan status', kind: 'usage', before: PLANNED, argv: ['plan', 'status', '--plan', 'Not A Slug'] },
-  { id: 'plan-gate', command: 'plan gate', kind: 'success', before: PLANNED, argv: gate('build'), files: [PLAN] },
-  { id: 'plan-gate-order', command: 'plan gate', kind: 'refusal', before: PLANNED, argv: gate('ship'), files: [PLAN] },
+  { id: 'plan-gate', command: 'plan gate', kind: 'success', before: PLANNED, argv: gate('build') },
+  { id: 'plan-gate-order', command: 'plan gate', kind: 'refusal', before: PLANNED, argv: gate('ship') },
   { id: 'plan-gate-unknown-phase', command: 'plan gate', kind: 'refusal', before: PLANNED, argv: gate('nope') },
   { id: 'plan-gate-usage', command: 'plan gate', kind: 'usage', before: PLANNED, argv: ['plan', 'gate', 'build'] },
-  { id: 'plan-amend', command: 'plan amend', kind: 'success', before: [...PLANNED, gate('build')], argv: ['plan', 'amend', 'build', '--classes', 'output,unit', '--proof', 'test -s a.txt'], files: [PLAN] },
+  { id: 'plan-amend', command: 'plan amend', kind: 'success', before: [...PLANNED, gate('build')], argv: ['plan', 'amend', 'build', '--classes', 'output,unit', '--proof', 'test -s a.txt'] },
   { id: 'plan-amend-same', command: 'plan amend', kind: 'refusal', before: PLANNED, argv: ['plan', 'amend', 'build', '--classes', 'output,unit', '--proof', 'true'] },
   { id: 'plan-amend-usage', command: 'plan amend', kind: 'usage', before: PLANNED, argv: ['plan', 'amend', 'build'] },
-  { id: 'plan-close', command: 'plan close', kind: 'success', before: [...REPO, TINY, gate('only')], argv: ['plan', 'close'], files: [PLAN] },
+  { id: 'plan-close', command: 'plan close', kind: 'success', before: [...REPO, TINY, gate('only')], argv: ['plan', 'close'] },
   { id: 'plan-close-open', command: 'plan close', kind: 'refusal', before: PLANNED, argv: ['plan', 'close'] },
   { id: 'plan-close-usage', command: 'plan close', kind: 'usage', before: PLANNED, argv: ['plan', 'close', 'now'] },
-  { id: 'plan-abandon', command: 'plan abandon', kind: 'success', before: PLANNED, argv: ['plan', 'abandon', '--reason', 'the owner dropped it'], files: [PLAN] },
+  { id: 'plan-abandon', command: 'plan abandon', kind: 'success', before: PLANNED, argv: ['plan', 'abandon', '--reason', 'the owner dropped it'] },
   { id: 'plan-abandon-closed', command: 'plan abandon', kind: 'refusal', before: CLOSED, argv: ['plan', 'abandon', '--reason', 'late'] },
   { id: 'plan-abandon-usage', command: 'plan abandon', kind: 'usage', before: PLANNED, argv: ['plan', 'abandon'] },
-  { id: 'plan-block', command: 'plan block', kind: 'success', before: PLANNED, argv: ['plan', 'block', 'build'], files: [PLAN] },
+  { id: 'plan-abandon-reason', command: 'plan abandon', kind: 'usage', before: PLANNED, argv: ['plan', 'abandon', '--reason', ' padded'] },
+  { id: 'plan-block', command: 'plan block', kind: 'success', before: PLANNED, argv: ['plan', 'block', 'build'] },
   { id: 'plan-block-twice', command: 'plan block', kind: 'refusal', before: [...PLANNED, ['plan', 'block', 'build']], argv: ['plan', 'block', 'build'] },
   { id: 'plan-block-usage', command: 'plan block', kind: 'usage', before: PLANNED, argv: ['plan', 'block'] },
-  { id: 'plan-unblock', command: 'plan unblock', kind: 'success', before: [...PLANNED, ['plan', 'block', 'build']], argv: ['plan', 'unblock', 'build'], files: [PLAN] },
+  { id: 'plan-unblock', command: 'plan unblock', kind: 'success', before: [...PLANNED, ['plan', 'block', 'build']], argv: ['plan', 'unblock', 'build'] },
   { id: 'plan-unblock-open', command: 'plan unblock', kind: 'refusal', before: PLANNED, argv: ['plan', 'unblock', 'build'] },
   { id: 'plan-unblock-usage', command: 'plan unblock', kind: 'usage', before: PLANNED, argv: ['plan', 'unblock'] },
-  { id: 'plan-migrate', command: 'plan migrate', kind: 'success', before: BLOCK_LESS, argv: ['plan', 'migrate'], files: [PLAN] },
+  { id: 'plan-migrate', command: 'plan migrate', kind: 'success', before: BLOCK_LESS, argv: ['plan', 'migrate'] },
   { id: 'plan-migrate-twice', command: 'plan migrate', kind: 'refusal', before: PLANNED, argv: ['plan', 'migrate'] },
   { id: 'plan-migrate-usage', command: 'plan migrate', kind: 'usage', before: BLOCK_LESS, argv: ['plan', 'migrate', 'now'] },
-  { id: 'plan-base', command: 'plan base', kind: 'success', before: NO_BASE, argv: ['plan', 'base'], files: [PLAN] },
+  { id: 'plan-base', command: 'plan base', kind: 'success', before: NO_BASE, argv: ['plan', 'base'] },
   { id: 'plan-base-twice', command: 'plan base', kind: 'refusal', before: PLANNED, argv: ['plan', 'base'] },
   { id: 'plan-base-usage', command: 'plan base', kind: 'usage', before: PLANNED, argv: ['plan', 'base', 'now'] },
-  { id: 'plan-log', command: 'plan log', kind: 'success', before: LOGGED, argv: ['plan', 'log', 'build/T1', 'done', 'the', 'work'], files: [PLAN] },
+  { id: 'plan-log', command: 'plan log', kind: 'success', before: LOGGED, argv: ['plan', 'log', 'build/T1', 'done', 'the', 'work'] },
   { id: 'plan-log-no-section', command: 'plan log', kind: 'refusal', before: PLANNED, argv: ['plan', 'log', 'build', 'done', 'work'] },
   { id: 'plan-log-usage', command: 'plan log', kind: 'usage', before: LOGGED, argv: ['plan', 'log', 'build', 'finished', 'work'] },
-  { id: 'plan-baseline', command: 'plan baseline', kind: 'success', before: LOGGED, argv: ['plan', 'baseline', '--', 'true', 'echo heard; exit 3'], files: [PLAN] },
+  { id: 'plan-baseline', command: 'plan baseline', kind: 'success', before: LOGGED, argv: ['plan', 'baseline', '--', 'true', 'echo heard; exit 3'] },
   { id: 'plan-baseline-list', command: 'plan baseline', kind: 'success', before: REPO, argv: ['plan', 'baseline', '--list'] },
-  { id: 'plan-baseline-ended', command: 'plan baseline', kind: 'refusal', before: [...CLOSED, "printf '\\n## Log\\n' >>" + PLAN], argv: ['plan', 'baseline', '--', 'true'], files: [PLAN] },
+  { id: 'plan-baseline-ended', command: 'plan baseline', kind: 'refusal', before: [...CLOSED, "printf '\\n## Log\\n' >>" + PLAN], argv: ['plan', 'baseline', '--', 'true'] },
   { id: 'plan-baseline-usage', command: 'plan baseline', kind: 'usage', before: LOGGED, argv: ['plan', 'baseline', '--bogus'] },
   { id: 'plan-guard-staged', command: 'plan guard', kind: 'success', before: STAGED, argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-range', command: 'plan guard', kind: 'success', before: [...STAGED, 'git commit -q -m plan'], argv: ['plan', 'guard', '--range', 'HEAD~1..HEAD'] },
   { id: 'plan-guard-self-grant', command: 'plan guard', kind: 'refusal', before: [...STAGED, 'git commit -q -m plan', "sed 's/^lane: tiny/lane: normal/' " + PLAN + ' >next && mv next ' + PLAN + ' && git add -A'], argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-failing-proof', command: 'plan guard', kind: 'refusal', before: [...REPO, [...TINY, '--proof', 'exit 7'], gate('only'), 'git add -A'], argv: ['plan', 'guard', '--staged'] },
-  { id: 'plan-guard-trailer-prepare', command: 'plan guard', kind: 'success', before: [...STAGED, "printf 'feat: add a plan\\n' >msg"], argv: ['plan', 'guard', '--trailer', 'prepare', 'msg'], files: ['msg'] },
+  { id: 'plan-guard-earlier-commit', command: 'plan guard', kind: 'success', before: forked('docs/x.md'), argv: ['plan', 'guard', '--staged'] },
+  { id: 'plan-guard-earlier-risky-commit', command: 'plan guard', kind: 'refusal', before: forked('core/x.ts'), argv: ['plan', 'guard', '--staged'] },
+  { id: 'plan-guard-trailer-prepare', command: 'plan guard', kind: 'success', before: [...STAGED, "printf 'feat: add a plan\\n' >msg"], argv: ['plan', 'guard', '--trailer', 'prepare', 'msg'] },
   { id: 'plan-guard-trailer-check', command: 'plan guard', kind: 'refusal', before: [...STAGED, "printf 'add a plan\\n' >msg"], argv: ['plan', 'guard', '--trailer', 'check', 'msg'] },
   { id: 'plan-guard-usage', command: 'plan guard', kind: 'usage', before: REPO, argv: ['plan', 'guard', '--bogus'] },
-  { id: 'plan-merge', command: 'plan merge', kind: 'success', before: [...LOGGED, 'cp ' + PLAN + ' o && cp o a && cp o b && sed "s/^- first line/- first line\\n- ours/" o >a && sed "s/^kept/kept too/" o >b'], argv: ['plan', 'merge', 'o', 'a', 'b', PLAN], files: ['a'] },
+  { id: 'plan-merge', command: 'plan merge', kind: 'success', before: [...LOGGED, 'cp ' + PLAN + ' o && cp o a && cp o b && sed "s/^- first line/- first line\\n- ours/" o >a && sed "s/^kept/kept too/" o >b'], argv: ['plan', 'merge', 'o', 'a', 'b', PLAN] },
   { id: 'plan-merge-conflict', command: 'plan merge', kind: 'refusal', before: [...LOGGED, 'cp ' + PLAN + ' o && sed "s/^kept/ours/" o >a && sed "s/^kept/theirs/" o >b'], argv: ['plan', 'merge', 'o', 'a', 'b', PLAN] },
   { id: 'plan-merge-usage', command: 'plan merge', kind: 'usage', before: REPO, argv: ['plan', 'merge', 'o'] },
 
@@ -189,6 +199,11 @@ const CASES: Case[] = [
   { id: 'check-worktree', command: 'check worktree', kind: 'success', before: REPO, argv: ['check', 'worktree', 'HEAD'] },
   { id: 'check-worktree-unknown', command: 'check worktree', kind: 'refusal', before: REPO, argv: ['check', 'worktree', 'nope'] },
   { id: 'check-worktree-usage', command: 'check worktree', kind: 'usage', before: REPO, argv: ['check', 'worktree'] },
+  { id: 'check-worktree-remove', command: 'check worktree', kind: 'success', before: [...REPO, 'git worktree add -q --detach ' + RO], argv: ['check', 'worktree', '--remove', RO] },
+  { id: 'check-worktree-remove-plain', command: 'check worktree', kind: 'refusal', before: [...REPO, 'mkdir -p ' + RO + ' && echo kept >' + RO + '/file'], argv: ['check', 'worktree', '--remove', RO] },
+  { id: 'check-worktree-remove-missing', command: 'check worktree', kind: 'refusal', before: REPO, argv: ['check', 'worktree', '--remove', RO] },
+  { id: 'check-worktree-remove-layout', command: 'check worktree', kind: 'usage', before: [...REPO, 'git worktree add -q --detach ../tmp/mine'], argv: ['check', 'worktree', '--remove', '../tmp/mine'] },
+  { id: 'check-worktree-remove-usage', command: 'check worktree', kind: 'usage', before: REPO, argv: ['check', 'worktree', '--remove'] },
 
   { id: 'git-help', command: 'git', kind: 'success', argv: ['git', '--help'] },
   { id: 'git-none', command: 'git', kind: 'usage', argv: ['git'] },
@@ -259,15 +274,47 @@ function run(cmd: string[], cwd: string, env: Record<string, string>): Promise<{
 }
 
 /** Sandbox paths, the time of the run and mkdtemp suffixes are the only parts replaced. */
-function lines(text: string, tmp: string, started: number): string[] {
-  const kept = text
+function scrub(text: string, tmp: string, started: number): string {
+  return text
     .replaceAll(tmp, '<TMP>')
     .replace(/verify-ro\.[A-Za-z0-9]{6}/g, 'verify-ro.<X>')
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, (at) => (Math.abs(Date.parse(at) - started) < 600_000 ? '<NOW>' : at))
     // The cut-unused PR removes these two from the top-level help.
     .replace(/^ {2}zhrn teamwork .*\n/gm, '')
     .replace(' teamwork runs harness-runtime conformance exercises.', '')
+}
+
+function lines(text: string, tmp: string, started: number): string[] {
+  const kept = scrub(text, tmp, started)
   return kept === '' ? [] : kept.split('\n')
+}
+
+/**
+ * Every file under the sandbox, and every empty directory, by path from the repository. Left out: the home
+ * directory (bun keeps its cache there), git's own files but the hooks, the config and the list
+ * of worktrees, and the config's [core] section, which git writes per platform.
+ */
+function snapshot(tmp: string): Map<string, string> {
+  const repo = join(tmp, 'repo')
+  const found = new Map<string, string>()
+  const walk = (dir: string): void => {
+    const names = readdirSync(dir)
+    if (names.length === 0) found.set(relative(repo, dir) + '/', '')
+    for (const name of names) {
+      const path = join(dir, name)
+      const at = relative(repo, path)
+      if (at === '../home' || (at.startsWith('.git/') && !/^\.git\/(config|hooks(\/.*)?|worktrees(\/[^/]+(\/gitdir)?)?)$/.test(at)) || at.endsWith('.sample')) continue
+      const stat = lstatSync(path)
+      if (stat.isDirectory()) walk(path)
+      else {
+        const text = stat.isFile() ? readFileSync(path, 'utf8') : '(not a regular file)'
+        const mode = ((stat.mode & 0o100) === 0 ? '' : ' (executable)') + ((stat.mode & 0o200) === 0 ? ' (read-only)' : '')
+        found.set(at + mode, at === '.git/config' ? text.replace(/^\[core\]\n(?:\t.*\n)*/m, '') : text)
+      }
+    }
+  }
+  walk(tmp)
+  return found
 }
 
 function removeAll(dir: string): void {
@@ -287,13 +334,13 @@ async function answer(c: Case, cli: string): Promise<Answer> {
       const r = await run(typeof step === 'string' ? ['sh', '-c', step] : zhrn(step), repo, envOf(tmp))
       if (r.rc !== 0) throw new Error(c.id + ': step ' + JSON.stringify(step) + ' exited ' + r.rc + ': ' + r.err)
     }
+    const was = snapshot(tmp)
     const r = await run(zhrn(c.argv), c.outside === true ? tmp : repo, envOf(tmp, c.env))
     if (c.rcOnly === true) return { rc: r.rc, out: [], err: [] }
     const got: Answer = { rc: r.rc, out: lines(r.out, tmp, started), err: lines(r.err, tmp, started) }
-    if (c.files !== undefined) {
-      got.files = Object.fromEntries(c.files.map((path) => [path, existsSync(join(repo, path)) ? lines(readFileSync(join(repo, path), 'utf8'), tmp, started) : null]))
-    }
-    if (c.tree === true) got.tree = lines((await run(['git', 'status', '--porcelain', '-uall'], repo, envOf(tmp))).out, tmp, started)
+    const now = snapshot(tmp)
+    const wrote = [...new Set([...was.keys(), ...now.keys()])].filter((path) => was.get(path) !== now.get(path)).sort()
+    if (wrote.length > 0) got.files = Object.fromEntries(wrote.map((path) => [scrub(path, tmp, started), now.has(path) ? lines(now.get(path) as string, tmp, started) : null]))
     return got
   } finally {
     removeAll(tmp)
@@ -372,7 +419,7 @@ function compare(want: Record<string, Answer>, got: Record<string, Answer>): str
       continue
     }
     if (old.rc !== now.rc) problems.push(id + ': exit code ' + old.rc + ' became ' + now.rc)
-    const parts = (a: Answer): Record<string, string[] | null> => ({ stdout: a.out, stderr: a.err, tree: a.tree ?? null, ...a.files })
+    const parts = (a: Answer): Record<string, string[] | null> => ({ stdout: a.out, stderr: a.err, ...a.files })
     const [a, b] = [parts(old), parts(now)]
     for (const part of new Set([...Object.keys(a), ...Object.keys(b)])) {
       if (JSON.stringify(a[part]) === JSON.stringify(b[part])) continue
@@ -442,6 +489,9 @@ async function selfTest(): Promise<number> {
 
     const file = await changed(scratch('file', (src) => plant(src, '(zhrn plan base)', '(zhrn base)')), pick('plan-base'))
     say(file.length === 1 && file[0]?.startsWith('plan-base: ' + PLAN) === true, 'refused: changed bytes in a written file: ' + (file[0] ?? 'nothing').split('\n')[0])
+
+    const hook = await changed(scratch('hook', (src) => plant(src, 'then refuse; fi', 'then exit 0; fi')), pick('install'))
+    say(hook.some((p) => p.startsWith('install: .git/hooks/pre-commit (executable) line ')), 'refused: a changed hook body: ' + (hook.find((p) => p.includes('.git/hooks/')) ?? 'nothing').split('\n')[0])
 
     const more = await commandsOf(scratch('command', (src) => plant(src, '\n  migrate\n', '\n  migrate\n  frobnicate\n')))
     const uncovered = coverage(more, CASES)

@@ -5,7 +5,7 @@ The rewrite must keep every behaviour listed here. The list has four parts:
 - the 55 plan rules: `scripts/ci/test-plan-invariants.sh`
 - every past plan commit and plan file: `cli/tests/replay/plan-history.ts`
 - the 30 risk goldens: `cli/tests/replay/risk-history.ts`
-- the output, exit code and written files of every command: `cli/tests/replay/commands.ts`
+- the output, exit code and written files of every command: `cli/tests/replay/commands.ts`. It records every file a case adds, changes or deletes in the repository, the config directory and `TMPDIR`, with the installed hooks, the merge driver and the list of worktrees. It does not look in the home directory or at other files git keeps under `.git`.
 
 `bash scripts/ci/test-behaviour-list.sh --all` runs all four. Without `--all` it checks this file, the frozen answers, the size of `cli/src` and the commands.
 

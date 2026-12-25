@@ -111,25 +111,408 @@
   ],
   "err": [],
   "files": {
-   ".gitignore": [
-    "# zhrn managed set",
-    "/.zhrn/",
+   "../config/zhrn/repos": [
+    "<TMP>/repo",
+    ""
+   ],
+   ".git/config": [
+    "[merge \"zhrn-plan\"]",
+    "\tname = zhrn plan merge driver",
+    "\tdriver = zhrn plan merge %O %A %B %P",
+    ""
+   ],
+   ".git/hooks/commit-msg (executable)": [
+    "#!/bin/sh",
+    "# zhrn-managed plan hook (commit-msg): written by `zhrn install`, removed by `zhrn uninstall`.",
+    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
+    "if command -v zhrn >/dev/null 2>&1; then",
+    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_ok=1",
+    "  else",
+    "    zhrn_ok=0",
+    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "  fi",
+    "else",
+    "  zhrn_ok=0",
+    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "fi",
+    "refuse() {",
+    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
+    "  else",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "  fi",
+    "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
+    "  exit 1",
+    "}",
+    "if [ \"$zhrn_ok\" = 1 ]; then",
+    "  exec zhrn plan guard --trailer check \"$1\"",
+    "fi",
+    "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
+    "if plans_touched; then refuse; fi",
+    "exit 0",
+    ""
+   ],
+   ".git/hooks/pre-commit (executable)": [
+    "#!/bin/sh",
+    "# zhrn-managed plan hook (pre-commit): written by `zhrn install`, removed by `zhrn uninstall`.",
+    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
+    "if command -v zhrn >/dev/null 2>&1; then",
+    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_ok=1",
+    "  else",
+    "    zhrn_ok=0",
+    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "  fi",
+    "else",
+    "  zhrn_ok=0",
+    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "fi",
+    "refuse() {",
+    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
+    "  else",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "  fi",
+    "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
+    "  exit 1",
+    "}",
+    "if [ \"$zhrn_ok\" = 1 ]; then",
+    "  exec zhrn plan guard --staged",
+    "fi",
+    "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
+    "if plans_touched; then refuse; fi",
+    "exit 0",
+    ""
+   ],
+   ".git/hooks/pre-merge-commit (executable)": [
+    "#!/bin/sh",
+    "# zhrn-managed plan hook (pre-merge-commit): written by `zhrn install`, removed by `zhrn uninstall`.",
+    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
+    "if command -v zhrn >/dev/null 2>&1; then",
+    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_ok=1",
+    "  else",
+    "    zhrn_ok=0",
+    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "  fi",
+    "else",
+    "  zhrn_ok=0",
+    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "fi",
+    "refuse() {",
+    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
+    "  else",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "  fi",
+    "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
+    "  exit 1",
+    "}",
+    "if [ \"$zhrn_ok\" = 1 ]; then",
+    "  exec zhrn plan guard --staged",
+    "fi",
+    "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
+    "if plans_touched; then refuse; fi",
+    "exit 0",
+    ""
+   ],
+   ".git/hooks/pre-push (executable)": [
+    "#!/bin/sh",
+    "# zhrn-managed plan hook (pre-push): written by `zhrn install`, removed by `zhrn uninstall`.",
+    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
+    "if command -v zhrn >/dev/null 2>&1; then",
+    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_ok=1",
+    "  else",
+    "    zhrn_ok=0",
+    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "  fi",
+    "else",
+    "  zhrn_ok=0",
+    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "fi",
+    "refuse() {",
+    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
+    "  else",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "  fi",
+    "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
+    "  exit 1",
+    "}",
+    "# $1: the remote; stdin: <local ref> <local sha> <remote ref> <remote sha>, one line per pushed ref.",
+    "remote_name=$1",
+    "remote_url=$2",
+    "# Proofs re-run only for a push to the remote's default branch: a refs/heads/ ref proven not to be",
+    "# it adds --no-proofs (every structural rule still runs; pre-commit and CI re-run the proofs).",
+    "# The proof is ZHRN_DEFAULT_BRANCH naming <remote>/<branch> as an existing, non-symbolic",
+    "# remote-tracking ref, or else the live HEAD symref of the push URL. Anything unproven re-runs them.",
+    "default_ref=\"\"",
+    "if [ -n \"${ZHRN_DEFAULT_BRANCH:-}\" ]; then",
+    "  db=${ZHRN_DEFAULT_BRANCH#refs/remotes/}",
+    "  case \"$db\" in",
+    "    \"$remote_name\"/?*)",
+    "      if git remote get-url \"$remote_name\" </dev/null >/dev/null 2>&1 &&",
+    "        git check-ref-format \"refs/remotes/$db\" &&",
+    "        [ \"$(git for-each-ref --format='%(refname)' \"refs/remotes/$db\" </dev/null 2>/dev/null)\" = \"refs/remotes/$db\" ] &&",
+    "        ! git symbolic-ref -q \"refs/remotes/$db\" </dev/null >/dev/null 2>&1; then",
+    "        default_ref=\"refs/heads/${db#\"$remote_name\"/}\"",
+    "      fi",
+    "      ;;",
+    "  esac",
+    "elif [ -n \"$remote_url\" ] && [ \"$(git ls-remote --get-url \"$remote_url\" </dev/null 2>/dev/null)\" = \"$remote_url\" ]; then",
+    "  default_ref=$(git ls-remote --symref \"$remote_url\" HEAD </dev/null 2>/dev/null | awk '$1 == \"ref:\" && $3 == \"HEAD\" { print $2; exit }')",
+    "fi",
+    "case \"$default_ref\" in refs/heads/HEAD) default_ref=\"\" ;; refs/heads/?*) ;; *) default_ref=\"\" ;; esac",
+    "while read -r local_ref local_sha remote_ref remote_sha; do",
+    "  case \"$local_sha\" in *[!0]*) ;; *) continue ;; esac",
+    "  case \"$remote_sha\" in",
+    "    *[!0]*)",
+    "      # A remote tip this repository lacks (behind the remote, or --force) cannot be a range base.",
+    "      if ! git cat-file -e \"$remote_sha^{commit}\" </dev/null 2>/dev/null; then",
+    "        echo \"refused: $remote_ref: the remote tip $remote_sha is not in this repository, so the pushed range cannot be guarded; next: git fetch $remote_name\" >&2",
+    "        exit 1",
+    "      fi",
+    "      base=\"$remote_sha\"",
+    "      ;;",
+    "    *)",
+    "      oldest=$(git rev-list --reverse \"$local_sha\" --not --remotes | head -n 1)",
+    "      [ -n \"$oldest\" ] || continue",
+    "      base=$(git rev-parse -q --verify \"$oldest^\") || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+    "      ;;",
+    "  esac",
+    "  if [ \"$zhrn_ok\" = 1 ]; then",
+    "    skip_proofs=0",
+    "    if [ -n \"$default_ref\" ]; then",
+    "      case \"$remote_ref\" in refs/heads/?*) [ \"$remote_ref\" = \"$default_ref\" ] || skip_proofs=1 ;; esac",
+    "    fi",
+    "    if [ \"$skip_proofs\" = 1 ]; then",
+    "      # stdout passes through; stderr is held so a zhrn that predates --no-proofs shows no usage text.",
+    "      { zhrn_err=$(zhrn plan guard --range \"$base..$local_sha\" --no-proofs </dev/null 2>&1 1>&3); zhrn_rc=$?; } 3>&1",
+    "      if [ \"$zhrn_rc\" -ne 2 ]; then",
+    "        [ -z \"$zhrn_err\" ] || printf '%s",
+    "' \"$zhrn_err\" >&2",
+    "        [ \"$zhrn_rc\" -eq 0 ] || exit \"$zhrn_rc\"",
+    "        continue",
+    "      fi",
+    "      echo \"note: the zhrn on PATH predates --no-proofs, so the cited proofs are re-executed\" >&2",
+    "    fi",
+    "    zhrn plan guard --range \"$base..$local_sha\" </dev/null || exit $?",
+    "  else",
+    "    if ! changed=$(git diff --name-only \"$base\" \"$local_sha\" -- .monows/plans/ </dev/null); then",
+    "      echo \"refused: $remote_ref: git diff $base $local_sha failed, so plan changes cannot be checked; next: git fetch $remote_name\" >&2",
+    "      exit 1",
+    "    fi",
+    "    if [ -n \"$changed\" ]; then refuse; fi",
+    "  fi",
+    "done",
+    "exit 0",
+    ""
+   ],
+   ".git/hooks/prepare-commit-msg (executable)": [
+    "#!/bin/sh",
+    "# zhrn-managed plan hook (prepare-commit-msg): written by `zhrn install`, removed by `zhrn uninstall`.",
+    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
+    "if command -v zhrn >/dev/null 2>&1; then",
+    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_ok=1",
+    "  else",
+    "    zhrn_ok=0",
+    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "  fi",
+    "else",
+    "  zhrn_ok=0",
+    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "fi",
+    "refuse() {",
+    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
+    "  else",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "  fi",
+    "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
+    "  exit 1",
+    "}",
+    "if [ \"$zhrn_ok\" = 1 ]; then",
+    "  exec zhrn plan guard --trailer prepare \"$1\"",
+    "fi",
+    "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
+    "if plans_touched; then refuse; fi",
+    "exit 0",
     ""
    ],
    ".gitattributes": [
     ".monows/plans/**/*.md merge=zhrn-plan",
     ""
+   ],
+   ".github/workflows/zhrn-plan-guard.yml": [
+    "# zhrn-managed CI workflow template: written by `zhrn install`, removed by `zhrn uninstall` while unchanged.",
+    "# It replays `zhrn plan guard --range` over the pull-request range, so a push made with",
+    "# --no-verify is still guarded. The guard re-runs the proofs the plans cite: add the setup",
+    "# steps those proofs need before the last step. An edited copy is kept on uninstall.",
+    "name: zhrn plan guard",
+    "",
+    "on:",
+    "  pull_request:",
+    "",
+    "permissions:",
+    "  contents: read",
+    "",
+    "jobs:",
+    "  plan-guard:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+    "        with:",
+    "          fetch-depth: 0",
+    "",
+    "      - name: Install zhrn",
+    "        env:",
+    "          GH_TOKEN: ${{ github.token }}",
+    "        run: |",
+    "          gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash",
+    "          echo \"$HOME/.local/bin\" >>\"$GITHUB_PATH\"",
+    "",
+    "      - name: Guard the pull-request range",
+    "        env:",
+    "          PR_BASE: ${{ github.event.pull_request.base.sha }}",
+    "          PR_HEAD: ${{ github.event.pull_request.head.sha }}",
+    "        run: |",
+    "          # The fork point, as the pre-push hook uses: the base tip would count its later plans as deleted.",
+    "          base=$(git merge-base \"$PR_BASE\" \"$PR_HEAD\")",
+    "          zhrn plan guard --range \"$base..$PR_HEAD\"",
+    ""
+   ],
+   ".gitignore": [
+    "# zhrn managed set",
+    "/.zhrn/",
+    ""
+   ],
+   ".monows/PROJECT.md": [
+    "# PROJECT — identity (answer inline; this is the single forced write step at",
+    "# brainstorm lock; keep the whole file at or under 50 lines)",
+    "",
+    "## What is this project?",
+    "- <one sentence: what the product IS>",
+    "",
+    "## Who is it for?",
+    "- <primary users/teams>",
+    "",
+    "## Non-goals",
+    "- <explicitly excluded scope>",
+    "",
+    "## What are the gate commands?",
+    "- run from: <repository root, or the exact directory each command needs>",
+    "- tests: `<command>` or n/a",
+    "- types: `<command>` or n/a",
+    "- lint: `<command>` or n/a",
+    "- build: `<command>` or n/a",
+    "- format: `<command>` or n/a",
+    "",
+    "## Architecture in one breath",
+    "- runtime shape: <...>",
+    "- where state lives: <...>",
+    "- entrypoints: <...>",
+    "",
+    "## What are we working on right now?",
+    "- plan: .monows/plans/active/<slug>.md (<status>)",
+    ""
+   ],
+   ".monows/WORKFLOW.md": [
+    "# Repository Workflow",
+    "",
+    "`AGENTS.md` is the entrypoint; stage procedures belong to the six installed workflow skills.",
+    "",
+    "## Authority",
+    "",
+    "Classify the request before mutation: read-only requests change nothing; change requests stay within the active stage and approved scope, and discovery grants no authority to fix adjacent findings. Repository docs, code, tests, and runtime behavior are the truth.",
+    "",
+    "## Context",
+    "",
+    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, `zhrn plan base` to fill a missing base, and `zhrn plan gate`, `close`, `block` or `unblock` to make it.",
+    "",
+    "| Stage | Reference in the installed skill’s references/ directory |",
+    "|---|---|",
+    "| brainstorm | `brainstorm.md` |",
+    "| to-plan (high-risk only) | `to-plan.md` |",
+    "| work | `work.md` |",
+    "| check | `check.md` |",
+    "| handoff | `handoff.md` |",
+    "| recall | `recall.md` |",
+    "",
+    "`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.",
+    "",
+    "## Execution boundary",
+    "",
+    "Reduced modes write nothing durable; durable stages write only the plan sections their procedure names. Every proof claim names real output. Lane → required proof, final check mode, and judge independence come from `check.md` § Lane Matrix alone. Cite procedures by section and step number, never line number. IF tooling and a procedure disagree → trust the repository and report the mismatch.",
+    ""
+   ],
+   ".zhrn/base/manifest.json": [
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    ""
+   ],
+   ".zhrn/base/original/AGENTS.md.orig": [
+    "# AGENTS.md",
+    "",
+    "## Gate Commands",
+    "",
+    "```bash",
+    "# a comment",
+    "true",
+    "echo gate",
+    "```",
+    ""
+   ],
+   ".zhrn/base/ownership.tsv": [
+    "file\t.monows/WORKFLOW.md\tcreated_by_installer",
+    "file\t.monows/PROJECT.md\tcreated_by_installer",
+    "file\tAGENTS.md\tpreexisting",
+    "file\t.gitignore\tcreated_by_installer",
+    "gitignore\t# zhrn managed set\tcreated_by_installer",
+    "gitignore\t/.zhrn/\tcreated_by_installer",
+    "file\t.gitattributes\tcreated_by_installer",
+    "gitattributes\t.monows/plans/**/*.md merge=zhrn-plan\tcreated_by_installer",
+    "hook\tpre-commit\tfd1cdbadecca5cce4800f89848e0942ada1357a14f11d9b9cb4642047e04417b",
+    "hook\tprepare-commit-msg\tfea6ed51d3c0b42af588e16573bc7b305ee9803e8010dfadfa7486574df9fcd6",
+    "hook\tcommit-msg\teb2cdc6b4c177403a839fdd041d8f80e2f7a2a7a1dab4050c56a6edc33946273",
+    "hook\tpre-merge-commit\t18504397683ecae005ab389734494e1c3f75c19d8ab5d079bc09b238ae295444",
+    "hook\tpre-push\t0571e57c8734d15da48a6d2e33fa319512b9907add14ce75d1bb6b828e226ace",
+    "file\t.github/workflows/zhrn-plan-guard.yml\tcreated_by_installer",
+    ""
+   ],
+   "AGENTS.md": [
+    "# AGENTS.md",
+    "",
+    "## Gate Commands",
+    "",
+    "```bash",
+    "# a comment",
+    "true",
+    "echo gate",
+    "```",
+    "",
+    "<!-- ZHRN:BEGIN -->",
+    "## Harness",
+    "",
+    "Start from the requested outcome; the repository is the system of record. Read `.monows/WORKFLOW.md` and only the material the task needs.",
+    "",
+    "- Answers, reviews, diagnoses, plans, and status reports are read-only.",
+    "- A bounded change needs no plan: implement and validate.",
+    "- Use one `.monows/plans/active/` file when work spans sessions, has dependencies, or needs recovery; move it to `.monows/plans/completed/` only after validation, or after `zhrn plan abandon` when the owner drops it.",
+    "- Before adding an externally observable policy, find its repository authority; IF materially different choices remain open → stop before edits (a configurable default is not authority).",
+    "- Claim completion only with executable or observable evidence.",
+    "",
+    "`zhrn` installs, updates, and uninstalls the harness; `zhrn plan` moves a plan one appended block line per transition, except `zhrn plan base`, which writes a missing `base:` line and appends one Log decision line. There is no task database. There is no parallel control-plane state.",
+    "<!-- ZHRN:END -->",
+    ""
    ]
-  },
-  "tree": [
-   " M AGENTS.md",
-   "?? .gitattributes",
-   "?? .github/workflows/zhrn-plan-guard.yml",
-   "?? .gitignore",
-   "?? .monows/PROJECT.md",
-   "?? .monows/WORKFLOW.md",
-   ""
-  ]
+  }
  },
  "install-again": {
   "rc": 0,
@@ -156,15 +539,12 @@
    ""
   ],
   "err": [],
-  "tree": [
-   " M AGENTS.md",
-   "?? .gitattributes",
-   "?? .github/workflows/zhrn-plan-guard.yml",
-   "?? .gitignore",
-   "?? .monows/PROJECT.md",
-   "?? .monows/WORKFLOW.md",
-   ""
-  ]
+  "files": {
+   ".zhrn/base/manifest.json": [
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    ""
+   ]
+  }
  },
  "install-outside": {
   "rc": 1,
@@ -197,15 +577,12 @@
    ""
   ],
   "err": [],
-  "tree": [
-   " M AGENTS.md",
-   "?? .gitattributes",
-   "?? .github/workflows/zhrn-plan-guard.yml",
-   "?? .gitignore",
-   "?? .monows/PROJECT.md",
-   "?? .monows/WORKFLOW.md",
-   ""
-  ]
+  "files": {
+   ".zhrn/base/manifest.json": [
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    ""
+   ]
+  }
  },
  "update-check": {
   "rc": 0,
@@ -236,15 +613,41 @@
    ""
   ],
   "err": [],
-  "tree": [
-   " M AGENTS.md",
-   "?? .gitattributes",
-   "?? .github/workflows/zhrn-plan-guard.yml",
-   "?? .gitignore",
-   "?? .monows/PROJECT.md",
-   "?? .monows/WORKFLOW.md",
-   ""
-  ]
+  "files": {
+   ".monows/WORKFLOW.md": [
+    "# Repository Workflow",
+    "",
+    "`AGENTS.md` is the entrypoint; stage procedures belong to the six installed workflow skills.",
+    "",
+    "## Authority",
+    "",
+    "Classify the request before mutation: read-only requests change nothing; change requests stay within the active stage and approved scope, and discovery grants no authority to fix adjacent findings. Repository docs, code, tests, and runtime behavior are the truth.",
+    "",
+    "## Context",
+    "",
+    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, `zhrn plan base` to fill a missing base, and `zhrn plan gate`, `close`, `block` or `unblock` to make it.",
+    "",
+    "| Stage | Reference in the installed skill’s references/ directory |",
+    "|---|---|",
+    "| brainstorm | `brainstorm.md` |",
+    "| to-plan (high-risk only) | `to-plan.md` |",
+    "| work | `work.md` |",
+    "| check | `check.md` |",
+    "| handoff | `handoff.md` |",
+    "| recall | `recall.md` |",
+    "",
+    "`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.",
+    "",
+    "## Execution boundary",
+    "",
+    "Reduced modes write nothing durable; durable stages write only the plan sections their procedure names. Every proof claim names real output. Lane → required proof, final check mode, and judge independence come from `check.md` § Lane Matrix alone. Cite procedures by section and step number, never line number. IF tooling and a procedure disagree → trust the repository and report the mismatch.",
+    ""
+   ],
+   ".zhrn/base/manifest.json": [
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    ""
+   ]
+  }
  },
  "update-unreadable": {
   "rc": 1,
@@ -254,15 +657,6 @@
   ],
   "err": [
    "error: AGENTS.md is not valid UTF-8",
-   ""
-  ],
-  "tree": [
-   " M AGENTS.md",
-   "?? .gitattributes",
-   "?? .github/workflows/zhrn-plan-guard.yml",
-   "?? .gitignore",
-   "?? .monows/PROJECT.md",
-   "?? .monows/WORKFLOW.md",
    ""
   ]
  },
@@ -293,7 +687,36 @@
    ""
   ],
   "err": [],
-  "tree": []
+  "files": {
+   "../config/zhrn/repos": [],
+   ".git/config": [],
+   ".git/hooks/commit-msg (executable)": null,
+   ".git/hooks/pre-commit (executable)": null,
+   ".git/hooks/pre-merge-commit (executable)": null,
+   ".git/hooks/pre-push (executable)": null,
+   ".git/hooks/prepare-commit-msg (executable)": null,
+   ".gitattributes": null,
+   ".github/workflows/zhrn-plan-guard.yml": null,
+   ".gitignore": null,
+   ".monows/": [],
+   ".monows/PROJECT.md": null,
+   ".monows/WORKFLOW.md": null,
+   ".zhrn/base/manifest.json": null,
+   ".zhrn/base/original/AGENTS.md.orig": null,
+   ".zhrn/base/ownership.tsv": null,
+   "AGENTS.md": [
+    "# AGENTS.md",
+    "",
+    "## Gate Commands",
+    "",
+    "```bash",
+    "# a comment",
+    "true",
+    "echo gate",
+    "```",
+    ""
+   ]
+  }
  },
  "uninstall-outside": {
   "rc": 1,
@@ -598,23 +1021,7 @@
   "err": [
    "refused: after: phase ship needs an APPROVED v line on build; next: zhrn plan next",
    ""
-  ],
-  "files": {
-   ".monows/plans/active/demo.md": [
-    "---",
-    "zhrn-plan: 1",
-    "lane: normal",
-    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
-    "phase: build",
-    "phase: ship",
-    "after: ship build",
-    "p: build 1 output,unit\ttrue",
-    "p: ship 1 output,unit\ttest -f a.txt",
-    "---",
-    "# demo",
-    ""
-   ]
-  }
+  ]
  },
  "plan-gate-unknown-phase": {
   "rc": 1,
@@ -742,6 +1149,14 @@
   "out": [],
   "err": [
    "usage: --reason is required",
+   ""
+  ]
+ },
+ "plan-abandon-reason": {
+  "rc": 2,
+  "out": [],
+  "err": [
+   "usage: --reason must be one line of printable ASCII, not empty, with no space at either end",
    ""
   ]
  },
@@ -1020,24 +1435,7 @@
   "err": [
    "refused: close: plan closed at 2e5ed47; next: zhrn plan status",
    ""
-  ],
-  "files": {
-   ".monows/plans/active/demo.md": [
-    "---",
-    "zhrn-plan: 1",
-    "lane: tiny",
-    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
-    "phase: only",
-    "p: only 1 output\ttrue",
-    "v: only 1 APPROVED gate same-session claude-fable-5-2 2e5ed47894ed315045fe08dbb2370a4c61a83903 7f04fb67fb73",
-    "close: 2e5ed47894ed315045fe08dbb2370a4c61a83903",
-    "---",
-    "# demo",
-    "",
-    "## Log",
-    ""
-   ]
-  }
+  ]
  },
  "plan-baseline-usage": {
   "rc": 2,
@@ -1071,6 +1469,22 @@
   "err": [
    "warning: R6: no default branch resolves (push to origin, or set ZHRN_DEFAULT_BRANCH); judging at high-risk (fail closed)",
    "refused: demo v only 1: R3: no default branch resolves, so the lane is judged high-risk; next: git push -u origin HEAD, or set ZHRN_DEFAULT_BRANCH=<branch>",
+   ""
+  ]
+ },
+ "plan-guard-earlier-commit": {
+  "rc": 0,
+  "out": [
+   "re-executing proof [v build 1]: test -f a.txt",
+   ""
+  ],
+  "err": []
+ },
+ "plan-guard-earlier-risky-commit": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: demo v build 1: R3: the lane is high-risk (declared, or raised for an always-review path) and the judge is same-session; next: zhrn plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>",
    ""
   ]
  },
@@ -1138,7 +1552,33 @@
   "err": [
    "refused: body: both sides changed the same lines; conflict markers written; next: resolve .monows/plans/active/demo.md by hand, then git add .monows/plans/active/demo.md",
    ""
-  ]
+  ],
+  "files": {
+   "a": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: normal",
+    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
+    "phase: build",
+    "phase: ship",
+    "after: ship build",
+    "p: build 1 output,unit\ttrue",
+    "p: ship 1 output,unit\ttest -f a.txt",
+    "---",
+    "# demo",
+    "",
+    "## Log",
+    "- first line",
+    "",
+    "## Notes",
+    "<<<<<<< ours",
+    "ours",
+    "=======",
+    "theirs",
+    ">>>>>>> theirs",
+    ""
+   ]
+  }
  },
  "plan-merge-usage": {
   "rc": 2,
@@ -1488,7 +1928,38 @@
    "<TMP>/tmp/verify-ro.<X>/tree",
    ""
   ],
-  "err": []
+  "err": [],
+  "files": {
+   "../tmp/": null,
+   "../tmp/verify-ro.<X>/target/": [],
+   "../tmp/verify-ro.<X>/tmp/": [],
+   "../tmp/verify-ro.<X>/tree/.git (read-only)": [
+    "gitdir: <TMP>/repo/.git/worktrees/tree",
+    ""
+   ],
+   "../tmp/verify-ro.<X>/tree/AGENTS.md (read-only)": [
+    "# AGENTS.md",
+    "",
+    "## Gate Commands",
+    "",
+    "```bash",
+    "# a comment",
+    "true",
+    "echo gate",
+    "```",
+    ""
+   ],
+   "../tmp/verify-ro.<X>/tree/a.txt (read-only)": [
+    "one",
+    "two",
+    "three",
+    ""
+   ],
+   ".git/worktrees/tree/gitdir": [
+    "<TMP>/tmp/verify-ro.<X>/tree/.git",
+    ""
+   ]
+  }
  },
  "check-worktree-unknown": {
   "rc": 1,
@@ -1503,6 +1974,50 @@
   "out": [],
   "err": [
    "usage: zhrn check worktree <sha>",
+   ""
+  ]
+ },
+ "check-worktree-remove": {
+  "rc": 0,
+  "out": [],
+  "err": [],
+  "files": {
+   "../tmp/": [],
+   "../tmp/verify-ro.demo/tree/.git": null,
+   "../tmp/verify-ro.demo/tree/AGENTS.md": null,
+   "../tmp/verify-ro.demo/tree/a.txt": null,
+   ".git/worktrees/tree/gitdir": null
+  }
+ },
+ "check-worktree-remove-plain": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "not a linked git worktree: ../tmp/verify-ro.demo/tree",
+   ""
+  ]
+ },
+ "check-worktree-remove-missing": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "no worktree directory at: ../tmp/verify-ro.demo/tree",
+   ""
+  ]
+ },
+ "check-worktree-remove-layout": {
+  "rc": 2,
+  "out": [],
+  "err": [
+   "not a zhrn check worktree path: ../tmp/mine",
+   ""
+  ]
+ },
+ "check-worktree-remove-usage": {
+  "rc": 2,
+  "out": [],
+  "err": [
+   "usage: zhrn check worktree --remove <path>",
    ""
   ]
  },
