@@ -19,7 +19,7 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 | Commit | Change | Verdict | Why |
 |---|---|---|---|
 | `2f87c85` | adds `worker.md` operator rules | adapt | ready-for-review PRs, `type(scope)` titles, a short PR body and evidence in a file fit and go into the work skill's `operator-rules.md`; "the bar in your kickoff is the whole bar" is limited to quality checks and "make any choice you can undo" moves to the coordinator, because both conflict with our fail-closed `stop_if`/`escalate_when` gates and BLOCKED rules; "no worse than base" is not taken |
-| `2f87c85` | deletes the orchestrate playbook | adapt | we fold it into the teamwork playbook, which keeps its rules (canary, a verifier per PR, Standing Orders, Land only) rather than deleting it |
+| `2f87c85` | deletes the orchestrate playbook | adapt | we fold it into the teamwork playbook, which keeps its rules (canary, a verifier per PR, Land only) rather than deleting it |
 | `2f87c85` | Opus-first routing capped at xhigh | reject | `models.json` stays the model policy |
 | `bf0c7cd` | new default models | reject | `models.json` stays the model policy |
 | `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | we ship no `comment-sicko` or `no-comments`; our `how` already explains with the main agent, so nothing carries over |
@@ -47,7 +47,7 @@ Kinds:
 | playbook `pause` | `pause-safely` | rename | shorter | `13b36da` 2026-11-09 |
 | playbook `swarm` | skill `swarm` | rewrite | a playbook over `work-swarm.md` that runs on `work full`; theirs is one skill | `5ce7106` 2026-11-13 |
 | playbook `autopilot` | `autopilot-full`, `autopilot-stack` | split | one file; the `full` mode decides whether it merges | `f5fdfd7` 2026-11-09 |
-| playbook `teamwork` | playbook `orchestrate` | rename | ours keeps the multi-day program mode under a teamwork name and adds the Supervisor, phase handoff and pickup recovery; theirs deleted that playbook in `2f87c85` | `a9b811f` 2026-12-08 |
+| playbook `teamwork` | playbook `orchestrate` | rename | ours keeps the multi-day program mode under a teamwork name and is rebuilt on the SLP roles (Supervisor, Lead, Peer) of [this article](https://vhlam.com/article/agent-orchestration-multi-agent-slp), in our own words; theirs deleted that playbook in `2f87c85` | `a9b811f` 2026-12-08 |
 | skill `ambition` | `sharpen` | rename | adds lenses and a prompt linter | `0974b3e` 2026-10-30 |
 | skill `technical-writing` | `unslop`, `technical-writing` | split | covers only research drafts and changelogs; shares the name of their broader skill, so installing pstack beside it collides | `32b85fe` 2026-11-16 |
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |

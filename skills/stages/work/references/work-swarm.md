@@ -30,11 +30,6 @@ Degrade: a failed gate (a `REQUEST_CHANGES` or `BLOCKED` line), a `stop_if` or `
 - Leaves behind: an independent gate on each phase it ran, and a risk verdict per PR (`check-risk.md`).
 - Degrade: a needs-review risk verdict, a fail-closed one included → L3 (`check-risk.md` § Degrade).
 
-### L5 an always-on team
-- Entry: an L4 phase gated by an independent judge, a plan `## Standing Orders` section, and one canary unit taken end to end (`teamwork` step 2), started on the owner's request.
-- Leaves behind: the coordinator's tick entries and the Supervisor's reports in `## Log`.
-- Degrade: a Supervisor report of an overridden disagreement → L4, and the owner decides whether the team restarts.
-
 ### Example: one degrade
 A phase runs at L4 with three writers. Writer two opens a PR whose `zhrn check risk` facts include an `always_review` hit, so its risk verdict is **needs-review**.
 
@@ -44,7 +39,7 @@ A phase runs at L4 with three writers. Writer two opens a PR whose `zhrn check r
 4. The next phase reads its entry conditions again. If it needs L4, it needs a fresh approvable gate line and a stop predicate; the earlier `degrade` line does not carry over.
 
 ## Width
-A wave runs at most five concurrent writers, one worktree each; read-only workers do not count. The coordinator is the only committer to the integration target; each writer commits only on its own worktree branch. More independent tasks than five wait for a slot rather than widening the wave. The cap bounds every wave; L2's one to three agents sit inside it, and only a run at L4 or above uses the rest.
+A wave runs at most five concurrent writers, one worktree each; read-only workers do not count. The coordinator is the only committer to the integration target; each writer commits only on its own worktree branch. More independent tasks than five wait for a slot rather than widening the wave. The cap bounds every wave; L2's one to three agents sit inside it, and only a run at L4 uses the rest.
 
 ## Separate before spawning
 Instructions are not concurrency control; a fence in the brief's prose is not a lock.
@@ -76,7 +71,7 @@ Pointers, not copies. A field you cannot fill is a task not yet scoped; do not s
 GOAL       one sentence a stranger with no chat access can execute
 SCOPE      paths it may write; paths it may not; its worktree or branch
 CONTEXT    plan path + phase/task id, the absolute path of this skill's `references/operator-rules.md` for a writer (the writer loads its own phase block with one section-sliced call, the Lead pastes no plan text, a verifier reads the plan as before), files to read, upstream reports pasted in full
-DESIGN     the current approach as a hypothesis the agent may challenge, or `open`; never the fix in disguise
+DESIGN     the current approach as a hypothesis the agent may challenge, or `open`; never the fix in disguise; mark each constraint `owner` or `design choice`: evidence can reopen a design choice, only the owner drops an `owner` one
 ACCEPTANCE checkable criteria, one per line
 VERIFY     the exact check command, plus known gotchas (hook path, commit-msg format)
 TIMEBOX    a time budget; on expiry return partial findings and stop
@@ -94,7 +89,7 @@ Spawn the whole wave in one message, in the background, each with its own worktr
 ## Aggregate
 Note the wave's start time (`date -u +%Y-%m-%dT%H:%M:%SZ`) at dispatch. After each wave, never per PR, run the retro skill's `scripts/session-digest.py --signals --since <wave start> "$CLAUDE_CODE_SESSION_ID"`. No output with exit 0 is clean; a non-zero exit is not clean: report it. On a signal, dispatch `scout` to read § Supervisor mode of `retro.md` in the retro skill's references and follow it, passing the output, the active plan and the session id; the scout does not invoke the `retro` skill.
 
-1. A report is a claim: reject it unless it names the tested source and the acceptance output, plus the SHAs and method a measurement brief named. A `BLOCKED` report is a request, not a rejected result, and costs no retry; answer its reason first: `spec` → settle it with the owner (`grill`), unless it names a missing VERIFY or ACCEPTANCE line, which is your brief gap: fill it and re-brief, or an open choice that can be undone, which is yours: choose it, log the choice in the plan `## Log`, and re-brief; `premise` → weigh the evidence, then re-brief or keep the DESIGN with your reason; `scope` → widen SCOPE, route the file to its owner, or hold it until after the merge. A `PASS (DESIGN deviation)` is a result, judged like any other against GOAL and ACCEPTANCE, never against the DESIGN. An intent the DESIGN carried but the GOAL left out is a brief gap, not a failed result: write it into the GOAL and re-brief; that costs no retry. Free re-briefs stop at two per unit: a third `BLOCKED` or brief gap on the same unit goes to the owner.
+1. A report is a claim: reject it unless it names the tested source and the acceptance output, plus the SHAs and method a measurement brief named. A `BLOCKED` report is a request, not a rejected result, and costs no retry; answer its reason first: `spec` → settle it with the owner (`grill`), unless it names a missing VERIFY or ACCEPTANCE line, which is your brief gap: fill it and re-brief, or an open choice that can be undone, which is yours: choose it, log the choice in the plan `## Log`, and re-brief; `premise` → weigh the evidence, then answer the same worker (stopped or gone → a fresh one, on the same branch): re-brief it or keep the DESIGN with your reason, and tell every other worker whose brief rests on that premise; `scope` → widen SCOPE, route the file to its owner, or hold it until after the merge. A `PASS (DESIGN deviation)` is a result, judged like any other against GOAL and ACCEPTANCE, never against the DESIGN. An intent the DESIGN carried but the GOAL left out is a brief gap, not a failed result: write it into the GOAL and re-brief; that costs no retry. Free re-briefs stop at two per unit: a third `BLOCKED` or brief gap on the same unit goes to the owner.
 2. Accept only after checking that source, its diff against SCOPE, and its acceptance check yourself. Inspect a worker tree with `git -C <worktree>` or a subshell `(cd <worktree> && …)` so your shell stays in the main checkout. On Claude Code in Code Mode (`REPL` and `Poll` tools), collect each worker tree's diff against SCOPE and its acceptance exit code and output in one script, each command with `.nothrow()`; the acceptance judgment stays yours.
 3. A rejected or missing result gets a retry chosen by cause, at most 2 per unit, each logged with its cause:
    - context limit → a fresh worker with a smaller scope;

@@ -2,7 +2,7 @@
 Read by the `worker` and `engineer` agents, and by any writer a [work-swarm.md](work-swarm.md) brief spawns, at the absolute path the brief's CONTEXT names. They hold for every task even where the brief does not repeat them. A brief overrides a rule under § The bar or § Pull requests only when it says so in so many words; no brief overrides § Stop and report BLOCKED.
 
 ## Stop and report BLOCKED
-Each rule below stops you before editing.
+Each rule below stops you before editing. A premise that fails during the work stops you too: apply the premise rule below before any further edit, and leave your branch as it is when you report `BLOCKED (premise)`.
 
 - A brief that reads two ways, leaves a behavior unstated, or holds ACCEPTANCE lines no change can meet together is not yours to settle: report `BLOCKED (spec)` with the question and each reading. Never pick one and build on it.
 - No acceptance command in the brief → report `BLOCKED (spec)` naming the missing VERIFY line; your result is only as good as the check that proves it.
