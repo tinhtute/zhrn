@@ -5,6 +5,7 @@ base: 3cb8111ec0b6fe49fb77cc04a7fcc98347e89060 rc=2
 phase: contract
 p: contract 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/contract.test.ts	bash scripts/ci/test-formal-pilot.sh	cd cli && bun test tests/unit/plan/lock.test.ts	cd cli && bun test tests/unit/plan/contract-guard.test.ts	cd cli && bun test tests/unit/plan/stop.test.ts	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --forward	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-consumer.sh	cd cli && bun test tests/unit/plan/verbs.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-formal-pilot.sh --check-report
 p: contract 2 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/contract.test.ts	bash scripts/ci/test-formal-pilot.sh	cd cli && bun test tests/unit/plan/lock.test.ts	cd cli && bun test tests/unit/plan/contract-guard.test.ts	cd cli && bun test tests/unit/plan/stop.test.ts	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --forward	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-consumer.sh	cd cli && bun test tests/unit/plan/verbs.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-formal-pilot.sh --check-report	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts
+v: contract 1 APPROVE_WITH_REQUESTS full independent opus 214dda41dc205208d9359c6a2fc535c666ccb35a 8beda19889fd
 ---
 ---
 status: active
@@ -44,7 +45,7 @@ lane: high-risk
 - constraints: every existing block keeps its bytes, and a line the block does not know is malformed; plans are read as latin1 in the verbs and in the guard, so both hash the file's bytes; the signatures of `types.ts` and `model.ts` are frozen after T1; `cli/src` stays within its size, or the overrun is listed.
 - recovery: revert the commits of this plan; no existing plan changes form, so none needs repair.
 - phase_slug: `contract`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12 | depends_on: none
   - surfaces: `cli/src/plan/**`, `cli/tests/unit/plan/**`, `cli/tests/formal/plan-*`, `cli/tests/replay/**`, `scripts/ci/test-plan-*.sh`, `scripts/ci/bench-plan*.sh`, the plan texts of `skills/stages/**`, `WORKFLOW.md` and its mirror | avoided: `cli/src/check/**`, `cli/src/git/**`, `cli/src/pr/**`, `.monows/plans/completed/`
   - escalate_when: an existing block serialises to other bytes, a third class of replay differences appears, or a frozen signature has to change.
@@ -80,10 +81,36 @@ lane: high-risk
 - 2026-12-25T17:34:04Z — contract — decision — fourth review of 9273285d: the draft over an old plan keeps decision and blocked entries without a date too, and accepts Log lines added below one that ends the file; the two recorded answers that show the proof lines are recorded again, they are new in this branch
 
 ## Validation
+- 2026-12-25T17:41:24Z — phase `contract` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `cd cli && bun test tests/unit/plan/contract.test.ts` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh` — exit 0
+  - `cd cli && bun test tests/unit/plan/lock.test.ts` — exit 0
+  - `cd cli && bun test tests/unit/plan/contract-guard.test.ts` — exit 0
+  - `cd cli && bun test tests/unit/plan/stop.test.ts` — exit 0
+  - `cd cli && bun test tests/unit/plan/no-block.test.ts` — exit 0
+  - `cd cli && bun tests/replay/plan-history.ts` — exit 0
+  - `cd cli && bun tests/replay/plan-history.ts --forward` — exit 0
+  - `cd cli && bun run typecheck && bun test tests/unit/plan` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - `bash scripts/ci/test-plan-consumer.sh` — exit 0
+  - `cd cli && bun test tests/unit/plan/verbs.test.ts` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh --check-report` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts` — exit 0
+  - scope: on target — the run contract, its guard and verb halves, end-to-end tests, skill texts and docs
+  - proof_classes: output, unit, integration, property, model
+  - requirements: R1 to R12 met
+  - rollback_point: e6f19978
+  - requests: M1 minor cli/src/plan/contract.ts:11 lock refuses a Goal with <-> or a limit before an arrow as a leftover placeholder | M2 minor cli/src/plan/migrate.ts:149 a decision with a prefix (1., [x]) outside ## Log can be dropped when a draft block goes over an old plan | M3 minor cli/src/plan/migrate.ts:149 a line beside a nested decision cannot change in that commit | M4 minor cli/src/plan/contract.ts:11 no test fails without the space rule before >
+  - proof_gaps: the 25 ms latency limit on the owner's Mac; a real deploy; the role of an answer is declared, not proven; judge independence is declared, not proven
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 214dda41dc205208d9359c6a2fc535c666ccb35a
 
 ## Current State and Next Action
 - active_phase: contract
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: an independent gate after the review fixes; the base line names 3cb8111e, which the restack left outside this branch
-- exact_next_action: check full phase contract with an independent judge
+- open_items: close the plan
+- exact_next_action: zhrn plan close --plan run-contract
