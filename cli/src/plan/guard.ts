@@ -167,7 +167,7 @@ export function raiseLane(declared: Lane, paths: string[] | null, globs: string[
   return paths.some((p) => !exempted(p) && globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
 }
 
-/** R8: judge_model names the model the judge ran on: a judges family such as "opus" admits its provider-prefixed versions. */
+/** R8: judge_model names the model the judge ran on: a judges family such as "opus" allows opus, claude-opus and claude-opus-5-5; never claude-opus-x. */
 export function judgeModelAllowed(model: string, allow: string[]): boolean {
   return allow.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
 }

@@ -4,7 +4,7 @@ One brief per angle, sent to a `scout` (model `haiku`, read-only). Fill the brac
 ```
 GOAL     Trace {ANGLE} to help answer: {QUESTION}. Other scouts cover other slices of the same subsystem; go deep on yours only.
 SCOPE    read-only; start from {paths or symbols, if known}
-TIMEBOX  {budget}; on expiry return what you have
+TIMEBOX  {UTC deadline}, checked with `date -u` between steps; at it, return what you have
 REPORT   the sections below; every item cites file:line; mark anything you inferred rather than read
 ```
 

@@ -19,7 +19,7 @@ discipline. Never speculate beyond observed tool output.
 
 <context>
 ## Scope
-Does NOT handle: Local codebase research (use Explore agent or grep), git operations (use git
+Does NOT handle: Local codebase research (use `scout` where installed, or grep), git operations (use git
 skill), model failover, subagent spawning, workspace isolation in /tmp
 
 ## When to Use

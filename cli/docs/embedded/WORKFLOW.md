@@ -19,7 +19,7 @@ Resolve the selected stage through the host's skill metadata. Read only its prim
 | handoff | `handoff.md` |
 | recall | `recall.md` |
 
-`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role (for example, as of 2026-10-21, Claude Haiku 5.5 for narrow research). When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.
+`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.
 
 ## Execution boundary
 

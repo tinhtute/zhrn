@@ -1,11 +1,11 @@
 # git skill: workflow reference
 > This is the `git` skill's own procedure, not a harness-projected playbook. It
 > is not part of the embedded doc set and `zhrn install` never writes it.
-> Edit it here — the binary does not ship workflow procedures. A stale `git.md` under a repository's `docs/playbooks/` is a
-> leftover projection from before the deprojection and can be removed after its ownership is checked.
+> Edit it here — the binary does not ship workflow procedures. A `git.md` under a repository's `docs/playbooks/` is a
+> leftover copy; remove it only after its ownership is checked.
 
 ## Purpose
-Git operations with conventional commits: staging, committing, pushing, pull requests, and merges. `git` owns no harness entity — a missing, stale, or broken harness never blocks it; Git operations remain non-mutating to harness state.
+Git operations with conventional commits: staging, committing, pushing, pull requests, and merges. `git` owns no harness state and never changes it; a repository without the harness never blocks it.
 
 Loaded by `SKILL.md` for `pr` and `merge` only; `cm`/`cp` steps, commit output, error handling, anti-patterns, and exit condition live in `SKILL.md`.
 ### `pr`: Create pull request

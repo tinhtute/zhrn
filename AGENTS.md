@@ -4,7 +4,7 @@ This file provides guidance to coding agents (Claude Code, Codex, etc.) working 
 
 ## Repository Overview
 
-This is the personal zhrn repository (formerly mono-harness) for `therealtinhtute`: a `skills.sh`-compatible agent skill set for the SDLC, plus `zhrn`, the TypeScript/Bun CLI/protocol that keeps that lifecycle legible and portable across coding agents. See `.monows/PROJECT.md` for scope and non-goals.
+This is the personal zhrn repository for `therealtinhtute`: a `skills.sh`-compatible agent skill set for the SDLC, plus `zhrn`, the TypeScript/Bun CLI/protocol that keeps that lifecycle legible and portable across coding agents. See `.monows/PROJECT.md` for scope and non-goals.
 
 ## Layout and Pipeline
 
@@ -107,5 +107,5 @@ Read by the land step of `skills/poteto/playbooks/ship.md` and the rubric in `sk
 - Always-review paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock, skills/stages/check/**, models.json, agents/**, cli/src/check/**, cli/src/plan/**, cli/src/paths/**, skills/poteto/**
 - High-risk paths: scripts/install-git-hooks.sh, scripts/ci/**, .github/**, cli/src/installer/**, cli/package.json, cli/bun.lock, cli/src/check/**, cli/src/plan/**, cli/src/paths/**, skills/poteto/**
 - Review-exempt paths: cli/package.json, cli/bun.lock, .github/dependabot.yml
-- Why exempt: the owner rates version bumps and Dependabot config as low risk (decided in #221; its risk-judge eval was later deleted); every other CI path still needs review. `zhrn check risk` exempts `cli/package.json` only for a proven version-only bump, so a script or dependency change there needs review
+- Why exempt: the owner rates version bumps and Dependabot config as low risk (decided in #221); every other CI path still needs review. `zhrn check risk` exempts `cli/package.json` only for a proven version-only bump, so a script or dependency change there needs review
 - Merge method: merge (the repo disables GitHub auto-merge, so wait for green with `gh pr checks --watch`, never `gh pr merge --auto`)
