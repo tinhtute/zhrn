@@ -13,6 +13,9 @@ on:
       - "agents/**"
       - "models.json"
       - "README.md"
+      - ".monows/proof-policy.json"
+      - ".claude/rules/installer.md"
+      - ".claude/skills/verify-installer/**"
       - ".github/workflows/**"
       - ".github/dependabot.yml"
   pull_request:
@@ -107,6 +110,30 @@ jobs:
 
       - name: Guard fixture tests (guard-v3)
         run: bash scripts/ci/test-guards.sh
+
+  formal-domain:
+    # The installer domain of .monows/proof-policy.json: its formal checks pass on the
+    # real code, fail on a scratch copy with a broken uninstall, and its records agree.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install CLI dependencies
+        run: bun install --frozen-lockfile
+        working-directory: cli
+
+      - name: Policy, verify skill and rule file agree
+        run: bash scripts/ci/test-formal-domain.sh --record installer
+
+      - name: Checks pass on the real code
+        run: bash scripts/ci/test-formal-domain.sh --clean installer
+
+      - name: Checks fail on a broken copy
+        run: bash scripts/ci/test-formal-domain.sh --broken installer
 
   plan-latency-report:
     # Report-only (R4 on Linux, block-verbs T5): hello-binary p95 and the
