@@ -1,15 +1,14 @@
-// Builds the file a model checker runs from a `.tlats` or `.qnt` check file
+// Builds the file a model checker runs from a `.tlats` check file
 // (plan formal-gate, R10). Usage: bun --bun assemble.ts <check-file> <out-dir>
 // Prints the path written. Exit 0 built; 40 a directive failed (SpecError); 2 usage.
 //
 // Directives are `// @name args` lines; they are dropped from the output.
 //   @base <file>               start from a sibling check file (a broken variant names its pass file)
 //   @mutate ["from", "to"]     replace one occurrence in the assembled text; must match exactly once
-//   @any T1 T2 ...             (.tlats) declare `type T = any` for types the extracted code names
-//   @decl <cli-rel-path> n...  (.tlats) extract these top-level declarations from a source file
-//   @section <cli-rel-path> ["start", "end"]  (.tlats) extract the lines from start up to end
+//   @any T1 T2 ...             declare `type T = any` for types the extracted code names
+//   @decl <cli-rel-path> n...  extract these top-level declarations from a source file
+//   @section <cli-rel-path> ["start", "end"]  extract the lines from start up to end
 //   @local-only <reason>       read by the pilot script, ignored here
-//   @quint <args>              read by the pilot script, ignored here
 // A .tlats file becomes <stem>.tla.ts: types, extracted code (without `export`, so
 // only the harness's exports are actions and invariants for TLA-ts), harness body.
 
@@ -81,7 +80,6 @@ function parse(file: string, seen: Set<string> = new Set()): Parsed {
         break
       }
       case 'local-only':
-      case 'quint':
         break
       default:
         throw new SpecError(`${where}: unknown directive`)
@@ -97,18 +95,14 @@ function parse(file: string, seen: Set<string> = new Set()): Parsed {
 }
 
 /** The assembled text, mutations applied. */
-export function assemble(file: string): { text: string; ext: 'qnt' | 'tla.ts' } {
+export function assemble(file: string): string {
   const p = parse(file)
   if (p.body === '') throw new SpecError(`${basename(file)}: no harness body`)
-  if (file.endsWith('.qnt')) {
-    if (p.any.length > 0 || p.extracts.length > 0) throw new SpecError(`${basename(file)}: @any, @decl and @section are for .tlats only`)
-    return { text: `${mutate(p.body, p.mutations, basename(file))}\n`, ext: 'qnt' }
-  }
-  if (!file.endsWith('.tlats')) throw new SpecError(`${basename(file)}: not a .tlats or .qnt file`)
+  if (!file.endsWith('.tlats')) throw new SpecError(`${basename(file)}: not a .tlats file`)
   const types = p.any.map((t) => `type ${t} = any`)
   const code = p.extracts.map((x) => x.replace(/^export\s+/gm, ''))
   const text = [...types, ...code, p.body].join('\n\n')
-  return { text: `${mutate(text, p.mutations, basename(file))}\n`, ext: 'tla.ts' }
+  return `${mutate(text, p.mutations, basename(file))}\n`
 }
 
 if (import.meta.main) {
@@ -118,9 +112,9 @@ if (import.meta.main) {
     process.exit(2)
   }
   try {
-    const { text, ext } = assemble(file)
+    const text = assemble(file)
     mkdirSync(outDir, { recursive: true })
-    const out = join(outDir, `${basename(file).replace(/\.(tlats|qnt)$/, '')}.${ext}`)
+    const out = join(outDir, `${basename(file).replace(/\.tlats$/, '')}.tla.ts`)
     writeFileSync(out, text)
     console.log(out)
   } catch (error) {

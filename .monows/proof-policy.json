@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "domains": [
+    {
+      "name": "installer",
+      "globs": [
+        "cli/src/installer/**",
+        "cli/src/transaction/**",
+        "cli/src/projection/**",
+        "cli/tests/formal/installer-*/**",
+        "cli/tests/formal/transaction-plan/**",
+        "cli/tests/formal/projection-documents/**"
+      ],
+      "class": "property",
+      "checks": [
+        "bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents",
+        "bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts"
+      ]
+    }
+  ]
+}

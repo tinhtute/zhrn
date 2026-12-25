@@ -8,7 +8,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 
-export const TOOLS = ['fast-check', 'quint', 'tla-ts'] as const
+export const TOOLS = ['fast-check', 'tla-ts'] as const
 const TRIAGE_HEADER = ['file', ...TOOLS]
 const RESULT_HEADER = ['file', 'tool', 'coverage', 'runtime', 'ci', 'bugs']
 const CI = ['yes', 'local-only']

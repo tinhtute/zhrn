@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/policy.ts` | none: a strict parser, list differences and an option reader; a property would restate each rule, and policy.test.ts holds an allowed and a refused case per rule | none: no state | none: no state |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/policy.ts` | none: a strict parser, list differences and an option reader; a property would restate each rule, and policy.test.ts holds an allowed and a refused case per rule | none: no state |
 
 ## Results
 

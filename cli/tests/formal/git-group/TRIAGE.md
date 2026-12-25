@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/git/group.ts` | fits: groupLines and kindOf are pure over the staged list | none: a stateless classifier with no transitions; a hand model would only restate the glob table | none: no state to explore; the rule is one pure call per stage, which fast-check samples on the real code |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/git/group.ts` | fits: groupLines and kindOf are pure over the staged list | none: no state to explore; the rule is one pure call per stage, which fast-check samples on the real code |
 
 ## Results
 

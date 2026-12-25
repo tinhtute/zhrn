@@ -382,5 +382,40 @@ has "ship.md gives the squash revert line" "$ship_text" '`git revert <merged SHA
 	has "check.md: the guard needs the same change" "$check_text" "a change here needs the same change in the guard"
 }
 
+# Claims about formal domains: a formal verify skill never stands in for the app's verify
+# skill, and the skill that writes one keeps its limits. The policy file's parser and guard are
+# tested in cli/tests/unit/plan and test-plan-guard.sh. These prove the text, not that an agent follows it.
+# shellcheck disable=SC2016 # literal Markdown code spans
+{
+	exercise_text=$(flat "$root/skills/stages/check/references/check-exercise.md")
+	has "check-exercise.md: the app verify skill has a Launch section" "$exercise_text" 'a `.claude/skills/verify-*/` with a Launch section'
+	has "check-exercise.md: a formal verify skill does not count" "$exercise_text" "a formal verify skill has no Launch section and does not count"
+	has "onboard rows.md: a formal verify skill does not count" "$(flat "$root/skills/tools/onboard/references/rows.md")" "with a Launch section exists; a formal verify skill does not count"
+	for f in "$root"/.claude/skills/verify-*/SKILL.md; do
+		name=$(basename "$(dirname "$f")")
+		if [ -f "$(dirname "$f")/broken.json" ]; then
+			has "$name says it is a formal verify skill" "$(flat "$f")" "A formal verify skill:"
+			same "$name has no Launch section" "$(grep -c '^## Launch' "$f")" 0
+		else
+			same "$name has a Launch section" "$(grep -c '^## Launch' "$f")" 1
+		fi
+	done
+	formal=$root/skills/tools/create-formal-verification-skill
+	formal_text=$(flat "$formal/SKILL.md")
+	has "create-formal: a broken variant for each check" "$formal_text" "**A broken variant for each check.**"
+	has "create-formal: models only for state, order, retry or concurrency" "$formal_text" "**A model only for state, order, retry or concurrency.**"
+	has "create-formal: a property test on the real code beside each model" "$formal_text" "Beside each model there is a property test on the real code"
+	has "create-formal: TLA-ts is pinned" "$formal_text" '`tla@0.0.23`'
+	has "create-formal: no write before the owner's OK" "$formal_text" "nothing is written in the repository before the owner's OK for that repository"
+	has "create-formal: never commits on the default branch" "$formal_text" "never on the default branch"
+	has "create-formal: reads the licence first" "$formal_text" "**Read the licence first.**"
+	maintain_text=$(flat "$formal/references/maintain.md")
+	for word in '`in sync`:' '`updated`:' '`bug: <promise>`:' '`blocked: <what is needed>`:'; do
+		has "create-formal maintain: outcome $word" "$maintain_text" "$word"
+	done
+	has "create-formal maintain: never weakens a property" "$maintain_text" "Never weaken a property"
+	same "create-formal: asks for no JVM" "$(grep -rlwiE 'java|tla2tools' "$formal" | wc -l | tr -d ' ')" 0
+}
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -2,16 +2,15 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/transaction/plan.ts` | fits: real op lists run in a temp dir, so rollback can be checked file by file | fits: backup, apply and reverse restore are a small state machine | fits: the mkdir mutation lock, its crash and its takeover are a three-process mutual-exclusion model |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/transaction/plan.ts` | fits: real op lists run in a temp dir, so rollback can be checked file by file | fits: the mkdir mutation lock, its crash and its takeover are a three-process mutual-exclusion model |
 
 ## Results
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
 | `cli/src/transaction/plan.ts` | fast-check | real code, sampled 200 runs of 0-5 ops (write, remove, mkdir, copy, rename) over a 5-path tree: a failed plan without reported rollback failures leaves the same files, bytes and directories, and `f` with `f/` in one plan is refused | 0.6s | yes | rollback-dirs, trailing-slash (both fixed, below) |
-| `cli/src/transaction/plan.ts` | quint | hand model, simulated 2000 samples x 4 steps: two ops on distinct targets, abort after any step, a failed plan leaves the files as they were | 0.6s | yes | none |
 | `cli/src/transaction/plan.ts` | tla-ts | hand model, exhaustive over three processes with crash and takeover, 221 states: mutual exclusion, a live holder keeps its lock, no process is refused by a dead holder | 0.5s | yes | orphan-lock (fixed, below) |
 
 All three bugs are fixed (plan pilot-fixes, R2). Each strict property is now part of the

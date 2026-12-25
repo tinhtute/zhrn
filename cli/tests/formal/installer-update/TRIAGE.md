@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/installer/update.ts` | fits: update after install is a no-op, and a hand-edited AGENTS.md block is refused with nothing written | none: update is one pass that composes install, migration and retirement, each checked in its own module | none: updateProject is one transaction plan over git and the file system; an extracted copy would stub every input |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/installer/update.ts` | fits: update after install is a no-op, and a hand-edited AGENTS.md block is refused with nothing written | none: updateProject is one transaction plan over git and the file system; an extracted copy would stub every input |
 
 ## Results
 

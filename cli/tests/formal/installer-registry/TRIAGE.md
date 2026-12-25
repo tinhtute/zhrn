@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/installer/registry.ts` | fits: register/unregister behave as a set of real paths, symlinks and the pre-rename registry included | none: the registry lock is the mutation lock of cli/src/transaction/plan.ts, which transaction-plan/lock.tlats already models; a second model would restate it | none: the logic is a set over a file; TLA-ts would re-model the set |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/installer/registry.ts` | fits: register/unregister behave as a set of real paths, symlinks and the pre-rename registry included | none: the logic is a set over a file; TLA-ts would re-model the set |
 
 ## Results
 

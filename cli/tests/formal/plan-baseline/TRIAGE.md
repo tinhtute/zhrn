@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/baseline.ts` | fits: appendToLog is a pure text transform with an exactly-once contract | none: pure text transform, no state machine | none: pure text transform, no state machine |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/baseline.ts` | fits: appendToLog is a pure text transform with an exactly-once contract | none: pure text transform, no state machine |
 
 ## Results
 

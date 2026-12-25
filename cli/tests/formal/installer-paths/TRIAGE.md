@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/installer/paths.ts` | fits: the original-file naming must be injective and its names disjoint across the managed set | none: a single call with no state between calls; nothing for a model to step through | none: a single call with no state between calls; nothing for a model to step through |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/installer/paths.ts` | fits: the original-file naming must be injective and its names disjoint across the managed set | none: a single call with no state between calls; nothing for a model to step through |
 
 ## Results
 

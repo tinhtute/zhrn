@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/installer/ci-template.ts` | none: the install and uninstall operations are covered end to end by the installer-uninstall round trip (the CI template is in its generator) | none: the TLA-ts model already explores the same install/edit/uninstall state space exhaustively | fits: ciTemplateInstallOperations and ciTemplateUninstallOperations extract unchanged against stubbed disk, ledger and base |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/installer/ci-template.ts` | none: the install and uninstall operations are covered end to end by the installer-uninstall round trip (the CI template is in its generator) | fits: ciTemplateInstallOperations and ciTemplateUninstallOperations extract unchanged against stubbed disk, ledger and base |
 
 ## Results
 

@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/projection/documents.ts` | fits: applyAgentsBlock and ensureLines are pure string transforms that install and update call | none: string splicing, not a transition system | none: stateless string transforms, and the module loads .md text imports and node:crypto at top level; fast-check covers update-twice on the real code |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/projection/documents.ts` | fits: applyAgentsBlock and ensureLines are pure string transforms that install and update call | none: stateless string transforms, and the module loads .md text imports and node:crypto at top level; fast-check covers update-twice on the real code |
 
 ## Results
 

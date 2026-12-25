@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/block.ts` | fits: parseBlock and serializeBlock are pure, so a canonical block round-trips and both end readers agree | none: a line grammar, not a state machine | none: a line grammar, not a state machine |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/block.ts` | fits: parseBlock and serializeBlock are pure, so a canonical block round-trips and both end readers agree | none: a line grammar, not a state machine |
 
 ## Results
 

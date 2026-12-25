@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/installer/retirement.ts` | fits: planRetirement is a decision table over disk bytes, base hash, ledger row and saved original, with a safety law | none: a single planning pass; the cases are combinations of 48 states per path, not transitions, and fast-check samples them | none: same; reads the file system at each step |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/installer/retirement.ts` | fits: planRetirement is a decision table over disk bytes, base hash, ledger row and saved original, with a safety law | none: a single planning pass; the cases are combinations of 48 states per path, not transitions, and fast-check samples them; reads the file system at each step |
 
 ## Results
 

@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/pr/index.ts` | none: argv dispatch to a lazily imported module; no rule of its own to check | none: a one-command dispatcher, no state | none: a one-command dispatcher, no state |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/pr/index.ts` | none: argv dispatch to a lazily imported module; no rule of its own to check | none: a one-command dispatcher, no state |
 
 ## Results
 

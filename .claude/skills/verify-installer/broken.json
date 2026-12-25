@@ -1,0 +1,5 @@
+{
+  "file": "cli/src/installer/uninstall.ts",
+  "from": "      if (origin === ORIGIN_PREEXISTING && original.bytes !== undefined) {\n        operations.push({ type: 'write', path, content: original.bytes,",
+  "to": "      if (origin === ORIGIN_PREEXISTING && original.bytes !== undefined) {\n        operations.push({ type: 'write', path, content: current,"
+}

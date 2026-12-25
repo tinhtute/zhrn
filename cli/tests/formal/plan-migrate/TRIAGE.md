@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/migrate.ts` | fits: planMigration is a pure one-shot transform whose output the block parser and baseFromLog can check | none: one-shot text transform, no state | none: one-shot text transform, no state |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/migrate.ts` | fits: planMigration is a pure one-shot transform whose output the block parser and baseFromLog can check | none: one-shot text transform, no state |
 
 ## Results
 

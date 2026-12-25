@@ -17,12 +17,13 @@ Rows run in this order. "Needs" lists what must pass before the fix can run; the
 | Row | Scope | ✓ when | Fix | Needs |
 |---|---|---|---|---|
 | zhrn | machine | `zhrn --version` ≥ the latest from `gh release list -R tinhtute/zhrn -L 1` | `gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh \| bash` | – |
-| skills | machine | `brainstorm`, `to-plan`, `work`, `check`, `handoff`, `recall`, `git` and `create-verify` are in the host's skill directory | `npx skills add git@github.com:tinhtute/zhrn.git -a <host> -g -y` | – |
+| skills | machine | `brainstorm`, `to-plan`, `work`, `check`, `handoff`, `recall`, `git`, `create-verify` and `create-formal-verification-skill` are in the host's skill directory | `npx skills add git@github.com:tinhtute/zhrn.git -a <host> -g -y` | – |
 | agents | machine | `scout`, `worker`, `engineer`, `verifier` and `architect` are in the host's agent directory (Claude Code only) | shallow-clone `tinhtute/zhrn` into a temp dir, run its `scripts/install-agents.sh`, then remove the clone | – |
 | harness | repo | `zhrn update --check` reports current | no `.monows/WORKFLOW.md`: run `zhrn install`; otherwise run `zhrn update`. A refusal (foreign hook, edited `AGENTS.md` block) is ✗, with zhrn's own message as evidence. Act on its suggested fix only after the owner says yes | zhrn |
 | CLAUDE.md import | repo | there is no `CLAUDE.md`, or it contains `@AGENTS.md` | append `@AGENTS.md` | harness |
 | PROJECT.md | repo | no `<…>` remains in the What, gate-command or Architecture lines that a finding can answer | fill those lines; a gate kind with no tool gets `n/a`. Leave Who, Non-goals and the plan line for `brainstorm lock` | harness |
-| verify skill | repo | a `verify-*` project skill exists | run `create-verify` | skills, run finding |
+| verify skill | repo | a `verify-*` project skill with a Launch section exists; a formal verify skill does not count | run `create-verify` | skills, run finding |
+| formal verify skill | repo | the owner named no area for formal checks, or `.monows/proof-policy.json` has a domain for it | run `create-formal-verification-skill` for that area | zhrn, skills |
 | Gate Commands | repo | `AGENTS.md` has the heading | append `## Gate Commands` after the `ZHRN` block: a ```bash block, each command under a `# <what>` comment line; `zhrn plan baseline` reads it | harness, gates finding |
 | Exercise | repo | `AGENTS.md` has the heading, naming the verify skill's path when that row is ✓ | append `## Exercise` (the start command and its readiness signal), or append the missing path line | run finding |
 | Unattended Shipping | repo | the heading is present, or absent by the owner's choice or the unattended default | append `## Unattended Shipping` with `Auto-merge: low-risk`, `High-risk paths:` (the CI, hook and installer paths found) and `Merge method:` (as the history shows) | owner chose auto-merge |

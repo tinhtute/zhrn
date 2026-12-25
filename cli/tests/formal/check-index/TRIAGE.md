@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/check/index.ts` | none: a five-case dispatch switch that lazy-imports a module, no input space | none: no state | none: no state |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/check/index.ts` | none: a five-case dispatch switch that lazy-imports a module, no input space | none: no state |
 
 ## Results
 
