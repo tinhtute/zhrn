@@ -5,22 +5,14 @@ on:
     branches: [master]
     paths:
       - "cli/**"
-      - "scripts/ci/test-zhrn-ts.sh"
+      - "scripts/**"
+      - ".monows/research/zhrn-autopilot-fde/modules.md"
       - ".monows/plans/**"
       - "skills/stages/**"
       - ".monows/WORKFLOW.md"
-      - "scripts/install-git-hooks.sh"
       - "agents/**"
       - "models.json"
-      - "scripts/ci/test-agent-models.sh"
       - "README.md"
-      - "scripts/install-agents.sh"
-      - "scripts/install-zhrn.sh"
-      - "scripts/ci/test-install-zhrn.sh"
-      - "scripts/reinstall-all.sh"
-      - "scripts/ci/test-reinstall-all.sh"
-      - "scripts/workflow/**"
-      - "scripts/ci/bundle.pl"
       - ".github/workflows/**"
       - ".github/dependabot.yml"
   pull_request:
@@ -183,6 +175,21 @@ jobs:
             echo "Fix locally so the zhrn-plan merge driver resolves it: git fetch origin && git merge origin/master"
           fi
           "$RUNNER_TEMP/zhrn" plan guard --range "$base..$head"
+
+      - name: Behaviour list of the rewrite
+        # The base branch of the PR, so a stacked PR answers for its own diff; a push compares with the commit before it.
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          bash scripts/ci/test-behaviour-list.sh --base "$(git merge-base HEAD "$BASE")"
+          bash scripts/ci/test-behaviour-list.sh --table-selftest
+          bash scripts/ci/test-behaviour-list.sh --frozen-selftest
+          bash scripts/ci/test-behaviour-list.sh --size-selftest
+          cd cli
+          bun tests/replay/commands.ts --self-test
+          bun tests/replay/plan-history.ts
+          bun tests/replay/plan-history.ts --self-test
 
   plan-latency-gate:
     # R4: p95 minus hello p95 <= 25 ms per verb at 17 KB and 100 KB,
