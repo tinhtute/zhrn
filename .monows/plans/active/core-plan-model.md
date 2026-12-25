@@ -4,6 +4,7 @@ lane: high-risk
 base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=1
 phase: model
 p: model 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/unsupported.test.ts	cd cli && bun test tests/unit/plan/one-reader.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --self-test	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-merge.sh	bash scripts/ci/test-formal-pilot.sh	bash scripts/ci/test-formal-pilot.sh --check-report	bash scripts/ci/test-plan-invariants.sh --list
+v: model 1 APPROVED full independent opus 8f0fc6158d76e5ffb1fcf7b2f7520f2f9be103a1 b290911d63d0
 ---
 ---
 status: active
@@ -41,7 +42,7 @@ lane: high-risk
 - constraints: `baseline.ts` stays free of imports; `model.ts` never imports the guard; the format stays version 1 and every existing block keeps its bytes.
 - recovery: revert the commits of this plan; no file format changed, so no plan needs repair.
 - phase_slug: `model`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4, R5, R6, R7 | depends_on: none
   - surfaces: `cli/src/plan/**`, `cli/tests/unit/plan/**`, `cli/tests/formal/plan-*`, `scripts/ci/test-plan-guard.sh`, `scripts/ci/test-plan-merge.sh` | avoided: `cli/src/check/**`, `cli/src/git/**`, `cli/src/pr/**`, `.monows/plans/completed/`
   - escalate_when: the replay reports a difference, or an existing block serialises to other bytes.
@@ -67,10 +68,30 @@ lane: high-risk
 - 2026-12-25T15:24:50Z — model — decision — proofs rerun: unit/plan (6 write-permission tests fail as root here and on c12d873c, and pass as an unprivileged user), one-reader, unsupported, plan-history with its self-test, plan guard, plan merge, formal pilot plan-* and its report all pass; cli/src stays at 11094 lines
 
 ## Validation
+- 2026-12-25T16:42:13Z — phase `model` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/plan/unsupported.test.ts` — exit 0
+  - `cd cli && bun test tests/unit/plan/one-reader.test.ts` — exit 0
+  - `cd cli && bun tests/replay/plan-history.ts` — exit 0
+  - `cd cli && bun tests/replay/plan-history.ts --self-test` — exit 0
+  - `cd cli && bun run typecheck && bun test tests/unit/plan` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - `bash scripts/ci/test-plan-merge.sh` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh --check-report` — exit 0
+  - `bash scripts/ci/test-plan-invariants.sh --list` — exit 0
+  - scope: on target — one reader of plan state and the records that name it
+  - proof_classes: output, unit, integration, property, model
+  - requirements: R1 to R6 met | R7 partial: no slower than the base on the same machine; the run on the owner's Mac is owed
+  - rollback_point: 27d387bb
+  - requests: N1 minor cli/tests/replay/plan-history.ts:24 the 240 s budget was exceeded once on a busy 4-core machine
+  - proof_gaps: latency on the owner's Mac (R7); judge independence is declared, not proven
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 8f0fc6158d76e5ffb1fcf7b2f7520f2f9be103a1
 
 ## Current State and Next Action
 - active_phase: model
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: an independent gate
-- exact_next_action: check full phase model
+- open_items: close the plan
+- exact_next_action: zhrn plan close --plan core-plan-model
