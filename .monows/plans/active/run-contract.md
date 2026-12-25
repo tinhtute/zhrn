@@ -43,7 +43,7 @@ lane: high-risk
 - constraints: every existing block keeps its bytes, and a line the block does not know is malformed; plans are read as latin1 in the verbs and in the guard, so both hash the file's bytes; the signatures of `types.ts` and `model.ts` are frozen after T1; `cli/src` stays within its size, or the overrun is listed.
 - recovery: revert the commits of this plan; no existing plan changes form, so none needs repair.
 - phase_slug: `contract`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12 | depends_on: none
   - surfaces: `cli/src/plan/**`, `cli/tests/unit/plan/**`, `cli/tests/formal/plan-*`, `cli/tests/replay/**`, `scripts/ci/test-plan-*.sh`, `scripts/ci/bench-plan*.sh`, the plan texts of `skills/stages/**`, `WORKFLOW.md` and its mirror | avoided: `cli/src/check/**`, `cli/src/git/**`, `cli/src/pr/**`, `.monows/plans/completed/`
   - escalate_when: an existing block serialises to other bytes, a third class of replay differences appears, or a frozen signature has to change.
@@ -61,12 +61,20 @@ lane: high-risk
 
 ## Log
 - 2026-12-25T12:17:33Z — contract — decision — TRM: medium: unit, formal and replay checks cover the plan paths; the base rc is not 0 because the test files of R1 to R6 and R11 and the --forward replay of R8 do not exist there, as intended
+- 2026-12-25T16:38:03Z — contract/T1 — done — grammar, hash and trailer names; contract.test.ts and trailer.test.ts pass, every past block keeps its bytes (block surface of the replay: 0 differences)
+- 2026-12-25T16:38:03Z — contract/T2 — done — guard rules on the joined tree: R3, R4 and R6 hold; the changed-path list of a close was always empty and is fixed; the base decision line and migrate read UTF-8 again, the Goal hash reads bytes; contract-guard, no-block and guard tests and test-plan-guard.sh pass
+- 2026-12-25T16:38:04Z — contract/T3 — done — lock, answer, may-deploy, drafts, the ready set of next and the merge of answers; lock and verbs tests and test-plan-merge.sh pass
+- 2026-12-25T16:38:04Z — contract/T4 — done — stop.test.ts and the R12 tests; 54 planted breaks are caught, a 55th showed a git flag without effect, now removed; the replay gives 254 differences in the two classes (224 no-block, 30 ready-set); --forward: 752 new-form plans, all refused by the baseline; test-plan-consumer.sh runs a contract from draft to closed; formal pilot 86 checks
+- 2026-12-25T16:38:04Z — contract — decision — one zhrn build, two readings of a plan: the block and the Goal as bytes, the Log as UTF-8, so the answers of core-plan-model (its G1 to G3) stay
+- 2026-12-25T16:38:04Z — contract — decision — lock, answer and may-deploy moved from a list of their own in verbs.ts into PLAN_VERBS and WRITING_VERBS of types.ts: values added after the freeze, no signature changed
+- 2026-12-25T16:38:04Z — contract — decision — tests changed because a requirement changed the answer: a five-section plan is refused (R6, unsupported.test.ts), next lists ship beside build (R12, verbs.test.ts), a merge keeps a contract (T3, contract.test.ts)
+- 2026-12-25T16:38:04Z — contract — decision — run as root, 6 write-permission tests fail, 4 of them in verbs.test.ts, so two proofs exit 1 as root and 0 as an unprivileged user; tests/unit there: 1408 pass, 1 fail (proof.test.ts, signal to zhrn, which fails at 8f0fc615 too)
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: contract
-- lifecycle_status: planned
+- lifecycle_status: in-progress
 - blockers: none
-- open_items: T2 to T6
-- exact_next_action: work full phase contract
+- open_items: T5 (skill texts) and T6 (docs, mirror, shared rows), the gate; the base line names 3cb8111e, which the restack left outside this branch, and the guard does not check that
+- exact_next_action: join the docs half (T5, T6), then check full phase contract with an independent judge
