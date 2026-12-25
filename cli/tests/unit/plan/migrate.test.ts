@@ -193,6 +193,52 @@ describe('synthetic plans', () => {
     expect(block.records.find((r) => r.kind === 'v')).toMatchObject({ judgedSha: sha })
   })
 
+  test('a baseline: line counts on its own, whatever follows it', () => {
+    const line = (sha: string, rc: number): string => `- 2026-12-05T00:00:00Z — one — decision — baseline: ${sha.repeat(40)} bash a.sh rc=${rc}\n`
+    for (const after of ['  continued note\n', 'stray text\n', '\n  continued note\n']) {
+      expect(roundTrip(encode(plan('tiny', '', line('a', 2) + after))).block.base).toEqual({ sha: 'a'.repeat(40), rc: 2 })
+      expect(roundTrip(encode(plan('tiny', '', line('a', 7) + line('d', 0) + after))).block.base).toEqual({ sha: 'd'.repeat(40), rc: 0 })
+    }
+    // an rc on the continuation line is not the baseline's
+    expect(roundTrip(encode(plan('tiny', '', `- baseline: ${'a'.repeat(40)} x\n  rc=3\n`))).block.base).toBeNull()
+  })
+
+  test('a line that is no sub-bullet ends a Validation entry; a blank one does not', () => {
+    const [head, ...subs] = ENTRY.trimEnd().split('\n') as [string, ...string[]]
+    const proofs = (...lines: string[]): unknown => currentProofSet(roundTrip(encode(plan('high-risk', lines.join('\n') + '\n'))).block, 'one')
+    const whole = { classes: ['output', 'unit'], proofs: ['bash a.sh --strict'] }
+    const none = { classes: ['output', 'unit', 'integration'], proofs: ['bash a.sh', 'bash b.sh'] }
+    expect(proofs(head, ...subs)).toMatchObject(whole)
+    expect(proofs(head, '', ...subs)).toMatchObject(whole)
+    for (const stray of ['stray text', ' - one space', '# heading']) {
+      expect(proofs(head, stray, ...subs), stray).toMatchObject(none)
+      const { migration, block } = roundTrip(encode(plan('high-risk', [head, stray, ...subs].join('\n') + '\n')))
+      expect(block.records.filter((record) => record.kind === 'v'), stray).toEqual([])
+      expect(migration.issues.some((issue) => issue.includes('has no valid judge, judge_model, judged_sha')), stray).toBe(true)
+    }
+  })
+
+  test('a - phase_slug: line is a phase line wherever it stands: no entry, and no end of one', () => {
+    const [head, ...subs] = ENTRY.trimEnd().split('\n') as [string, ...string[]]
+    const slug = '- phase_slug: `three`'
+    const { block, migration } = roundTrip(encode(plan('high-risk', [head, slug, '  - phase check: `bash d.sh`', ...subs].join('\n') + '\n')))
+    expect(block.phases.map((phase) => phase.name)).toEqual(['one', 'two', 'three'])
+    expect(currentProofSet(block, 'one')).toMatchObject({ classes: ['output', 'unit'], proofs: ['bash a.sh --strict'] })
+    expect(block.records.filter((record) => record.kind === 'v')).toHaveLength(1)
+    expect(migration.issues.filter((issue) => issue.includes('Validation entry'))).toEqual([])
+  })
+
+  test('section names may have spaces around them, and the frontmatter holds no section', () => {
+    const log = `- baseline: ${'b'.repeat(40)} x rc=2\n`
+    const spaced = plan('high-risk', ENTRY, log).replace('## Log', '##  Log').replace('## Validation', '## Validation \t')
+    const { block, migration } = roundTrip(encode(spaced))
+    expect(block.base).toEqual({ sha: 'b'.repeat(40), rc: 2 })
+    expect(block.records.filter((record) => record.kind === 'v')).toHaveLength(1)
+    expect(migration.issues.filter((issue) => issue.includes('Validation entry'))).toEqual([])
+    const fronted = plan('tiny', '').replace('lane: tiny\n', `lane: tiny\n## Log\n${log}`)
+    expect(roundTrip(encode(fronted)).block.base).toBeNull()
+  })
+
   test('refuses a depends_on cycle as MigrateError on after', () => {
     const cyclic = plan('tiny', '').replace('depends_on: none', 'depends_on: two')
     let caught: unknown = null

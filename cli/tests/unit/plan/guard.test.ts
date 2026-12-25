@@ -126,6 +126,23 @@ describe('checkBlock: what a verb could have produced', () => {
     expect(rules(old, wrong, probe(), text)).toEqual(['demo base: changed; only new writes base'])
   })
 
+  test('the base decision line: trailing whitespace is free; a garbled dash, another place or a second ## Log is not', () => {
+    const old = block(HEAD[0]!, ...HEAD.slice(2), ...P)
+    const next = block(HEAD[0]!, 'base: ' + SHA2 + ' rc=1', ...HEAD.slice(2), ...P)
+    const baseline = '- 2026-12-08T05:31:00Z — build — decision — baseline: ' + SHA2 + ' proof rc=1'
+    const decision = '- 2026-12-08T10:00:00Z — plan — decision — base: none → ' + SHA2 + ' rc=1 from 1 Log baseline line(s) (zhrn plan base)'
+    const refusal = ['demo base: changed; only new writes base']
+    const answer = (...lines: string[]): string[] => rules(old, next, probe(), ['# demo', '', '## Log', baseline, ...lines, '', '## Validation', ''].join('\n'))
+    expect(answer(decision)).toEqual([])
+    expect(answer(decision + ' \t')).toEqual([])
+    expect(answer(decision + ' ', '  continued')).toEqual([])
+    expect(answer(decision.replaceAll('—', '\xe2\x80\x94'))).toEqual(refusal)
+    expect(answer(decision.replace('— plan —', '— plan/ —'))).toEqual(refusal)
+    expect(answer(decision.replace('— decision —', '— note —'))).toEqual(refusal)
+    expect(answer(decision + ' more')).toEqual(refusal)
+    expect(answer('', '## Log', decision)).toEqual(refusal)
+  })
+
   test('phase lines change only through new', () => {
     const out = rules(base, block(...HEAD, 'phase: extra', ...P, 'p: extra 1 output\tbun test'))
     expect(out[0]).toContain('demo phases: phase or after lines changed')
@@ -1140,6 +1157,49 @@ describe('runGuard', () => {
     expect(range.err).toContain('R6 SELF-GRANT')
   })
 
+  test('R6 SELF-GRANT: only a decision line that is new in the first ## Log approves', async () => {
+    const r = repo()
+    const SEED = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
+    const OWNER = '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve Review-exempt scripts/ci/**'
+    const agents = (list: string): void => {
+      writeFileSync(join(r.dir, 'AGENTS.md'), '- Review-exempt paths: ' + list + '\n')
+      r.git('add', 'AGENTS.md')
+    }
+    /** Whether --staged and --range both take the widened list, the plan body going from old to next. */
+    const approves = async (old: string, next: string): Promise<boolean> => {
+      agents('cli/package.json')
+      r.plan(planText(...HEAD, ...OKP) + old)
+      r.git('commit', '-q', '--allow-empty', '-m', 'docs: seed')
+      const seeded = r.git('rev-parse', 'HEAD')
+      agents('cli/package.json, scripts/ci/**')
+      r.plan(planText(...HEAD, ...OKP) + next)
+      const staged = await r.guard('--staged')
+      r.git('commit', '-q', '-m', 'docs: widen')
+      const range = await r.guard('--range', seeded + '..HEAD')
+      for (const out of [staged, range]) if (out.code !== 0) expect(out.err).toContain('R6 SELF-GRANT: adds scripts/ci/**')
+      expect(range.code).toBe(staged.code)
+      return staged.code === 0
+    }
+    expect(await approves(SEED, SEED + OWNER + '\n')).toBe(true)
+    expect(await approves(SEED, SEED + OWNER + ' \n  continued\n')).toBe(true)
+    expect(await approves(SEED, SEED + OWNER + '\r\n')).toBe(true)
+    expect(await approves(SEED, SEED + OWNER + '\r\n  continued\n')).toBe(true)
+    // an approval already committed is spent, whatever changes around it
+    expect(await approves(SEED + OWNER + '\n', SEED + OWNER + '\n- more\n')).toBe(false)
+    expect(await approves(SEED + OWNER + ' \n  continued\n', SEED + OWNER + ' \n')).toBe(false)
+    expect(await approves(SEED + OWNER + ' \n', SEED + OWNER + ' \n  continued\n')).toBe(false)
+    expect(await approves(SEED + OWNER + '\n', SEED + OWNER + ' \n  continued\n')).toBe(false)
+    // another kind, or another section
+    for (const kind of ['note', 'done', 'blocked']) expect(await approves(SEED, SEED + OWNER.replace('— decision —', '— ' + kind + ' —') + '\n'), kind).toBe(false)
+    expect(await approves(SEED, SEED + '\n## Log\n' + OWNER + '\n')).toBe(false)
+    expect(await approves(SEED, SEED + '\n## Validation\n' + OWNER + '\n')).toBe(false)
+    // any place approves; a garbled dash does not, with or without a real one elsewhere in the plan
+    for (const place of ['/build', 'build/', 'build/t1']) expect(await approves(SEED, SEED + OWNER.replace('— build —', '— ' + place + ' —') + '\n'), place).toBe(true)
+    const garbled = OWNER.replaceAll('—', '\xe2\x80\x94')
+    expect(await approves(SEED, SEED + garbled + '\n')).toBe(false)
+    expect(await approves('\n## Log\n', '\n## Log\n' + garbled + '\n')).toBe(false)
+  })
+
   test('R6 SELF-GRANT: an owner line approves only the exact glob it names; a shrunk High-risk or Always-review list needs one too', async () => {
     const r = repo()
     const LOG = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
@@ -1816,6 +1876,17 @@ describe('pilot-fixes R4: guard and wrapper gaps', () => {
     }
     // one function, not two copies: the wrapper re-exports the guard's parser
     expect(formal.parseFormalArgs).toBe(guardModule.parseFormalArgs)
+  })
+
+  test('entryWord: a judge value follows its colon after spaces or tabs only, and the first line decides', () => {
+    const full = ENTRY.replace('mode: gate', 'mode: full').replace('judge: same-session', 'judge: independent\n  - judge_model: opus\n  - judged_sha: ' + SHA)
+    const answer = (entry: string): string[] => oldRules(oldPlan('normal', []), oldPlan('normal', [entry]))
+    expect(answer(full)).toEqual([])
+    expect(answer(full.replace('judge: ', 'judge:\t `').replace('independent', 'independent`'))).toEqual([])
+    expect(answer(full.replace('judge: ', 'judge:\xa0'))).toEqual(['demo Validation build: R8: no judge: independent sub-bullet'])
+    expect(answer(full.replace('judge_model: ', 'judge_model:\xa0'))).toEqual(['demo Validation build: R8: no judge_model: sub-bullet'])
+    // G2: an empty first line decides, a later one with a value does not
+    expect(answer(full.replace('  - judged_sha:', '  - judged_sha:\n  - judged_sha:'))).toEqual(['demo Validation build: R8: no judged_sha: sub-bullet'])
   })
 
   test('entryPhase: an old-shape entry names its phase on a word boundary only', () => {

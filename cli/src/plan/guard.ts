@@ -310,17 +310,24 @@ function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], text:
   const derived = baseFromLog(text)
   if (!derived.ok || derived.sha !== nextBase.sha || derived.rc !== nextBase.rc) return false
   const decision = 'base: none → ' + derived.sha + ' rc=' + derived.rc + ' from ' + derived.lines + ' Log baseline line(s) (zhrn plan base)'
-  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && firstLine(entry.text) === decision)
+  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && headLine(entry.text) === decision)
 }
 
 /** The entries of the plan's first ## Log section, the one the verbs write. */
 function firstLog(text: string): LogEntry[] {
+  // The guard reads UTF-8, where a plan without a real dash has no log line, whatever model.ts makes of its bytes.
+  if (!text.includes('—')) return []
   const second = secondLogLine(text) ?? Infinity
   return readBody(text, 0).log().filter((entry) => entry.line < second)
 }
 
 function firstLine(text: string): string {
   return text.split('\n', 1)[0] as string
+}
+
+/** The first line of a Log entry or of its text as a decision is compared: trailing whitespace never counts, whatever line follows. */
+function headLine(text: string): string {
+  return firstLine(text).trimEnd()
 }
 
 /** Undoes the plan change: back to HEAD when tracked, out of the index and tree when newly added. */
@@ -598,9 +605,9 @@ function entryFull(entry: ValidationEntry): boolean {
   return /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(entry.raw).replace(/`/g, ''))
 }
 
-/** The first word of a sub-bullet's value, '' without one. */
+/** The first word of a sub-bullet's value after spaces or tabs, '' without one. */
 function entryWord(entry: ValidationEntry, name: string): string {
-  return entry.field(name)?.split(/\s/)[0] ?? ''
+  return new RegExp('^\\s{2,}- ' + name + ':[ \\t]*(\\S*)', 'm').exec(entry.raw.replace(/`/g, ''))?.[1] ?? ''
 }
 
 function oldShapeLane(text: string): Lane | null {
@@ -911,7 +918,7 @@ const OWNER_TEXT = /^owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
  * is the whole text, so words before "approve" or after the phrase never approve.
  */
 function ownerTokens(entry: LogEntry): string[] {
-  const text = OWNER_TEXT.exec(firstLine(entry.text))?.[1] ?? ''
+  const text = OWNER_TEXT.exec(headLine(entry.text))?.[1] ?? ''
   return text.trim().replace(/\.$/, '').split(/[\s`]+/).filter((t) => t !== '')
 }
 
@@ -942,9 +949,9 @@ function broaderIn(list: string[], glob: string): boolean {
 async function ownerApprovals(deps: GuardDeps, base: string, head: string, plans: ChangedPlan[]): Promise<(phrase: string[]) => boolean> {
   const texts: string[][] = []
   for (const plan of plans) {
-    const old = new Set(firstLog((await readOld(deps, base, plan)) ?? '').map((entry) => firstLine(entry.raw)))
+    const old = new Set(firstLog((await readOld(deps, base, plan)) ?? '').map((entry) => headLine(entry.raw)))
     for (const entry of firstLog((await readBlob(deps, head, plan.path)) ?? '')) {
-      if (entry.kind === 'decision' && !old.has(firstLine(entry.raw))) texts.push(ownerTokens(entry))
+      if (entry.kind === 'decision' && !old.has(headLine(entry.raw))) texts.push(ownerTokens(entry))
     }
   }
   return (phrase) => texts.some((t) => t.length === phrase.length && phrase.every((word, i) => t[i] === word))

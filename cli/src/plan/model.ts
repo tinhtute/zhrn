@@ -121,18 +121,19 @@ function once<T>(read: () => T): () => T {
   return () => (held ??= { value: read() }).value
 }
 
-const DASH = ' (?:—|\xe2\x80\x94) '
-const LOG_LINE = new RegExp(`^- (\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)${DASH}([^\\s/]+)(?:/(\\S+))?${DASH}(\\S+)${DASH}([^]*)$`)
+const logLine = (dash: string): RegExp => new RegExp(`^- (\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z) ${dash} (?=\\S)([^\\s/]*)(?:/(\\S*))? ${dash} (\\S+) ${dash} ([^]*)$`)
+const CHARS = logLine('—')
+const BYTES = logLine('\xe2\x80\x94')
 
-function logEntry(line: number, raw: string): LogEntry {
-  const [, at = null, phase = null, task = null, kind = null, text = raw.slice(2)] = LOG_LINE.exec(raw) ?? []
+function logEntry(form: RegExp, line: number, raw: string): LogEntry {
+  const [, at = null, phase = null, task = null, kind = null, text = raw.slice(2)] = form.exec(raw) ?? []
   return { line, raw, at, phase, task, kind, text }
 }
 
 function validationEntry(line: number, raw: string): ValidationEntry {
   const plain = raw.replace(/`/g, '')
-  // "phase" as a word: "multiphase foo" or "sub-phase foo" names no phase.
-  const phase = /^(?:.*?[^\w-])?phase (\S+)/.exec(plain)?.[1] ?? null
+  // "phase" as a word on the first line: "multiphase foo" or "sub-phase foo" names no phase.
+  const phase = /(?:^|[^\w-])phase (\S+)/.exec(plain.split('\n', 1)[0] as string)?.[1] ?? null
   return { line, raw, phase, field: (name) => new RegExp(`^[^\\S\\n]{2,}- ${name}:(.*)$`, 'm').exec(plain)?.[1]?.trim() ?? null }
 }
 
@@ -195,7 +196,11 @@ export function readBody(text: string, from: number): PlanBody {
       const end = rest.findIndex((line) => line.startsWith('## '))
       return parseGoal(end === -1 ? rest : rest.slice(0, end))
     }),
-    log: once(() => entries('## Log', logEntry)),
+    log: once(() => {
+      // Text read one character per byte spells the dash as three characters; in any other text those three are not a dash.
+      const form = /[^\0-\xff]/.test(text) ? CHARS : BYTES
+      return entries('## Log', (line, raw) => logEntry(form, line, raw))
+    }),
     validation: once(() => entries('## Validation', validationEntry)),
   }
 }

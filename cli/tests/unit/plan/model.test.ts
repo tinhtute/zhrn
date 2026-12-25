@@ -105,6 +105,33 @@ describe('body', () => {
     }
   })
 
+  test('log: text of characters reads only the real dash, text of bytes only its three bytes', () => {
+    const line = (dash: string): string => `- 2026-12-24T01:02:03Z ${dash} a ${dash} decision ${dash} x\n`
+    const bytes = '\xe2\x80\x94'
+    const kinds = (text: string): (string | null)[] => readBody('## Log\n' + text, 0).log().map((entry) => entry.kind)
+    expect(kinds(line('—') + line(bytes))).toEqual(['decision', null])
+    expect(kinds(line(bytes))).toEqual(['decision'])
+    // one character no byte can hold, anywhere in the text, makes it text of characters
+    expect(kinds(line(bytes) + '- prose → more\n')).toEqual([null, null])
+  })
+
+  test('log: a place is any word, and its first slash ends the phase', () => {
+    const place = (text: string): unknown => {
+      const entry = readBody(`## Log\n- 2026-12-24T01:02:03Z — ${text} — decision — x\n`, 0).log()[0]
+      return [entry?.phase, entry?.task, entry?.kind]
+    }
+    expect(place('a/t1/x')).toEqual(['a', 't1/x', 'decision'])
+    expect(place('/a')).toEqual(['', 'a', 'decision'])
+    expect(place('a/')).toEqual(['a', '', 'decision'])
+    expect(place('/')).toEqual(['', '', 'decision'])
+    expect(place('a b')).toEqual([null, null, null])
+  })
+
+  test('validation: the phase is named on the first line only', () => {
+    const phases = readBody('## Validation\n- no name\n  - phase `a`\n- none\nphase b\n- phase `c`\n  - phase `d`\n', 0).validation().map((entry) => entry.phase)
+    expect(phases).toEqual([null, null, 'c'])
+  })
+
   test('validation: phase and fields, backticks dropped', () => {
     const [first, second, ...more] = readBody(BODY, 0).validation()
     expect(more).toEqual([])

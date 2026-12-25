@@ -183,6 +183,10 @@ test('merge refuses an unknown format version on any side, and leaves %A unchang
 })
 
 test('planMigration refuses an unknown format version', () => {
-  expect(() => planMigration(V2)).toThrow(MigrateError)
-  expect(() => planMigration('---\nstatus: active\nlane: tiny\nzhrn-plan: 2\n---\n# demo\n')).toThrow(MigrateError)
+  // each text is a whole five-section plan apart from its version line, so only the version check refuses it
+  const body = '# demo\n\n## Phases and Verification\n- phase_slug: `build`\n  - phase check: `test -f README.md`\n'
+  expect(planMigration('---\nstatus: active\nlane: tiny\n---\n' + body).block.phases).toEqual([{ name: 'build', after: [] }])
+  for (const text of [V2 + body, '---\nzhrn-plan: 2\nlane: tiny\n---\n' + body, '---\nstatus: active\nlane: tiny\nzhrn-plan: 2\n---\n' + body]) {
+    expect(() => planMigration(text)).toThrow(new MigrateError('block', 'the plan already opens with a zhrn-plan block'))
+  }
 })
