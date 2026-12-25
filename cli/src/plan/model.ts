@@ -234,7 +234,7 @@ function parseGoal(lines: string[], second: number | null, above: number): Goal 
       parts = 0
     } else if (key !== null || parts === null) {
       // Outside the list nothing may look like a requirement.
-      read = !LOOKS.test(line) && !LOOKS.test(key?.[2] ?? '') && !/\bacceptance\W{0,3}:.*\0/i.test(line.replace(/`[^`]*`/g, '\0'))
+      read = !LOOKS.test(line) && !/^[\W_]*r\d+[\W_]*:/i.test(key?.[2] ?? '') && !/\bacceptance\W{0,3}:.*\0/i.test(line.replace(/`[^`]*`/g, '\0'))
       parts = null
     } else {
       // In it every line is an `  - R<n>:` item or wraps one, with one acceptance: part.

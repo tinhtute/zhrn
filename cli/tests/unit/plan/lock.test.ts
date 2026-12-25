@@ -34,6 +34,11 @@ describe('R2: draft, then lock', () => {
     expect(r.read()).toBe(before)
   })
 
+  test('the proof lines name every command, byte for byte', async () => {
+    const shown = await lock(draft(goal('  - R2: tìm được | acceptance: `grep đặt a` and `true`')), null)
+    expect(shown.out).toContain('\nproof R1: ' + CHECK + '\nproof R2: grep đặt a\nproof R2: true\nhash: ')
+  })
+
   for (const by of ['owner', 'agent']) {
     test('with the current hash it writes the contract and goal yes together, by ' + by, async () => {
       const lines = by === 'agent' ? goal('- assumptions: none') : GOAL

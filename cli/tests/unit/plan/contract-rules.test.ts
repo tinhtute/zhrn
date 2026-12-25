@@ -55,6 +55,8 @@ describe('goalProblem', () => {
     ['a placeholder in the text', goal('- actors: <who uses it>'), 'owner', /leftover <\.\.\.>$/],
     ['a placeholder that wraps', goal('- actors: <who', '  uses it>'), 'owner', /leftover/],
     ['a placeholder that starts with a number', goal('- actors: <1-2 sentences on who>'), 'owner', /leftover/],
+    ['a placeholder that ends in an arrow', goal('- actors: <who uses it ->'), 'owner', /leftover/],
+    ['a placeholder that holds an arrow', goal('- actors: <a -> b>'), 'owner', /leftover/],
     ['a placeholder before a number', goal('- actors: <who uses it> 2'), 'owner', /leftover/],
     ['a placeholder link', goal('- authority: <https://link-to-spec>'), 'owner', /leftover/],
     ['a placeholder in a command', goal(req('R2', 'curl <url>')), 'owner', /^R2 has a leftover/],
@@ -114,7 +116,7 @@ describe('goalProblem', () => {
     })
   }
   test('accepts a requirement that wraps, and the word acceptance: in code', () => {
-    const wraps = goal('  - R2: the ' + TICK + 'acceptance:' + TICK + ' part is read', '    | acceptance: ' + TICK + 'true' + TICK, '- note: see ' + TICK + 'acceptance:' + TICK + ' ' + TICK + 'x' + TICK, '- why: acceptance: is one part')
+    const wraps = goal('  - R2: the ' + TICK + 'acceptance:' + TICK + ' part is read', '    | acceptance: ' + TICK + 'true' + TICK, '- note: see ' + TICK + 'acceptance:' + TICK + ' ' + TICK + 'x' + TICK, '- why: acceptance: is one part', '- authority: R2 bucket: see the storage plan')
     expect(goalProblem(plan([], wraps), 'owner')).toBeNull()
   })
   test('a limit and a link are no placeholders', () => {

@@ -158,7 +158,7 @@ describe('R6: an old plan without phases becomes a draft', () => {
   test('refuses it over a plan with a phase or a verdict', async () => {
     const verdict = old().slice(old().indexOf('- 2026-01-01T00:00:00Z — phase'))
     const phases = (line: string): string => BARE.replace('## Log', '## Phases\n' + line + '\n\n## Log')
-    const texts = [old('see the script'), BARE + verdict, phases('- phase_slug: `build`'), phases('- **phase_slug**: build'), BARE.replace('## Validation', '### validation') + '* verdict: APPROVED\n', BARE + '- approved by the owner\n', BARE.replace('## Log', '## Review\n| Verdict | fine |\n\n## Log'), BARE.replace('## Log', '## Review\nAPPROVE_WITH_REQUESTS by opus\n\n## Log'), BARE.replace('## Log', '## Review\nPhase_Slug: build, REQUEST_CHANGES\n\n## Log')]
+    const texts = [old('see the script'), BARE + verdict, phases('- phase_slug: `build`'), phases('- **phase_slug**: build'), BARE.replace('## Validation', '### validation') + '* verdict: APPROVED\n', BARE + '- approved by the owner\n', BARE.replace('## Log', '## Review\n| Verdict | fine |\n\n## Log'), BARE.replace('## Log', '## Review\nPhase_Slug: build\n\n## Log')]
     for (const text of texts) {
       const r = withOld(text)
       r.put(PLAN, planText(['lane: normal'], text))
@@ -181,6 +181,20 @@ describe('R6: an old plan without phases becomes a draft', () => {
       r.put(PLAN, planText(['lane: normal'], text.replace(from, to)))
       expect((await r.guard()).code).toBe(code)
     }
+  })
+  test('refuses it when a decision without a date is dropped, or one under another entry', async () => {
+    for (const line of ['- decision: use sqlite', '- **Blocked**: the api', '- 2026-01-02T00:00:00Z — none — note — a day\n  - decision: use sqlite']) {
+      const text = BARE.replace('\n\n## Validation', '\n' + line + '\n\n## Validation')
+      const r = withOld(text)
+      r.put(PLAN, planText(['lane: normal'], text.replace(line.split('\n').at(-1) + '\n', '')))
+      expect((await r.guard()).err).toContain('a block was added over an old-shape plan')
+    }
+  })
+  test('accepts more Log lines below a decision that ends the file, and an approval in prose', async () => {
+    const text = BARE.replace('- outcome: x', '- outcome: x, APPROVED by the owner').replace('\n\n## Validation\n', '\n')
+    const r = withOld(text)
+    r.put(PLAN, planText(['lane: normal'], text + '- 2026-01-02T00:00:00Z — none — decision — more\n'))
+    expect(await r.guard()).toEqual(ACCEPTED)
   })
   test('refuses it when a decision is dropped, also from a section no reader takes', async () => {
     for (const text of [BARE.replace('## Log', '## Log '), BARE.replace('## Log', '## Log ').replace('decision', 'blocked'), BARE.replaceAll('\n', '\r\n')]) {
