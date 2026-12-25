@@ -69,6 +69,9 @@ lane: high-risk
 - 2026-12-25T16:38:04Z — contract — decision — lock, answer and may-deploy moved from a list of their own in verbs.ts into PLAN_VERBS and WRITING_VERBS of types.ts: values added after the freeze, no signature changed
 - 2026-12-25T16:38:04Z — contract — decision — tests changed because a requirement changed the answer: a five-section plan is refused (R6, unsupported.test.ts), next lists ship beside build (R12, verbs.test.ts), a merge keeps a contract (T3, contract.test.ts)
 - 2026-12-25T16:38:04Z — contract — decision — run as root, 6 write-permission tests fail, 4 of them in verbs.test.ts, so two proofs exit 1 as root and 0 as an unprivileged user; tests/unit there: 1408 pass, 1 fail (proof.test.ts, signal to zhrn, which fails at 8f0fc615 too)
+- 2026-12-25T16:42:27Z — contract/T5 — done — the stage skills describe draft, lock, answers, may-deploy, the ready set and the refusal of plans without a block; every named verb was run in a throwaway repository
+- 2026-12-25T16:42:27Z — contract/T6 — done — CONTRACT.md, WORKFLOW.md and its mirror, AGENTS.md, CHANGELOG.md; four recorded install answers changed with a reason each; CI runs the --forward replay
+- 2026-12-25T16:42:27Z — contract — decision — restacked on core-plan-model and joined: the guard half (#469) and the verb half (#470) are cherry-picked here, so #468 is the one PR to review and merge
 
 ## Validation
 
@@ -76,5 +79,5 @@ lane: high-risk
 - active_phase: contract
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: T5 (skill texts) and T6 (docs, mirror, shared rows), the gate; the base line names 3cb8111e, which the restack left outside this branch, and the guard does not check that
-- exact_next_action: join the docs half (T5, T6), then check full phase contract with an independent judge
+- open_items: an independent gate; the base line names 3cb8111e, which the restack left outside this branch
+- exact_next_action: check full phase contract with an independent judge
