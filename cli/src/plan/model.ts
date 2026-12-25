@@ -202,18 +202,19 @@ function requirement(item: string): Requirement | null {
   const m = /^(R\d+):\s*(.*)$/.exec(item)
   if (m === null) return null
   const [rest = '', source = null] = (m[2] as string).split(/\s\|\s+source:\s*/)
-  const [text = '', acceptance = ''] = rest.split(/\s(?:\|\s+)?acceptance:\s*/)
-  // An odd backtick: a split fell inside a command, so the commands after it are not known. None is given, which lock refuses.
-  const checks = acceptance.split('`').length % 2 === 0 ? [] : [...acceptance.matchAll(/`([^`]+)`/g)].map((c) => c[1] as string)
+  const [text = '', acceptance = '', ...more] = rest.split(/\s(?:\|\s+)?acceptance:\s*/)
+  // Two parts, or an odd backtick because a split fell inside a command: which commands were meant is not known. None is given, which lock refuses.
+  const unsure = more.length > 0 || acceptance.split('`').length % 2 === 0
+  const checks = unsure ? [] : [...acceptance.matchAll(/`([^`]+)`/g)].map((c) => c[1] as string)
   return { id: m[1] as string, text, checks, source }
 }
 
 /** How a line that a person reads as a requirement starts, in any bullet, spelling or case. */
-const LOOKS = /^\W*r\d+\w*\W*:/i
+const LOOKS = /^[\W_]*r\d+[^:]*:/i
 /** The acceptance: parts of a line, outside its code spans. */
 const acceptances = (line: string): number => (line.replace(/`[^`]*`/g, '`').match(/\bacceptance\W{0,3}:/gi) ?? []).length
-/** A wrapped line of a requirement: indented, plain text. No bullet, heading, quote or next requirement; \xe2 is the first byte of a typographic bullet. */
-const WRAP = /^ {3,}(?!\d+[.)]\s|\W*r\d)(?:[\w`|("']|[^\0-\x7f\xe2\u2000-\u2fff]).*$/i
+/** A wrapped line of a requirement: indented text that starts with no bullet, number, heading, quote or next requirement. \xe2 is the first byte of a typographic bullet; with /i it would equal \xc2. */
+const WRAP = /^ {3,}(?=\S)(?!(?:[^\w\s`"'(|\x80-\xe1\xe3-\u1fff]\S{0,2}|\d+[.)])\s|[\W_]*[Rr]\d).+$/
 
 /** above: the lines of the file before the first of `lines`. */
 function parseGoal(lines: string[], second: number | null, above: number): Goal {
@@ -233,7 +234,7 @@ function parseGoal(lines: string[], second: number | null, above: number): Goal 
       parts = 0
     } else if (key !== null || parts === null) {
       // Outside the list nothing may look like a requirement.
-      read = !LOOKS.test(line) && !/\bacceptance\W{0,3}:\s*\0/i.test(line.replace(/`[^`]*`/g, '\0'))
+      read = !LOOKS.test(line) && !LOOKS.test(key?.[2] ?? '') && !/\bacceptance\W{0,3}:.*\0/i.test(line.replace(/`[^`]*`/g, '\0'))
       parts = null
     } else {
       // In it every line is an `  - R<n>:` item or wraps one, with one acceptance: part.
@@ -284,7 +285,7 @@ export function readBody(text: string, from: number): PlanBody {
     goal: once(() => {
       const start = lines().indexOf('## Goal')
       if (start === -1) return null
-      const second = lines().findIndex((line, i) => i !== start && /^##\s+(?:(?:goal|requirements)\s*$|.*\bacceptance\W{0,3}:)/i.test(line))
+      const second = lines().findIndex((line, i) => i !== start && /^##\s+(?:(?:goal|requirement)s?\b|.*\bacceptance\W{0,3}:)/i.test(line))
       const above = text.slice(0, from).split('\n').length
       const rest = lines().slice(start + 1)
       const end = rest.findIndex((line) => line.startsWith('## '))

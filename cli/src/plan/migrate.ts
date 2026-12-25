@@ -142,11 +142,11 @@ function entryProofs(subs: string[]): string[] {
   return subs.map((sub) => sub.match(/^\s{2,}- `([^`]+)`/)).filter((match) => match !== null).map((match) => match[1] as string)
 }
 
-/** The old text holds no phase and no verdict, in any spelling, and body keeps its decision and blocked lines: `zhrn plan new` may write the block over it. */
+/** The old text holds no phase and no verdict, in any spelling, and body keeps its decision and blocked entries whole: `zhrn plan new` may write the block over it. */
 export function noHistory(text: string, body: string): boolean {
-  if (/phase_slug|verdict\W*:/i.test(text) || readOld(text).entries.length > 0) return false
-  const kept = new Set(body.split('\n'))
-  return text.split('\n').every((line) => kept.has(line) || !/\b(?:decision|blocked)\b/i.test(line))
+  if (/phase_slug|verdict\W*[:|]/i.test(text) || /\b(?:APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES)\b/.test(text) || readOld(text).entries.length > 0) return false
+  const entries = text.split(/\n(?=\S|\s*\n)/).filter((entry) => /^\W*\d{4}-\d\d-\d\d.*\b(?:decision|blocked)\b/i.test(entry))
+  return entries.every((entry) => `\n${body}\n`.includes(`\n${entry}\n`))
 }
 
 /** Builds the block from an old-shape plan. Throws MigrateError when no valid block can be built. */

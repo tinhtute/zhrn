@@ -52,7 +52,7 @@ The lock records the Goal by its hash, how far the run goes, who decides and who
 - `--decides <role> --accepts <role>`: who says yes to the Goal and the deploy, and who accepts the result; one person may hold both (`owner owner`). A role is a lower-case word, never `agent`.
 - `--by <role>|agent`: who confirms the Goal. `agent` only when the request is clear, and the Goal then needs its `assumptions:` line. Two readings that would give different results → ask the owner first, every question in one round, and confirm with `--by <the decides role>`.
 
-`zhrn plan lock --until pr --decides owner --accepts owner --by owner` prints the Goal, the contract and their hash, writes nothing and exits 1. Read what it printed, or show it to the owner and wait for the yes, then run the same command with `--confirm <hash>`. Any later byte changed in the Goal needs a new yes.
+`zhrn plan lock --until pr --decides owner --accepts owner --by owner` prints the Goal, the contract and their hash, writes nothing and exits 1. The `proof R<n>:` lines are the only commands that must pass before the close: one of the Goal that is missing there would never run, so fix its line first. Read what it printed, or show it to the owner and wait for the yes, then run the same command with `--confirm <hash>`. Any later byte changed in the Goal needs a new yes.
 
 `--by` is a declaration, not a proof: the CLI checks the role's name, not who typed it, so an agent can type an answer under the owner's role. The line shows in the diff. Never write a yes the owner did not give.
 ## Steps

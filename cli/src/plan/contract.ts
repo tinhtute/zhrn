@@ -7,8 +7,8 @@
 import { answered, changedSinceApproval, lastAnswer, mayAnswer, type Goal, type Plan } from './model'
 import type { Ask } from './types'
 
-/** A template placeholder nobody filled in, on one list item. A shell redirect pair (< in > out), two limits (<25 ms, rc>0) and a <https://host.name/...> link are not. */
-const PLACEHOLDER = /<(?!=|https?:\/\/[^\s<>]*\.[^\s<>]*>)[^\s<>](?:[^<>\n]|\n(?!\s*- ))*(?<!\s)>(?!\s*[\d=])/
+/** A template placeholder nobody filled in, on one list item. A shell redirect pair (< in > out), two limits (<25 ms, rc>0), an arrow and a <https://host.name/...> link are not. */
+const PLACEHOLDER = /<(?!=|https?:\/\/[^\s<>]*[.:][^\s<>]*>)[^\s<>](?:[^<>\n]|\n(?!\s*- ))*(?<![\s-])>(?![\d=])/
 const CODE_SPAN = /`(?:[^`\n]|\n(?!\s*- ))+`/g
 
 /** R4, G1: the first acceptance command that no current proof set holds byte for byte; null when none, or when the plan has no contract or no phases. */

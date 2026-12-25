@@ -29,6 +29,7 @@ describe('R2: draft, then lock', () => {
     const shown = await lock(r, null)
     expect(shown.code).toBe(1)
     for (const line of GOAL) expect(shown.out).toContain(line)
+    expect(shown.out).toContain('\nproof R1: ' + CHECK + '\n')
     expect(shown.out).toContain(wantHash())
     expect(r.read()).toBe(before)
   })

@@ -165,4 +165,4 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 
 | Path | Lines | Reason | Paid back by |
 |---|---|---|---|
-| `cli/src/plan/verbs.ts` | 640 | the run contract, net over `cli/src/plan`: verbs +333, model +94, contract +78, block +51, refuse +34, types +34, merge +21, index +7, migrate +7, guard -19 | the PR that moves the CLI onto packages |
+| `cli/src/plan/verbs.ts` | 643 | the run contract, net over `cli/src/plan`: verbs +335, model +95, contract +78, block +51, refuse +34, types +34, merge +21, index +7, migrate +7, guard -19 | the PR that moves the CLI onto packages |

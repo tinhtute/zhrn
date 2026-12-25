@@ -6,7 +6,7 @@
 - Skill `create-formal-verification-skill` binds one code area to checks that pass on the real code and fail on a broken copy: the checks, a `verify-<domain>` skill, a rule file and a `.monows/proof-policy.json` domain. `onboard` offers it. In this repository the installer is the first such area, and CI runs its checks (`scripts/ci/test-formal-domain.sh`); the formal pilot no longer uses Quint.
 - `zhrn plan` holds a run contract: how far a run goes, who decides, who accepts, and their answers, in the plan block.
   - `zhrn plan new <slug> --lane <lane>` without a phase writes a draft; a later `new <slug> --phase ...` adds every phase, once.
-  - `zhrn plan lock` prints the Goal and its hash, and writes `until:`, `roles:` and the goal yes only with `--confirm <hash>`. `--by agent` needs an `assumptions:` line in the Goal.
+  - `zhrn plan lock` prints the Goal, each command that must become a proof and the hash, and writes `until:`, `roles:` and the goal yes only with `--confirm <hash>`. `--by agent` needs an `assumptions:` line in the Goal.
   - `zhrn plan answer goal|deploy|accept yes|no` records an answer for the Goal as it is now; `answer live` runs the check on the running version and records its result.
   - `zhrn plan may-deploy --sha <sha>` exits 0 only when deploy and accept are yes and nothing but the plan file changed since the approved commits, 4 when that commit is already running.
   - On a locked plan, `zhrn plan guard` refuses a changed Goal without a new yes and an acceptance command that is no proof, and a plan `until live` does not close without the deploy, accept and live yes.

@@ -820,7 +820,9 @@ function confirmed(plan: Loaded, given: string | null, verb: string, args: strin
   if (given === null) {
     const { until, decides, accepts } = contractOf(plan)
     const goal = Buffer.from(plan.goal()?.bytes ?? '', 'latin1').toString('utf8')
-    ctx.stdout(`${goal}\nuntil: ${until}\nroles: ${decides} ${accepts}\nhash: ${hash}\n`)
+    // What the readers took from the Goal, so that a command they missed can be seen before the yes.
+    const proofs = (plan.goal()?.requirements ?? []).flatMap(({ id, checks }) => checks.map((check) => `proof ${id}: ${Buffer.from(check, 'latin1').toString('utf8')}\n`)).join('')
+    ctx.stdout(`${goal}\nuntil: ${until}\nroles: ${decides} ${accepts}\n${proofs}hash: ${hash}\n`)
   }
   const at = args.indexOf('--confirm')
   throw new Refused(REFUSALS.confirmGoal(given, hash, verb, at === -1 ? args : args.filter((_, i) => i !== at && i !== at + 1)))

@@ -158,7 +158,7 @@ describe('R6: an old plan without phases becomes a draft', () => {
   test('refuses it over a plan with a phase or a verdict', async () => {
     const verdict = old().slice(old().indexOf('- 2026-01-01T00:00:00Z — phase'))
     const phases = (line: string): string => BARE.replace('## Log', '## Phases\n' + line + '\n\n## Log')
-    const texts = [old('see the script'), BARE + verdict, phases('- phase_slug: `build`'), phases('- **phase_slug**: build'), BARE.replace('## Validation', '### validation') + '* verdict: APPROVED\n', BARE + '- approved by the owner\n']
+    const texts = [old('see the script'), BARE + verdict, phases('- phase_slug: `build`'), phases('- **phase_slug**: build'), BARE.replace('## Validation', '### validation') + '* verdict: APPROVED\n', BARE + '- approved by the owner\n', BARE.replace('## Log', '## Review\n| Verdict | fine |\n\n## Log'), BARE.replace('## Log', '## Review\nAPPROVE_WITH_REQUESTS by opus\n\n## Log'), BARE.replace('## Log', '## Review\nPhase_Slug: build, REQUEST_CHANGES\n\n## Log')]
     for (const text of texts) {
       const r = withOld(text)
       r.put(PLAN, planText(['lane: normal'], text))
@@ -172,6 +172,14 @@ describe('R6: an old plan without phases becomes a draft', () => {
       const r = withOld(text)
       r.put(PLAN, planText(['lane: normal'], BARE))
       expect((await r.guard()).err).toContain('a block was added over an old-shape plan')
+    }
+  })
+  test('refuses it when a decision loses its second line, accepts a skeleton filled in the same commit', async () => {
+    const text = BARE.replace('## Log', '- authority: <owner decision, spec>\n\n## Log ').replace('small\n', 'small\n  and fast\n').replace('decision —', 'Decision —')
+    for (const [from, to, code] of [['\n  and fast', '', 1], ['<owner decision, spec>', 'owner', 0]] as const) {
+      const r = withOld(text)
+      r.put(PLAN, planText(['lane: normal'], text.replace(from, to)))
+      expect((await r.guard()).code).toBe(code)
     }
   })
   test('refuses it when a decision is dropped, also from a section no reader takes', async () => {
