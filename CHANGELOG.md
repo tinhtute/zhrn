@@ -4,6 +4,14 @@
 
 ### Added
 - Skill `create-formal-verification-skill` binds one code area to checks that pass on the real code and fail on a broken copy: the checks, a `verify-<domain>` skill, a rule file and a `.monows/proof-policy.json` domain. `onboard` offers it. In this repository the installer is the first such area, and CI runs its checks (`scripts/ci/test-formal-domain.sh`); the formal pilot no longer uses Quint.
+- `zhrn plan` holds a run contract: how far a run goes, who decides, who accepts, and their answers, in the plan block.
+  - `zhrn plan new <slug> --lane <lane>` without a phase writes a draft; a later `new <slug> --phase ...` adds every phase, once.
+  - `zhrn plan lock` prints the Goal and its hash, and writes `until:`, `roles:` and the goal yes only with `--confirm <hash>`. `--by agent` needs an `assumptions:` line in the Goal.
+  - `zhrn plan answer goal|deploy|accept yes|no` records an answer for the Goal as it is now; `answer live` runs the check on the running version and records its result.
+  - `zhrn plan may-deploy --sha <sha>` exits 0 only when deploy and accept are yes and nothing but the plan file changed since the approved commits, 4 when that commit is already running.
+  - On a locked plan, `zhrn plan guard` refuses a changed Goal without a new yes and an acceptance command that is no proof, and a plan `until live` does not close without the deploy, accept and live yes.
+  - An answer is declared, not proven: an agent can type one under the owner's role, and only the diff shows it.
+  - A plan without a contract works as before.
 
 ### Removed
 - `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. Trust level L5 and the `sub-lead` agent go with it; the `teamwork` playbook stays, rebuilt on the Supervisor, Lead, Peer (SLP) roles, and `autopilot` and `swarm` stay. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
@@ -11,6 +19,10 @@
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 
 ### Changed
+- **Breaking:** `zhrn plan guard` refuses a commit that adds or changes a plan without a `zhrn-plan` block, in `active/` and in `completed/`; the rules for the older five-section plans are gone. To convert an active plan, run `zhrn plan migrate --plan <slug>`; if it reports no `base:`, run `zhrn plan baseline` and `zhrn plan base` too; commit. A plan with no phases yet becomes a draft with `zhrn plan new <slug> --lane <lane>`, which keeps its text. An untouched old plan is not refused, and neither is a `README.md` in those folders.
+- **Breaking:** a plan with a run contract, and a draft, need a zhrn newer than 0.49.0 in the hooks, in CI and on every machine that commits them; 0.49.0 refuses such a plan as malformed. Update zhrn first, then lock plans.
+- `zhrn plan next` lists every phase that can run now (`a open, b open; next: ...`), also when another phase is blocked. With one such phase the line is unchanged.
+- The skills lock every new plan with a run contract, and `handoff` describes the deploy, accept and live steps.
 - **Breaking:** `.monows/proof-policy.json` is version 2: `{"version":2,"domains":[{"name","globs","class","checks"}]}`. On a path a domain matches, an approving gate needs the domain's class and each of its `checks` byte for byte, so a `zhrn check formal` wrapper around another command no longer satisfies it. Dropping or lowering a domain, glob, class or check needs an owner decision line naming that part, and so does deleting a version 1 file or replacing it with an empty `domains` list. A version 1 file replaced by a version 2 file with at least one domain needs no owner line, even if some old globs are gone. `zhrn plan guard` refuses a version 1 file with the edit that converts it. No policy file still means no requirement.
 - `zhrn runtime detect` drops the `kind` field: the text output no longer prints `(code)` or `(profile)` after the profile name, and `--json` has no `kind`. The pi, rex and herdr operations name the commands to run instead of the removed adapters.
 - `scripts/reinstall-all.sh` reports an agent this repository dropped that is still installed.
