@@ -60,6 +60,7 @@ lane: high-risk
 - 2026-12-25T14:46:34Z — model — decision — restacked on the formal-domains branch: the copies of the two policy commits are gone, the Quint rows and file dropped, the base line stays at c06c0470
 - 2026-12-25T14:46:34Z — model — decision — two reviews of 81c20c8e asked for changes: a spent owner approval that differs only in trailing whitespace no longer counts as new, a log dash is read in the text's own encoding, and migrate keeps the old end of a sub-bullet list; nine new assertions failed before the fixes and pass now
 - 2026-12-25T14:46:34Z — model — decision — modules.md: guard, verbs, migrate and baseline read through the model, so their verdict is keep; cli/src is back at 11094 lines and the size overrun row goes
+- 2026-12-25T14:51:47Z — model — decision — latency gate on a quiet 4-core Linux machine: it misses the 25 ms limit on the base (27d387bb) and here alike, since the limit is set for the owner's Mac; every row here is 0.5 to 4 ms faster than on the base. The run on the Mac is still owed
 
 ## Validation
 
