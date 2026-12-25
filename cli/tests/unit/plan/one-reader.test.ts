@@ -12,14 +12,16 @@ function reads(source: string): string[] {
   return source
     .split('\n')
     .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
-    .filter((line) => /\bparseBlock\b|['"`/^]##( |\\s\S? ?)(['"`]|(Goal|Log|Validation)\b)/.test(line))
+    .filter((line) => /\bparseBlock\b|(['"`/^(|]|\\n)##( |\\s)/.test(line))
 }
 
 test('only block.ts, model.ts and baseline.ts read blocks or the Goal, Log and Validation sections', () => {
   const others = readdirSync(PLAN).filter((name) => name.endsWith('.ts') && !READERS.includes(name)).sort()
   expect(others).toContain('guard.ts')
   expect(others).toContain('trailer.ts')
-  expect(others.filter((name) => reads(readFileSync(join(PLAN, name), 'utf8')).length > 0)).toEqual([])
+  const found = others.flatMap((name) => reads(readFileSync(join(PLAN, name), 'utf8')).map((line) => `${name}: ${line}`))
+  // migrate.ts alone spells a heading: it hands model.ts the old plans' `##  Log ` as `## Log`.
+  expect(found).toEqual([expect.stringMatching(/^migrate\.ts: .*\.replace\(\/\^## \\s\*\(Log\|Validation\)\\s\*\$\/, '## \$1'\)/)])
 })
 
 test('the scan sees every way a module has read a plan, and no message or comment', () => {
@@ -30,6 +32,9 @@ test('the scan sees every way a module has read a plan, and no message or commen
     "  for (const entry of entries(text, '## Validation')) {",
     "    if (line.startsWith('## ')) break",
     '  const goal = /^## Goal$/m.exec(text)',
+    '    if (/^## (Log|Validation)$/.test(line)) inside = true',
+    '  const start = lines.indexOf(`## ${name}`)',
+    "  const log = text.split('\\n## Log\\n')[1]",
   ]
   for (const line of readers) expect(reads(line)).toEqual([line])
   const others = [

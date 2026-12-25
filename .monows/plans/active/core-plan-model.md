@@ -12,7 +12,7 @@ lane: high-risk
 # Core plan model: one reader for all plan state
 
 ## Goal
-- outcome: all plan state is read through one model, `cli/src/plan/model.ts`, and a plan with an unknown format version is refused on every path, with no other change in answers except the two guard changes named below.
+- outcome: all plan state is read through one model, `cli/src/plan/model.ts`, and a plan with an unknown format version is refused on every path, with no other change in answers except the three guard changes named below.
 - success_signal: the replay of every past plan commit reports 0 differences from c06c047033dbd905b2dca7a28e037e1fd01d5332.
 - actors: agents that run `zhrn plan`; the pre-commit guard, the commit trailer and the merge driver; later changes that add lines to the format.
 - authority: PLAN 3a of the rewrite spec (`prs/03-core.md`), as revised after the owner's review of 2026-12-22.
@@ -24,9 +24,10 @@ lane: high-risk
   - R5: existing plan behaviour holds | acceptance: `cd cli && bun run typecheck && bun test tests/unit/plan` and `bash scripts/ci/test-plan-guard.sh` and `bash scripts/ci/test-plan-merge.sh` | source: PLAN 3a R5
   - R6: formal checks and invariant rows still bind to real code | acceptance: `bash scripts/ci/test-formal-pilot.sh` and `bash scripts/ci/test-formal-pilot.sh --check-report` and `bash scripts/ci/test-plan-invariants.sh --list`; the full `bash scripts/ci/test-plan-invariants.sh` takes about as long as the 300 s proof limit, so it is run by hand and its result goes in the Log | source: PLAN 3a R6
   - R7: latency holds within the 25 ms limit | acceptance: the latency gate, run alone on a quiet machine; it is not a proof, because its result depends on machine speed | source: PLAN 3a R7
-- guard changes: two answers differ from the baseline on text that no past commit holds, so the replay still reports 0 differences:
-  - G1: decision and owner lines that differ only in trailing whitespace count as equal.
+- guard changes: three answers differ from the baseline on text that no past commit holds, so the replay still reports 0 differences:
+  - G1: decision and owner lines that differ only in trailing whitespace count as equal. The `zhrn plan base` line must be a whole line: a lone CR, U+2028 or U+2029 inside a line no longer starts or ends it, so text around one is refused where it passed.
   - G2: the first empty or wrong judge line of a Validation entry decides; the guard no longer falls through to a second one.
+  - G3: the guard no longer reads `judge_profile:`. Where the `models.json` at the base lists `judgeProfiles`, an entry that names a profile outside that list was refused and now passes; a profile id given as `judge_model:` is still refused, as any other name that is not a judge. Source: the correction at the top of the rewrite spec (`prs/03-core.md` on `feat/full-rewrite`: task T3 also removes `judge_profile` from the guard), after #455 dropped `judgeProfiles` from `models.json`.
 - non-goals:
   - NG1: the run contract, new block lines or new verbs (PLAN 3b).
   - NG2: refusing plans without a block.
@@ -61,6 +62,9 @@ lane: high-risk
 - 2026-12-25T14:46:34Z — model — decision — two reviews of 81c20c8e asked for changes: a spent owner approval that differs only in trailing whitespace no longer counts as new, a log dash is read in the text's own encoding, and migrate keeps the old end of a sub-bullet list; nine new assertions failed before the fixes and pass now
 - 2026-12-25T14:46:34Z — model — decision — modules.md: guard, verbs, migrate and baseline read through the model, so their verdict is keep; cli/src is back at 11094 lines and the size overrun row goes
 - 2026-12-25T14:51:47Z — model — decision — latency gate on a quiet 4-core Linux machine: it misses the 25 ms limit on the base (27d387bb) and here alike, since the limit is set for the owner's Mac; every row here is 0.5 to 4 ms faster than on the base. The run on the Mac is still owed
+- 2026-12-25T15:24:49Z — model — decision — review of c12d873c: a line of an old Validation entry ends at LF alone again in the guard and in migrate, and the last proof_classes: on a line counts; new assertions failed before the fixes, and 195454 generated plans give the base's answers in the old-shape check and planMigration, G2 aside
+- 2026-12-25T15:24:49Z — model — decision — G3 declared: the guard no longer reads judge_profile:, as the rewrite spec orders; G1 now names the base line around a lone CR; the one-reader scan sees alternations, templates and split headings, and allows the one heading migrate normalises
+- 2026-12-25T15:24:50Z — model — decision — proofs rerun: unit/plan (6 write-permission tests fail as root here and on c12d873c, and pass as an unprivileged user), one-reader, unsupported, plan-history with its self-test, plan guard, plan merge, formal pilot plan-* and its report all pass; cli/src stays at 11094 lines
 
 ## Validation
 

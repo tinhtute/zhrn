@@ -126,7 +126,7 @@ function readOld(text: string): OldPlan {
     lane: header('lane'),
     status: header('status'),
     phases,
-    entries: body.validation().map(({ line, raw }) => ({ line, head: lines[line - 1] as string, subs: subsOf(raw.split('\n').slice(1)) })),
+    entries: body.validation().map(({ line }) => ({ line, head: lines[line - 1] as string, subs: subsOf(read.slice(line)) })),
     baselines: baselines.map((match) => ({ sha: match[1] as string, rc: Number(match[2]) })),
   }
 }

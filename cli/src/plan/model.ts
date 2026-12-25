@@ -47,7 +47,7 @@ export interface ValidationEntry {
   raw: string
   /** The word after `phase` on its first line, backticks dropped. */
   phase: string | null
-  /** The rest of its first `  - <name>:` sub-bullet, trimmed, backticks dropped; null without one. */
+  /** What follows the last `<name>:` on its first `  - <name>:` line, trimmed, backticks dropped; null without one. Only LF ends a line. */
   field(name: string): string | null
 }
 
@@ -134,7 +134,7 @@ function validationEntry(line: number, raw: string): ValidationEntry {
   const plain = raw.replace(/`/g, '')
   // "phase" as a word on the first line: "multiphase foo" or "sub-phase foo" names no phase.
   const phase = /(?:^|[^\w-])phase (\S+)/.exec(plain.split('\n', 1)[0] as string)?.[1] ?? null
-  return { line, raw, phase, field: (name) => new RegExp(`^[^\\S\\n]{2,}- ${name}:(.*)$`, 'm').exec(plain)?.[1]?.trim() ?? null }
+  return { line, raw, phase, field: (name) => plain.split('\n').find((sub) => new RegExp(`^\\s{2,}- ${name}:`).test(sub))?.replace(new RegExp(`^.*${name}:`), '').trim() ?? null }
 }
 
 function requirement(item: string): Requirement | null {

@@ -598,7 +598,7 @@ function entryVerdict(entry: ValidationEntry): Verdict | null {
 }
 
 function entryProofs(entry: ValidationEntry): string[] {
-  return [...entry.raw.matchAll(/^[^\S\n]{2,}- `([^`\n]+)`/gm)].map((m) => m[1] as string).filter((proof) => proof.trim() !== '')
+  return entry.raw.split('\n').map((line) => /^\s{2,}- `([^`]+)`/.exec(line)?.[1] ?? '').filter((proof) => proof.trim() !== '')
 }
 
 function entryFull(entry: ValidationEntry): boolean {

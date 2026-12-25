@@ -140,6 +140,7 @@ describe('checkBlock: what a verb could have produced', () => {
     expect(answer(decision.replace('— plan —', '— plan/ —'))).toEqual(refusal)
     expect(answer(decision.replace('— decision —', '— note —'))).toEqual(refusal)
     expect(answer(decision + ' more')).toEqual(refusal)
+    for (const line of [decision + '\r- more', '- note\r' + decision]) expect(answer(line), JSON.stringify(line)).toEqual(refusal)
     expect(answer('', '## Log', decision)).toEqual(refusal)
   })
 
@@ -565,6 +566,21 @@ describe('checkOldShape: an unmigrated five-section plan is still guarded', () =
   test('R4: the lane proof classes must all be declared', () => {
     const out = oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY.replace('output, unit', 'output')]))
     expect(out[0]).toContain('R4: lane normal requires proof classes output,unit; missing unit')
+  })
+
+  test('only a line feed ends a line of an entry, and the last proof_classes: on a line counts', () => {
+    const classes = '  - proof_classes: output, unit'
+    const guarded = (line: string, p?: Probe): string[] => oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY.replace(classes, line)]), p)
+    for (const end of ['\r', '\u2028', '\u2029']) {
+      const [missing, ...more] = guarded('  - x' + end + classes)
+      expect(missing, JSON.stringify(end)).toContain('R4: lane normal requires proof classes output,unit; missing output,unit')
+      expect(more).toEqual([])
+      const p = probe()
+      expect(guarded(classes + end + '  - `bun evil`', p)).toEqual([])
+      expect(p.ran, JSON.stringify(end)).toEqual(['bun test'])
+    }
+    expect(guarded(classes + ' proof_classes: output')[0]).toContain('missing unit')
+    expect(guarded('  - proof_classes: output proof_classes: output, unit\r')).toEqual([])
   })
 
   test('R8: a high-risk entry must carry judge, judge_model and judged_sha', () => {
@@ -1454,14 +1470,15 @@ describe('runGuard', () => {
   })
 
   test('R8 staged: an old-shape high-risk entry with an allowed judge resolves the judge range', async () => {
+    // G3 of core-plan-model: a judge_profile: line is not checked, whatever judgeProfiles lists
     const r = repo()
-    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"]}\n')
+    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
     r.git('add', 'models.json')
     r.plan(oldPlan('high-risk', []))
     r.git('commit', '-q', '-m', 'docs(plan): old shape')
     r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
     const head = r.git('rev-parse', 'HEAD')
-    const entry = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + head
+    const entry = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + head + '\n  - judge_profile: frontier'
     r.plan(oldPlan('high-risk', [entry]))
     const out = await r.guard('--staged')
     expect(out.err).toBe('')

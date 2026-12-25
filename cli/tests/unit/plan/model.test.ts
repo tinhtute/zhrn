@@ -139,6 +139,12 @@ describe('body', () => {
     expect([second?.phase, second?.raw]).toEqual([null, '- sub-phase b, no name'])
   })
 
+  test('validation: only a line feed ends a line, and a key repeated on one line counts last', () => {
+    const field = (sub: string): unknown => readBody(`## Validation\n- a\n${sub}\n`, 0).validation()[0]?.field('k')
+    for (const end of ['\r', '\u2028', '\u2029', '\x85']) expect(field(`  - x${end}  - k: v`), JSON.stringify(end)).toBeNull()
+    expect(field('  - k: one k: two\n  - k: three')).toBe('two')
+  })
+
   test('entry lines count from the top of the file, block included', () => {
     const read = plan('')
     const file = `---\nzhrn-plan: 1\nlane: tiny\nphase: a\nphase: b\nafter: b a\n---\n${BODY}`.split('\n')

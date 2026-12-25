@@ -218,6 +218,14 @@ describe('synthetic plans', () => {
     }
   })
 
+  test('only a line feed ends a line: any other line end after a value leaves the key without one', () => {
+    for (const end of ['\r', '\u2028', '\u2029']) {
+      const { block, issues } = planMigration(plan('high-risk', `${ENTRY.trimEnd()}${end}\n`))
+      expect(block.records.filter((record) => record.kind === 'v'), JSON.stringify(end)).toEqual([])
+      expect(issues.filter((issue) => issue.includes('has no valid judged_sha; no v line')), JSON.stringify(end)).toHaveLength(1)
+    }
+  })
+
   test('a - phase_slug: line is a phase line wherever it stands: no entry, and no end of one', () => {
     const [head, ...subs] = ENTRY.trimEnd().split('\n') as [string, ...string[]]
     const slug = '- phase_slug: `three`'
