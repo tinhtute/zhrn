@@ -14,5 +14,5 @@
 
 Not in CI, on purpose: a differential against bash `[[ p == $g ]]`. On this machine,
 200 000 random pairs over the full glob alphabet (brackets, classes, extglob, escapes)
-gave 0 differences against bash 5.3.9. The port targets bash 5.3, and runners ship other
+gave 0 differences against bash 5.3.9. Extended globs are refused since (`glob-refusal`); `differential.ts` compares every other glob with the matcher before that change and needs the full git history. The port targets bash 5.3, and runners ship other
 versions, so a CI run would compare against the wrong oracle.
