@@ -152,6 +152,10 @@ A diff that changes `cli/src` and a recorded answer needs one new row here per c
 | `command:plan-help` | the help lists the draft form of `new`, `lock`, `answer`, `may-deploy` and exit code 4 | #468 to #470 |
 | `command:plan-none` | same help text | #468 to #470 |
 | `command:plan-unknown` | same help text | #468 to #470 |
+| `command:install` | the installed WORKFLOW.md and AGENTS.md block name the run contract verbs and `migrate`; the manifest holds their new hashes | #468 to #470 |
+| `command:install-again` | same texts, in the manifest | #468 to #470 |
+| `command:update` | same texts, in the manifest | #468 to #470 |
+| `command:update-edited-doc` | same texts | #468 to #470 |
 
 These rows are the only recorded answers that differ from the baseline `c06c0470`. Three more changes since then have no recorded answer: the command `zhrn teamwork` is gone (#455), the text of `zhrn runtime detect` no longer prints a kind (#455), and `zhrn plan guard` reads version 2 of the proof policy and refuses version 1 (#464). The plan replay lists two more, with their counts, in `plan-history.expected.tsv`: a plan without a block is refused, and `next` lists every phase that can run now (#468 to #470).
 

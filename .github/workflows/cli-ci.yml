@@ -217,6 +217,7 @@ jobs:
           bun tests/replay/commands.ts --self-test
           bun tests/replay/plan-history.ts
           bun tests/replay/plan-history.ts --self-test
+          bun tests/replay/plan-history.ts --forward
 
   plan-latency-gate:
     # R4: p95 minus hello p95 <= 25 ms per verb at 17 KB and 100 KB,

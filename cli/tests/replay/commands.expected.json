@@ -435,7 +435,7 @@
     "",
     "## Context",
     "",
-    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, `zhrn plan base` to fill a missing base, and `zhrn plan gate`, `close`, `block` or `unblock` to make it.",
+    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, and the verb that makes it: `new` and `lock` for a draft and its run contract, `gate`, `block` and `unblock` for a phase, `answer` and `may-deploy` for the owner's answers and a deploy, `close` at the end, `base` to fill a missing base. The guard refuses to add or change a plan without a `zhrn-plan` block; `zhrn plan migrate` converts an older one.",
     "",
     "| Stage | Reference in the installed skill’s references/ directory |",
     "|---|---|",
@@ -446,7 +446,7 @@
     "| handoff | `handoff.md` |",
     "| recall | `recall.md` |",
     "",
-    "`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.",
+    "`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. The guard cannot tell who typed a line: never write an answer under the owner's role that the owner did not give. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.",
     "",
     "## Execution boundary",
     "",
@@ -454,7 +454,7 @@
     ""
    ],
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
     ""
    ],
    ".zhrn/base/original/AGENTS.md.orig": [
@@ -508,7 +508,7 @@
     "- Before adding an externally observable policy, find its repository authority; IF materially different choices remain open → stop before edits (a configurable default is not authority).",
     "- Claim completion only with executable or observable evidence.",
     "",
-    "`zhrn` installs, updates, and uninstalls the harness; `zhrn plan` moves a plan one appended block line per transition, except `zhrn plan base`, which writes a missing `base:` line and appends one Log decision line. There is no task database. There is no parallel control-plane state.",
+    "`zhrn` installs, updates, and uninstalls the harness; `zhrn plan new` and `lock` write a plan's draft, run contract and phases; after that `zhrn plan` moves it one appended block line per transition, except `zhrn plan base`, which writes a missing `base:` line and appends one Log decision line. There is no task database. There is no parallel control-plane state.",
     "<!-- ZHRN:END -->",
     ""
    ]
@@ -541,7 +541,7 @@
   "err": [],
   "files": {
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
     ""
    ]
   }
@@ -579,7 +579,7 @@
   "err": [],
   "files": {
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
     ""
    ]
   }
@@ -625,7 +625,7 @@
     "",
     "## Context",
     "",
-    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, `zhrn plan base` to fill a missing base, and `zhrn plan gate`, `close`, `block` or `unblock` to make it.",
+    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, and the verb that makes it: `new` and `lock` for a draft and its run contract, `gate`, `block` and `unblock` for a phase, `answer` and `may-deploy` for the owner's answers and a deploy, `close` at the end, `base` to fill a missing base. The guard refuses to add or change a plan without a `zhrn-plan` block; `zhrn plan migrate` converts an older one.",
     "",
     "| Stage | Reference in the installed skill’s references/ directory |",
     "|---|---|",
@@ -636,7 +636,7 @@
     "| handoff | `handoff.md` |",
     "| recall | `recall.md` |",
     "",
-    "`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.",
+    "`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. The guard cannot tell who typed a line: never write an answer under the owner's role that the owner did not give. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.",
     "",
     "## Execution boundary",
     "",
@@ -644,7 +644,7 @@
     ""
    ],
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"040e875d464ff16163fb385120c488511e079f9ad4b0a99f5075a59f032e0e44\"},{\"path\":\"AGENTS.md\",\"sha256\":\"7170787a6f9e4c19bf6247a2c05b1bbb2567fca83b10f791546540788267a16d\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
     ""
    ]
   }
