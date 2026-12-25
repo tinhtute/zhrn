@@ -1,12 +1,18 @@
-import { runGuard } from './guard'
 import { runMerge } from './merge'
-import { runVerb } from './verbs'
-import { EXIT, PLAN_VERBS, PROOF_CLASSES, type PlanContext, type VerbName } from './types'
+import { ALREADY_RUNNING, isPlanVerb, runVerb } from './verbs'
+import { EXIT, PROOF_CLASSES, type PlanContext } from './types'
 
 export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
 
-  new <slug> --lane tiny|normal|high-risk --phase <name> [--after <p1,p2>]
+  new <slug> --lane tiny|normal|high-risk
+      a draft; or with phases, which also go into a draft or a locked plan, once:
+      --phase <name> [--after <p1,p2>]
       --classes <${PROOF_CLASSES.join(',')}> --proof '<cmd>'... [--phase <name> ...]
+  lock --until verified|pr|merged|live --decides <role> --accepts <role> --by <role>|agent [--confirm <hash>]
+  answer goal yes|no --by <role>|agent [--confirm <hash>]
+  answer deploy|accept yes|no --by <role> --sha <40hex|64hex>
+  answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'
+  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']
   next | status
   gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES
       --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]
@@ -22,7 +28,7 @@ export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
   merge %O %A %B %P
 
 --plan <slug> is needed only when more than one plan is active.
-exit: 0 ok, 1 refused, 2 usage, 3 internal or git error
+exit: 0 ok, 1 refused, 2 usage, 3 internal or git error, ${ALREADY_RUNNING} may-deploy: already running, run the live check
 `
 
 /** `zhrn plan <argv>`; resolves the exit code. */
@@ -39,10 +45,11 @@ export async function runPlan(argv: string[]): Promise<number> {
     return EXIT.OK
   }
   try {
-    if (command !== undefined && (PLAN_VERBS as readonly string[]).includes(command)) {
-      return await runVerb(command as VerbName, rest, ctx)
+    if (command !== undefined && isPlanVerb(command)) {
+      return await runVerb(command, rest, ctx)
     }
-    if (command === 'guard') return await runGuard(rest, ctx)
+    // Loaded only here: next, status and gate never pay for the guard.
+    if (command === 'guard') return await (await import('./guard')).runGuard(rest, ctx)
     if (command === 'merge') {
       const [o, a, b, p] = rest
       if (rest.length !== 4 || o === undefined || a === undefined || b === undefined || p === undefined) {

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseBlock, serializeBlock, serializeRecord } from '../../../src/plan/block'
 import { mergeBlocks, mergeBody, recordKey, runMerge, runMergeWith, sortRecords } from '../../../src/plan/merge'
-import type { Block, BlockRecord, Phase, ProofSet, VLine } from '../../../src/plan/types'
+import type { AnswerLine, Block, BlockRecord, Contract, Phase, ProofSet, VLine } from '../../../src/plan/types'
 
 // ── Generators (seeded, so a failure names its seed) ────────────────────────
 
@@ -405,5 +405,52 @@ describe('mergeBlocks refusal order (refusal-order)', () => {
     expect(x.ok).toBe(false)
     expect(y).toEqual(x)
     if (!x.ok) expect(x.field).toBe('build v seq 1')
+  })
+})
+
+describe('a plan with a run contract', () => {
+  const C: Contract = { until: 'live', decides: 'owner', accepts: 'client' }
+  const answer = (ask: AnswerLine['ask'], seq: number, said: AnswerLine['answer'] = 'yes'): AnswerLine =>
+    ({ kind: 'a', ask, seq, answer: said, by: 'owner', sha: sha(5), contractHash: '0123456789ab' })
+  const blk = (records: BlockRecord[], contract: Contract | null = C): Block => ({ ...block(records), contract })
+  const GOAL = answer('goal', 1)
+
+  test('merged with itself it stays as it is', () => {
+    const a = blk([GOAL, pLine('build', 1), vLine('build', 1)])
+    expect(merged(a, a, a)).toEqual(a)
+  })
+  test('until and roles go together: the side that locked wins, two different locks conflict', () => {
+    const draft = blk([], null)
+    expect(merged(draft, draft, blk([GOAL])).contract).toEqual(C)
+    expect(merged(draft, blk([GOAL]), draft).contract).toEqual(C)
+    for (const other of [{ ...C, until: 'pr' as const }, { ...C, accepts: 'owner' }]) {
+      expect(mergeBlocks(draft, blk([GOAL]), blk([GOAL], other))).toMatchObject({ ok: false, field: 'until' })
+    }
+  })
+  test('answers keep the order they were given in, between asks too', () => {
+    const o = [GOAL, answer('deploy', 1), answer('accept', 1), answer('live', 1, 'no')]
+    const more = [...o, answer('deploy', 2)]
+    for (const [a, b] of [[more, [...o, vLine('build', 1)]], [[...o, vLine('build', 1)], more]] as const) {
+      expect(merged(blk(o), blk([...a]), blk([...b])).records).toEqual([...more, vLine('build', 1)])
+    }
+  })
+  test('answers added on both sides conflict, named the same from either side', () => {
+    const o = blk([GOAL])
+    const a = blk([GOAL, answer('deploy', 1)])
+    const b = blk([GOAL, answer('accept', 1)])
+    const x = mergeBlocks(o, a, b)
+    expect(x).toMatchObject({ ok: false, field: 'a' })
+    expect(mergeBlocks(o, b, a)).toEqual(x)
+    const no = mergeBlocks(o, a, blk([GOAL, answer('deploy', 1, 'no')]))
+    expect(no).toEqual({ ok: false, field: 'deploy a seq 1', rule: 'duplicate seq with different bytes' })
+  })
+  test('the same answers in another order conflict', () => {
+    expect(mergeBlocks(null, blk([answer('deploy', 1), answer('live', 1, 'no')]), blk([answer('live', 1, 'no'), answer('deploy', 1)]))).toMatchObject({ ok: false, field: 'a' })
+  })
+  test('the merged block is one the grammar reads back', () => {
+    const o = blk([GOAL])
+    const m = merged(o, blk([GOAL, answer('deploy', 1), pLine('ship', 1)]), blk([GOAL, vLine('build', 1), { kind: 'close', sha: sha(9) }]))
+    const back = parseBlock(serializeBlock(m))
+    expect(back.ok && back.block).toEqual(m)
   })
 })
