@@ -17,7 +17,7 @@ lane: high-risk
 - actors: writers of the rewrite PRs, their verifiers, the owner.
 - authority: the owner-accepted zhrn autopilot spec, PR 1b; baseline `c06c047033dbd905b2dca7a28e037e1fd01d5332`; the owner accepted the 11,094-line ceiling.
 - requirements:
-  - R1: every past plan commit and plan file gives the same answer as the pinned baseline, and the corpus counts (415 commits, 386 plan files) are recounted and asserted | acceptance: `cd cli && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test` | source: spec PR 1b
+  - R1: every past plan commit and plan file gives the same answer as the pinned baseline, and the corpus counts (415 commits, 386 plan files) are recounted and asserted. 386 is the number of distinct `.md` blobs directly in `.monows/plans/active/` and `.monows/plans/completed/`, measured with `git rev-list --objects` at the baseline; the spec's 421 cannot be reproduced | acceptance: `cd cli && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test` | source: spec PR 1b
   - R2: every `zhrn` command has recorded cases for success, refusal and usage error where it can give one; a command without a case fails | acceptance: `cd cli && bun tests/replay/commands.ts` | source: spec PR 1b
   - R3: a changed message and a changed exit code are caught in a scratch copy | acceptance: `cd cli && bun tests/replay/commands.ts --self-test` | source: spec PR 1b
   - R4: every file in `cli/src` and `scripts` has one row in `modules.md` with behaviours, a check and a verdict; a file without a row or a row without a check fails | acceptance: `bash scripts/ci/test-behaviour-list.sh` | source: spec PR 1b
@@ -30,7 +30,7 @@ lane: high-risk
 
 ## Phases and Verification
 - approach: one phase. The plan corpus is replayed against a build of the baseline commit, so no answer is copied by hand; the other commands compare with recorded answers. Rejected: recording the plan corpus as files (large, and it hides which commit an answer came from).
-- risks: the check cannot tell whether a PR that adds an allowed difference also restructures code → the reviewer judges it. A behaviour nobody lists can still be lost. Past commits hold few refusals → block rules the corpus never breaks rest on `scripts/ci/test-plan-invariants.sh` and the unit tests.
+- risks: the check cannot tell whether a PR that adds an allowed difference also restructures code → the reviewer judges it. A behaviour nobody lists can still be lost. Past commits hold few refusals → block rules the corpus never breaks rest on `scripts/ci/test-plan-invariants.sh` and the unit tests. The comparer in `cli/tests/replay/commands.ts` and new rows in `cli/tests/replay/plan-history.expected.tsv` are not frozen: a rewrite PR could loosen the one or add to the other and stay green → a reviewer must read any rewrite PR that edits either file.
 - seams: existing: the `zhrn` command line, `cli/tests/replay/risk-history.ts`, `scripts/ci/plan-invariants.tsv`. New: none.
 - constraints: no edit to `cli/src` or an existing test; full Git history is needed for the replay.
 - recovery: the branch only adds files; revert its commits.
