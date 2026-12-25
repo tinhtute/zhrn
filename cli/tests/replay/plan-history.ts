@@ -5,7 +5,7 @@
 //   bun tests/replay/plan-history.ts --src <dir>   judge the cli/src and models.json under <dir> instead
 //   bun tests/replay/plan-history.ts --self-test   plant breaks in scratch copies; each must be caught
 //
-// Not a "bun test" file: it needs full history, which a shallow CI checkout lacks. The baseline is
+// Not a "bun test" file: it needs full history, which most CI jobs do not check out. The baseline is
 // unpacked from git, so no answer is stored. Commits run through zhrn plan guard --range --no-proofs,
 // with a runProof that throws. Each distinct plan file runs through parse + serialise, next, status
 // and migrate. Allowed differences: plan-history.expected.tsv, which explains its own columns.
@@ -117,6 +117,7 @@ async function load(dir: string): Promise<PlanCode> {
 
 interface Commit {
   sha: string
+  parent: string
   slugs: string[]
   blobs: string[]
 }
@@ -127,11 +128,11 @@ interface Corpus {
 
 function readCorpus(): Corpus {
   if (git(['rev-parse', '--is-shallow-repository']).toString().trim() !== 'false') fail('needs full history; this checkout is shallow (git fetch --unshallow)')
-  const log = (kind: string[]): string => git(['-C', root, 'log', '--format=commit %H', '--raw', '--no-abbrev', '--no-renames', ...kind, BASELINE, '--', '.monows/plans']).toString()
+  const log = (kind: string[]): string => git(['-C', root, 'log', '--format=commit %H %P', '--raw', '--no-abbrev', '--no-renames', ...kind, BASELINE, '--', '.monows/plans']).toString()
   const commits: Commit[] = []
   const slugOf = new Map<string, string>()
   for (const line of (log(['--no-merges']) + '\n' + log(['--merges', '--first-parent', '-m'])).split('\n')) {
-    if (line.startsWith('commit ')) commits.push({ sha: line.slice(7, 47), slugs: [], blobs: [] })
+    if (line.startsWith('commit ')) commits.push({ sha: line.slice(7, 47), parent: line.slice(48, 88), slugs: [], blobs: [] })
     const raw = /^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*\t(.+)$/.exec(line)
     const slug = PLAN_PATH.exec(raw?.[2] ?? '')?.[1]
     const commit = commits.at(-1)
@@ -198,8 +199,9 @@ async function answers(code: PlanCode, corpus: Corpus, only?: Surface): Promise<
       throw new Error('the replay runs no proof: ' + command)
     },
   }
-  for (const { sha } of only === undefined || only === 'guard' ? corpus.commits : []) {
-    out.set('guard ' + sha, await capture(root, (ctx) => code.runGuard(['--range', sha + '^1..' + sha, '--no-proofs'], ctx, deps)))
+  // Full ids, not sha^1: the object reader spawns git for every read of a revision it does not parse itself.
+  for (const { sha, parent } of only === undefined || only === 'guard' ? corpus.commits : []) {
+    out.set('guard ' + sha, await capture(root, (ctx) => code.runGuard(['--range', parent + '..' + sha, '--no-proofs'], ctx, deps)))
   }
   if (only === 'guard') return out
   // next, status and migrate read a file: a throwaway repository holds one plan at a time.

@@ -32,7 +32,7 @@ lane: high-risk
 - approach: one phase. The plan corpus is replayed against a build of the baseline commit, so no answer is copied by hand; the other commands compare with answers recorded on this branch; the three that differ from the baseline are listed in `modules.md`, Allowed differences. Rejected: recording the plan corpus as files (large, and it hides which commit an answer came from).
 - risks: the check cannot tell whether a PR that adds an allowed difference also restructures code → the reviewer judges it. A behaviour nobody lists can still be lost. Past commits hold few refusals → block rules the corpus never breaks rest on `scripts/ci/test-plan-invariants.sh` and the unit tests. The comparer in `cli/tests/replay/commands.ts` and new rows in `cli/tests/replay/plan-history.expected.tsv` are not frozen: a rewrite PR could loosen the one or add to the other and stay green → a reviewer must read any rewrite PR that edits either file.
 - seams: existing: the `zhrn` command line, `cli/tests/replay/risk-history.ts`, `scripts/ci/plan-invariants.tsv`. New: none.
-- constraints: no edit to `cli/src` or an existing test; full Git history is needed for the replay. CI runs everything but the replay of past commits, the risk replay and the plan rules, which take over 10 minutes together.
+- constraints: no edit to `cli/src` or an existing test; full Git history is needed for the replay. CI runs every command of the phase check but the typecheck, which `build-test` runs, and not `--all`: its plan rules take over 6 minutes.
 - recovery: the branch adds files, one CI step and gate-command lines; revert its commits.
 - phase_slug: `list`
   status: planned
