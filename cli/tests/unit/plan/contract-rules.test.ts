@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { closeProblem, goalProblem, missingAcceptance } from '../../../src/plan/contract'
 import { readPlan, type Plan } from '../../../src/plan/model'
-import { body, CHECK, GOAL, goal, planText, SHA, SHA2, wantHash } from './contract-fixture'
+import { body, CHECK, GOAL, goal, latin1, planText, SHA, SHA2, wantHash } from './contract-fixture'
 
 const SHA3 = 'c'.repeat(40)
 const TICK = String.fromCharCode(96)
@@ -40,12 +40,17 @@ describe('goalProblem', () => {
     ['no Goal', null, 'owner', /no ## Goal/],
     ['a second Goal', [...GOAL, '', '## Goal', ...GOAL], 'owner', /two ## Goal sections \(second at line 13\)/],
     ['a second Goal with spaces after it', [...GOAL, '', '## Goal \r', ...GOAL], 'owner', /two ## Goal sections \(second at line 13\)/],
+    ['a goal in lower case', [...GOAL, '', '##  goal', ...GOAL], 'owner', /two ## Goal sections/],
+    ['a section for requirements', [...GOAL, '', '## Requirements', '- R2: x'], 'owner', /two ## Goal sections/],
+    ['a section that is a requirement', [...GOAL, '', '## R2: x | acceptance: ' + TICK + 'false' + TICK], 'owner', /two ## Goal sections/],
     ['no requirement', GOAL.slice(0, 3), 'owner', /no requirement/],
     ['a requirement without a command', goal('  - R2: fast | acceptance: by eye | source: owner'), 'owner', /^R2 has no acceptance command/],
     ['a command that holds the word source:', goal('  - R2: x | acceptance: `true` and `a | source: b` | source: owner'), 'owner', /^R2 has no acceptance command/],
     ['a command that holds the word acceptance:', goal('  - R2: x | acceptance: `true` and `grep acceptance: f` | source: owner'), 'owner', /^R2 has no acceptance command/],
     ['a placeholder in the text', goal('- actors: <who uses it>'), 'owner', /leftover <\.\.\.>$/],
     ['a placeholder that wraps', goal('- actors: <who', '  uses it>'), 'owner', /leftover/],
+    ['a placeholder that starts with a number', goal('- actors: <1-2 sentences on who>'), 'owner', /leftover/],
+    ['a placeholder link', goal('- authority: <https://link-to-spec>'), 'owner', /leftover/],
     ['a placeholder in a command', goal(req('R2', 'curl <url>')), 'owner', /^R2 has a leftover/],
     ['agent without assumptions', GOAL, 'agent', /assumptions:/],
     ['agent with empty assumptions', goal('- assumptions:'), 'agent', /assumptions:/],
@@ -69,16 +74,34 @@ describe('goalProblem', () => {
     ['a second list', goal('- requirements:', '  - R2: ' + R2), 12],
     ['a list under another key', goal('- more:', '  - R2: ' + R2), 13],
     ['a line above the keys', ['R2: ' + R2, ...GOAL], 8],
+    ['no bullet, first in the list', [...GOAL.slice(0, 3), '    R2: ' + R2, GOAL[3]!], 11],
+    ['no bullet and no id, first in the list', [...GOAL.slice(0, 3), '    ' + R2, GOAL[3]!], 11],
+    ['text on the key', [...GOAL.slice(0, 2), '- requirements: ' + R2, GOAL[3]!], 10],
+    ['a key of its own', goal('- R2: it is good, checked with ' + TICK + 'false' + TICK), 12],
+    ['a typographic bullet', goal(latin1('    • it is good: ') + TICK + 'false' + TICK), 12],
+    ['a typographic bullet, read as characters', goal('    • it is good: ' + TICK + 'false' + TICK), 12],
+    ['no id under another key', goal('- more:', '  - ' + R2), 13],
+    ['a numbered line', goal('    1. it is good: ' + TICK + 'false' + TICK), 12],
+    ['a plus', goal('    + it is good: ' + TICK + 'false' + TICK), 12],
+    ['a dash in the list', goal('    - it is good: ' + TICK + 'false' + TICK), 12],
+    ['a heading', goal('### R2 ' + R2), 12],
+    ['a quote', goal('    > it is good: ' + TICK + 'false' + TICK), 12],
+    ['a table row', goal('    | R2 | it is good | ' + TICK + 'false' + TICK + ' |'), 12],
+    ['a line at the left edge', goal('it is good: ' + TICK + 'false' + TICK), 12],
+    ['a spaced acceptance :', goal('    it is good | acceptance : ' + TICK + 'false' + TICK), 12],
+    ['a bold acceptance', goal('    it is good | **acceptance**: ' + TICK + 'false' + TICK), 12],
+    ['a second acceptance on one line', goal('  - R2: x | acceptance: ' + TICK + 'true' + TICK + ' and ' + R2), 12],
+    ['a line after an odd backtick', [...GOAL.slice(0, 3), GOAL[3]! + ' it' + TICK + 's', '    ' + R2], 12],
   ]
   for (const [name, lines, line] of lost) {
     test('refuses a requirement no reader takes: ' + name, () => expect(goalProblem(plan([], lines), 'owner')).toMatch(new RegExp('^line ' + line + ' is not a requirement')))
   }
   test('accepts a requirement that wraps, and the word acceptance: in code', () => {
-    const wraps = goal('  - R2: the ' + TICK + 'acceptance:' + TICK + ' part is read', '    | acceptance: ' + TICK + 'true' + TICK, '- note: see ' + TICK + 'acceptance:' + TICK)
+    const wraps = goal('  - R2: the ' + TICK + 'acceptance:' + TICK + ' part is read', '    | acceptance: ' + TICK + 'true' + TICK, '- note: see ' + TICK + 'acceptance:' + TICK + ' ' + TICK + 'x' + TICK, '- why: acceptance: is one part')
     expect(goalProblem(plan([], wraps), 'owner')).toBeNull()
   })
   test('a limit and a link are no placeholders', () => {
-    expect(goalProblem(plan([], goal('- note: p95 <25 ms and rc>0, n <= 3 and m > 1, see <https://example.com/a>')), 'owner')).toBeNull()
+    expect(goalProblem(plan([], goal('- note: p95 <25 ms and rc>0, n <= 3 and m > 1, k <=3, a->b, see <https://example.com/a>')), 'owner')).toBeNull()
   })
   test('accepts a filled Goal, placeholders in code outside a command, and redirects', () => {
     expect(goalProblem(plan([]), 'owner')).toBeNull()

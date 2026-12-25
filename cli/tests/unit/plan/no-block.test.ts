@@ -157,7 +157,9 @@ describe('R6: an old plan without phases becomes a draft', () => {
   }
   test('refuses it over a plan with a phase or a verdict', async () => {
     const verdict = old().slice(old().indexOf('- 2026-01-01T00:00:00Z — phase'))
-    for (const text of [old('see the script'), BARE + verdict, BARE + '- phase_slug: build\n']) {
+    const phases = (line: string): string => BARE.replace('## Log', '## Phases\n' + line + '\n\n## Log')
+    const texts = [old('see the script'), BARE + verdict, phases('- phase_slug: `build`'), phases('- **phase_slug**: build'), BARE.replace('## Validation', '### validation') + '* verdict: APPROVED\n', BARE + '- approved by the owner\n']
+    for (const text of texts) {
       const r = withOld(text)
       r.put(PLAN, planText(['lane: normal'], text))
       const result = await r.guard()
@@ -165,7 +167,19 @@ describe('R6: an old plan without phases becomes a draft', () => {
       expect(result.err).toContain('a block was added over an old-shape plan')
     }
   })
-  test('refuses it when a decision is dropped', async () => {
+  test('refuses it when the same commit takes the phase or the verdict out', async () => {
+    for (const text of [BARE.replace('## Log', '- phase_slug: `build`\n\n## Log'), BARE.replace('## Validation', '## validation\n* verdict: APPROVED')]) {
+      const r = withOld(text)
+      r.put(PLAN, planText(['lane: normal'], BARE))
+      expect((await r.guard()).err).toContain('a block was added over an old-shape plan')
+    }
+  })
+  test('refuses it when a decision is dropped, also from a section no reader takes', async () => {
+    for (const text of [BARE.replace('## Log', '## Log '), BARE.replace('## Log', '## Log ').replace('decision', 'blocked'), BARE.replaceAll('\n', '\r\n')]) {
+      const r = withOld(text)
+      r.put(PLAN, planText(['lane: normal'], text.replace(/- 2026[^\n]*\n/, '')))
+      expect((await r.guard()).err).toContain('a block was added over an old-shape plan')
+    }
     const r = withOld(BARE)
     r.put(PLAN, planText(['lane: normal'], BARE.replace(/- 2026.*\n/, '')))
     expect((await r.guard()).err).toContain('append-only')

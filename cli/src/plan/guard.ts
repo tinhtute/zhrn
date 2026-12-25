@@ -1175,7 +1175,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
           // Refused below, with the reason the old text gave.
         }
         // Without a phase or a verdict in the old text there is nothing to migrate: it is judged as a new plan.
-        if (oldBlock === null && !noHistory(shown(oldText))) {
+        if (oldBlock === null && !noHistory(shown(oldText), shown(body))) {
           // Fail closed: a block migrate would not write is not judged as a new plan over old history.
           refusals.push({
             field: slug + ' block',

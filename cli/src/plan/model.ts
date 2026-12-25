@@ -24,7 +24,7 @@ export interface Requirement {
 export interface Goal {
   /** The lines after `## Goal` up to the next `## `, trailing blank lines dropped; no final line break. */
   bytes: string
-  /** The 1-based line in the file of a second `## Goal`, which no reader looks into; null when there is one Goal. */
+  /** The 1-based line in the file of a second `## Goal`, in any spelling, or of a section heading that holds requirements: no reader looks into it. Null without one. */
   second: number | null
   /** The 1-based line in the file of the first line that looks like a requirement and is in none of `requirements`; null without one. */
   unread: number | null
@@ -208,31 +208,43 @@ function requirement(item: string): Requirement | null {
   return { id: m[1] as string, text, checks, source }
 }
 
-const ACCEPTANCE = /\bacceptance:/gi
-/** The acceptance: parts of a text, outside its code spans. */
-const acceptances = (text: string): number => (text.replace(/`[^`\n]*`/g, '').match(ACCEPTANCE) ?? []).length
+/** How a line that a person reads as a requirement starts, in any bullet, spelling or case. */
+const LOOKS = /^\W*r\d+\w*\W*:/i
+/** The acceptance: parts of a line, outside its code spans. */
+const acceptances = (line: string): number => (line.replace(/`[^`]*`/g, '`').match(/\bacceptance\W{0,3}:/gi) ?? []).length
+/** A wrapped line of a requirement: indented, plain text. No bullet, heading, quote or next requirement; \xe2 is the first byte of a typographic bullet. */
+const WRAP = /^ {3,}(?!\d+[.)]\s|\W*r\d)(?:[\w`|("']|[^\0-\x7f\xe2\u2000-\u2fff]).*$/i
 
 /** above: the lines of the file before the first of `lines`. */
 function parseGoal(lines: string[], second: number | null, above: number): Goal {
   // `- key: value` with `  - item` lines below it; any other line continues the one above.
   const keys = new Map<string, string[]>()
   let items: string[] = []
-  let listing = false
+  // The acceptance: parts of the open item of the requirements list; null outside the list.
+  let parts: number | null = null
   let unread: number | null = null
   for (const [i, line] of lines.entries()) {
+    if (line.trim() === '') continue
     const key = /^- ([\w-]+):\s*(.*)$/.exec(line)
     const item = /^ {2}- (.*)$/.exec(line)
-    const again = key?.[1] === 'requirements' && keys.has('requirements')
-    if (key !== null) {
-      listing = key[1] === 'requirements'
-      keys.set(key[1] as string, (items = [key[2] as string]))
-    } else if (item !== null) items.push(item[1] as string)
-    else if (line.trim() !== '' && items.length > 0) items.push(`${items.pop()} ${line.trim()}`.trim())
-    // In the list: an item without its R<n>:, a bullet at another depth, a second acceptance: part. Outside it: any acceptance: part.
-    const lost = listing && key === null
-      ? (item === null ? /^\s*(?:[-*+]|\d+[.)])\s/.test(line) : requirement(item[1] as string) === null) || acceptances(items[items.length - 1] ?? '') > 1
-      : acceptances(line) > 0
-    if (unread === null && (again || lost)) unread = above + i + 1
+    let read = true
+    if (key?.[1] === 'requirements') {
+      read = key[2] === '' && !keys.has('requirements')
+      parts = 0
+    } else if (key !== null || parts === null) {
+      // Outside the list nothing may look like a requirement.
+      read = !LOOKS.test(line) && !/\bacceptance\W{0,3}:\s*\0/i.test(line.replace(/`[^`]*`/g, '\0'))
+      parts = null
+    } else {
+      // In it every line is an `  - R<n>:` item or wraps one, with one acceptance: part.
+      read = item !== null ? requirement(item[1] as string) !== null : items.length > 1 && WRAP.test(line)
+      parts = (item !== null ? 0 : parts) + acceptances(line)
+      read &&= parts <= 1
+    }
+    if (!read) unread ??= above + i + 1
+    if (key !== null) keys.set(key[1] as string, (items = [key[2] as string]))
+    else if (item !== null) items.push(item[1] as string)
+    else if (items.length > 0) items.push(`${items.pop()} ${line.trim()}`.trim())
   }
   const value = (key: string): string | null => keys.get(key)?.[0] || null
   const listed = (key: string): string[] => keys.get(key)?.slice(1) ?? []
@@ -272,7 +284,7 @@ export function readBody(text: string, from: number): PlanBody {
     goal: once(() => {
       const start = lines().indexOf('## Goal')
       if (start === -1) return null
-      const second = lines().findIndex((line, i) => i !== start && line.trimEnd() === '## Goal')
+      const second = lines().findIndex((line, i) => i !== start && /^##\s+(?:(?:goal|requirements)\s*$|.*\bacceptance\W{0,3}:)/i.test(line))
       const above = text.slice(0, from).split('\n').length
       const rest = lines().slice(start + 1)
       const end = rest.findIndex((line) => line.startsWith('## '))
