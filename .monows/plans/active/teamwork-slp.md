@@ -50,6 +50,11 @@ lane: high-risk
 - 2026-12-25T04:40:55Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/test-notice-pin.sh rc=0
 - 2026-12-25T04:40:59Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/test-skill-scripts.sh rc=0
 - 2026-12-25T04:40:59Z — slp — start — TRM: medium: the guards cover the edited files and master 2eeffd6c is green on them; base rc=1 is the text checks failing before the edits, as intended
+- 2026-12-25T04:48:31Z — slp — decision — verifier (opus, independent) APPROVE_WITH_REQUESTS on 2eeffd6c..6d40b92c, 5 major and 3 minor; F1, F2 and F4 to F8 are fixed in the text and re-judged
+- 2026-12-25T04:48:31Z — slp — decision — F3: the surfaces line omits skills/stages/check/references/check-risk.md (it named L5) and skills/stages/retro/references/retro.md (it named teamwork step 6); both edits only drop the removed name, and the phase definition stays as written
+- 2026-12-25T04:48:31Z — slp — decision — skip: the full bun suite, plan invariants, formal pilot and release dry-run on this machine, no cli/node_modules here; CI runs the suite and the release dry-run on the PR
+- 2026-12-25T04:48:31Z — slp/T1 — done — R1 to R4 checks exit 0 at b0f2b1ca; stop_if: not matched
+- 2026-12-25T04:48:31Z — slp/T2 — done — R5 check exits 0 at b0f2b1ca
 
 ## Validation
 
