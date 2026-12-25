@@ -1242,7 +1242,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       proofPolicy: () => policyNeed,
       diffPaths: (from, to) => {
         const diff = deps.git(['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-relative', '--ignore-submodules=none', from, to, '--'])
-        return diff.code === 0 ? diff.stdout.split('\0').filter((path) => path !== '') : null
+        return diff.code === 0 ? diff.stdout.split('\0').filter((path) => path === '/') : null
       },
     }
     if (plan.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
