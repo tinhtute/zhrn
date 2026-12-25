@@ -1,0 +1,109 @@
+// The contract rules the verbs and the guard share (src/plan/contract.ts).
+import { describe, expect, test } from 'bun:test'
+import { closeProblem, goalProblem, missingAcceptance } from '../../../src/plan/contract'
+import { readPlan, type Plan } from '../../../src/plan/model'
+import { body, CHECK, GOAL, goal, planText, SHA, SHA2, wantHash } from './contract-fixture'
+
+const SHA3 = 'c'.repeat(40)
+const TICK = String.fromCharCode(96)
+
+function plan(block: string[], lines: string[] | null = GOAL): Plan {
+  const read = readPlan(planText(['lane: normal', ...block], lines === null ? '# alpha\n' : body(lines)))
+  if (!read.ok) throw new Error(read.rule)
+  return read.plan
+}
+const contract = (until = 'live'): string[] => ['until: ' + until, 'roles: owner client']
+const req = (id: string, ...commands: string[]): string => '  - ' + id + ': text | acceptance: ' + commands.map((c) => TICK + c + TICK).join('; ') + ' | source: owner'
+
+describe('missingAcceptance', () => {
+  const phases = (...proofs: string[]): string[] => ['phase: build', 'phase: ship', 'p: build 1 output\ttrue', 'p: ship 1 output\t' + proofs.join('\t')]
+  test('a command any phase proves is found, the first one nobody proves is named', () => {
+    expect(missingAcceptance(plan([...contract(), ...phases(CHECK)]))).toBeNull()
+    const more = goal(req('R2', CHECK, 'true', 'bun test'))
+    expect(missingAcceptance(plan([...contract(), ...phases(CHECK)], more))).toEqual({ id: 'R2', command: 'bun test' })
+    expect(missingAcceptance(plan([...contract(), ...phases(CHECK, 'bun test')], more))).toBeNull()
+  })
+  test('a longer proof that contains the command does not count', () => {
+    expect(missingAcceptance(plan([...contract(), ...phases(CHECK + ' && true')]))).toEqual({ id: 'R1', command: CHECK })
+  })
+  test('only the current proof set counts', () => {
+    expect(missingAcceptance(plan([...contract(), ...phases(CHECK), 'p: ship 2 output\ttrue']))).toEqual({ id: 'R1', command: CHECK })
+  })
+  test('without a contract or without phases there is nothing to miss', () => {
+    expect(missingAcceptance(plan(phases('true')))).toBeNull()
+    expect(missingAcceptance(plan(contract()))).toBeNull()
+  })
+})
+
+describe('goalProblem', () => {
+  const bad: [string, string[] | null, string, RegExp][] = [
+    ['no Goal', null, 'owner', /no ## Goal/],
+    ['a second Goal', [...GOAL, '', '## Goal', ...GOAL], 'owner', /two ## Goal sections \(second at line 13\)/],
+    ['no requirement', GOAL.slice(0, 3), 'owner', /no requirement/],
+    ['a requirement without a command', goal('  - R2: fast | acceptance: by eye | source: owner'), 'owner', /^R2 has no acceptance command/],
+    ['a placeholder in the text', goal('- actors: <who uses it>'), 'owner', /leftover <\.\.\.>$/],
+    ['a placeholder that wraps', goal('- actors: <who', '  uses it>'), 'owner', /leftover/],
+    ['a placeholder in a command', goal(req('R2', 'curl <url>')), 'owner', /^R2 has a leftover/],
+    ['agent without assumptions', GOAL, 'agent', /assumptions:/],
+    ['agent with empty assumptions', goal('- assumptions:'), 'agent', /assumptions:/],
+  ]
+  for (const [name, lines, by, why] of bad) {
+    test('refuses ' + name, () => expect(goalProblem(plan([], lines), by)).toMatch(why))
+  }
+  test('accepts a filled Goal, placeholders in code outside a command, and redirects', () => {
+    expect(goalProblem(plan([]), 'owner')).toBeNull()
+    expect(goalProblem(plan([], goal('- note: run ' + TICK + 'show <slug>' + TICK, req('R2', 'sort < in > out'))), 'owner')).toBeNull()
+  })
+  test('agent passes once the assumptions are stated, on the line or below it', () => {
+    expect(goalProblem(plan([], goal('- assumptions: none')), 'agent')).toBeNull()
+    expect(goalProblem(plan([], goal('- assumptions:', '  - one shop')), 'agent')).toBeNull()
+  })
+  test('once locked, only the deciding role or the agent confirms', () => {
+    expect(goalProblem(plan(contract()), 'owner')).toBeNull()
+    expect(goalProblem(plan(contract()), 'client')).toMatch(/not client/)
+  })
+})
+
+describe('closeProblem', () => {
+  const same = (): string[] => []
+  const a = (ask: string, seq: number, said: string, by: string, sha = SHA, hash = wantHash()): string => ['a:', ask, seq, said, by, sha, hash].join(' ')
+  const GOAL_YES = a('goal', 1, 'yes', 'owner')
+  const DEPLOY = a('deploy', 1, 'yes', 'owner')
+  const ACCEPT = a('accept', 1, 'yes', 'client')
+  const LIVE = a('live', 1, 'yes', 'agent', SHA2)
+  const PHASE = ['phase: build', 'p: build 1 output\t' + CHECK]
+  const run = (...answers: string[]): Plan => plan([...contract(), ...PHASE, ...answers])
+  const all = [GOAL_YES, DEPLOY, ACCEPT, LIVE]
+
+  test('a plan without phases never closes, one without a contract needs nothing more', () => {
+    expect(closeProblem(plan([]), 'alpha', same)).toMatch(/no phases/)
+    expect(closeProblem(plan([...contract(), GOAL_YES]), 'alpha', same)).toMatch(/no phases/)
+    expect(closeProblem(plan(PHASE), 'alpha', same)).toBeNull()
+  })
+  test('every answer in place closes', () => expect(closeProblem(run(...all), 'alpha', same)).toBeNull())
+  for (const [i, ask] of ['goal', 'deploy', 'accept', 'live'].entries()) {
+    const by = ['owner', 'owner', 'client', 'agent'][i] as string
+    const others = all.filter((_, at) => at !== i)
+    test('refuses without ' + ask + ', after its no, from another role and on an older Goal', () => {
+      expect(closeProblem(run(...others), 'alpha', same)).toContain(ask)
+      expect(closeProblem(run(...all, a(ask, 2, 'no', by)), 'alpha', same)).toContain(ask)
+      expect(closeProblem(run(...others, a(ask, 1, 'yes', 'stranger')), 'alpha', same)).toBe('stranger may not answer ' + ask)
+      expect(closeProblem(run(...others, a(ask, 1, 'yes', by, SHA, 'f'.repeat(12))), 'alpha', same)).toMatch(/not for the Goal as it is now/)
+    })
+  }
+  test('until verified, pr or merged needs only the Goal', () => {
+    for (const until of ['verified', 'pr', 'merged']) {
+      const yes = a('goal', 1, 'yes', 'owner', SHA, wantHash(GOAL, until))
+      expect(closeProblem(plan([...contract(until), ...PHASE, yes]), 'alpha', () => null)).toBeNull()
+      expect(closeProblem(plan([...contract(until), ...PHASE]), 'alpha', () => null)).toContain('goal')
+    }
+  })
+  test('the live commit is compared with both approved ones, this plan left out', () => {
+    const asked: string[] = []
+    const p = run(GOAL_YES, DEPLOY, a('accept', 1, 'yes', 'client', SHA3), LIVE)
+    expect(closeProblem(p, 'alpha', (from, to) => (asked.push(from + to), ['.monows/plans/active/alpha.md']))).toBeNull()
+    expect(asked).toEqual([SHA + SHA2, SHA3 + SHA2])
+    expect(closeProblem(p, 'alpha', (from) => (from === SHA3 ? ['app.txt'] : []))).toMatch(/^1 file/)
+    expect(closeProblem(p, 'alpha', () => null)).toMatch(/cannot compare/)
+  })
+})
