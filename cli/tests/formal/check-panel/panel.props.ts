@@ -1,51 +1,55 @@
-// fast-check properties of the Python json port in cli/src/check/panel.ts: what
-// pyDumps writes, pyLoads reads back as the same Python value (int vs float, -0.0,
-// NaN, infinities, lone surrogates, dict order). Coverage: property, sampled, real code.
+// fast-check properties of the JSON reader and writer in cli/src/check/panel.ts: what
+// printRaw writes, parseRaw reads back as the same value (integer vs float, -0.0, NaN,
+// infinities, lone surrogates, key order). Coverage: property, sampled, real code.
 
 import { array, bigInt, boolean, constant, double, integer, letrec, oneof, property, string, tuple, uniqueArray, type Arbitrary } from 'fast-check'
 import type * as Panel from '../../../src/check/panel'
 import type { Prop } from '../_lib/fc'
+import type { Mutation } from '../_lib/source'
 
-type PanelModule = Pick<typeof Panel, 'pyLoads' | 'pyDumps' | 'PyFloat'>
-type PyVal = Panel.PyVal
+type PanelModule = Pick<typeof Panel, 'parseRaw' | 'printRaw' | 'plain'>
+type Raw = Panel.Raw
 
-function valArb(m: PanelModule): Arbitrary<PyVal> {
-  // Integral doubles on purpose: 1.0 must stay a float, the split Python keeps and JSON.stringify drops.
-  const float = oneof(double(), integer().map(Number)).map((d) => new m.PyFloat(d))
-  const { v } = letrec<{ v: PyVal }>((tie) => ({
-    v: oneof(
-      { depthSize: 'small' },
-      constant(null),
-      boolean(),
-      bigInt(),
-      float,
-      string({ unit: 'binary', maxLength: 6 }),
-      array(tie('v'), { maxLength: 3 }),
-      uniqueArray(tuple(string({ maxLength: 4 }), tie('v')), { selector: (x) => x[0], maxLength: 3 }).map((e) => new Map(e)),
-    ),
-  }))
-  return v
+/** A mutant runs from a temp directory, where the package name does not resolve. */
+export const RESOLVED: Mutation[] = ['effect/Result', 'effect/Schema'].map((name) => [`'${name}'`, `'${Bun.resolveSync(name, import.meta.dir)}'`])
+
+/** A float as JSON text; the ".0" keeps 1.0 a float. */
+function floatSource(d: number): string {
+  if (Object.is(d, -0)) return '-0.0'
+  const text = String(d)
+  return /^-?\d+$/.test(text) ? `${text}.0` : text
 }
 
-function same(m: PanelModule, a: PyVal, b: PyVal): boolean {
-  if (a instanceof m.PyFloat && b instanceof m.PyFloat) return Object.is(a.v, b.v) || (Number.isNaN(a.v) && Number.isNaN(b.v))
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => same(m, x, b[i] as PyVal))
-  if (a instanceof Map && b instanceof Map) {
-    const [x, y] = [[...a], [...b]]
-    return x.length === y.length && x.every(([k, v], i) => y[i]?.[0] === k && same(m, v, y[i]?.[1] as PyVal))
-  }
-  return a === b
-}
+const numberArb: Arbitrary<{ source: string; value: bigint | number }> = oneof(
+  bigInt().map((value) => ({ source: String(value), value })),
+  // Integral doubles on purpose: 1.0 must stay a float, the split JSON.stringify drops.
+  oneof(double(), integer().map(Number)).map((value) => ({ source: floatSource(value), value })),
+)
+
+const { v: valueArb } = letrec<{ v: Raw }>((tie) => ({
+  v: oneof(
+    { depthSize: 'small' },
+    constant(null),
+    boolean(),
+    numberArb.map((n) => `n${n.source}`),
+    string({ unit: 'binary', maxLength: 6 }).map((s) => `s${s}`),
+    array(tie('v'), { maxLength: 3 }),
+    uniqueArray(tuple(oneof(string({ maxLength: 4 }), integer().map(String), constant('__proto__')).map((k) => `s${k}`), tie('v')), { selector: (x) => x[0], maxLength: 3 }).map((e) => Object.fromEntries(e)),
+  ),
+}))
 
 export function panelProps(m: PanelModule): Record<string, Prop> {
-  const arb = valArb(m)
   return {
-    roundTrip: property(arb, (v) => same(m, m.pyLoads(m.pyDumps(v)), v)),
-    // Not vacuous: each batch of 200 values holds a nonzero integral float and a non-empty container.
-    nonVacuous: property(array(arb, { minLength: 200, maxLength: 200 }), (batch) => {
-      const integral = batch.some((v) => v instanceof m.PyFloat && Number.isInteger(v.v) && v.v !== 0)
-      const container = batch.some((v) => (Array.isArray(v) && v.length > 0) || (v instanceof Map && v.size > 0))
-      return integral && container
+    // The first pass settles each number's spelling; after it nothing may change, key order included.
+    roundTrip: property(valueArb, (v) => {
+      const once = m.parseRaw(m.printRaw(v))
+      return JSON.stringify(m.parseRaw(m.printRaw(once))) === JSON.stringify(once) && Bun.deepEquals(m.plain(once), m.plain(v), true)
     }),
+    numbers: property(numberArb, ({ source, value }) => Object.is(m.plain(m.parseRaw(m.printRaw(m.parseRaw(source)))), value)),
+    // Not vacuous: each batch of 200 numbers holds a nonzero integral float and an integer a double cannot hold.
+    nonVacuous: property(
+      array(numberArb, { minLength: 200, maxLength: 200 }),
+      (batch) => batch.some(({ value }) => Number.isInteger(value) && value !== 0) && batch.some(({ value }) => typeof value === 'bigint' && BigInt(Number(value)) !== value),
+    ),
   }
 }
