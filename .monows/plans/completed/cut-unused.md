@@ -6,9 +6,10 @@ phase: cut
 p: cut 1 output,unit,integration	test "$(git diff --name-only --no-renames --diff-filter=D c06c047033dbd905b2dca7a28e037e1fd01d5332 HEAD | LC_ALL=C sort | git hash-object --stdin)" = f7937c94e22db5a9a5bd41532106272673471c77	! git grep -n -I -i teamwork -- . ":!.monows/plans" ":!.monows/research/poteto-distilled" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures/check" ":!cli/tests/unit/plan/block.test.ts" ":!scripts/ci/fixtures/upstream-ledger" ":!site"	cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime	! git grep -nE "TeamworkRuntime|src/teamwork|zhrn-stub|ZHRN_STUB|kind" -- cli/src/runtime	bash scripts/ci/test-formal-pilot.sh --check-report	! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"	bash scripts/ci/test-reinstall-all.sh	bash scripts/ci/test-agent-models.sh && ! git grep -nE "judge_profile|judgeProfiles" -- models.json scripts skills agents	grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh	! git grep -nE "L5|Standing Orders|ZHRN_SUPERVISOR_TICK" -- skills/stages skills/poteto	! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"
 p: cut 2 output,unit,integration	test "$(git diff --name-only --no-renames --diff-filter=D 2eeffd6c1b70b89066972e4c2e7494771561870e HEAD | LC_ALL=C sort | git hash-object --stdin)" = a966107403971e528485ac23bb547a601ae1436e	! git grep -n -I -E "zhrn teamwork|teamwork conformance|TeamworkRuntime|src/teamwork" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!site"	cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime	! git grep -nE "TeamworkRuntime|src/teamwork|zhrn-stub|ZHRN_STUB|kind" -- cli/src/runtime	bash scripts/ci/test-formal-pilot.sh --check-report	! git grep -n -I "sub-lead" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!scripts/install-agents.sh" ":!scripts/ci/test-reinstall-all.sh" ":!site"	bash scripts/ci/test-reinstall-all.sh	bash scripts/ci/test-agent-models.sh && ! git grep -nE "judge_profile|judgeProfiles" -- models.json scripts skills agents	grep -q "Never Block on the Human" skills/stages/work/references/work-swarm.md && bash scripts/ci/test-notice-pin.sh	! git grep -nE "L5|Standing Orders|ZHRN_SUPERVISOR_TICK" -- skills/stages skills/poteto	! git grep -nE "ADR [0-9]{4}|branch-management|gh-cli-guide" -- skills cli/docs scripts/ci/plan-invariants.tsv ":!skills/stages/check/references/check-review.md"	test -f skills/poteto/playbooks/teamwork.md && grep -q '"teamwork", "slp" | .playbooks/teamwork.md' skills/poteto/SKILL.md && grep '^description:' skills/poteto/SKILL.md | grep -q 'seventeen playbooks.*teamwork or slp' && grep -q '(teamwork.md)' skills/poteto/playbooks/autopilot.md && grep -q '(teamwork.md)' skills/poteto/playbooks/swarm.md && grep -q '^skills/poteto/playbooks/teamwork.md|' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh && grep -q '^| playbook .teamwork. |' skills/poteto/NOTICE.md
 v: cut 1 APPROVED full independent opus b1c4c263a90d749408f5e1f79d98feee3ba7ba08 8d3cdbf2cb09
+close: 97f27ece24613fcaa93524977cbd946517c2acf5
 ---
 ---
-status: in-progress
+status: completed
 lane: high-risk
 ---
 # Cut unused: remove the teamwork verb but not its playbook, the sub-lead agent, two git guides and one librarian file
@@ -58,12 +59,7 @@ lane: high-risk
   - phase check: the proof commands in the last `p:` line above
 
 ## Log
-- 2026-12-24T14:22:13Z — cut — start — T1 to T4 done by one worker; T5 is a patch for the coordinator
 - 2026-12-24T14:22:13Z — cut — decision — narrow removed from the NOTICE kinds, since only the sub-lead row used it; the 2f87c85 row now reads adopt, since no multi-day program playbook is left
-- 2026-12-24T14:22:13Z — cut/T1 — done — teamwork verb and runtime traces removed; R3, R4, R5 exit 0
-- 2026-12-24T14:22:14Z — cut/T2 — done — teamwork playbook, L5 and Standing Orders removed; R9, R10 exit 0
-- 2026-12-24T14:22:14Z — cut/T3 — done — git guides and librarian examples removed; R11 exit 0
-- 2026-12-24T14:22:14Z — cut/T4 — done — sub-lead and judge profiles removed, installed copies retired; R7, R8 exit 0
 - 2026-12-25T12:56:23Z — cut — decision — narrow removed is history: the playbook the owner kept is back, so the 2f87c85 row reads adapt again
 - 2026-12-25T12:56:23Z — cut — decision — T5 done by the coordinator: AGENTS.md, README.md and CHANGELOG.md
 - 2026-12-25T12:56:23Z — cut — decision — moved onto feat/released-latency (4b5300f7) before publishing; only cli.test.ts needed a change, and the teamwork row of its release-build test went
@@ -71,6 +67,7 @@ lane: high-risk
 - 2026-12-25T12:56:23Z — cut — decision — verifier APPROVED c06c0470..6fc3fb32 before the playbook came back, and another verifier APPROVED the merge at 0470caec
 - 2026-12-25T12:56:23Z — cut — decision — follow-up, not blocking: install-agents.sh matches the harness description on any line, so a user sub-lead.md that quotes it would be renamed too
 - 2026-12-25T13:01:06Z — cut — decision — R1 now counts from 2eeffd6c, the same 42 files and hash as from c06c0470; R2 is case-sensitive and skips research and test fixtures, and no live match is hidden today
+- 2026-12-25T13:01:22Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-25T13:01:06Z — phase `cut` — verdict: APPROVED — mode: full
@@ -97,8 +94,8 @@ lane: high-risk
   - judged_sha: b1c4c263a90d749408f5e1f79d98feee3ba7ba08
 
 ## Current State and Next Action
-- active_phase: cut
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: close the plan
-- exact_next_action: zhrn plan close --plan cut-unused
+- open_items: none
+- exact_next_action: none (closed; the PR waits for the owner)
