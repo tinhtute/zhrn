@@ -160,6 +160,8 @@ trap cleanup EXIT
 bad=0
 
 fixture() {
+  # The caller's settings (commit.gpgsign, core.hooksPath) must not reach the fixture.
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   T=$(mktemp -d)
   git -C "$T" init -q -b master
   git -C "$T" config user.name t
