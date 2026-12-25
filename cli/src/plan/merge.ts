@@ -1,7 +1,7 @@
 // `zhrn plan merge %O %A %B %P`: the git merge driver for plans (R11, Q24, Q27).
 // The block is merged as a set: the result holds every record of both sides,
-// keyed by (kind, phase, seq), in one canonical order, so it depends on the
-// set alone and not on which side is %A. The body goes through
+// keyed by (kind, phase or ask, seq), in one canonical order, so it depends on the
+// set alone and not on which side is %A. Answers keep the order they were given in. The body goes through
 // `git merge-file`. No top-level await: the binary is built with --bytecode.
 
 import { spawnSync } from 'node:child_process'
@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { isEndLine, serializeBlock } from './block'
 import { readPlan } from './model'
 import { EXIT } from './types'
-import type { Base, Block, BlockRecord, EndLine, Phase, Refusal } from './types'
+import type { AnswerLine, Base, Block, BlockRecord, Contract, EndLine, Phase, Refusal } from './types'
 
 // ── Block union (pure) ──────────────────────────────────────────────────────
 
@@ -45,6 +45,7 @@ function recordName(r: BlockRecord): string {
 }
 
 const baseText = (b: Base | null): string => (b === null ? 'null' : JSON.stringify([b.sha, b.rc]))
+const contractText = (c: Contract | null): string => (c === null ? 'null' : JSON.stringify([c.until, c.decides, c.accepts]))
 const phasesText = (p: Phase[]): string => JSON.stringify(p.map((x) => [x.name, x.after]))
 
 /** Three-way choice of one header field: the side that changed it wins; two different changes conflict. */
@@ -61,31 +62,46 @@ function pick<T>(o: T | undefined, a: T, b: T, text: (v: T) => string): { ok: tr
 }
 
 /**
- * Records in the one order a merge writes: by phase name (byte order), then
- * seq, then `p` before `v`; the end line last, where the grammar wants it.
+ * Records in the one order a merge writes: the `a` lines as they stand, since which
+ * answer came later decides; then by phase name (byte order), then seq, then `p`
+ * before `v`; the end line last, where the grammar wants it.
  */
 export function sortRecords(records: BlockRecord[]): BlockRecord[] {
   return [...records].sort((x, y) => {
     if (isEndLine(x) || isEndLine(y)) return (isEndLine(x) ? 1 : 0) - (isEndLine(y) ? 1 : 0)
-    if (topic(x) !== topic(y)) return topic(x) < topic(y) ? -1 : 1
+    if (x.kind === 'a' || y.kind === 'a') return (x.kind === 'a' ? 0 : 1) - (y.kind === 'a' ? 0 : 1)
+    if (x.phase !== y.phase) return x.phase < y.phase ? -1 : 1
     if (x.seq !== y.seq) return x.seq - y.seq
     return (x.kind === 'p' ? 0 : 1) - (y.kind === 'p' ? 0 : 1)
   })
 }
 
 /**
+ * The answers of the side that has the most, when each other side only stopped earlier
+ * in the same list; else null. The order between asks decides (a deploy yes after a
+ * live no), and nothing in the lines says which of two sides answered first.
+ */
+function mergeAnswers(sides: Block[]): AnswerLine[] | null {
+  const lists = sides.map((side) => side.records.filter((r) => r.kind === 'a'))
+  const longest = lists.reduce((x, y) => (y.length > x.length ? y : x))
+  return lists.every((list) => list.every((r, i) => recordText(r) === recordText(longest[i] as AnswerLine))) ? longest : null
+}
+
+/**
  * Union of two blocks over their common ancestor (null when it has no block).
  * Commutative in (a, b), idempotent and associative: the records of the result
  * are the set union of o, a and b by recordKey, written by sortRecords.
- * Conflict: one key with two different records, or a header field (lane, base,
- * phases) that the two sides changed differently.
+ * Conflict: one key with two different records, a header field (lane, base,
+ * contract, phases) that the two sides changed differently, or answers added on both sides.
  */
 export function mergeBlocks(o: Block | null, a: Block, b: Block): BlockMerge {
-  if (a.contract || b.contract) return { ok: false, field: 'until', rule: 'a plan with a run contract is merged by hand' }
   const lane = pick(o?.lane, a.lane, b.lane, (v) => v)
   if (!lane.ok) return { ok: false, field: 'lane', rule: 'both sides changed it differently' }
   const base = pick(o?.base, a.base, b.base, baseText)
   if (!base.ok) return { ok: false, field: 'base', rule: 'both sides changed it differently' }
+  // until and roles are one decision: never until from one side and roles from the other.
+  const contract = pick(o?.contract, a.contract, b.contract, contractText)
+  if (!contract.ok) return { ok: false, field: 'until', rule: 'both sides locked it differently' }
   const phases = pick(o?.phases, a.phases, b.phases, phasesText)
   if (!phases.ok) return { ok: false, field: 'phase', rule: 'both sides changed the phase list differently' }
 
@@ -107,8 +123,10 @@ export function mergeBlocks(o: Block | null, a: Block, b: Block): BlockMerge {
     const record = clash.record
     return { ok: false, field: recordName(record), rule: isEndLine(record) ? 'closed or abandoned differently on each side' : 'duplicate seq with different bytes' }
   }
-  const records = sortRecords([...seen.values()].map((s) => s.record))
-  return { ok: true, block: { version: 1, lane: lane.value, base: base.value, contract: null, phases: phases.value, records } }
+  const answers = mergeAnswers(o === null ? [a, b] : [o, a, b])
+  if (answers === null) return { ok: false, field: 'a', rule: 'both sides added answers, and their order decides' }
+  const records = sortRecords([...answers, ...[...seen.values()].map((s) => s.record).filter((r) => r.kind !== 'a')])
+  return { ok: true, block: { version: 1, lane: lane.value, base: base.value, contract: contract.value, phases: phases.value, records } }
 }
 
 // ── Body: git merge-file ────────────────────────────────────────────────────

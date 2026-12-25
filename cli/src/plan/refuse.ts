@@ -37,6 +37,11 @@ function shellQuote(s: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`
 }
 
+/** Text from outside (a path, a ref, a command's output) as a rule can hold it: no ";", which ends the rule. */
+export function plain(s: string): string {
+  return oneLine(s.replace(/;/g, ','))
+}
+
 /** The first n items joined by sep, then "+k more" for the rest. */
 function some(items: string[], n: number, sep: string): string {
   const shown = items.slice(0, n)
@@ -97,6 +102,35 @@ export const REFUSALS = {
       next: `zhrn plan new ${slug} --lane normal --phase <name> --classes unit --proof <cmd>`,
     }),
   afterCycle: (phase: string, retry: string): Refusal => fit(refusal('after', `after: lines form a cycle through ${phase}`, retry)),
+  // ── Run contract. rule in goalUnfit and closeEarly comes from contract.ts. ──
+  goalUnfit: (rule: string, p: string): Refusal => fit(refusal('Goal', rule, `zhrn plan next${p}`)),
+  lockUsage: (field: string, rule: string, p: string): Refusal => fit(refusal(field, rule, `zhrn plan lock --until live --decides <role> --accepts <role> --by <role>${p}`)),
+  alreadyLocked: (p: string): Refusal => refusal('contract', 'the plan is locked, until and roles do not change', `zhrn plan status${p}`),
+  lockAfterPhases: (p: string): Refusal => refusal('contract', 'a plan that has phases cannot be locked', `zhrn plan status${p}`),
+  notLocked: (p: string): Refusal => refusal('contract', 'the plan has no run contract', `zhrn plan status${p}`),
+  // verb, args: the caller's command line without --confirm. A wrong hash is never
+  // answered with the right one: the next shows the Goal again.
+  confirmGoal: (given: string | null, hash: string, verb: string, args: string[]): Refusal => {
+    const again = `zhrn plan ${verb}${args.map((a) => ` ${shellQuote(a)}`).join('')}`
+    const make = (same: string): Refusal => given === null
+      ? refusal('--confirm', 'read the Goal, then confirm its hash', `${same} --confirm ${hash}`)
+      : refusal('--confirm', 'not the hash of the Goal, until and roles as they are now', same)
+    const full = make(again)
+    return fit(Buffer.byteLength(formatRefusal(full)) <= MAX_LINE_BYTES ? full : make(`zhrn plan ${verb} <same arguments>`))
+  },
+  mayNotAnswer: (ask: string, by: string, who: string, p: string): Refusal => fit(refusal('--by', `${ask} is answered by ${who}, not ${by}`, `zhrn plan next${p}`)),
+  notAsked: (ask: string, until: string, p: string): Refusal => refusal(ask, `a run until ${until} has no ${ask} answer`, `zhrn plan next${p}`),
+  noApproval: (ask: string, p: string): Refusal => refusal(ask, `no current yes to ${ask}`, `zhrn plan next${p}`),
+  liveNo: (sha: string, by: string, p: string): Refusal => refusal('live', `the check of ${sha.slice(0, 7)} said no`, `zhrn plan answer deploy yes --by ${by} --sha <sha>${p}`),
+  commitUnresolved: (field: string, rev: string): Refusal => fit(refusal(field, `git cannot resolve ${plain(rev)}`, 'git fetch')),
+  changedSince: (paths: string[], by: string, p: string): Refusal => fit(refusal('--sha', `changed after the approval: ${some(paths.map(plain), 2, ', ')}`, `zhrn plan answer deploy yes --by ${by} --sha <sha>${p}`)),
+  notOnto: (ref: string, sha: string): Refusal => fit(refusal('--onto', `${plain(ref)} is not in ${sha.slice(0, 7)}, approve a commit that has it`, `git merge ${shellQuote(ref)}`)),
+  versionCmd: (rule: string, p: string): Refusal => fit(refusal('--version-cmd', rule, `zhrn plan may-deploy --sha <sha>${p}`)),
+  checkFailed: (rc: number, p: string): Refusal => refusal('live', `the check exited ${rc}, no is recorded, roll the deploy back`, `zhrn plan next${p}`),
+  // The Goal's command is not repeated: it can be longer than the line.
+  noAcceptance: (id: string, retry: string): Refusal => fit(refusal('acceptance', `no --proof is exactly the acceptance command of ${id}`, retry)),
+  closeEarly: (rule: string, p: string): Refusal => fit(refusal('contract', rule, `zhrn plan next${p}`)),
+  laneLocked: (lane: string, p: string): Refusal => refusal('--lane', `the plan is locked in lane ${lane}`, `zhrn plan next${p}`),
   // target, relative to the cwd: the plan when the file is read-only, else the nearest
   // existing directory on its path (lock, temp file or plans directory not creatable).
   planUnwritable: (code: string, target: string): Refusal => fit(refusal('plan', `${code}: cannot write ${target}`, `chmod u+w ${target}`)),
