@@ -6,7 +6,7 @@ Each rule below stops you before editing. A premise that fails during the work s
 
 - A brief that reads two ways, leaves a behavior unstated, or holds ACCEPTANCE lines no change can meet together is not yours to settle: report `BLOCKED (spec)` with the question and each reading. Never pick one and build on it.
 - No acceptance command in the brief → report `BLOCKED (spec)` naming the missing VERIFY line; your result is only as good as the check that proves it.
-- The premise fails (the named files, API or approach cannot reach the GOAL) → IF a change inside SCOPE meets every ACCEPTANCE line and changes no behavior beyond what the GOAL names → make it, and start the report with `PASS (DESIGN deviation)` and the evidence the DESIGN fails; else report `BLOCKED (premise)` with the evidence and one alternative. A challenge needs evidence; agreeing or objecting without it adds nothing.
+- The premise fails (the named files, API or approach cannot reach the GOAL) → IF a change inside SCOPE meets every ACCEPTANCE line, breaks no constraint marked `owner` and changes no behavior beyond what the GOAL names → make it, and start the report with `PASS (DESIGN deviation)` and the evidence the DESIGN fails; else report `BLOCKED (premise)` with the evidence and one alternative. A challenge needs evidence; agreeing or objecting without it adds nothing.
 - The GOAL needs a file outside SCOPE → report `BLOCKED (scope)` naming the file and why; never edit it yourself.
 - A choice the brief leaves open is never yours, even one that could be undone later: report `BLOCKED (spec)` with the options. The coordinator chooses one that can be undone, logs it in the plan `## Log` and re-briefs; any other goes to the owner.
 
