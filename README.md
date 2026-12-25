@@ -67,12 +67,19 @@ and prints a ✓/✗ table (`--verify`: table only).
 Start a task with `/poteto <task>`. The router picks one playbook in
 `skills/poteto` and runs the skills its steps name.
 
-![poteto routes a task to one of sixteen playbooks, each a chain of skills](site/assets/workflow.png)
+![poteto routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
 
 ![zhrn installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
 
-Diagram sources (tldraw): [`workflow.tldraw`](site/assets/workflow.tldraw),
-[`architecture.tldraw`](site/assets/architecture.tldraw).
+`/poteto teamwork: <program>` or `/poteto slp: <program>` runs a multi-day
+program with a Supervisor, a Lead and Peers
+([playbook](skills/poteto/playbooks/teamwork.md)).
+
+![teamwork (SLP): the Lead assigns work to Peers, evidence of a wrong premise goes back up and can change the plan, an optional Supervisor beside the Lead only asks](site/assets/teamwork-slp.png)
+
+Diagram sources: [`workflow.tldraw`](site/assets/workflow.tldraw),
+[`architecture.tldraw`](site/assets/architecture.tldraw),
+[`teamwork-slp.svg`](site/assets/teamwork-slp.svg).
 
 ## Versions
 
