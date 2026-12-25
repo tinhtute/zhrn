@@ -13,7 +13,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dir, '..', '..', '..')
 const EXPECTED = join(import.meta.dir, 'commands.expected.json')
@@ -165,7 +165,7 @@ const CASES: Case[] = [
   { id: 'plan-guard-staged', command: 'plan guard', kind: 'success', before: STAGED, argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-range', command: 'plan guard', kind: 'success', before: [...STAGED, 'git commit -q -m plan'], argv: ['plan', 'guard', '--range', 'HEAD~1..HEAD'] },
   { id: 'plan-guard-self-grant', command: 'plan guard', kind: 'refusal', before: [...STAGED, 'git commit -q -m plan', "sed 's/^lane: tiny/lane: normal/' " + PLAN + ' >next && mv next ' + PLAN + ' && git add -A'], argv: ['plan', 'guard', '--staged'] },
-  { id: 'plan-guard-failing-proof', command: 'plan guard', kind: 'refusal', before: [...REPO, [...TINY, '--proof', 'exit 7'], gate('only'), 'git add -A'], argv: ['plan', 'guard', '--staged'] },
+  { id: 'plan-guard-failing-proof', command: 'plan guard', kind: 'refusal', before: [...REPO, 'git update-ref refs/remotes/origin/main HEAD', [...TINY, '--proof', 'exit 7'], gate('only'), 'git add -A'], argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-earlier-commit', command: 'plan guard', kind: 'success', before: forked('docs/x.md'), argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-earlier-risky-commit', command: 'plan guard', kind: 'refusal', before: forked('core/x.ts'), argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-trailer-prepare', command: 'plan guard', kind: 'success', before: [...STAGED, "printf 'feat: add a plan\\n' >msg"], argv: ['plan', 'guard', '--trailer', 'prepare', 'msg'] },
@@ -255,6 +255,8 @@ function envOf(tmp: string, extra: Record<string, string> = {}): Record<string, 
     TZ: 'UTC',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
+    // A TMPDIR inside a checkout must not make that checkout the repository of an outside case.
+    GIT_CEILING_DIRECTORIES: dirname(tmp),
     ...Object.fromEntries(Object.entries(who).flatMap(([k, v]) => [['GIT_AUTHOR_' + k, v], ['GIT_COMMITTER_' + k, v]])),
     ...extra,
   }

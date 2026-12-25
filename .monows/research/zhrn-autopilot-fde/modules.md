@@ -156,4 +156,4 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 
 | Path | Lines | Reason | Paid back by |
 |---|---|---|---|
-| `cli/src/plan/policy.ts` | 72 | version 2 of the proof policy (#464) added 92 lines, and removing unused code (#455) had left room for 20 | the PR that rewrites `cli/src/plan/guard.ts` |
+| `cli/src/plan/policy.ts` | 72 | version 2 of the proof policy (#464) added 92 lines, and removing unused code (#455) had left room for 20. `policy.ts` is kept, so this row never expires by itself | the PR that rewrites `cli/src/plan/guard.ts`, which deletes this row |

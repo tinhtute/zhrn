@@ -15,7 +15,8 @@
 # Recorded answers: commands.expected.json, cli/tests/fixtures/check, the plan rules (id, group, statement),
 # and the pins of the two replays. Adding an answer is free; changing or removing one is not.
 #
-# The diff runs from the merge base with origin/master (else master) to the working tree.
+# The diff runs from REV, by default the merge base with origin/master (else master), to the working tree.
+# On a stacked branch pass the merge base with the PR's base branch: master may not hold the recorded answers yet.
 # Exit codes: 0 pass, 1 a check failed, 2 usage error or no base to compare with.
 
 set -euo pipefail
@@ -94,7 +95,7 @@ answers() {
   {
     show "$root" "$rev" "$COMMANDS" | awk '
       /^ "[^"]+": \{/ { if (key != "") print "command:" key "\t" body; key = $1; gsub(/[":]/, "", key); body = ""; next }
-      /^ \}/ { next }
+      /^ ?\},?$/ { next }
       key != "" { body = body $0 "\\n" }
       END { if (key != "") print "command:" key "\t" body }'
     if [ "$rev" = - ]; then
@@ -110,9 +111,17 @@ answers() {
 
 check_frozen() {
   local root=$1 base=$2 failed=0 key changed allowed src
+  # JSON keeps the last of two equal keys, so the old answer above a new one would hide the change.
+  while IFS= read -r key; do
+    echo "FAIL  $key: recorded twice"
+    failed=1
+  done < <(answers "$root" - | cut -f1 | uniq -d)
+  if [ -z "$(show "$root" "$base" "$COMMANDS")" ]; then
+    echo "warning: ${base:0:8} holds no recorded answers of the commands, so a changed one passes; on a stacked branch pass --base with the merge base of the PR"
+  fi
   src=$({ git -C "$root" diff --name-only "$base" -- cli/src; git -C "$root" ls-files -o --exclude-standard -- cli/src; } | head -1)
   changed=$(comm -23 <(answers "$root" "$base") <(answers "$root" -) | cut -f1 | sort -u)
-  if [ -z "$src" ] || [ -z "$changed" ]; then return 0; fi
+  if [ -z "$src" ] || [ -z "$changed" ]; then return "$failed"; fi
   # A row the base already had was spent by the diff that added it.
   allowed=$(comm -13 <(show "$root" "$base" "$LIST" | table 'Allowed differences' | sort) <(table 'Allowed differences' <"$root/$LIST" | sort) |
     awk -F'\t' '$2 != "" && $2 != "-" { gsub(/`/, "", $1); print $1 }')
@@ -179,12 +188,14 @@ fixture() {
   git -C "$T" commit -q -m base
 }
 
-# expect pass|TEXT NAME COMMAND...: the command passes, or fails with TEXT in its output.
+# expect pass|TEXT NAME COMMAND...: the command passes without a warning, or fails with TEXT in its output.
+# A TEXT that starts with "warning:" goes with exit 0, one that starts with "usage:" with exit 2.
 expect() {
-  local want=$1 name=$2 out rc=0
+  local want=$1 name=$2 out rc=0 code=1
   shift 2
+  case "$want" in pass | warning:*) code=0 ;; usage:*) code=2 ;; esac
   out=$("$@" 2>&1) || rc=$?
-  if { [ "$want" = pass ] && [ "$rc" = 0 ]; } || { [ "$want" != pass ] && [ "$rc" = 1 ] && [[ "$out" == *"$want"* ]]; }; then
+  if [ "$rc" = "$code" ] && if [ "$want" = pass ]; then [[ "$out" != *warning:* ]]; else [[ "$out" == *"$want"* ]]; fi; then
     echo "PASS  $name"
   else
     echo "FAIL  $name: exit $rc: $out"
@@ -256,6 +267,15 @@ frozen_selftest() {
   echo c >>"$T/cli/src/a.ts"
   put "$COMMANDS" "$answer" '  "rc": 2'
   expect 'command:two: the recorded answer changed' 'refused: the row was already there before this diff' check_frozen "$T" master
+  put "$COMMANDS" ' "two": {' ' "two": {'$'\n''  "rc": 1'$'\n'' },'$'\n'' "two": {'
+  expect 'command:two: recorded twice' 'refused: an answer recorded twice' check_frozen "$T" master
+  echo c >>"$T/cli/src/a.ts"
+  put "$COMMANDS" ' }' ' }, "two": { "rc": 2 }'
+  expect 'command:two: the recorded answer changed' 'refused: a new answer behind a closing brace' check_frozen "$T" master
+  git -C "$T" rm -q "$COMMANDS"
+  git -C "$T" commit -qm 'no answers'
+  expect 'warning: master holds no recorded answers' 'warned: the base holds no recorded answers' check_frozen "$T" master
+  expect 'usage: --base needs a revision' 'refused: an empty --base' bash "$HERE/scripts/ci/test-behaviour-list.sh" --base ''
 }
 
 size_selftest() {
@@ -281,7 +301,7 @@ base=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --all | --table-selftest | --frozen-selftest | --size-selftest) mode=${1#--}; shift ;;
-    --base) [ $# -ge 2 ] || { usage >&2; exit 2; }; base=$2; shift 2 ;;
+    --base) [ -n "${2:-}" ] || { echo 'usage: --base needs a revision, got none' >&2; exit 2; }; base=$2; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "test-behaviour-list: unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac

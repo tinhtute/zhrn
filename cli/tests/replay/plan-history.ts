@@ -19,6 +19,8 @@ const BASELINE = 'c06c047033dbd905b2dca7a28e037e1fd01d5332'
 const COMMITS = 415
 /** Distinct plan files (blobs) those commits wrote. */
 const BLOBS = 386
+/** Every 40th commit is replayed again with its base written sha^1, which only the git fallback of gitread.ts reads. */
+const FALLBACK_STEP = 40
 const BUDGET_S = 240
 const EXPECTED = join(import.meta.dir, 'plan-history.expected.tsv')
 const PLAN_PATH = /^\.monows\/plans\/(?:active|completed)\/([^/]+)\.md$/
@@ -162,6 +164,8 @@ function readCorpus(): Corpus {
 
 // ── Answers ─────────────────────────────────────────────────────────────────
 
+const viaFallback = (commits: Commit[]): Commit[] => commits.filter((_, i) => i % FALLBACK_STEP === 0)
+
 // Both versions ask git the same questions about immutable commits, so one answer serves both.
 const gitAnswers = new Map<string, GitResult>()
 
@@ -200,8 +204,12 @@ async function answers(code: PlanCode, corpus: Corpus, only?: Surface): Promise<
     },
   }
   // Full ids, not sha^1: the object reader spawns git for every read of a revision it does not parse itself.
-  for (const { sha, parent } of only === undefined || only === 'guard' ? corpus.commits : []) {
-    out.set('guard ' + sha, await capture(root, (ctx) => code.runGuard(['--range', parent + '..' + sha, '--no-proofs'], ctx, deps)))
+  const guard = async (id: string, base: string, sha: string): Promise<void> => {
+    out.set(id, await capture(root, (ctx) => code.runGuard(['--range', base + '..' + sha, '--no-proofs'], ctx, deps)))
+  }
+  if (only === undefined || only === 'guard') {
+    for (const { sha, parent } of corpus.commits) await guard('guard ' + sha, parent, sha)
+    for (const { sha } of viaFallback(corpus.commits)) await guard('guard ' + sha + '^1', sha + '^1', sha)
   }
   if (only === 'guard') return out
   // next, status and migrate read a file: a throwaway repository holds one plan at a time.
@@ -231,7 +239,8 @@ async function answers(code: PlanCode, corpus: Corpus, only?: Surface): Promise<
 
 function items(corpus: Corpus, old: Map<string, Answer>): Item[] {
   const absent = (oid: string): boolean => old.get('block ' + oid)?.text.startsWith('absent ') === true
-  const list: Item[] = corpus.commits.map((c) => ({ id: 'guard ' + c.sha, surface: 'guard', slugs: c.slugs, absent: c.blobs.some(absent) }))
+  const guard = (c: Commit, form: string): Item => ({ id: 'guard ' + c.sha + form, surface: 'guard', slugs: c.slugs, absent: c.blobs.some(absent) })
+  const list = [...corpus.commits.map((c) => guard(c, '')), ...viaFallback(corpus.commits).map((c) => guard(c, '^1'))]
   for (const [oid, { slug }] of corpus.blobs) {
     for (const surface of SURFACES) if (surface !== 'guard') list.push({ id: surface + ' ' + oid, surface, slugs: [slug], absent: absent(oid) })
   }
@@ -329,6 +338,13 @@ const BREAKS: Break[] = [
     file: 'cli/src/plan/guard.ts',
     from: "lower + '..' + upper]).stdout).includes(own)",
     to: "lower + '..' + upper]).stdout).includes(own) || true",
+    surface: 'guard',
+  },
+  {
+    name: 'the git fallback of the object reader finds no file',
+    file: 'cli/src/plan/gitread.ts',
+    from: "return r !== null && r.type === 'blob' ? r.data : null",
+    to: 'return null',
     surface: 'guard',
   },
   {

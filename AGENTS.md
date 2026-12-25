@@ -44,7 +44,7 @@ bash scripts/ci/test-brief-card.sh && bash scripts/ci/test-writing-rules.sh
 # [CI] Skill script tests — .github/workflows/skills-ci.yml, job `skill-scripts` (`zhrn check|git|pr` are covered by `bun test` in cli-ci.yml's `build-test`)
 bash scripts/ci/test-skill-scripts.sh
 
-# [CI] Behaviour list of the rewrite: module table, frozen answers, size of cli/src, the recorded answer of every command, the replay of 415 past commits and 386 plan files against the pinned baseline (needs full history), and their self-tests — .github/workflows/cli-ci.yml, job `plan-guard-range`
+# [CI] Behaviour list of the rewrite: module table, frozen answers, size of cli/src, the recorded answer of every command, the replay of 415 past commits and 386 plan files against the pinned baseline (needs full history), and their self-tests; on a stacked branch add `--base "$(git merge-base HEAD <base branch of the PR>)"` to the first command — .github/workflows/cli-ci.yml, job `plan-guard-range`
 bash scripts/ci/test-behaviour-list.sh && bash scripts/ci/test-behaviour-list.sh --table-selftest && bash scripts/ci/test-behaviour-list.sh --frozen-selftest && bash scripts/ci/test-behaviour-list.sh --size-selftest && (cd cli && bun tests/replay/commands.ts --self-test && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test)
 
 # [local] Risk-history replay: `zhrn check risk` against the 30 real-history goldens; needs full history, so no CI job runs it (CI checks out shallow)

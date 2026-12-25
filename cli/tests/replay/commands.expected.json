@@ -1465,10 +1465,13 @@
  },
  "plan-guard-failing-proof": {
   "rc": 1,
-  "out": [],
+  "out": [
+   "re-executing proof [v only 1]: exit 7",
+   ""
+  ],
   "err": [
-   "warning: R6: no default branch resolves (push to origin, or set ZHRN_DEFAULT_BRANCH); judging at high-risk (fail closed)",
-   "refused: demo v only 1: R3: no default branch resolves, so the lane is judged high-risk; next: git push -u origin HEAD, or set ZHRN_DEFAULT_BRANCH=<branch>",
+   "refused: demo v only 1: proof cannot fail (only true, :, exit 0, echo or printf): true; next: fix what the proof shows, then git commit",
+   "refused: demo v only 1: proof exited 7: exit 7; next: fix what the proof shows, then git commit",
    ""
   ]
  },
