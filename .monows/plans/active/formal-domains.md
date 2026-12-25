@@ -4,6 +4,7 @@ lane: high-risk
 base: eb35e67eece8c45607a8e748859696f46e21bbf6 rc=127
 phase: domain
 p: domain 1 output,unit,integration,property	bash scripts/ci/test-formal-pilot.sh --only transaction-plan	bash scripts/ci/test-formal-domain.sh --clean installer	bash scripts/ci/test-formal-domain.sh --broken installer	bash scripts/ci/test-formal-domain.sh --record installer	test -f skills/tools/create-formal-verification-skill/SKILL.md && bash scripts/ci/validate-skills.sh	grep -q 'formal verify skill' scripts/ci/test-skill-scripts.sh && grep -q 'broken variant' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh	grep -q 'create-formal-verification-skill' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh	test -z "$(git ls-files 'cli/tests/formal/*.qnt')" && bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun test tests/formal)	test -d skills/tools/create-formal-verification-skill && ! grep -rqwiE 'java|tla2tools' skills/tools/create-formal-verification-skill	grep -q 'create-formal-verification-skill' skills/tools/onboard/references/rows.md
+v: domain 1 APPROVED full independent opus 612bbff74dc2115f4505b552da576c04e78b079b 3516977a9671
 ---
 ---
 status: active
@@ -38,7 +39,7 @@ lane: high-risk
 - constraints: `--broken` changes a scratch copy only; the skill writes nothing in a repository before the owner agrees.
 - recovery: revert the commits; deleting the policy entry then needs an owner decision line in a plan.
 - phase_slug: `domain`
-  status: in-progress
+  status: done
   - goal: R3, R4, R5, R6, R7, R8, R9, R11, R12, R13 | depends_on: none
   - surfaces: `scripts/ci/**`, `skills/**`, `.claude/**`, `.monows/proof-policy.json`, `cli/tests/formal/**`, the `@informalsystems/quint` dependency, `.monows/research/**`, `AGENTS.md`, `CHANGELOG.md`, `.github/workflows/cli-ci.yml` | avoided: `cli/src/**`
   - escalate_when: a check finds a defect in the installer.
@@ -65,10 +66,30 @@ Nothing is dropped.
 - 2026-12-25T14:34:54Z — domain — decision — review of 88f7a709: the property test gains the user deleting a managed file (Quint had it), --broken needs the violation broken.json names, the check runner joins the domain globs
 
 ## Validation
+- 2026-12-25T14:44:46Z — phase `domain` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/test-formal-pilot.sh --only transaction-plan` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --clean installer` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --broken installer` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --record installer` — exit 0
+  - `test -f skills/tools/create-formal-verification-skill/SKILL.md && bash scripts/ci/validate-skills.sh` — exit 0
+  - `grep -q 'formal verify skill' scripts/ci/test-skill-scripts.sh && grep -q 'broken variant' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh` — exit 0
+  - `grep -q 'create-formal-verification-skill' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh` — exit 0
+  - `test -z "$(git ls-files 'cli/tests/formal/*.qnt')" && bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun test tests/formal)` — exit 0
+  - `test -d skills/tools/create-formal-verification-skill && ! grep -rqwiE 'java|tla2tools' skills/tools/create-formal-verification-skill` — exit 0
+  - `grep -q 'create-formal-verification-skill' skills/tools/onboard/references/rows.md` — exit 0
+  - scope: on target — the installer domain, its skill, script and CI job, the property tests and the end of Quint; no edit in cli/src
+  - proof_classes: output, unit, integration, property
+  - requirements: R3 to R9 and R11 to R13 met
+  - rollback_point: 1dd879eb
+  - requests: none
+  - proof_gaps: open defect update-uninstalled is reported, not fixed (NG1); the skill was not tried on a repository in another language; judge independence is declared, not proven
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 612bbff74dc2115f4505b552da576c04e78b079b
 
 ## Current State and Next Action
 - active_phase: domain
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: `update-uninstalled` needs its own fix
-- exact_next_action: check phase domain (an independent verifier gates it)
+- open_items: close the plan
+- exact_next_action: zhrn plan close --plan formal-domains
