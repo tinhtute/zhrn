@@ -10,7 +10,7 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 9 properties (git and not): roundtrip.fc.ts (roundTrip, keepsEdits, gitignoreBytes, emptyAgents, non-vacuous), preserved.fc.ts (preserved over up to 7 commands, non-vacuous), edits.fc.ts (originalSurvivesEdits over up to 8 commands and edits, non-vacuous) | 15.5s | yes | gitignore-bytes, empty-agents (both fixed), update-uninstalled (open) |
+| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 9 properties (git and not): roundtrip.fc.ts (roundTrip, keepsEdits, gitignoreBytes, emptyAgents, non-vacuous), preserved.fc.ts (preserved over up to 7 commands, non-vacuous), edits.fc.ts (originalSurvivesEdits over up to 8 commands, edits and deletions, non-vacuous) | 15.5s | yes | gitignore-bytes, empty-agents (both fixed), update-uninstalled (open) |
 
 gitignore-bytes (fixed): install → uninstall did not give back a pre-existing `.gitignore` byte
 for byte when it lacked a final newline or held blank-line runs: `dropLines` rewrote the file,

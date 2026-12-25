@@ -173,7 +173,7 @@ for f in "${CHECKS[@]}"; do
   else
     echo "FAIL $tool $rel expect=$expect got=$got ${dt}s"
     tail -n 15 "$d/out" | sed 's/^/    /'
-    FAILED=1; BAD+=("$rel")
+    FAILED=1; BAD+=("$rel ($got)")
   fi
 done
 TOTAL=$(perl -e "printf '%.2f', $(now) - $START")

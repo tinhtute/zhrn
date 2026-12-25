@@ -6,7 +6,8 @@
 #   --clean   run every check command of the domain's policy entry; each must exit 0
 #   --broken  copy the working tree to a scratch directory, require the --expect pass checks to
 #             pass there, apply .claude/skills/verify-<domain>/broken.json
-#             ({"file","from","to"}; from occurs once), and require one of them to fail.
+#             ({"file","from","to","shows"}; from occurs once), and require one of them to
+#             fail with "shows" in its output, so a crash is not taken for a violation.
 #             The working tree is never written.
 #   --record  the policy entry, .claude/skills/verify-<domain>/SKILL.md (its "text globs" and
 #             "bash checks" blocks) and .claude/rules/<domain>.md (its paths: list and its
@@ -26,7 +27,7 @@ usage() { echo "usage: test-formal-domain.sh --clean|--broken|--record <domain>"
 fail() { echo "FAIL: $*"; exit 1; }
 cannot() { echo "error: $*" >&2; exit 3; }
 case "${1:-}" in
-  -h | --help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   --clean | --broken | --record) MODE=${1#--} ;;
   *) usage ;;
 esac
@@ -138,12 +139,15 @@ if (next === text) { console.log('FAIL: ' + spec + ' does not change ' + file); 
 writeFileSync(join(tree, file), next)
 console.log('ok mutated ' + file + ' in the scratch copy')
 EOF
+SHOWS=$(bun -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).shows ?? "")' "$SCRATCH/$BROKEN")
+[ -n "$SHOWS" ] || fail "$BROKEN names no \"shows\" text"
 bun "$WORK/mutate.ts" "$SCRATCH" "$BROKEN"
 
 while IFS= read -r check <&3; do
   run_in "$SCRATCH" "$check"
   if [ $RC != 0 ]; then
     show
+    grep -qF -- "$SHOWS" "$WORK/out" || fail "the mutated copy fails without \"$SHOWS\": $check"
     echo "ok mutated copy fails, exit $RC: $check"
     exit 0
   fi

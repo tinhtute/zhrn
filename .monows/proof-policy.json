@@ -9,7 +9,9 @@
         "cli/src/projection/**",
         "cli/tests/formal/installer-*/**",
         "cli/tests/formal/transaction-plan/**",
-        "cli/tests/formal/projection-documents/**"
+        "cli/tests/formal/projection-documents/**",
+        "cli/tests/formal/_lib/**",
+        "scripts/ci/test-formal-pilot.sh"
       ],
       "class": "property",
       "checks": [

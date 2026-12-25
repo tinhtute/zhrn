@@ -51,7 +51,7 @@ There were 5 passing checks, each with a broken variant, in 10 files.
 - `plan-verbs/verbs` → `plan-verbs/verbs.fc.ts`, property `safety`, on the real code.
 - `transaction-plan/rollback` → `transaction-plan/plan.fc.ts`, properties `rollbackKeepsFiles` and `rollbackKeepsTree`, on the real code.
 - `installer-uninstall/lifecycle`, invariant `roundTrip` → `installer-uninstall/roundtrip.fc.ts`, property `roundTrip`, on the real code.
-- `installer-uninstall/lifecycle`, invariant `preserved` (the saved original survives when an edited file is kept, over several installs and uninstalls) → on the real code, `installer-uninstall/edits.fc.ts`, property `originalSurvivesEdits`, and for runs without an edit `installer-uninstall/preserved.fc.ts`, property `preserved`. Each has a broken variant.
+- `installer-uninstall/lifecycle`, invariant `preserved` (the saved original survives when an edited file is kept, over several installs and uninstalls) → on the real code, `installer-uninstall/edits.fc.ts`, property `originalSurvivesEdits` (the user edits or deletes the file, as the model did), and for runs without an edit `installer-uninstall/preserved.fc.ts`, property `preserved`. Each has a broken variant.
 
 Nothing is dropped.
 
@@ -62,6 +62,7 @@ Nothing is dropped.
 - 2026-12-25T13:09:40Z — domain — decision — AGENTS.md, CHANGELOG.md and .github/workflows/cli-ci.yml move from avoided to surfaces: without a CI step nothing enforces the installer domain, and AGENTS.md still named Quint
 - 2026-12-25T13:09:40Z — domain — decision — the installer domain keeps its two checks: the pass check already runs the whole installer-* pilot, so the preserved and edits checks and their broken variants run inside it
 - 2026-12-25T13:09:40Z — domain — decision — defect update-uninstalled reproduced and reported, not fixed (NG1); the sequence checks skip that step
+- 2026-12-25T14:34:54Z — domain — decision — review of 88f7a709: the property test gains the user deleting a managed file (Quint had it), --broken needs the violation broken.json names, the check runner joins the domain globs
 
 ## Validation
 

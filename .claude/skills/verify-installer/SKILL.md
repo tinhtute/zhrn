@@ -21,6 +21,8 @@ cli/src/projection/**
 cli/tests/formal/installer-*/**
 cli/tests/formal/transaction-plan/**
 cli/tests/formal/projection-documents/**
+cli/tests/formal/_lib/**
+scripts/ci/test-formal-pilot.sh
 ```
 
 ## Checks
@@ -41,7 +43,7 @@ bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --
 | install, then uninstall, gives back every pre-existing file byte for byte and leaves nothing behind | `installer-uninstall/roundtrip.fc.ts` | real code and file system, sampled |
 | uninstall keeps a line the user added | `installer-uninstall/roundtrip.fc.ts` (`keepsEdits`) | real code and file system, sampled |
 | files from before the first install come back byte for byte after any sequence of install, update and uninstall that ends in uninstall | `installer-uninstall/preserved.fc.ts` | real code and file system, sampled |
-| when `WORKFLOW.md` or `PROJECT.md` is edited in between, the user's original stays at its path or in the saved copy after every step | `installer-uninstall/edits.fc.ts` | real code and file system, sampled |
+| when `WORKFLOW.md` or `PROJECT.md` is edited or deleted in between, the user's original stays at its path or in the saved copy after every step | `installer-uninstall/edits.fc.ts` | real code and file system, sampled |
 | a second install, and an update after install, change nothing | `installer-install/`, `installer-update/` | real code and file system, sampled |
 | retirement removes or restores only unchanged files | `installer-retirement/` | real code and file system, sampled |
 | the manifest, ledger, saved names, registry, consumer files and legacy markers keep their format | `installer-manifest/`, `installer-ownership/`, `installer-paths/`, `installer-registry/`, `installer-consumer/`, `installer-legacy/` | real code, sampled |
@@ -67,7 +69,7 @@ bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --
 
 `bash scripts/ci/test-formal-domain.sh` takes a mode and the domain name:
 - `--clean installer` runs both checks.
-- `--broken installer` applies `broken.json` to a scratch copy of the tree, where uninstall no longer restores a pre-existing file, and requires the pass check to fail there.
+- `--broken installer` applies `broken.json` to a scratch copy of the tree, where uninstall no longer restores a pre-existing file, and requires the pass check to fail there with the violation `broken.json` names, not with a crash.
 - `--record installer` requires this file, the rule file and the policy entry to name the same globs and commands.
 
 To add a check, follow `cli/tests/formal/_lib/CONVENTIONS.md`.
