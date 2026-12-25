@@ -5,9 +5,10 @@ base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=127
 phase: list
 p: list 1 output,unit,integration	cd cli && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test	cd cli && bun tests/replay/commands.ts	cd cli && bun tests/replay/commands.ts --self-test	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-behaviour-list.sh --frozen-selftest	bash scripts/ci/test-behaviour-list.sh --size-selftest	cd cli && bun run typecheck
 v: list 1 APPROVED full independent opus 9db33528d22a0ad3cfcb35f4568174ab6072b5f9 c9855e5f9eaf
+close: 8ed4cdd34b61e36176b5f644374afe3a8cc180de
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Behaviour list: what the rewrite must keep, as commands that fail on a broken copy
@@ -47,12 +48,9 @@ lane: high-risk
 
 ## Log
 - 2026-12-25T14:02:09Z — list — decision — coordinator brief: .github/workflows/cli-ci.yml and AGENTS.md may change on this branch, for the CI step and its gate-command line; other workflows stay avoided
-- 2026-12-25T14:02:09Z — list/T1 — done — result: moved onto #455 and #464, 33 commands and 132 cases, 0 problems; against a build of c06c0470 only top-help, top-none and top-unknown differ, each with an Allowed differences row (#455); plan replay 0 differences; size overrun 72 = 11166 - 11094 lines; source: commands.ts --src on the unpacked baseline
-- 2026-12-25T14:02:09Z — list/T1 — done — result: the plan replay passes full parent ids, so it takes 40 s instead of 193 s and its self-test 44 s instead of 290 s, with the same answers; the self-test was over its 240 s budget on 4 Linux cores
-- 2026-12-25T14:02:09Z — list/T1 — done — result: seven mutations of d06f18e2 in a scratch clone, all refused: a changed message (check worktree), a changed exit code (pr state usage), the policy.ts row dropped, a case and its answer removed beside a source change, one line over the size, a message changed and re-recorded without a row, and a guard that lets a Validation entry go (5 plan commits differ)
-- 2026-12-25T14:02:10Z — list/T2 — done — result: step Behaviour list of the rewrite in job plan-guard-range, run as written in a scratch clone: rc=0 in 91 s; it compares with the PR base branch; --all stays local (689 s before the replay fix; its plan rules alone take over 6 minutes)
 - 2026-12-25T14:23:08Z — list — decision — review of 0b9c2be5, replays: plan-guard-failing-proof sets origin/main, so the proof runs (a guard that accepts a failing proof: 0 problems before, 1 now); 11 of the 415 commits run again with the base written sha^1, the form the git fallback of gitread.ts serves (broken fallback: 0 differences before, 7 now; replay 48 s, self-test 53 s); GIT_CEILING_DIRECTORIES keeps every case out of a checkout around TMPDIR (16 problems and an edited AGENTS.md in a scratch clone before, 0 now)
 - 2026-12-25T14:23:08Z — list — decision — review of 0b9c2be5, frozen check: an empty --base is a usage error (exit 2), a base without recorded command answers prints a warning, a key recorded twice is refused, and text after a closing brace no longer escapes the reader; AGENTS.md names --base for a stacked branch; the size row says policy.ts is kept, so the PR that pays it back deletes the row; each case was accepted by the old script in a scratch clone and has a self-test
+- 2026-12-25T14:33:30Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-25T14:33:04Z — phase `list` — verdict: APPROVED — mode: full
@@ -74,8 +72,8 @@ lane: high-risk
   - judged_sha: 9db33528d22a0ad3cfcb35f4568174ab6072b5f9
 
 ## Current State and Next Action
-- active_phase: list
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: close the plan
-- exact_next_action: zhrn plan close --plan behaviour-list
+- open_items: none
+- exact_next_action: none (closed; the PR waits for the owner)
