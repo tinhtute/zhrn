@@ -8,20 +8,18 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isEndLine, serializeBlock } from './block'
+import { isEndLine, recordTopic, serializeBlock } from './block'
 import { readPlan } from './model'
 import { EXIT } from './types'
-import type { AnswerLine, Base, Block, BlockRecord, Contract, EndLine, Phase, Refusal } from './types'
+import type { AnswerLine, Base, Block, BlockRecord, Contract, Phase, Refusal } from './types'
 
 // ── Block union (pure) ──────────────────────────────────────────────────────
 
 export type BlockMerge = { ok: true; block: Block } | { ok: false; field: string; rule: string }
 
-const topic = (r: Exclude<BlockRecord, EndLine>): string => (r.kind === 'a' ? r.ask : r.phase)
-
 /** The identity of a record: `p` and `v` lines each count seq per phase; a plan ends once, so close and abandon share one key. */
 export function recordKey(r: BlockRecord): string {
-  return isEndLine(r) ? 'close' : `${r.kind}\t${topic(r)}\t${r.seq}`
+  return isEndLine(r) ? 'close' : `${r.kind}\t${recordTopic(r)}\t${r.seq}`
 }
 
 /** Field-by-field text of a record; equal text means the lines serialize to equal bytes. */
@@ -41,7 +39,7 @@ function recordText(r: BlockRecord): string {
 }
 
 function recordName(r: BlockRecord): string {
-  return isEndLine(r) ? 'close' : `${topic(r)} ${r.kind} seq ${r.seq}`
+  return isEndLine(r) ? 'close' : `${recordTopic(r)} ${r.kind} seq ${r.seq}`
 }
 
 const baseText = (b: Base | null): string => (b === null ? 'null' : JSON.stringify([b.sha, b.rc]))

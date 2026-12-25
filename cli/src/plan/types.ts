@@ -198,6 +198,9 @@ export const PLAN_VERBS = [
   'base',
   'baseline',
   'log',
+  'lock',
+  'answer',
+  'may-deploy',
 ] as const
 export type VerbName = (typeof PLAN_VERBS)[number]
 
@@ -205,8 +208,8 @@ export type VerbName = (typeof PLAN_VERBS)[number]
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 
-/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/abandon/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line. `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
-export const WRITING_VERBS = ['gate', 'amend', 'close', 'abandon', 'block', 'unblock', 'base', 'log'] as const
+/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/abandon/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line, lock writes the contract and its first answer, answer appends one line (a live answer takes the lock itself, around its writes). `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
+export const WRITING_VERBS = ['gate', 'amend', 'close', 'abandon', 'block', 'unblock', 'base', 'log', 'lock', 'answer'] as const
 export type WritingVerb = (typeof WRITING_VERBS)[number]
 
 export const FLAG_PLAN = '--plan'

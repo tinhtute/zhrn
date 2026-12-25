@@ -71,8 +71,9 @@ function probe(over: Partial<RuleEnv> & { rc?: number; output?: string; raise?: 
   return { env, ran }
 }
 
+/** text as the guard reads a plan: latin1, one character per byte. */
 function rules(old: Block | null, next: Block, p: Probe = probe(), text = ''): string[] {
-  return checkBlock(old, next, p.env, text).map((r) => r.field + ': ' + r.rule)
+  return checkBlock(old, next, p.env, Buffer.from(text).toString('latin1')).map((r) => r.field + ': ' + r.rule)
 }
 
 describe('checkBlock: what a verb could have produced', () => {

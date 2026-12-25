@@ -29,7 +29,7 @@ import { isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { globMatches, pathLists } from '../paths'
 import { baseFromLog, secondLogLine } from './baseline'
 import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, recordTopic, serializeRecord } from './block'
-import { closeProblem, goalProblem, missingAcceptance } from './contract'
+import { changedPathsArgs, closeProblem, goalProblem, missingAcceptance } from './contract'
 import { createGitReader } from './gitread'
 import {
   answered,
@@ -320,19 +320,18 @@ function policyRefusal(field: string, phase: string, lane: Lane, classes: string
 // ── New shape: the block ────────────────────────────────────────────────────
 
 /** The one base change `zhrn plan base` may write: none to the Log derivation, with its decision line present. */
-function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], text: string): boolean {
+function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], bytes: string): boolean {
   if (oldBase !== null || nextBase === null) return false
+  const text = shown(bytes)
   const derived = baseFromLog(text)
   if (!derived.ok || derived.sha !== nextBase.sha || derived.rc !== nextBase.rc) return false
   const decision = 'base: none → ' + derived.sha + ' rc=' + derived.rc + ' from ' + derived.lines + ' Log baseline line(s) (zhrn plan base)'
-  // The text may be UTF-8 or latin1, as in model.ts.
-  const spellings = [decision, Buffer.from(decision).toString('latin1')]
-  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && spellings.includes(headLine(entry.text)))
+  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && headLine(entry.text) === decision)
 }
 
-/** The entries of the plan's first ## Log section, the one the verbs write. */
+/** The entries of the plan's first ## Log section, the one the verbs write. text is decoded: a Log line has a real dash. */
 function firstLog(text: string): LogEntry[] {
-  // The guard reads UTF-8, where a plan without a real dash has no log line, whatever model.ts makes of its bytes.
+  // In UTF-8 text a plan without a real dash has no log line, whatever model.ts makes of its bytes.
   if (!text.includes('—')) return []
   const second = secondLogLine(text) ?? Infinity
   return readBody(text, 0).log().filter((entry) => entry.line < second)
@@ -411,7 +410,7 @@ function closeRefusals(next: Block): Refusal[] {
   return refusals
 }
 
-/** Plan text for a message: it is read as latin1, one character per byte. */
+/** latin1 plan text as the UTF-8 it holds: for a message, the Log and migrate. */
 function shown(text: string): string {
   return Buffer.from(text, 'latin1').toString('utf8')
 }
@@ -1159,7 +1158,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         continue
       }
       try {
-        oldBlock = planMigration(oldText).block
+        oldBlock = planMigration(shown(oldText)).block
       } catch (e) {
         if (!(e instanceof MigrateError)) throw e
         // An old plan migrate refuses may be fixed in the commit that migrates it: the fixed body is then the old side.
@@ -1171,7 +1170,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
           continue
         }
         try {
-          oldBlock = planMigration(body).block
+          oldBlock = planMigration(shown(body)).block
         } catch {
           // Refused below, with the reason the old text gave.
         }
@@ -1179,7 +1178,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
           // Fail closed: a block migrate would not write is not judged as a new plan over old history.
           refusals.push({
             field: slug + ' block',
-            rule: 'a block was added over an old-shape plan that zhrn plan migrate refuses (' + shown(e.message) + ')',
+            rule: 'a block was added over an old-shape plan that zhrn plan migrate refuses (' + e.message + ')',
             next: restore(plan.path) + ', fix the old plan by hand, then zhrn plan migrate --plan ' + slug,
           })
           continue
@@ -1241,8 +1240,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       say: ctx.stdout,
       proofPolicy: () => policyNeed,
       diffPaths: (from, to) => {
-        const diff = deps.git(['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-relative', '--ignore-submodules=none', from, to, '--'])
-        return diff.code === 0 ? diff.stdout.split('\0').filter((path) => path === '/') : null
+        const diff = deps.git(changedPathsArgs(from, to))
+        return diff.code === 0 ? diff.stdout.split('\0').filter((path) => path !== '') : null
       },
     }
     if (plan.path.startsWith(COMPLETED_PLANS_DIR + '/')) {

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { parseBlock } from '../../../src/plan/block'
 import { planMigration } from '../../../src/plan/migrate'
 import { runVerbWith, type VerbDeps } from '../../../src/plan/verbs'
+import { planText, wantHash } from './contract-fixture'
 import { EXIT, WRITING_VERBS, type PlanContext, type VerbName, type WritingVerb } from '../../../src/plan/types'
 
 const HEAD = 'c0ffee'.padEnd(40, '0')
@@ -186,6 +187,17 @@ const WRITES: Record<WritingVerb, { setup: (root: string) => Promise<void>; args
     args: ['build/t1', 'done', 'bun', 'test', 'green'],
     line: /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — build\/t1 — done — bun test green$/,
   },
+  // The one verb that writes three lines: the two of the contract and its first answer.
+  lock: {
+    setup: async (root) => writeFileSync(plan(root), planText(['lane: normal'])),
+    args: ['--until', 'live', '--decides', 'owner', '--accepts', 'client', '--by', 'owner', '--confirm', wantHash()],
+    line: /^$/,
+  },
+  answer: {
+    setup: async (root) => writeFileSync(plan(root), planText(['lane: normal', 'until: live', 'roles: owner client'])),
+    args: ['goal', 'yes', '--by', 'owner', '--confirm', wantHash()],
+    line: new RegExp(`^a: goal 1 yes owner ${HEAD} ${wantHash()}$`),
+  },
 }
 
 describe('each writing verb makes exactly one locked transition (R5)', () => {
@@ -216,6 +228,9 @@ describe('each writing verb makes exactly one locked transition (R5)', () => {
         expect(a.slice(0, k)).toEqual(b.slice(0, k))
         expect(a.slice(k + 1)).toEqual(b.slice(k))
         expect(a[k]).toMatch(w.line)
+      } else if (verb === 'lock') {
+        expect(r).toEqual({ code: 0, out: '', err: '' })
+        expect(bytes(root)).toBe(planText(['lane: normal', 'until: live', 'roles: owner client', `a: goal 1 yes owner ${HEAD} ${wantHash()}`]))
       } else {
         expect(r).toEqual({ code: 0, out: '', err: '' })
         expect(expectOneAppendedLine(before, bytes(root))).toMatch(w.line)
@@ -496,7 +511,46 @@ describe('next (R3: <= 40 tokens) and status', () => {
     expect((await run(root, 'close', [])).code).toBe(EXIT.REFUSED)
     const n = await fresh('normal')
     await run(n, 'gate', GATE('build', 'APPROVED', 'bounded', 'same-session'))
-    expect((await run(n, 'next', [])).out).toStartWith('build lane; next: zhrn plan gate build ')
+    expect((await run(n, 'next', [])).out).toStartWith('build lane, ship open; next: zhrn plan gate build ')
+  })
+  /** A plan of the given phases (name, or [name, after]) as new leaves it. */
+  async function parallel(...phases: (string | [string, string])[]): Promise<string> {
+    const root = repo()
+    const flags = phases.flatMap((ph) => (typeof ph === 'string' ? ['--phase', ph] : ['--phase', ph[0], '--after', ph[1]]).concat('--classes', 'unit', '--proof', 'true'))
+    expect((await run(root, 'new', ['alpha', '--lane', 'normal', ...flags])).code).toBe(EXIT.OK)
+    return root
+  }
+  const next = async (root: string): Promise<string> => (await run(root, 'next', [])).out
+  const gateLine = (phase: string): string => `; next: zhrn plan gate ${phase} --verdict APPROVED --mode gate --judge same-session --judge-model <id>\n`
+  test('R12: lists every phase that can run now, each with its state, and the command for the first', async () => {
+    const root = await parallel('build', 'docs', ['ship', 'build'], 'site')
+    expect(await next(root)).toBe('build open, docs open, site open' + gateLine('build'))
+    await run(root, 'gate', GATE('docs', 'REQUEST_CHANGES', 'gate', 'same-session'))
+    await run(root, 'gate', GATE('site', 'APPROVED', 'gate', 'same-session'))
+    await run(root, 'amend', ['site', '--classes', 'unit', '--proof', 'x'])
+    expect(await next(root)).toBe('build open, docs changes, site stale' + gateLine('build'))
+    await run(root, 'gate', GATE('build', 'APPROVED', 'gate', 'same-session'))
+    expect(await next(root)).toBe('docs changes, ship open, site stale' + gateLine('docs'))
+    // Each phase the line lists takes a gate now.
+    for (const phase of ['docs', 'ship', 'site']) expect((await run(root, 'gate', GATE(phase, 'APPROVED', 'gate', 'same-session'))).code).toBe(EXIT.OK)
+    expect(await next(root)).toBe('all phases done; next: zhrn plan close\n')
+  })
+  test('R12: a blocked phase hides none that can run, and is named only when nothing else can', async () => {
+    const root = await parallel('build', 'docs', ['ship', 'build'])
+    await run(root, 'block', ['build'])
+    expect(await next(root)).toBe('docs open' + gateLine('docs'))
+    await run(root, 'gate', GATE('docs', 'APPROVED', 'gate', 'same-session'))
+    expect(await next(root)).toBe('build BLOCKED; next: zhrn plan unblock build\n')
+    await run(root, 'unblock', ['build'])
+    expect(await next(root)).toBe('build open' + gateLine('build'))
+  })
+  test('R12: phases that do not fit in 40 tokens are counted, never cut', async () => {
+    const names = Array.from({ length: 30 }, (_, i) => `phase-${i + 10}`)
+    const line = await next(await parallel(...names))
+    expect(line).toBe('phase-10 open, phase-11 open, phase-12 open, +27 more' + gateLine('phase-10'))
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(160)
+    // A fourth name would pass the limit.
+    expect(Buffer.byteLength(line) + 'phase-13 open, '.length).toBeGreaterThan(160)
   })
   test('next stays <= 40 tokens with the longest corpus slug and --plan', async () => {
     const root = repo()

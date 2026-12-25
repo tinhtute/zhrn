@@ -3,7 +3,7 @@
 // R5, R11: a live run closes only with its approvals and a checked live version.
 import { afterAll, describe, expect, test } from 'bun:test'
 import { removeTempDirs } from '../../helpers'
-import { body, CHECK, goal, GOAL, latin1, pHash, PLAN, planText, repo, SHA, wantHash, withLine, type Repo, type Result } from './contract-fixture'
+import { body, CHECK, gated, goal, GOAL, latin1, PLAN, planText, repo, SHA, wantHash, withLine, type Repo, type Result } from './contract-fixture'
 
 afterAll(removeTempDirs)
 
@@ -147,18 +147,6 @@ describe('R5: close', () => {
   const deploy = line('deploy', 1, 'yes', 'owner')
   const accept = line('accept', 1, 'yes', 'client')
   const live = line('live', 1, 'yes', 'agent')
-  /** A gated run, committed. Returns the commit the approvals name. */
-  function gated(until = 'live'): { r: Repo; seen: string } {
-    const r = repo()
-    const base = r.git('rev-parse', 'HEAD')
-    r.put(PLAN, planText([
-      'lane: normal', 'base: ' + base + ' rc=0', 'until: ' + until, 'roles: owner client', 'phase: build',
-      'a: goal 1 yes owner ' + base + ' ' + wantHash(undefined, until),
-      'p: build 1 output,unit\t' + CHECK,
-      'v: build 1 APPROVED gate same-session m ' + base + ' ' + pHash('output,unit', CHECK),
-    ]))
-    return { r, seen: r.commit() }
-  }
   const close = async (r: Repo, ...lines: string[]): Promise<Result> => {
     r.put(PLAN, withLine(r.read(), ...lines, 'close: ' + r.git('rev-parse', 'HEAD')))
     return r.guard()

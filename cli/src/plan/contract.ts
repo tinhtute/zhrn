@@ -4,7 +4,7 @@
 //
 // Each problem is the rule part of a refusal: one line, no ";".
 
-import { answered, changedSinceApproval, lastAnswer, mayAnswer, type Plan } from './model'
+import { answered, changedSinceApproval, lastAnswer, mayAnswer, type Goal, type Plan } from './model'
 import type { Ask } from './types'
 
 /** A template placeholder nobody filled in, on one list item. A shell redirect pair (< in > out) is not one. */
@@ -22,11 +22,17 @@ export function missingAcceptance(plan: Plan): { id: string; command: string } |
   return null
 }
 
-/** R2, G8, G12: why this Goal cannot be locked or confirmed by `by`; null when it can. */
-export function goalProblem(plan: Plan, by: string): string | null {
+/** The one Goal of the plan, or why there is none to hash. */
+export function oneGoal(plan: Plan): Goal | string {
   const goal = plan.goal()
   if (goal === null) return 'the plan has no ## Goal'
-  if (goal.second !== null) return `the plan has two ## Goal sections (second at line ${goal.second})`
+  return goal.second === null ? goal : `the plan has two ## Goal sections (second at line ${goal.second})`
+}
+
+/** R2, G8, G12: why this Goal cannot be locked or confirmed by `by`; null when it can. */
+export function goalProblem(plan: Plan, by: string): string | null {
+  const goal = oneGoal(plan)
+  if (typeof goal === 'string') return goal
   if (goal.requirements.length === 0) return 'the Goal has no requirement line R1:'
   for (const { id, checks } of goal.requirements) {
     if (checks.length === 0) return `${id} has no acceptance command in backticks`
@@ -40,12 +46,19 @@ export function goalProblem(plan: Plan, by: string): string | null {
 }
 
 /** The answer in effect is a yes, to the Goal as it is now, from the role that may give it; else why not. */
-function answerProblem(plan: Plan, ask: Ask): string | null {
+export function answerProblem(plan: Plan, ask: Ask): string | null {
   const last = lastAnswer(plan.block, ask)
   if (plan.block.contract === null || last?.answer !== 'yes') return `the last ${ask} answer is not a yes`
   if (!mayAnswer(plan.block.contract, ask, last.by)) return `${last.by} may not answer ${ask}`
   return answered(plan, ask) ? null : `the ${ask} yes is not for the Goal as it is now`
 }
+
+/**
+ * R11: git arguments that list the paths two commits differ in, NUL-separated. Plumbing: no user setting turns on
+ * rename detection, so both sides of a rename are listed. Git fails on an id that is not a commit it has.
+ */
+export const changedPathsArgs = (from: string, to: string): string[] =>
+  ['diff-tree', '-r', '--name-only', '--ignore-submodules=none', '-z', `${from}^{commit}`, `${to}^{commit}`]
 
 /** R5, R11, G9, G10: why this plan may not close yet; null when it may. diff as in changedSinceApproval. */
 export function closeProblem(plan: Plan, slug: string, diff: (from: string, to: string) => string[] | null): string | null {

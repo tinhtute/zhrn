@@ -114,3 +114,16 @@ export function repo(): Repo {
     guard: (...args) => capture((ctx) => runGuard(args.length === 0 ? ['--staged'] : args, ctx)),
   }
 }
+
+/** A run whose one phase is gated, committed. seen: the commit the approvals are to name. */
+export function gated(until = 'live'): { r: Repo; seen: string } {
+  const r = repo()
+  const base = r.git('rev-parse', 'HEAD')
+  r.put(PLAN, planText([
+    'lane: normal', 'base: ' + base + ' rc=0', 'until: ' + until, 'roles: owner client', 'phase: build',
+    'a: goal 1 yes owner ' + base + ' ' + wantHash(undefined, until),
+    'p: build 1 output,unit\t' + CHECK,
+    'v: build 1 APPROVED gate same-session m ' + base + ' ' + pHash('output,unit', CHECK),
+  ]))
+  return { r, seen: r.commit() }
+}

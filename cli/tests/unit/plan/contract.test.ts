@@ -126,9 +126,10 @@ describe('R1: grammar', () => {
   })
 })
 
-test('merge refuses a plan with a contract', () => {
+test('merge keeps the contract and the answers of a plan both sides left alone', () => {
   const { block } = plan(PHASED)
-  expect(mergeBlocks(block, block, block)).toMatchObject({ ok: false, field: 'until' })
+  expect(block.contract).toEqual(C)
+  expect(mergeBlocks(block, block, block)).toEqual({ ok: true, block })
 })
 
 describe('R1: the contract hash', () => {

@@ -35,10 +35,10 @@ import {
   proofSetHash,
   serializeBlock,
 } from './block'
-import { closeProblem, goalProblem, missingAcceptance } from './contract'
+import { answerProblem, changedPathsArgs, closeProblem, goalProblem, missingAcceptance, oneGoal } from './contract'
 import { createGitReader } from './gitread'
 import { MigrateError, planMigration } from './migrate'
-import { answered, approvable, changedSinceApproval, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, type PhaseState, type Plan } from './model'
+import { approvable, changedSinceApproval, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, type PhaseState, type Plan } from './model'
 import { formatRefusal, plain, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
 import {
@@ -72,10 +72,6 @@ import {
   type VerbName,
 } from './types'
 
-/** The verbs of a run contract; the older ones are PLAN_VERBS in types.ts. */
-export const CONTRACT_VERBS = ['lock', 'answer', 'may-deploy'] as const
-export type PlanVerb = VerbName | (typeof CONTRACT_VERBS)[number]
-
 /** may-deploy: the running version is already that commit, so nothing is deployed and the live check runs. */
 export const ALREADY_RUNNING = 4
 
@@ -100,8 +96,7 @@ export interface VerbDeps {
 }
 
 function gitChangedPaths(root: string, from: string, to: string): string[] | null {
-  // Plumbing: no user setting (rename detection, ignored submodules) can hide a path.
-  const r = Bun.spawnSync(['git', 'diff-tree', '-r', '--name-only', '--no-renames', '--ignore-submodules=none', '-z', `${from}^{commit}`, `${to}^{commit}`], { cwd: root, stdout: 'pipe', stderr: 'ignore' })
+  const r = Bun.spawnSync(['git', ...changedPathsArgs(from, to)], { cwd: root, stdout: 'pipe', stderr: 'ignore' })
   return r.exitCode === 0 ? r.stdout.toString('latin1').split('\0').filter((path) => path !== '') : null
 }
 
@@ -238,12 +233,7 @@ export function nextLine(block: Block, p: string): string {
 
 // ── Contract state ──────────────────────────────────────────────────────────
 
-/** The ask has a yes in effect, for the Goal as it is now, from a role that may give it. */
-function approved(plan: Plan, ask: Ask): boolean {
-  const { contract } = plan.block
-  const last = lastAnswer(plan.block, ask)
-  return contract !== null && last !== null && mayAnswer(contract, ask, last.by) && answered(plan, ask)
-}
+const approved = (plan: Plan, ask: Ask): boolean => answerProblem(plan, ask) === null
 
 /** The last live answer after the last deploy yes, in block order; null when there is none. */
 function liveSinceDeploy(block: Block): AnswerLine | null {
@@ -815,8 +805,8 @@ function contractOf({ block, p }: Loaded): Contract {
 
 /** The contract hash of the plan as it is now; refuses a plan without one Goal. */
 function hashNow(plan: Loaded): string {
-  const goal = plan.goal()
-  if (goal === null || goal.second !== null) throw new Refused(REFUSALS.goalUnfit(goal === null ? 'the plan has no ## Goal' : 'the plan has two ## Goal sections', plan.p))
+  const goal = oneGoal(plan)
+  if (typeof goal === 'string') throw new Refused(REFUSALS.goalUnfit(goal, plan.p))
   return contractHash(contractOf(plan), goal)
 }
 
@@ -1101,12 +1091,12 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
   })
 }
 
-export function isPlanVerb(word: string): word is PlanVerb {
-  return ([...PLAN_VERBS, ...CONTRACT_VERBS] as readonly string[]).includes(word)
+export function isPlanVerb(word: string): word is VerbName {
+  return (PLAN_VERBS as readonly string[]).includes(word)
 }
 
 /** runVerb with injected side effects; runVerb uses defaultDeps. */
-export async function runVerbWith(verb: PlanVerb, args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
+export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   try {
     if (!isPlanVerb(verb)) return usage(ctx, `unknown plan verb ${verb}`)
     if (verb === 'new') return await verbNew(args, ctx, deps)
@@ -1164,7 +1154,7 @@ export async function runVerbWith(verb: PlanVerb, args: string[], ctx: PlanConte
       return usage(ctx, `unknown plan verb ${verb}`)
     }
     // Readers need no lock: every write is one rename, so a read sees a whole file.
-    return ([...WRITING_VERBS, 'lock', 'answer'] as readonly string[]).includes(verb) ? await locked(sel, ctx, deps, [verb, args], run) : await run()
+    return (WRITING_VERBS as readonly string[]).includes(verb) ? await locked(sel, ctx, deps, [verb, args], run) : await run()
   } catch (error) {
     if (error instanceof Usage) return usage(ctx, error.message)
     if (error instanceof Refused) return refuse(ctx, error.refusal)
@@ -1203,6 +1193,6 @@ function runMigrate(sel: Selected, rest: string[], ctx: PlanContext, migrate: No
 }
 
 /** Frozen entry point (types.ts): runs one verb against the real git and shell. */
-export function runVerb(verb: PlanVerb, args: string[], ctx: PlanContext): Promise<number> {
+export function runVerb(verb: VerbName, args: string[], ctx: PlanContext): Promise<number> {
   return runVerbWith(verb, args, ctx, defaultDeps)
 }

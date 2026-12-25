@@ -7,7 +7,6 @@ import { PLAN, planText, repo, SHA, type Repo, type Result } from './contract-fi
 afterAll(removeTempDirs)
 
 const DONE = '.monows/plans/completed/alpha.md'
-const README = '.monows/plans/completed/README.md'
 
 /** A five-section plan that migrate accepts; check is the text of its phase check. */
 const old = (check = '`test -f app.txt`', verdict = 'REQUEST_CHANGES'): string => [
@@ -84,21 +83,32 @@ describe('R6: a plan without a block', () => {
     r.put(PLAN, migrate(old()))
     expect(await r.guard()).toEqual(ACCEPTED)
   })
+  test('accepts what the migrate verb writes, also where a no-break space ends a field', async () => {
+    // An approval taken for a new one would run its proof, which fails today.
+    const text = old('`test -f gone.txt`', 'APPROVED').replace('judge_model: opus', 'judge_model: opus\u00a0(second run)')
+    const r = withOld(text)
+    expect((await r.verb('migrate')).code).toBe(0)
+    expect(r.read()).toContain('\nv: build 1 APPROVED gate same-session opus ')
+    r.git('add', PLAN)
+    expect(await r.guard()).toEqual(ACCEPTED)
+  })
   test('an old plan in history does not stop a commit that leaves it alone', async () => {
     const r = withOld()
     r.put('app.txt', 'v2\n')
     expect(await r.guard()).toEqual(ACCEPTED)
   })
-  test('completed/README.md is exempt, new and edited; another file there is not', async () => {
-    const r = repo()
-    r.put(README, '# Completed plans\n')
-    expect(await r.guard()).toEqual(ACCEPTED)
-    r.commit()
-    r.put(README, '# Completed plans\n\nMore.\n')
-    expect(await r.guard()).toEqual(ACCEPTED)
-    r.commit()
-    r.put('.monows/plans/completed/README2.md', '# x\n')
-    expect((await r.guard()).code).toBe(1)
+  test('README.md of both plan folders is exempt, new and edited; another file there is not', async () => {
+    for (const dir of ['active', 'completed']) {
+      const r = repo()
+      const at = '.monows/plans/' + dir + '/'
+      for (const text of ['# Plans\n', '# Plans\n\nMore.\n']) {
+        r.put(at + 'README.md', text)
+        expect(await r.guard()).toEqual(ACCEPTED)
+        r.commit()
+      }
+      r.put(at + 'README2.md', '# x\n')
+      expect((await r.guard()).code).toBe(1)
+    }
   })
 })
 

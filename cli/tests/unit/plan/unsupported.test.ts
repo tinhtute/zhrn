@@ -117,12 +117,12 @@ describe('zhrn plan guard refuses an unknown format version', () => {
     })
   }
 
-  test('version 1, and a five-section plan, are still read', async () => {
-    for (const text of [V1, OLD_SHAPE]) {
-      const r = repo()
-      r.stage(text)
-      expect(await r.guard('--staged')).toEqual({ code: 0, err: '' })
-    }
+  test('version 1 is still read, and a five-section plan is refused for its missing block, not for a version', async () => {
+    const r = repo()
+    r.stage(V1)
+    expect(await r.guard('--staged')).toEqual({ code: 0, err: '' })
+    r.stage(OLD_SHAPE)
+    expect(await r.guard('--staged')).toEqual({ code: 1, err: 'refused: demo block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan demo\n' })
   })
 })
 
@@ -139,6 +139,9 @@ describe('every plan verb refuses an unknown format version and leaves the file 
     unblock: ['build'],
     log: ['build', 'start', 'x'],
     baseline: ['--', 'true'],
+    lock: ['--until', 'live', '--decides', 'owner', '--accepts', 'client', '--by', 'owner'],
+    answer: ['deploy', 'yes', '--by', 'owner', '--sha', 'c'.repeat(40)],
+    'may-deploy': ['--sha', 'c'.repeat(40)],
   }
   const call = async (verb: VerbName, before: string, during: (path: string) => void = () => {}) => {
     const root = mkdtempSync(join(tmpdir(), 'zhrn-unsupported-'))
