@@ -6,9 +6,10 @@ phase: contract
 p: contract 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/contract.test.ts	bash scripts/ci/test-formal-pilot.sh	cd cli && bun test tests/unit/plan/lock.test.ts	cd cli && bun test tests/unit/plan/contract-guard.test.ts	cd cli && bun test tests/unit/plan/stop.test.ts	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --forward	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-consumer.sh	cd cli && bun test tests/unit/plan/verbs.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-formal-pilot.sh --check-report
 p: contract 2 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/contract.test.ts	bash scripts/ci/test-formal-pilot.sh	cd cli && bun test tests/unit/plan/lock.test.ts	cd cli && bun test tests/unit/plan/contract-guard.test.ts	cd cli && bun test tests/unit/plan/stop.test.ts	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --forward	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-consumer.sh	cd cli && bun test tests/unit/plan/verbs.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-formal-pilot.sh --check-report	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts
 v: contract 1 APPROVE_WITH_REQUESTS full independent opus 214dda41dc205208d9359c6a2fc535c666ccb35a 8beda19889fd
+close: a923ab7a96d44259ed8b7ae6d69d4545f3a58af9
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Run contract: one record from the goal to production
@@ -63,22 +64,17 @@ lane: high-risk
 
 ## Log
 - 2026-12-25T12:17:33Z — contract — decision — TRM: medium: unit, formal and replay checks cover the plan paths; the base rc is not 0 because the test files of R1 to R6 and R11 and the --forward replay of R8 do not exist there, as intended
-- 2026-12-25T16:38:03Z — contract/T1 — done — grammar, hash and trailer names; contract.test.ts and trailer.test.ts pass, every past block keeps its bytes (block surface of the replay: 0 differences)
-- 2026-12-25T16:38:03Z — contract/T2 — done — guard rules on the joined tree: R3, R4 and R6 hold; the changed-path list of a close was always empty and is fixed; the base decision line and migrate read UTF-8 again, the Goal hash reads bytes; contract-guard, no-block and guard tests and test-plan-guard.sh pass
-- 2026-12-25T16:38:04Z — contract/T3 — done — lock, answer, may-deploy, drafts, the ready set of next and the merge of answers; lock and verbs tests and test-plan-merge.sh pass
-- 2026-12-25T16:38:04Z — contract/T4 — done — stop.test.ts and the R12 tests; 54 planted breaks are caught, a 55th showed a git flag without effect, now removed; the replay gives 254 differences in the two classes (224 no-block, 30 ready-set); --forward: 752 new-form plans, all refused by the baseline; test-plan-consumer.sh runs a contract from draft to closed; formal pilot 86 checks
 - 2026-12-25T16:38:04Z — contract — decision — one zhrn build, two readings of a plan: the block and the Goal as bytes, the Log as UTF-8, so the answers of core-plan-model (its G1 to G3) stay
 - 2026-12-25T16:38:04Z — contract — decision — lock, answer and may-deploy moved from a list of their own in verbs.ts into PLAN_VERBS and WRITING_VERBS of types.ts: values added after the freeze, no signature changed
 - 2026-12-25T16:38:04Z — contract — decision — tests changed because a requirement changed the answer: a five-section plan is refused (R6, unsupported.test.ts), next lists ship beside build (R12, verbs.test.ts), a merge keeps a contract (T3, contract.test.ts)
 - 2026-12-25T16:38:04Z — contract — decision — run as root, 6 write-permission tests fail, 4 of them in verbs.test.ts, so two proofs exit 1 as root and 0 as an unprivileged user; tests/unit there: 1408 pass, 1 fail (proof.test.ts, signal to zhrn, which fails at 8f0fc615 too)
-- 2026-12-25T16:42:27Z — contract/T5 — done — the stage skills describe draft, lock, answers, may-deploy, the ready set and the refusal of plans without a block; every named verb was run in a throwaway repository
-- 2026-12-25T16:42:27Z — contract/T6 — done — CONTRACT.md, WORKFLOW.md and its mirror, AGENTS.md, CHANGELOG.md; four recorded install answers changed with a reason each; CI runs the --forward replay
 - 2026-12-25T16:42:27Z — contract — decision — restacked on core-plan-model and joined: the guard half (#469) and the verb half (#470) are cherry-picked here, so #468 is the one PR to review and merge
 - 2026-12-25T16:42:37Z — contract — decision — cli/tests/formal/_lib/mutant.ts is in the installer domain of the proof policy, so the proof set gains its two checks byte for byte
 - 2026-12-25T16:58:54Z — contract — decision — review of e9d52fd8 asked for changes: lock dropped a requirement line it could not read, and closed without its command; the guard refused a draft block over an old plan without phases, which the changelog and the skills tell people to write; both fixed with tests seen failing first, and the handoff text now says to keep the approved commit until the plan is closed
 - 2026-12-25T17:15:30Z — contract — decision — second review of e98dd601: a requirement line without a bullet right under its key was still dropped, so the list is now read strictly: each line is an R<n> item or wraps one, with one acceptance part, and nothing outside it may look like a requirement; 400000 generated Goals drop no command; a draft over an old plan is refused when any phase, verdict, decision or blocked line would be lost; of 22 past Goals two would not lock today, one for a nested bullet and one for a prose line
 - 2026-12-25T17:25:05Z — contract — decision — third review of 621d38b6: three more spellings could still lose a command, and one refusal of the second fix was lost; the rules are tightened, and lock now prints a proof line for every command it will demand, so a command it missed can be seen before the yes; correction: three of 22 past Goals would not lock today, the third for a leftover placeholder
 - 2026-12-25T17:34:04Z — contract — decision — fourth review of 9273285d: the draft over an old plan keeps decision and blocked entries without a date too, and accepts Log lines added below one that ends the file; the two recorded answers that show the proof lines are recorded again, they are new in this branch
+- 2026-12-25T17:44:16Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-25T17:41:24Z — phase `contract` — verdict: APPROVE_WITH_REQUESTS — mode: full
@@ -109,8 +105,8 @@ lane: high-risk
   - judged_sha: 214dda41dc205208d9359c6a2fc535c666ccb35a
 
 ## Current State and Next Action
-- active_phase: contract
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: close the plan
-- exact_next_action: zhrn plan close --plan run-contract
+- open_items: none
+- exact_next_action: none (closed; the PR waits for the owner)
