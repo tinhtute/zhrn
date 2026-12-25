@@ -36,7 +36,7 @@ lane: high-risk
 - constraints: no file deleted; no edit under `cli/`, `agents/` or `.monows/plans/completed/`.
 - recovery: revert the branch's commits; nothing else depends on it.
 - phase_slug: `slp`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4, R5, R6 | depends_on: none
   - surfaces: `skills/poteto/`, `skills/stages/work/references/{operator-rules,work-swarm}.md`, `skills/stages/README.md`, `.claude/skills/verify-zhrn/features/pr-state.md`, `README.md`, `site/assets/` | avoided: `cli/`, `agents/`, `scripts/`, `.github/`
   - escalate_when: a guard has to be weakened for the new text to pass.
@@ -46,12 +46,16 @@ lane: high-risk
   - phase check: `grep -q '^| Supervisor (optional) |' skills/poteto/playbooks/teamwork.md && grep -q 'BLOCKED (spec | premise | scope)' skills/poteto/playbooks/teamwork.md && grep -q 'WORKSPACE_PROTOCOL.md' skills/poteto/playbooks/teamwork.md && ! grep -qE 'TeamworkRuntime|zhrn teamwork|sub-lead|fixed tick|Standing Orders' skills/poteto/playbooks/teamwork.md` `grep -q '"teamwork", "slp" | .playbooks/teamwork.md' skills/poteto/SKILL.md && grep '^description:' skills/poteto/SKILL.md | grep -q 'teamwork or slp' && bash scripts/ci/validate-skills.sh` `grep -q 'A premise that fails during the work stops you too' skills/stages/work/references/operator-rules.md && grep -q 'tell every other worker whose brief rests on that premise' skills/stages/work/references/work-swarm.md && grep -q 'mark each constraint .owner. or .design choice.' skills/stages/work/references/work-swarm.md` `! git grep -nE 'L5|Standing Orders|ZHRN_SUPERVISOR_TICK' -- skills/stages skills/poteto` `test -s site/assets/teamwork-slp.png && test -s site/assets/teamwork-slp.svg && grep -q '(site/assets/teamwork-slp.png)' README.md` `bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-brief-card.sh && bash scripts/ci/test-writing-rules.sh` `bash scripts/ci/test-skill-scripts.sh`
 
 ## Log
+- 2026-12-25T04:40:53Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/validate-skills.sh rc=0
+- 2026-12-25T04:40:55Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/test-notice-pin.sh rc=0
+- 2026-12-25T04:40:59Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/test-skill-scripts.sh rc=0
+- 2026-12-25T04:40:59Z — slp — start — TRM: medium: the guards cover the edited files and master 2eeffd6c is green on them; base rc=1 is the text checks failing before the edits, as intended
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: slp
-- lifecycle_status: planned
+- lifecycle_status: in-progress
 - blockers: none
 - open_items: none
 - exact_next_action: work full phase slp
