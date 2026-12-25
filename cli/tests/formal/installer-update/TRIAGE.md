@@ -10,4 +10,4 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/installer/update.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): no-op after install, refuses an edited block, non-vacuous | 0.8s | yes | none |
+| `cli/src/installer/update.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): no-op after install, refuses an edited block, non-vacuous | 0.8s | yes | update-uninstalled (open; found by the installer-uninstall checks, repro in its TRIAGE.md) |

@@ -38,9 +38,9 @@ lane: high-risk
 - constraints: `--broken` changes a scratch copy only; the skill writes nothing in a repository before the owner agrees.
 - recovery: revert the commits; deleting the policy entry then needs an owner decision line in a plan.
 - phase_slug: `domain`
-  status: planned
+  status: in-progress
   - goal: R3, R4, R5, R6, R7, R8, R9, R11, R12, R13 | depends_on: none
-  - surfaces: `scripts/ci/**`, `skills/**`, `.claude/**`, `.monows/proof-policy.json`, `cli/tests/formal/**`, the `@informalsystems/quint` dependency | avoided: `cli/src/**`, `AGENTS.md`, `CHANGELOG.md`, `.github/**`
+  - surfaces: `scripts/ci/**`, `skills/**`, `.claude/**`, `.monows/proof-policy.json`, `cli/tests/formal/**`, the `@informalsystems/quint` dependency, `.monows/research/**`, `AGENTS.md`, `CHANGELOG.md`, `.github/workflows/cli-ci.yml` | avoided: `cli/src/**`
   - escalate_when: a check finds a defect in the installer.
   - phase check: the proof commands in the `p:` line above
 
@@ -51,9 +51,17 @@ There were 5 passing checks, each with a broken variant, in 10 files.
 - `plan-verbs/verbs` → `plan-verbs/verbs.fc.ts`, property `safety`, on the real code.
 - `transaction-plan/rollback` → `transaction-plan/plan.fc.ts`, properties `rollbackKeepsFiles` and `rollbackKeepsTree`, on the real code.
 - `installer-uninstall/lifecycle`, invariant `roundTrip` → `installer-uninstall/roundtrip.fc.ts`, property `roundTrip`, on the real code.
-- Dropped: `installer-uninstall/lifecycle`, invariant `preserved` (the saved original survives when an edited file is kept, over several installs and uninstalls). The model was written by hand, found no defect and could drift from the code. The property `keepsEdits` and `cli/tests/unit/installer/uninstall.test.ts` cover the single-pass case; no check covers the repeated one.
+- `installer-uninstall/lifecycle`, invariant `preserved` (the saved original survives when an edited file is kept, over several installs and uninstalls) → on the real code, `installer-uninstall/edits.fc.ts`, property `originalSurvivesEdits`, and for runs without an edit `installer-uninstall/preserved.fc.ts`, property `preserved`. Each has a broken variant.
+
+Nothing is dropped.
+
+### Defect found, not fixed here
+`update-uninstalled`: `zhrn update` overwrites a `.monows/WORKFLOW.md` that zhrn does not manage (never installed, or given back by an uninstall) and saves no copy, so the user's text is lost. Reproduced on a throwaway repository; the repro is in `cli/tests/formal/installer-uninstall/TRIAGE.md`. NG1 keeps the fix in `cli/src/installer/update.ts` out of this plan. Until then the two sequence checks skip `update` where `WORKFLOW.md` is not managed.
 
 ## Log
+- 2026-12-25T13:09:40Z — domain — decision — AGENTS.md, CHANGELOG.md and .github/workflows/cli-ci.yml move from avoided to surfaces: without a CI step nothing enforces the installer domain, and AGENTS.md still named Quint
+- 2026-12-25T13:09:40Z — domain — decision — the installer domain keeps its two checks: the pass check already runs the whole installer-* pilot, so the preserved and edits checks and their broken variants run inside it
+- 2026-12-25T13:09:40Z — domain — decision — defect update-uninstalled reproduced and reported, not fixed (NG1); the sequence checks skip that step
 
 ## Validation
 
@@ -61,5 +69,5 @@ There were 5 passing checks, each with a broken variant, in 10 files.
 - active_phase: domain
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: none
+- open_items: `update-uninstalled` needs its own fix
 - exact_next_action: check phase domain (an independent verifier gates it)

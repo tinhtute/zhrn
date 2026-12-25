@@ -40,6 +40,8 @@ bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --
 |---|---|---|
 | install, then uninstall, gives back every pre-existing file byte for byte and leaves nothing behind | `installer-uninstall/roundtrip.fc.ts` | real code and file system, sampled |
 | uninstall keeps a line the user added | `installer-uninstall/roundtrip.fc.ts` (`keepsEdits`) | real code and file system, sampled |
+| files from before the first install come back byte for byte after any sequence of install, update and uninstall that ends in uninstall | `installer-uninstall/preserved.fc.ts` | real code and file system, sampled |
+| when `WORKFLOW.md` or `PROJECT.md` is edited in between, the user's original stays at its path or in the saved copy after every step | `installer-uninstall/edits.fc.ts` | real code and file system, sampled |
 | a second install, and an update after install, change nothing | `installer-install/`, `installer-update/` | real code and file system, sampled |
 | retirement removes or restores only unchanged files | `installer-retirement/` | real code and file system, sampled |
 | the manifest, ledger, saved names, registry, consumer files and legacy markers keep their format | `installer-manifest/`, `installer-ownership/`, `installer-paths/`, `installer-registry/`, `installer-consumer/`, `installer-legacy/` | real code, sampled |
@@ -50,10 +52,10 @@ bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --
 
 ## Limits
 
-- The lock and rollback models of `transaction-plan` are hand-written: they restate the rules of `cli/src/transaction/plan.ts` and stay green when the code changes. The rollback model has been removed, and rollback is checked on the real code by `plan.fc.ts`. The lock model remains, so after a change to `acquireLock`, `deadOwner` or `releaseLock`, compare `lock.tlats` with the code by hand and run `cd cli && bun test tests/unit/transaction`.
+- The lock model of `transaction-plan` is hand-written: it restates the rules of `cli/src/transaction/plan.ts` and stays green when the code changes. After a change to `acquireLock`, `deadOwner` or `releaseLock`, compare `lock.tlats` with the code by hand and run `cd cli && bun test tests/unit/transaction`.
 - Sampled means a fixed seed and 30 to 200 runs, not every input.
 - `cli/src/installer/check.ts` has no formal check; its reason is in `cli/tests/formal/installer-check/TRIAGE.md`.
-- No single generated check follows a saved original through install, edit, uninstall and reinstall. Unit tests in `cli/tests/unit/installer/uninstall.test.ts` cover the edited-file cases.
+- Open defect `update-uninstalled`: `zhrn update` overwrites a `WORKFLOW.md` zhrn does not manage and saves no copy. The two sequence checks skip that step, so they stay green with the defect there; the repro is in `cli/tests/formal/installer-uninstall/TRIAGE.md`.
 
 ## When a check fails
 

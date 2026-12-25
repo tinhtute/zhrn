@@ -2,7 +2,7 @@
 
 Plan `formal-gate`, R10 and R11, measured 2026-12-21. Every file that `git ls-files cli/src` lists has one Triage row; every `fits` cell has one Results row and a check under `cli/tests/formal/<module>/` with a broken variant that must fail. Conventions: `cli/tests/formal/_lib/CONVENTIONS.md`. Each module's `TRIAGE.md` holds the reasoning and the repro commands this note cites.
 
-Run: `bash scripts/ci/test-formal-pilot.sh` (72 checks as expected, 0 local-only; re-run 2026-12-24 after `formal-domains`: fast-check 37.96 s, TLA-ts 8.62 s, total 48.55 s against the 240 s budget), and `bash scripts/ci/test-formal-pilot.sh --check-report` for this note. No workflow runs either yet (`[local]` in `AGENTS.md`); `ci: yes` in the Results table means a check can run in CI (it is not `local-only`), not that a workflow runs it.
+Run: `bash scripts/ci/test-formal-pilot.sh` (76 checks as expected, 0 local-only; re-run 2026-12-25 in `formal-domains`: fast-check 90.10 s, TLA-ts 30.71 s, total 122.98 s on 4 shared cores, against the 240 s budget), and `bash scripts/ci/test-formal-pilot.sh --check-report` for this note. `cli-ci.yml`, job `formal-domain`, runs the `installer-*`, `transaction-plan` and `projection-documents` modules; no workflow runs the rest or the report check yet (`[local]` in `AGENTS.md`). `ci: yes` in the Results table means a check can run in CI (it is not `local-only`), not that a workflow runs it.
 
 ## Verdict per tool
 
@@ -10,7 +10,7 @@ The criterion (owner grill 2026-12-19) is whether the tool caught a real bug.
 
 - **fast-check: yes.** 29 checks on the real code are behind 13 of the 14 findings below: 10 are defects a failing check reproduces, `r7-gap` is a gap in the policy, `term-only-timeout` is hardening, and `registry-race` was found by reading the code, not reproduced. Among the reproduced defects are two that lose user data (`gitignore-bytes`, `orphan-begin`) and one that deletes a file the plan never named (`trailing-slash`). It fits most pure or dependency-injected code and runs in about a tenth of a second per check.
 - **TLA-ts: yes, once.** 6 checks. A crash step added to the hand model of the mutation lock broke `lock => some process is mutating` (exit 12): `orphan-lock`. Elsewhere it re-proved rules already tested. It runs extracted real code only for small pure helpers (`verbs.ts` nextLine, `runtime/detect.ts`); classes, async code and process I/O stay out of reach.
-- **Quint: no, removed 2026-12-24** (plan `formal-domains`). Its 5 checks were hand models and none found a bug. Each restated a state machine that fast-check samples on the real code, so a model and the code could drift apart without a failing check. The plan maps each check to the one that still covers it, and names the one invariant dropped.
+- **Quint: no, removed 2026-12-24** (plan `formal-domains`). Its 5 checks were hand models and none found a bug. Each restated a state machine that fast-check samples on the real code, so a model and the code could drift apart without a failing check. The plan maps each check to the one that still covers it.
 
 ## Can one model replace the 10 test-plan-guard.sh rows of plan-invariants.tsv?
 
@@ -36,6 +36,8 @@ Plan `formal-gate` found these and fixed none, since each fix changes a public r
 | null-manifest | `cli/src/installer/manifest.ts` | fast-check | a `null` manifest gives a raw TypeError, not the ManifestError message (exit still 1) | `installer-manifest/TRIAGE.md` | `refuses null` property |
 | term-only-timeout | `cli/src/check/formal.ts` | fast-check | a timeout sends SIGTERM only, never SIGKILL (hardening; also `proof.ts`) | `check-formal/TRIAGE.md` | SIGKILL 3 s after SIGTERM (`formal.test.ts`, `proof.test.ts`) |
 | registry-race | `cli/src/installer/registry.ts` | fast-check | register and unregister rewrite the registry without a lock (read, not reproduced) | `installer-registry/TRIAGE.md` | registry lock and atomic rename; six-process test in `registry.test.ts` (150 of 150 kept) |
+
+Open, found after the fourteen: `update-uninstalled` (`installer/update.ts`, fast-check, plan `formal-domains`): `zhrn update` overwrites a `.monows/WORKFLOW.md` zhrn does not manage and saves no copy. Repro in `installer-uninstall/TRIAGE.md`; reported there and not fixed.
 
 Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/paths.ts` maps `a/b` and `a_b`, and `a/b` and `a_2Fb`, to one saved name; install and update now refuse two managed paths with one saved name), `entryPhase` without a word boundary (`plan/guard.ts`; now needs a boundary before `phase`, with a test).
 
@@ -108,8 +110,8 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 | `cli/src/installer/paths.ts` | fast-check | real code, sampled 200 runs x 7 properties over 6-token paths: injective, escapes, first name is safePath, disjoint on the managed shape, disjoint or refused on any path, the managed set passes the guard, non-vacuous | 0.04s | yes | legacy-name (latent; refused since pilot-fixes) |
 | `cli/src/installer/registry.ts` | fast-check | real code and real file system, sampled 100 runs x 2 properties, 8-op sequences over 3 repos and their symlinks: matches the set, non-vacuous | 0.4s | yes | registry-race (fixed, below) |
 | `cli/src/installer/retirement.ts` | fast-check | real code and real file system, sampled 200 runs x 3 properties over two retired paths x 48 states each: removes or restores only unchanged files, settles every path, non-vacuous | 0.16s | yes | none |
-| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 5 properties (git and not): roundTrip, keepsEdits, gitignoreBytes, emptyAgents, non-vacuous | 10.7s | yes | gitignore-bytes, empty-agents (both fixed) |
-| `cli/src/installer/update.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): no-op after install, refuses an edited block, non-vacuous | 0.8s | yes | none |
+| `cli/src/installer/uninstall.ts` | fast-check | real code and real file system, sampled 30 runs x 9 properties (git and not): roundtrip.fc.ts (roundTrip, keepsEdits, gitignoreBytes, emptyAgents, non-vacuous), preserved.fc.ts (preserved over up to 7 commands, non-vacuous), edits.fc.ts (originalSurvivesEdits over up to 8 commands and edits, non-vacuous) | 15.5s | yes | gitignore-bytes, empty-agents (both fixed), update-uninstalled (open) |
+| `cli/src/installer/update.ts` | fast-check | real code and real file system, sampled 30 runs x 3 properties (git and not): no-op after install, refuses an edited block, non-vacuous | 0.8s | yes | update-uninstalled (open) |
 | `cli/src/paths/index.ts` | fast-check | real code, sampled 2000 runs over a 16-character glob alphabet: an escaped path matches itself and only itself (case-sensitive), `*` matches all, `dir/*` iff the path starts with `dir/`, pathLists matches a reference parser | 0.1s | yes | none |
 | `cli/src/plan/baseline.ts` | fast-check | real code, sampled 200 runs over plans with one `## Log`: exactlyOnce, non-vacuous | 0.05s | yes | two-logs (fixed) |
 | `cli/src/plan/block.ts` | fast-check | real code, sampled 300 runs: roundTrip (parse∘serialize, end, blockEnd), non-vacuous | 0.7s | yes | none |
