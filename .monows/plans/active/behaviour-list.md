@@ -4,6 +4,7 @@ lane: high-risk
 base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=127
 phase: list
 p: list 1 output,unit,integration	cd cli && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test	cd cli && bun tests/replay/commands.ts	cd cli && bun tests/replay/commands.ts --self-test	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-behaviour-list.sh --frozen-selftest	bash scripts/ci/test-behaviour-list.sh --size-selftest	cd cli && bun run typecheck
+v: list 1 APPROVED full independent opus 9db33528d22a0ad3cfcb35f4568174ab6072b5f9 c9855e5f9eaf
 ---
 ---
 status: active
@@ -35,7 +36,7 @@ lane: high-risk
 - constraints: no edit to `cli/src` or an existing test; full Git history is needed for the replay. CI runs every command of the phase check but the typecheck, which `build-test` runs, and not `--all`: its plan rules take over 6 minutes.
 - recovery: the branch adds files, one CI step and gate-command lines; revert its commits.
 - phase_slug: `list`
-  status: planned
+  status: done
   - goal: R1 to R6 | depends_on: none
   - surfaces: `cli/tests/replay/plan-history.ts`, `cli/tests/replay/plan-history.expected.tsv`, `cli/tests/replay/commands.ts`, `cli/tests/replay/commands.expected.json`, `scripts/ci/test-behaviour-list.sh`, `.monows/research/zhrn-autopilot-fde/modules.md`, `.github/workflows/cli-ci.yml`, `AGENTS.md` (§ Gate Commands) | avoided: `cli/src/**`, existing tests, other workflows
   - escalate_when: a listed behaviour differs between the baseline and master.
@@ -54,10 +55,27 @@ lane: high-risk
 - 2026-12-25T14:23:08Z — list — decision — review of 0b9c2be5, frozen check: an empty --base is a usage error (exit 2), a base without recorded command answers prints a warning, a key recorded twice is refused, and text after a closing brace no longer escapes the reader; AGENTS.md names --base for a stacked branch; the size row says policy.ts is kept, so the PR that pays it back deletes the row; each case was accepted by the old script in a scratch clone and has a self-test
 
 ## Validation
+- 2026-12-25T14:33:04Z — phase `list` — verdict: APPROVED — mode: full
+  - `cd cli && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test` — exit 0
+  - `cd cli && bun tests/replay/commands.ts` — exit 0
+  - `cd cli && bun tests/replay/commands.ts --self-test` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh --frozen-selftest` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh --size-selftest` — exit 0
+  - `cd cli && bun run typecheck` — exit 0
+  - scope: on target — the replays, the module table, their check and its CI step; no edit in cli/src
+  - proof_classes: output, unit, integration
+  - requirements: R1 to R6 met
+  - rollback_point: 2e762d52
+  - requests: F7 minor scripts/ci/test-behaviour-list.sh:128 no warning when the base is HEAD (local run on master only) | F8 minor scripts/ci/test-behaviour-list.sh:97 the line reader misses hand-formatted JSON that --record never writes
+  - proof_gaps: macOS and --all not run after the last change; judge independence is declared, not proven
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 9db33528d22a0ad3cfcb35f4568174ab6072b5f9
 
 ## Current State and Next Action
 - active_phase: list
-- lifecycle_status: active
+- lifecycle_status: in-progress
 - blockers: none
-- open_items: none
-- exact_next_action: independent review of the final head, then `zhrn plan gate list`
+- open_items: close the plan
+- exact_next_action: zhrn plan close --plan behaviour-list
