@@ -73,6 +73,7 @@ describe('R2: draft, then lock', () => {
     ['a leftover <...>', goal('- actors: <who uses it>'), 'owner'],
     ['a requirement with no backticked command', [...GOAL.slice(0, 3), REQUIREMENT.replaceAll('`', '')], 'owner'],
     ['one of two requirements with no backticked command', goal('  - R2: it is fast | acceptance: by eye | source: owner'), 'owner'],
+    ['a requirement without an id', goal('  - it is fast | acceptance: `false` | source: owner'), 'owner'],
     ['--by agent without an assumptions: line', GOAL, 'agent'],
   ]
   for (const [name, lines, by] of bad) {

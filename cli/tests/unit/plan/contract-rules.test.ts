@@ -39,8 +39,11 @@ describe('goalProblem', () => {
   const bad: [string, string[] | null, string, RegExp][] = [
     ['no Goal', null, 'owner', /no ## Goal/],
     ['a second Goal', [...GOAL, '', '## Goal', ...GOAL], 'owner', /two ## Goal sections \(second at line 13\)/],
+    ['a second Goal with spaces after it', [...GOAL, '', '## Goal \r', ...GOAL], 'owner', /two ## Goal sections \(second at line 13\)/],
     ['no requirement', GOAL.slice(0, 3), 'owner', /no requirement/],
     ['a requirement without a command', goal('  - R2: fast | acceptance: by eye | source: owner'), 'owner', /^R2 has no acceptance command/],
+    ['a command that holds the word source:', goal('  - R2: x | acceptance: `true` and `a | source: b` | source: owner'), 'owner', /^R2 has no acceptance command/],
+    ['a command that holds the word acceptance:', goal('  - R2: x | acceptance: `true` and `grep acceptance: f` | source: owner'), 'owner', /^R2 has no acceptance command/],
     ['a placeholder in the text', goal('- actors: <who uses it>'), 'owner', /leftover <\.\.\.>$/],
     ['a placeholder that wraps', goal('- actors: <who', '  uses it>'), 'owner', /leftover/],
     ['a placeholder in a command', goal(req('R2', 'curl <url>')), 'owner', /^R2 has a leftover/],
@@ -50,9 +53,36 @@ describe('goalProblem', () => {
   for (const [name, lines, by, why] of bad) {
     test('refuses ' + name, () => expect(goalProblem(plan([], lines), by)).toMatch(why))
   }
+  // Each holds a command that no proof set would be asked for. The fixture's Goal starts at line 8 and its R1 at line 11.
+  const R2 = 'it is good | acceptance: ' + TICK + 'false' + TICK
+  const lost: [string, string[], number][] = [
+    ['an item without an id', goal('  - ' + R2), 12],
+    ['a bold id', goal('  - **R2**: ' + R2), 12],
+    ['a lower-case id', goal('  - r2: ' + R2), 12],
+    ['an id with a letter', goal('  - R2a: ' + R2), 12],
+    ['another bullet', goal('  * R2: ' + R2), 12],
+    ['three spaces', goal('   - R2: ' + R2), 12],
+    ['four spaces', goal('    - R2: ' + R2), 12],
+    ['a number', goal('  1. R2: ' + R2), 12],
+    ['a carriage return', goal('  - R2: ' + R2 + '\r'), 12],
+    ['no bullet', goal('    R2: ' + R2), 12],
+    ['a second list', goal('- requirements:', '  - R2: ' + R2), 12],
+    ['a list under another key', goal('- more:', '  - R2: ' + R2), 13],
+    ['a line above the keys', ['R2: ' + R2, ...GOAL], 8],
+  ]
+  for (const [name, lines, line] of lost) {
+    test('refuses a requirement no reader takes: ' + name, () => expect(goalProblem(plan([], lines), 'owner')).toMatch(new RegExp('^line ' + line + ' is not a requirement')))
+  }
+  test('accepts a requirement that wraps, and the word acceptance: in code', () => {
+    const wraps = goal('  - R2: the ' + TICK + 'acceptance:' + TICK + ' part is read', '    | acceptance: ' + TICK + 'true' + TICK, '- note: see ' + TICK + 'acceptance:' + TICK)
+    expect(goalProblem(plan([], wraps), 'owner')).toBeNull()
+  })
+  test('a limit and a link are no placeholders', () => {
+    expect(goalProblem(plan([], goal('- note: p95 <25 ms and rc>0, n <= 3 and m > 1, see <https://example.com/a>')), 'owner')).toBeNull()
+  })
   test('accepts a filled Goal, placeholders in code outside a command, and redirects', () => {
     expect(goalProblem(plan([]), 'owner')).toBeNull()
-    expect(goalProblem(plan([], goal('- note: run ' + TICK + 'show <slug>' + TICK, req('R2', 'sort < in > out'))), 'owner')).toBeNull()
+    expect(goalProblem(plan([], goal(req('R2', 'sort < in > out'), '- note: run ' + TICK + 'show <slug>' + TICK)), 'owner')).toBeNull()
   })
   test('agent passes once the assumptions are stated, on the line or below it', () => {
     expect(goalProblem(plan([], goal('- assumptions: none')), 'agent')).toBeNull()

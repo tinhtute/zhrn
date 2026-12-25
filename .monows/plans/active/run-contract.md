@@ -74,6 +74,7 @@ lane: high-risk
 - 2026-12-25T16:42:27Z — contract/T6 — done — CONTRACT.md, WORKFLOW.md and its mirror, AGENTS.md, CHANGELOG.md; four recorded install answers changed with a reason each; CI runs the --forward replay
 - 2026-12-25T16:42:27Z — contract — decision — restacked on core-plan-model and joined: the guard half (#469) and the verb half (#470) are cherry-picked here, so #468 is the one PR to review and merge
 - 2026-12-25T16:42:37Z — contract — decision — cli/tests/formal/_lib/mutant.ts is in the installer domain of the proof policy, so the proof set gains its two checks byte for byte
+- 2026-12-25T16:58:54Z — contract — decision — review of e9d52fd8 asked for changes: lock dropped a requirement line it could not read, and closed without its command; the guard refused a draft block over an old plan without phases, which the changelog and the skills tell people to write; both fixed with tests seen failing first, and the handoff text now says to keep the approved commit until the plan is closed
 
 ## Validation
 
@@ -81,5 +82,5 @@ lane: high-risk
 - active_phase: contract
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: an independent gate; the base line names 3cb8111e, which the restack left outside this branch
+- open_items: an independent gate after the review fixes; the base line names 3cb8111e, which the restack left outside this branch
 - exact_next_action: check full phase contract with an independent judge

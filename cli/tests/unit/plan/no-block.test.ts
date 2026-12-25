@@ -143,3 +143,31 @@ describe('R6: an old plan that migrate refuses can be fixed and migrated in one 
     }
   })
 })
+
+describe('R6: an old plan without phases becomes a draft', () => {
+  const BARE = '---\nstatus: active\nlane: normal\n---\n# alpha\n\n## Goal\n- outcome: x\n\n## Log\n- 2026-01-01T00:00:00Z — none — decision — keep it small\n\n## Validation\n'
+
+  for (const [name, text] of [['with a lane', BARE], ['without frontmatter', BARE.slice(BARE.indexOf('# alpha'))]] as const) {
+    test('accepts what zhrn plan new writes over one ' + name, async () => {
+      const r = withOld(text)
+      expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(0)
+      r.git('add', PLAN)
+      expect(await r.guard()).toEqual(ACCEPTED)
+    })
+  }
+  test('refuses it over a plan with a phase or a verdict', async () => {
+    const verdict = old().slice(old().indexOf('- 2026-01-01T00:00:00Z — phase'))
+    for (const text of [old('see the script'), BARE + verdict, BARE + '- phase_slug: build\n']) {
+      const r = withOld(text)
+      r.put(PLAN, planText(['lane: normal'], text))
+      const result = await r.guard()
+      expect(result.code).toBe(1)
+      expect(result.err).toContain('a block was added over an old-shape plan')
+    }
+  })
+  test('refuses it when a decision is dropped', async () => {
+    const r = withOld(BARE)
+    r.put(PLAN, planText(['lane: normal'], BARE.replace(/- 2026.*\n/, '')))
+    expect((await r.guard()).err).toContain('append-only')
+  })
+})

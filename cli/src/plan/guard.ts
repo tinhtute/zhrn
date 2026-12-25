@@ -1150,7 +1150,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     // byte-identical migrate adds nothing and any other line, field or close is judged as usual.
     const gainsBlock = parsed.ok && oldText !== null && oldText !== '' && oldPlan !== null && !oldPlan.ok && oldPlan.reason === 'absent'
     if (gainsBlock) {
-      const { planMigration, MigrateError } = await import('./migrate')
+      const { planMigration, MigrateError, noHistory } = await import('./migrate')
       const body = text.slice(parsed.plan.end)
       const lost = lostHistory(oldText, body)
       if (lost !== null) {
@@ -1174,7 +1174,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         } catch {
           // Refused below, with the reason the old text gave.
         }
-        if (oldBlock === null) {
+        // Without a phase or a verdict in the old text there is nothing to migrate: it is judged as a new plan.
+        if (oldBlock === null && !noHistory(shown(oldText))) {
           // Fail closed: a block migrate would not write is not judged as a new plan over old history.
           refusals.push({
             field: slug + ' block',

@@ -7,8 +7,8 @@
 import { answered, changedSinceApproval, lastAnswer, mayAnswer, type Goal, type Plan } from './model'
 import type { Ask } from './types'
 
-/** A template placeholder nobody filled in, on one list item. A shell redirect pair (< in > out) is not one. */
-const PLACEHOLDER = /<[^\s<>](?:[^<>\n]|\n(?!\s*- ))*(?<!\s)>/
+/** A template placeholder nobody filled in, on one list item. A shell redirect pair (< in > out), a limit (<25 ms) and a <https://...> link are not. */
+const PLACEHOLDER = /<(?!\d|=|https?:\/\/)[^\s<>](?:[^<>\n]|\n(?!\s*- ))*(?<!\s)>/
 const CODE_SPAN = /`(?:[^`\n]|\n(?!\s*- ))+`/g
 
 /** R4, G1: the first acceptance command that no current proof set holds byte for byte; null when none, or when the plan has no contract or no phases. */
@@ -33,6 +33,7 @@ export function oneGoal(plan: Plan): Goal | string {
 export function goalProblem(plan: Plan, by: string): string | null {
   const goal = oneGoal(plan)
   if (typeof goal === 'string') return goal
+  if (goal.unread !== null) return `line ${goal.unread} is not a requirement as in - R1: <text> | acceptance: ...`
   if (goal.requirements.length === 0) return 'the Goal has no requirement line R1:'
   for (const { id, checks } of goal.requirements) {
     if (checks.length === 0) return `${id} has no acceptance command in backticks`

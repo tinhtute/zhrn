@@ -26,6 +26,8 @@ export interface Goal {
   bytes: string
   /** The 1-based line in the file of a second `## Goal`, which no reader looks into; null when there is one Goal. */
   second: number | null
+  /** The 1-based line in the file of the first line that looks like a requirement and is in none of `requirements`; null without one. */
+  unread: number | null
   outcome: string | null
   successSignal: string | null
   requirements: Requirement[]
@@ -201,25 +203,43 @@ function requirement(item: string): Requirement | null {
   if (m === null) return null
   const [rest = '', source = null] = (m[2] as string).split(/\s\|\s+source:\s*/)
   const [text = '', acceptance = ''] = rest.split(/\s(?:\|\s+)?acceptance:\s*/)
-  return { id: m[1] as string, text, checks: [...acceptance.matchAll(/`([^`]+)`/g)].map((c) => c[1] as string), source }
+  // An odd backtick: a split fell inside a command, so the commands after it are not known. None is given, which lock refuses.
+  const checks = acceptance.split('`').length % 2 === 0 ? [] : [...acceptance.matchAll(/`([^`]+)`/g)].map((c) => c[1] as string)
+  return { id: m[1] as string, text, checks, source }
 }
 
-function parseGoal(lines: string[], second: number | null): Goal {
+const ACCEPTANCE = /\bacceptance:/gi
+/** The acceptance: parts of a text, outside its code spans. */
+const acceptances = (text: string): number => (text.replace(/`[^`\n]*`/g, '').match(ACCEPTANCE) ?? []).length
+
+/** above: the lines of the file before the first of `lines`. */
+function parseGoal(lines: string[], second: number | null, above: number): Goal {
   // `- key: value` with `  - item` lines below it; any other line continues the one above.
   const keys = new Map<string, string[]>()
   let items: string[] = []
-  for (const line of lines) {
+  let listing = false
+  let unread: number | null = null
+  for (const [i, line] of lines.entries()) {
     const key = /^- ([\w-]+):\s*(.*)$/.exec(line)
     const item = /^ {2}- (.*)$/.exec(line)
-    if (key !== null) keys.set(key[1] as string, (items = [key[2] as string]))
-    else if (item !== null) items.push(item[1] as string)
+    const again = key?.[1] === 'requirements' && keys.has('requirements')
+    if (key !== null) {
+      listing = key[1] === 'requirements'
+      keys.set(key[1] as string, (items = [key[2] as string]))
+    } else if (item !== null) items.push(item[1] as string)
     else if (line.trim() !== '' && items.length > 0) items.push(`${items.pop()} ${line.trim()}`.trim())
+    // In the list: an item without its R<n>:, a bullet at another depth, a second acceptance: part. Outside it: any acceptance: part.
+    const lost = listing && key === null
+      ? (item === null ? /^\s*(?:[-*+]|\d+[.)])\s/.test(line) : requirement(item[1] as string) === null) || acceptances(items[items.length - 1] ?? '') > 1
+      : acceptances(line) > 0
+    if (unread === null && (again || lost)) unread = above + i + 1
   }
   const value = (key: string): string | null => keys.get(key)?.[0] || null
   const listed = (key: string): string[] => keys.get(key)?.slice(1) ?? []
   return {
     bytes: lines.join('\n').replace(/(?:\n[^\S\n]*)+$/, ''),
     second,
+    unread,
     outcome: value('outcome'),
     successSignal: value('success_signal'),
     requirements: listed('requirements').map(requirement).filter((r) => r !== null),
@@ -252,10 +272,11 @@ export function readBody(text: string, from: number): PlanBody {
     goal: once(() => {
       const start = lines().indexOf('## Goal')
       if (start === -1) return null
-      const second = lines().indexOf('## Goal', start + 1)
+      const second = lines().findIndex((line, i) => i !== start && line.trimEnd() === '## Goal')
+      const above = text.slice(0, from).split('\n').length
       const rest = lines().slice(start + 1)
       const end = rest.findIndex((line) => line.startsWith('## '))
-      return parseGoal(end === -1 ? rest : rest.slice(0, end), second === -1 ? null : text.slice(0, from).split('\n').length + second)
+      return parseGoal(end === -1 ? rest : rest.slice(0, end), second === -1 ? null : above + second, above + start)
     }),
     log: once(() => {
       // Text read one character per byte spells the dash as three characters; in any other text those three are not a dash.

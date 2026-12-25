@@ -233,6 +233,19 @@ describe('R11: only this plan may differ from the approved commit', () => {
       expect(existsSync(join(r.dir, 'ran'))).toBe(false)
     })
   }
+  test('a commit that moved a submodule is refused, also where .gitmodules says to ignore it', async () => {
+    const { r, seen } = gated()
+    r.put('.gitmodules', '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n')
+    r.git('update-index', '--add', '--cacheinfo', '160000,' + seen + ',sub')
+    r.git('commit', '-q', '-m', 'chore: submodule')
+    const pinned = r.git('rev-parse', 'HEAD')
+    await answer(r, 'deploy', 'yes', 'owner', pinned)
+    await answer(r, 'accept', 'yes', 'client', pinned)
+    r.git('update-index', '--cacheinfo', '160000,' + pinned + ',sub')
+    r.git('commit', '-q', '-m', 'chore: move it')
+    const moved = r.git('rev-parse', 'HEAD')
+    expect(await refused(r, () => mayDeploy(r, moved))).toMatch('changed after the approval: sub')
+  })
   test('deploy and accept on two commits that differ approve neither', async () => {
     const { r, seen } = gated()
     const later = change(r)
