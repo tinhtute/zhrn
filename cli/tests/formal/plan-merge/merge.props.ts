@@ -4,7 +4,7 @@
 
 import { array, constant, constantFrom, integer, oneof, property, record, subarray, tuple, uniqueArray, type Arbitrary } from 'fast-check'
 import type * as Merge from '../../../src/plan/merge'
-import { LANES, type Base, type Block, type BlockRecord, type Phase, type ProofClass } from '../../../src/plan/types'
+import { LANES, type AnswerLine, type Base, type Block, type BlockRecord, type Phase, type ProofClass } from '../../../src/plan/types'
 import type { Prop } from '../_lib/fc'
 
 type MergeModule = Pick<typeof Merge, 'mergeBlocks' | 'sortRecords' | 'recordKey'>
@@ -70,6 +70,16 @@ function sides(m: MergeModule): Arbitrary<[Block, Block, Block]> {
   })
 }
 
+/** Three blocks under one contract. Each side answered 0 to 2 more asks than o, or the same ones: some only one side did, some both. */
+const answerSides: Arbitrary<[Block, Block, Block]> = tuple(...[2, 2, 2].map((maxLength) => array(tuple(constantFrom('deploy' as const, 'accept' as const, 'live' as const), constantFrom('yes' as const, 'no' as const)), { maxLength }))).map(([o = [], a = [], b = []]) => {
+  const block = (said: ['deploy' | 'accept' | 'live', 'yes' | 'no'][]): Block => {
+    const seq = { deploy: 0, accept: 0, live: 0 }
+    const records = said.map(([ask, answer]): AnswerLine => ({ kind: 'a', ask, seq: (seq[ask] += 1), answer, by: 'owner', sha: 'a'.repeat(40), contractHash: '0123456789ab' }))
+    return { version: 1, lane: 'normal', base: null, contract: { until: 'live', decides: 'owner', accepts: 'client' }, phases: PHASES, records }
+  }
+  return [block(o), block([...o, ...a]), block([...o, ...b])]
+})
+
 const same = (x: unknown, y: unknown): boolean => JSON.stringify(x) === JSON.stringify(y)
 
 export function mergeProps(m: MergeModule): Record<string, Prop> {
@@ -102,6 +112,19 @@ export function mergeProps(m: MergeModule): Record<string, Prop> {
       const x = m.mergeBlocks(o, a, b)
       const y = m.mergeBlocks(o, b, a)
       return x.ok || y.ok || (x.field === y.field && x.rule === y.rule)
+    }),
+    // Answers: a clean merge holds one side's list, in its order, and every other list is the start of it.
+    // The verdict and the block do not depend on the side.
+    answerOrder: property(answerSides, ([o, a, b]) => {
+      const x = m.mergeBlocks(o, a, b)
+      if (!same(x, m.mergeBlocks(o, b, a))) return false
+      const [short, long] = a.records.length < b.records.length ? [a.records, b.records] : [b.records, a.records]
+      const oneList = same(short, long.slice(0, short.length))
+      return x.ok ? oneList && same(x.block.records, long) : !oneList
+    }),
+    answersNonVacuous: property(array(answerSides, { minLength: 100, maxLength: 100 }), (batch) => {
+      const ok = batch.filter(([o, a, b]) => m.mergeBlocks(o, a, b).ok).length
+      return ok >= 10 && batch.length - ok >= 5
     }),
     // Not vacuous: in every batch of 50 generated triples, at least 10 merge cleanly and at least 5 conflict.
     nonVacuous: property(array(arb, { minLength: 50, maxLength: 50 }), (batch) => {

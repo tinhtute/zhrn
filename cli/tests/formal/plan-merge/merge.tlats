@@ -20,7 +20,7 @@ let rb: number[] = []
 let la = 'normal'
 let lb = 'normal'
 
-const blk = (ids: number[], lane: string) => ({ version: 1, lane, base: null, phases: PHASES, records: ids.map((i) => POOL[i]) })
+const blk = (ids: number[], lane: string) => ({ version: 1, lane, base: null, contract: null, phases: PHASES, records: ids.map((i) => POOL[i]) })
 // Records 0 and 1 share a key (p build 1) with different bytes: one side holds at most one of them.
 const sameKey = (i: number, j: number) => i === j || (i < 2 && j < 2)
 const add = (rs: number[], i: number) => (rs.length < 2 && !rs.some((j) => sameKey(i, j)) ? [...rs, i] : rs)

@@ -8,7 +8,7 @@
 // (MAX = 4: 1086 states in about 4 s; MAX = 6 did not finish in 300 s).
 // The invariants check that each command nextLine suggests is one the verbs would accept.
 // @any Block BlockRecord Phase Lane Verdict ProofSet VLine EndLine
-// @decl src/plan/verbs.ts isBlocked laneOk laneGate nextLine
+// @decl src/plan/verbs.ts isBlocked laneOk laneGate openPhases readyWord nextLine
 // @decl src/plan/model.ts approvable phaseDone
 // @decl src/plan/block.ts proofPayload currentProofSet lastVLine nextSeq isEndLine endLine
 // @decl src/plan/types.ts END_WORD
