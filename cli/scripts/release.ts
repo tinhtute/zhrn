@@ -37,15 +37,15 @@ if (only !== undefined && !(only in targets)) {
   throw new Error(`unknown target '${only}'; expected one of ${Object.keys(targets).join(', ')}`)
 }
 
-function build(asset: Asset): string {
-  const binaryDir = join(outputRoot, asset)
-  mkdirSync(binaryDir, { recursive: true })
-  const outfile = join(binaryDir, 'zhrn')
-  rmSync(outfile, { force: true })
-  const result = run(process.execPath, [
+// The one list of release build flags: scripts/ci/bench-plan-latency.sh reads it through
+// --print-build-args, so the latency gate times the kind of binary a release ships.
+function buildArgs(asset: Asset, outfile: string): string[] {
+  return [
     'build',
     entry,
     '--compile',
+    // Each command loads only its own code (R3 of plan released-latency).
+    '--splitting',
     '--target',
     targets[asset],
     '--outfile',
@@ -54,8 +54,15 @@ function build(asset: Asset): string {
     '--no-compile-autoload-bunfig',
     '--define',
     `process.env.ZHRN_VERSION=${JSON.stringify(version)}`,
-  ])
-  requireOk(result, `build ${asset}`)
+  ]
+}
+
+function build(asset: Asset): string {
+  const binaryDir = join(outputRoot, asset)
+  mkdirSync(binaryDir, { recursive: true })
+  const outfile = join(binaryDir, 'zhrn')
+  rmSync(outfile, { force: true })
+  requireOk(run(process.execPath, buildArgs(asset, outfile)), `build ${asset}`)
 
   const archive = join(outputRoot, `zhrn_${asset}.tar.gz`)
   rmSync(archive, { force: true })
@@ -103,6 +110,13 @@ function smokeLinux(binary: string): void {
     rmSync(repo, { recursive: true, force: true })
     rmSync(config, { recursive: true, force: true })
   }
+}
+
+if (process.argv.includes('--print-build-args')) {
+  // One argument per line, without building or touching dist-release.
+  const asset = only ?? 'darwin_arm64'
+  console.log(buildArgs(asset, join(outputRoot, asset, 'zhrn')).join('\n'))
+  process.exit(0)
 }
 
 rmSync(outputRoot, { recursive: true, force: true })

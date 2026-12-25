@@ -1,13 +1,15 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, resolve, relative } from 'node:path'
 import { routes } from '../../src/routes'
-import { testEnv } from '../helpers'
+import { removeTempDirs, tempDir, testEnv } from '../helpers'
 
 const root = resolve(import.meta.dir, '..', '..')
 const cli = join(root, 'src', 'cli.ts')
+
+afterAll(removeTempDirs)
 
 function run(args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', env: testEnv() })
@@ -113,9 +115,88 @@ test('package output is deterministic across independent temporary roots', () =>
   expect(result.stdout).toContain('package output deterministic:')
 })
 
-test('release build does not enable Bun bytecode (ADR 0023 decision 6)', () => {
-  const source = readFileSync(join(root, 'scripts', 'release.ts'), 'utf8')
-  expect(source).toContain("'--compile'")
-  const enabled = /['"]--bytecode['"]|bytecode\s*:/.test(source)
-  expect(enabled, 'release.ts must not pass --bytecode (ADR 0023 decision 6)').toBe(false)
+describe('release build', () => {
+  const release = join(root, 'scripts', 'release.ts')
+
+  function buildArgs(): string[] {
+    const result = spawnSync(process.execPath, [release, '--print-build-args'], { cwd: root, encoding: 'utf8', env: testEnv() })
+    expect(result.status, result.stderr).toBe(0)
+    return result.stdout.trimEnd().split('\n')
+  }
+
+  test('does not enable Bun bytecode (ADR 0023 decision 6)', () => {
+    const source = readFileSync(release, 'utf8')
+    expect(source).toContain("'--compile'")
+    const enabled = /['"]--bytecode['"]|bytecode\s*:/.test(source)
+    expect(enabled, 'release.ts must not pass --bytecode (ADR 0023 decision 6)').toBe(false)
+  })
+
+  test('compiles with --splitting and without consumer config', () => {
+    const flags = ['--compile', '--splitting', '--no-compile-autoload-dotenv', '--no-compile-autoload-bunfig']
+    expect(buildArgs()).toEqual(expect.arrayContaining(flags))
+    expect(buildArgs().some((arg) => arg.startsWith('--bytecode'))).toBe(false)
+  })
+
+  test('the latency gate builds with the release flags', () => {
+    const bench = join(root, '..', 'scripts', 'ci', 'bench-plan-latency.sh')
+    const result = spawnSync('bash', [bench, '--flags-selftest'], { cwd: root, encoding: 'utf8', env: testEnv() })
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0)
+  })
+
+  // The host's own target, so the binary runs here and no other Bun is downloaded.
+  test('release flags give identical binaries, and every command starts from one', () => {
+    const args = buildArgs()
+    args.splice(args.indexOf('--target'), 2)
+    const dir = tempDir('zhrn-release-flags-')
+    const outfile = args.indexOf('--outfile') + 1
+    const [first, second] = ['a', 'b'].map((name) => {
+      const binary = join(dir, name, 'zhrn')
+      const built = spawnSync(process.execPath, args.map((arg, index) => (index === outfile ? binary : arg)), { cwd: root, encoding: 'utf8', env: testEnv() })
+      expect(built.status, built.stderr).toBe(0)
+      return binary
+    }) as [string, string]
+    expect(readFileSync(first).equals(readFileSync(second))).toBe(true)
+
+    const repo = join(dir, 'repo')
+    const env = testEnv({ HOME: dir, XDG_CONFIG_HOME: join(dir, 'config') })
+    expect(spawnSync('git', ['init', '-q', repo], { env }).status).toBe(0)
+    const commit = ['-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '--allow-empty', '-m', 'init']
+    expect(spawnSync('git', commit, { cwd: repo, env }).status).toBe(0)
+    // One row per command, in order: exit code, and text its own code prints.
+    const commands: [args: string[], status: number, output: string][] = [
+      [['--version'], 0, 'zhrn version '],
+      [['--help'], 0, 'zhrn uninstall'],
+      [['install'], 0, 'installed'],
+      [['update', '--check'], 0, ''],
+      [['update'], 0, 'update complete.'],
+      [['plan', '--help'], 0, 'usage: zhrn plan'],
+      [['plan', 'new', 'demo', '--lane', 'normal', '--phase', 'main', '--classes', 'unit', '--proof', 'test -d .git'], 0, ''],
+      [['plan', 'status'], 0, 'main'],
+      [['plan', 'next'], 0, 'main'],
+      [['plan', 'log', 'main', 'decision', 'started'], 1, 'no ## Log section'],
+      [['plan', 'block', 'main'], 0, ''],
+      [['plan', 'baseline', '--list'], 2, 'no gate commands found'],
+      [['plan', 'guard', '--staged'], 0, ''],
+      [['check', '--help'], 0, 'usage: zhrn check'],
+      [['check', 'risk', '--help'], 0, 'Usage: zhrn check risk'],
+      [['check', 'panel', '--help'], 0, 'usage: zhrn check panel'],
+      [['check', 'proof', '--', 'test -d .git'], 0, 'PASS'],
+      [['check', 'formal', '--help'], 0, 'Usage: zhrn check formal'],
+      [['check', 'worktree', '--help'], 0, 'Usage: zhrn check worktree'],
+      [['git', '--help'], 0, 'zhrn git'],
+      [['git', 'scan'], 0, 'ok'],
+      [['git', 'group'], 0, ''],
+      [['pr', '--help'], 0, 'usage: zhrn pr'],
+      [['pr', 'state'], 2, 'usage'],
+      [['runtime', 'detect', '--json'], 0, '"matched"'],
+      [['teamwork', 'conformance', '--runtime', 'mock'], 0, 'first post-pickup turn'],
+      [['uninstall'], 0, 'removed'],
+    ]
+    for (const [command, status, output] of commands) {
+      const result = spawnSync(first, command, { cwd: repo, encoding: 'utf8', env })
+      const printed = result.stdout + result.stderr
+      expect(result.status, `zhrn ${command.join(' ')}: ${printed}`).toBe(status)
+      expect(printed, `zhrn ${command.join(' ')}`).toContain(output)
+    }
+  }, 60_000)
 })
