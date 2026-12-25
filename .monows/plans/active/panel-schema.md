@@ -42,6 +42,7 @@ p: panel 1 output,unit,property	cd cli && bun run typecheck && bun test tests/un
   - phase check: `cd cli && bun run typecheck && bun test tests/unit/check` `cd cli && bun tests/unit/check/panel-base.ts 20000` `test $(wc -l < cli/src/check/panel.ts) -le 360` `bash scripts/ci/test-formal-pilot.sh --check-report` `bash scripts/ci/test-zhrn-ts.sh --release`
 
 ## Log
+- 2026-12-25T12:23:55Z — panel — decision — NOTICE.md now ships in every release archive (coordinator follow-up; adds cli/scripts/release.ts and scripts/ci/test-install-zhrn.sh to the surfaces): the installers of cli/v0.41.0 to cli/v0.49.0 each installed the new darwin_arm64 archive and left only zhrn
 
 ## Validation
 

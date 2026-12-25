@@ -92,7 +92,9 @@ case "${1:-}/${2:-}" in
       payload_dir="$(mktemp -d)"
       printf '#!/usr/bin/env bash\necho "zhrn 9.9.9-test"\n' >"$payload_dir/zhrn"
       chmod +x "$payload_dir/zhrn"
-      tar -czf "${target_dir}/${target_asset}" -C "$payload_dir" zhrn
+      # The same two files cli/scripts/release.ts packs.
+      echo "notice" >"$payload_dir/NOTICE.md"
+      tar -czf "${target_dir}/${target_asset}" -C "$payload_dir" zhrn NOTICE.md
       rm -rf "$payload_dir"
       wrote_asset=1 archive_asset="$target_asset"
     done
@@ -206,6 +208,7 @@ scenario_s2_stale_draft_installs_newest_published() {
   expect_eq "exit code" 0 "$exit_code" || failures=1
   expect_eq "exactly one download" 1 "$(count_downloads "$CALLS_LOG")" || failures=1
   expect_file_has "download targets newest published tag" "$CALLS_LOG" "downloaded-tag: v0.13.0" || failures=1
+  expect_eq "only the binary is installed, not the archive's NOTICE.md" zhrn "$(ls -A "$INSTALL_TARGET_DIR")" || failures=1
   expect_file_has "lookup selects only zhrn releases" "$CALLS_LOG" 'startswith("zhrn ")' || failures=1
   expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zhrn 9.9.9-test" || failures=1
   return "$failures"
