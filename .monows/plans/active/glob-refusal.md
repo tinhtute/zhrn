@@ -43,6 +43,7 @@ lane: high-risk
 ## Log
 - 2026-12-24T12:56:14Z — refuse/T1 — start — refuse the five forms, drop the unreachable matcher code
 - 2026-12-24T12:56:14Z — refuse/T1 — done — 584236 generated pairs against the c06c0470 matcher: 0 differences, and it never entered its extended-glob code on a glob that is not refused; risk-history replay 30/30
+- 2026-12-25T12:23:57Z — refuse/T1 — done — fix after REQUEST_CHANGES: the opener scan is linear and follows the matcher bracket rules, the matcher refuses where the base entered extmatch, the step budget is back; 22652777 pairs (seeds 1 to 7) against c06c0470: 0 differences, 3389676 of them refused where the base did not enter its extended glob code on that path
 
 ## Validation
 

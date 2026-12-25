@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { GlobError, globMatches, pathLists, tokenize } from '../../../src/paths'
+import { GLOB_STEP_BUDGET, GlobError, globMatches, pathLists, tokenize } from '../../../src/paths'
 import { raiseLane, reviewGlobs } from '../../../src/plan/guard'
 
 describe('tokenize', () => {
@@ -124,6 +124,26 @@ describe('globMatches', () => {
     }
     expect(() => globMatches('src/@(a|b)', 'x')).toThrow('glob "src/@(a|b)": uses the extended glob "@(", which zhrn does not support')
   })
+
+  test('an extended glob past a bracket that closes early for some character is refused', () => {
+    // A range that ends in "[" takes the "[" of "[:digit:]", so the bracket closes at the first "]".
+    for (const glob of ['[+-[:digit:]@(a|b)[x]', '[aA-[:alpha:]@(b)]', 'src/[--[:alpha:]!(z)/[ab]', '[!+-[:digit:]@(a|b)[x]', '[+-[.x.@(]@(a|b)[x]', '[!([X-[:alpha:]']) {
+      for (const path of ['', 'a', '1ax']) expect(() => globMatches(glob, path), glob).toThrow('uses the extended glob "')
+    }
+    for (const n of [1, 100, 1000, 5000]) {
+      for (const open of ['[', '[.', '[:', '[a-', '[!', '[[.a.]', '[a]', '*']) {
+        expect(() => globMatches(`${open.repeat(n)}@(a)`, 'a'), `${open} x ${n}`).toThrow('uses the extended glob "@("')
+      }
+    }
+  })
+
+  test('a match over the step budget throws GlobError instead of hanging', () => {
+    expect(GLOB_STEP_BUDGET).toBe(1_000_000)
+    const t = performance.now()
+    expect(() => globMatches(`*${'['.repeat(1000)}`, '['.repeat(4000))).toThrow(`over ${GLOB_STEP_BUDGET} steps to match`)
+    for (const open of ['[', '[.', '[:', '[a-']) expect(globMatches(open.repeat(2500), 'a')).toBe(false)
+    expect(performance.now() - t).toBeLessThan(20_000) // a hang guard, not a benchmark
+  }, 30_000)
 
   test('a long path or a long run of brackets answers fast', () => {
     const t = performance.now()

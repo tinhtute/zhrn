@@ -21,8 +21,8 @@ export function tokenize(value: string): string[] {
  * subtree), a bracket takes [:class:], [.sym.], ranges by code point (globasciiranges) and
  * backslash escapes, and an unclosed "[" is literal.
  *
- * An extended glob ?(..) *(..) +(..) @(..) !(..) throws GlobError. An opener that is escaped or
- * inside a bracket is not one, and matches as bash reads it.
+ * An extended glob ?(..) *(..) +(..) @(..) !(..) throws GlobError, whatever the path. An opener
+ * that is escaped or inside a bracket is not one, and matches as bash reads it.
  *
  * Where bash asks libc (wcscoll, wctype), the answer differs between macOS and glibc, so there is
  * no bash behaviour to match. A pattern holding such a construct throws GlobError (fail closed):
@@ -31,6 +31,8 @@ export function tokenize(value: string): string[] {
  * a few globs bash reads by code point (rel-[.]*\/v[0-9.]*); it never lets one through. One libc
  * dependence is kept: a [:class:] tested against a character above ASCII reads Unicode
  * categories (bash's own answer varies by platform there).
+ * A match costing more than GLOB_STEP_BUDGET steps also throws. The budget caps steps, not
+ * time: a long glob on a long path can still take seconds before it answers or throws.
  * Change the port only alongside the bash source.
  */
 export function globMatches(glob: string, path: string): boolean {
@@ -39,7 +41,7 @@ export function globMatches(glob: string, path: string): boolean {
   return new Matcher(glob, path).gmatch(0, 0, null) === 0
 }
 
-/** A glob zhrn refuses to match: an extended glob or a libc-dependent construct. */
+/** A glob zhrn refuses to match: an extended glob, a libc-dependent construct, or a match over the step budget. */
 export class GlobError extends Error {
   constructor(glob: string, reason: string) {
     super(`glob ${JSON.stringify(glob)}: ${reason}`)
@@ -47,10 +49,9 @@ export class GlobError extends Error {
   }
 }
 
-/** A [.sym.] or [:class:] inside a bracket. */
-const SUB = String.raw`\[(?:\.(?:(?!\.\])[^])*\.|:[^\]]*:)\]`
-/** One escaped character, one closed bracket, or (captured) an extended glob opener outside both. */
-const EXTGLOB = new RegExp(String.raw`\\[^]?|\[[!^]?\]?(?:\\[^]|${SUB}|(?!${SUB})[^\]\\])*\]|([!@?+*]\()`, 'gu')
+/** Matcher steps (gmatch and bracket calls) one globMatches call may take; real path globs stay far below it. */
+export const GLOB_STEP_BUDGET = 1_000_000
+
 const CLASS_NAMES = new Set(['alpha', 'upper', 'lower', 'digit', 'xdigit', 'space', 'print', 'punct', 'graph', 'cntrl', 'blank', 'alnum', 'word', 'ascii'])
 const checked = new Map<string, string | null>()
 
@@ -59,8 +60,8 @@ function unsupported(glob: string): string | null {
   let reason = checked.get(glob)
   if (reason !== undefined) return reason
   reason = null
-  const opener = Array.from(glob.matchAll(EXTGLOB), (m) => m[1]).find((o) => o !== undefined)
-  if (opener !== undefined) reason = `uses the extended glob "${opener}", which zhrn does not support`
+  const opener = extglobOpener(glob)
+  if (opener !== null) reason = extended(opener)
   else if (/\[=[^]*?=\]/u.test(glob)) reason = 'looks like an [=c=] equivalence class, which depends on the libc collation'
   else if (/\[\.[^]*?\.\]-[^\]]|-\\?\[\.[^]*?\.\]/u.test(glob)) reason = 'looks like a [.sym.] range endpoint, which depends on the libc collation'
   else {
@@ -76,7 +77,94 @@ function unsupported(glob: string): string | null {
   return reason
 }
 
+const extended = (opener: string): string => `uses the extended glob "${opener}", which zhrn does not support`
 const NUL = '' // the C string terminator: reads past the end see NUL
+const isOpener = (c: string, next: string): boolean => next === '(' && c !== NUL && '+*?@!'.includes(c)
+
+/**
+ * The first extended glob opener that Matcher can reach on some path, or null.
+ *
+ * Where BRACKMATCH closes a bracket depends on the character tested: it reads items until one
+ * matches, then skips to the "]" by simpler rules, so "[aA-[:alpha:]@(b)]" has two ends. The scan
+ * follows both rules, takes every item as one that may match, and counts every end. Each fact at i
+ * depends only on facts to its right, so one pass from right to left costs a constant per character.
+ */
+function extglobOpener(glob: string): string | null {
+  const p = Array.from(glob)
+  const len = p.length
+  const at = (i: number): string => p[i] ?? NUL
+  const NONE = Infinity
+  // Per position i. NONE stands for "no opener", and for "no end": the bracket is unclosed.
+  const outside = new Array<number>(len + 1).fill(NONE) // first opener when matching goes on at i
+  const skip = new Array<number>(len + 1).fill(NONE) // end of a bracket whose match was before i
+  const inside = new Array<number>(len + 1).fill(NONE) // first opener past any end, the next item being at i
+  const mayUnclose = new Array<boolean>(len + 1).fill(true) // some character finds no end from the item at i
+  const last = new Array<number>(len + 1).fill(NONE) // end when no item from i on matches
+  let bracket = NONE // the first "]" after i
+  let dot = NONE // the first ".]" after i
+  const nextBracket = new Array<number>(len + 1).fill(NONE)
+  const nextDot = new Array<number>(len + 1).fill(NONE)
+  /** Matcher.subbracket plus 2: just past the "[:x:]", "[.x.]" or "[=x=]" whose type character is at i, or null. */
+  const sub = (i: number): number | null => {
+    const type = at(i)
+    if (type !== '.' && type !== ':' && type !== '=') return null
+    const close = (type === '.' ? nextDot[i] : (nextBracket[i] as number) - 1) as number
+    return close !== NONE && close > i && at(close) === type ? close + 2 : null
+  }
+  /** Just past the item at i, or null when the pattern ends first. */
+  const item = (i: number): number | null => {
+    const c = at(i)
+    if (c === NUL) return null
+    let q = i + 1
+    const symbol = c === '[' ? sub(q) : null
+    if (symbol !== null) {
+      if (at(q) !== '.') return symbol
+      q = symbol
+    }
+    if (c === '\\' && at(q++) === NUL) return null
+    if (at(q) === NUL) return null
+    if (at(q) !== '-' || at(q + 1) === ']') return q
+    q++
+    let end = at(q++)
+    if (end === '\\') end = at(q++)
+    if (end === NUL) return null
+    return (end === '[' && at(q) === '.' ? sub(q) : null) ?? q
+  }
+  for (let i = len - 1; i >= 0; i--) {
+    nextBracket[i] = bracket
+    nextDot[i] = dot
+    const c = at(i)
+    if (c === ']') bracket = i
+    if (c === '.' && at(i + 1) === ']') dot = i
+
+    if (c === ']') skip[i] = i + 1
+    else if (c === '\\') skip[i] = skip[i + 2] ?? NONE
+    else skip[i] = skip[(c === '[' ? sub(i + 1) : null) ?? i + 1] as number
+
+    const next = item(i)
+    if (next !== null) {
+      const end = skip[next] as number
+      const closed = at(next) === ']'
+      inside[i] = Math.min(outside[end] ?? NONE, closed ? NONE : (inside[next] as number))
+      mayUnclose[i] = end === NONE || (!closed && (mayUnclose[next] as boolean))
+      last[i] = closed ? next + 1 : (last[next] as number)
+    }
+
+    if (isOpener(c, at(i + 1))) outside[i] = i
+    else if (c === '\\') outside[i] = outside[i + 2] ?? NONE
+    else if (c !== '[') outside[i] = outside[i + 1] as number
+    else {
+      // An unclosed "[" is literal, so matching goes on just past it. A negated bracket has the one end left when nothing matched.
+      const not = at(i + 1) === '!' || at(i + 1) === '^'
+      const first = i + (not ? 2 : 1)
+      const past = not ? (outside[last[first] as number] ?? NONE) : (inside[first] as number)
+      outside[i] = Math.min(past, mayUnclose[first] ? (outside[i + 1] as number) : NONE)
+    }
+  }
+  const first = outside[0] as number
+  return first === NONE ? null : at(first) + '('
+}
+
 const NOMATCH = 1
 /** smatch.c INVALID (WEOF): an unknown collating symbol, compared as an unsigned wchar, so above every character. */
 const INVALID = 0xffffffff
@@ -85,6 +173,7 @@ type Ends = { pattern: number | null; string: number }
 class Matcher {
   private readonly p: string[]
   private readonly s: string[]
+  private steps = 0
   constructor(glob: string, path: string) {
     this.p = [...Array.from(glob), NUL]
     this.s = [...Array.from(path), NUL]
@@ -94,7 +183,17 @@ class Matcher {
     return this.p[i] ?? NUL
   }
 
+  private step(): void {
+    if (++this.steps > GLOB_STEP_BUDGET) throw new GlobError(this.p.join(''), `over ${GLOB_STEP_BUDGET} steps to match`)
+  }
+
+  /** Where bash enters EXTMATCH: extglobOpener refused the glob before, and if it ever misses one, this still throws. */
+  private refuseExtglob(c: string, p: number): void {
+    if (isOpener(c, this.at(p))) throw new GlobError(this.p.join(''), extended(`${c}(`))
+  }
+
   gmatch(string: number, pattern: number, ends: Ends | null): number {
+    this.step()
     const se = this.s.length - 1
     const pe = this.p.length - 1
     let p = pattern
@@ -102,6 +201,7 @@ class Matcher {
     while (p < pe) {
       let c = this.at(p++)
       let sc = n < se ? (this.s[n] as string) : NUL
+      this.refuseExtglob(c, p)
       switch (c) {
         case '?':
           if (sc === NUL) return NOMATCH
@@ -121,6 +221,7 @@ class Matcher {
           }
           if (p === pe) return 0
           for (c = this.at(p++); c === '?' || c === '*'; c = this.at(p++)) {
+            this.refuseExtglob(c, p)
             if (c === '?') {
               if (sc === NUL) return NOMATCH
               n++
@@ -130,6 +231,7 @@ class Matcher {
           }
           if (c === NUL) return 0
           if (p === pe && (c === '?' || c === '*')) return 0
+          this.refuseExtglob(c, p)
           const c1 = c === '\\' ? this.at(p) : c
           const end: Ends = { pattern: null, string: 0 }
           for (--p; n < se; ++n) {
@@ -179,6 +281,7 @@ class Matcher {
 
   /** BRACKMATCH: `p0` is just past the "["; the index after the bracket, or null for no match. */
   private brackmatch(p0: number, testc: string): number | null {
+    this.step()
     const test = cp(testc)
     const savep = p0
     const unclosed = () => (testc === '[' ? savep : null)
