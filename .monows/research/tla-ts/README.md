@@ -43,10 +43,11 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 
 | file | fast-check | quint | tla-ts |
 |---|---|---|---|
-| `cli/src/check/formal.ts` | fits: classify is a pure function of one finished run and the declared violation signal | none: the outcome is a pure function of one run; the timer/close/error race has a done guard and nothing a model adds | none: as quint; the real gap (timeout sends SIGTERM only) is liveness under a child that ignores TERM, shown by a direct repro below |
+| `cli/src/check/child.ts` | none: it spawns one process per call, so its inputs are processes, not values; child.test.ts compares it with the two runners it replaced | none: no state beyond one child process | none: as quint |
+| `cli/src/check/formal.ts` | fits: classify is a pure function of one finished run and the declared violation signal | none: the outcome is a pure function of one run | none: as quint; the real gap (timeout sent SIGTERM only) was liveness under a child that ignores TERM, shown by a direct repro below |
 | `cli/src/check/index.ts` | none: a five-case dispatch switch that lazy-imports a module, no input space | none: no state | none: no state |
 | `cli/src/check/panel.ts` | fits: pyLoads(pyDumps(v)) must round-trip every Python-shaped value | none: a byte-parity port of pure Python functions, no state or concurrency | none: as quint |
-| `cli/src/check/proof.ts` | none: parse is unexported getopts glue already pinned by proof.test.ts; the rest spawns sh per command, so its inputs are processes, not values | none: no state beyond one child process | none: as quint |
+| `cli/src/check/proof.ts` | none: parse is unexported getopts glue already pinned by proof.test.ts; the rest runs sh through child.ts and prints | none: no state beyond one child process | none: as quint |
 | `cli/src/check/risk.ts` | fits: a version-only package.json change is exempt iff it bumps to a strictly later semver | none: the facts are a pure function of one git diff, no state machine | none: as quint |
 | `cli/src/check/worktree.ts` | none: create and remove are git and chmod side effects; the one pure part is a path-shape regex pinned by worktree.test.ts | none: git owns the worktree list, the code owns no state | none: as quint |
 | `cli/src/cli-installer.ts` | none: it parses process.argv and calls process.exit when imported, so no check can load it; its logic is argument dispatch to the installer modules checked elsewhere | none: argument dispatch, no state | none: same; nothing to extract but a switch on argv |
