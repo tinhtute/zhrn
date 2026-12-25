@@ -21,7 +21,6 @@ The rewrite must keep every behaviour listed here. The list has four parts:
 
 Why each rewrite:
 
-- `plan/guard.ts`, `plan/verbs.ts`, `plan/migrate.ts`, `plan/baseline.ts`: each reads the plan body its own way; one shared model replaces them.
 - `plan/gitread.ts`: one long-running git process replaces the hand-written object reader.
 - `paths/index.ts`: a glob package replaces the matcher.
 - `check/panel.ts`: a schema package replaces the hand-written report parser.
@@ -58,19 +57,20 @@ Why each rewrite:
 | `cli/src/installer/uninstall.ts` | Removes what install created and restores saved originals. Keeps edited files, consumer lines and unknown bytes. | `cli/tests/unit/installer/uninstall.test.ts`, `cli/tests/integration/lifecycle.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/installer/update.ts` | Refreshes the managed files, never PROJECT.md. Refuses an edited AGENTS.md block without `--force`, a symlink, and text that is not UTF-8. | `cli/tests/unit/installer/update.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/paths/index.ts` | Reads the path lists of AGENTS.md. Matches globs as bash does: `*` crosses `/`, classes, anchored. Throws on a pattern bash itself reads differently per platform. | `cli/tests/unit/paths/paths.test.ts`, `cli/tests/replay/risk-history.ts` | rewrite |
-| `cli/src/plan/baseline.ts` | Derives the base from `baseline:` Log lines, lists the gate commands, and finds where a Log line goes. | `cli/tests/unit/plan/baseline.test.ts`, `cli/tests/unit/plan/base.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/plan/baseline.ts` | Derives the base from `baseline:` Log lines, lists the gate commands, and finds where a Log line goes. | `cli/tests/unit/plan/baseline.test.ts`, `cli/tests/unit/plan/base.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/block.ts` | Parses and writes the state block byte for byte, and refuses a malformed one with its line. Hashes a proof set. | `cli/tests/unit/plan/block.test.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | keep |
 | `cli/src/plan/gitread.ts` | Reads objects, refs and the index as git does, in every repository layout, and falls back to git where it cannot. | `cli/tests/unit/plan/gitread.test.ts`, `cli/tests/replay/plan-history.ts` | rewrite |
-| `cli/src/plan/guard.ts` | Refuses a staged diff or range that edits plan state by hand, lowers a lane, breaks append-only history, grants itself an exemption, weakens the proof policy without an owner decision, approves without a check the policy demands, or cites a failing proof. | `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | rewrite |
+| `cli/src/plan/guard.ts` | Refuses a staged diff or range that edits plan state by hand, lowers a lane, breaks append-only history, grants itself an exemption, weakens the proof policy without an owner decision, approves without a check the policy demands, or cites a failing proof. | `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | keep |
 | `cli/src/plan/index.ts` | Sends `zhrn plan` to a verb, guard or merge. Exit 0, 1 refused, 2 usage. | `cli/tests/replay/commands.ts`, `cli/tests/unit/plan/verbs.test.ts` | keep |
 | `cli/src/plan/merge.ts` | Merges two sides of a plan: block lines by key, the same result in any order, body through git. Refuses two different lines with one key. | `cli/tests/unit/plan/merge.test.ts`, `scripts/ci/test-plan-merge.sh`, `cli/tests/replay/commands.ts` | keep |
-| `cli/src/plan/migrate.ts` | Builds a block from the old plan shape without touching the original text. Reports what the old text does not say. | `cli/tests/unit/plan/migrate.test.ts`, `cli/tests/replay/plan-history.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/plan/migrate.ts` | Builds a block from the old plan shape without touching the original text. Reports what the old text does not say. | `cli/tests/unit/plan/migrate.test.ts`, `cli/tests/replay/plan-history.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/plan/model.ts` | The one reader of plan state: the block, then Goal, Log and Validation on first use. Tells which phase is ready, blocked or done, and names an unknown format version. | `cli/tests/unit/plan/model.test.ts`, `cli/tests/unit/plan/one-reader.test.ts`, `cli/tests/unit/plan/unsupported.test.ts`, `cli/tests/replay/plan-history.ts` | keep |
 | `cli/src/plan/policy.ts` | Reads the version 2 proof policy and refuses any other shape, a version 1 file with the edit that converts it. Says which domains the changed paths match, what a proof set lacks and what a new policy takes away. Parses the options of `zhrn check formal`. | `cli/tests/unit/plan/policy.test.ts`, `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/refuse.ts` | Prints each refusal as one line: field, rule, one valid next command. | `cli/tests/unit/plan/refusals.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/select.ts` | Finds the active plans, and asks for `--plan` only when there are several. | `cli/tests/unit/plan/select.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/trailer.ts` | Writes and checks the `Plan:` commit trailer and the conventional subject. | `cli/tests/unit/plan/trailer.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/types.ts` | Holds the allowed lanes, verdicts, modes, judges and proof classes. | `cli/tests/unit/plan/block.test.ts`, `cli/tests/replay/plan-history.ts` | keep |
-| `cli/src/plan/verbs.ts` | Runs each plan verb: new, next, status, gate, amend, close, abandon, block, unblock, migrate, base, log, baseline. Writes atomically under a lock and only after every check passes. | `cli/tests/unit/plan/verbs.test.ts`, `cli/tests/replay/commands.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | rewrite |
+| `cli/src/plan/verbs.ts` | Runs each plan verb: new, next, status, gate, amend, close, abandon, block, unblock, migrate, base, log, baseline. Writes atomically under a lock and only after every check passes. | `cli/tests/unit/plan/verbs.test.ts`, `cli/tests/replay/commands.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | keep |
 | `cli/src/pr/index.ts` | Sends `zhrn pr` to state. Unknown name: usage, exit 2. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/pr/state.ts` | Prints one row per pull request, in argument order, with its check counts. One failed read gives an ERROR row and exit 1. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/projection/documents.ts` | Replaces only the marked AGENTS.md block, refuses an unclosed marker, and embeds the workflow byte for byte. | `cli/tests/unit/projection/documents.test.ts`, `cli/tests/unit/docs/agents-mirror.test.ts` | keep |
@@ -157,4 +157,3 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 
 | Path | Lines | Reason | Paid back by |
 |---|---|---|---|
-| `cli/src/plan/policy.ts` | 72 | version 2 of the proof policy (#464) added 92 lines, and removing unused code (#455) had left room for 20. `policy.ts` is kept, so this row never expires by itself | the PR that rewrites `cli/src/plan/guard.ts`, which deletes this row |

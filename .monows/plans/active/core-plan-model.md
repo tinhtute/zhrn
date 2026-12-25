@@ -40,7 +40,7 @@ lane: high-risk
 - constraints: `baseline.ts` stays free of imports; `model.ts` never imports the guard; the format stays version 1 and every existing block keeps its bytes.
 - recovery: revert the commits of this plan; no file format changed, so no plan needs repair.
 - phase_slug: `model`
-  status: planned
+  status: in-progress
   - goal: R1, R2, R3, R4, R5, R6, R7 | depends_on: none
   - surfaces: `cli/src/plan/**`, `cli/tests/unit/plan/**`, `cli/tests/formal/plan-*`, `scripts/ci/test-plan-guard.sh`, `scripts/ci/test-plan-merge.sh` | avoided: `cli/src/check/**`, `cli/src/git/**`, `cli/src/pr/**`, `.monows/plans/completed/`
   - escalate_when: the replay reports a difference, or an existing block serialises to other bytes.
@@ -57,12 +57,15 @@ lane: high-risk
 
 ## Log
 - 2026-12-24T13:03:49Z — model — decision — TRM: medium: unit, formal and replay checks cover the plan paths; the base rc is not 0 because the R1 to R4 test files do not exist there, as intended
+- 2026-12-25T14:46:34Z — model — decision — restacked on the formal-domains branch: the copies of the two policy commits are gone, the Quint rows and file dropped, the base line stays at c06c0470
+- 2026-12-25T14:46:34Z — model — decision — two reviews of 81c20c8e asked for changes: a spent owner approval that differs only in trailing whitespace no longer counts as new, a log dash is read in the text's own encoding, and migrate keeps the old end of a sub-bullet list; nine new assertions failed before the fixes and pass now
+- 2026-12-25T14:46:34Z — model — decision — modules.md: guard, verbs, migrate and baseline read through the model, so their verdict is keep; cli/src is back at 11094 lines and the size overrun row goes
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: model
-- lifecycle_status: planned
+- lifecycle_status: in-progress
 - blockers: none
-- open_items: T3, T5 and T6
-- exact_next_action: work full phase model
+- open_items: an independent gate
+- exact_next_action: check full phase model
