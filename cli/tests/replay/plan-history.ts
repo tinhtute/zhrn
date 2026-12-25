@@ -3,12 +3,15 @@
 //
 //   bun tests/replay/plan-history.ts               compare; exit 0 only when nothing unlisted differs
 //   bun tests/replay/plan-history.ts --src <dir>   judge the cli/src and models.json under <dir> instead
+//   bun tests/replay/plan-history.ts --forward     the pinned baseline must refuse every plan in the new form
 //   bun tests/replay/plan-history.ts --self-test   plant breaks in scratch copies; each must be caught
 //
 // Not a "bun test" file: it needs full history, which most CI jobs do not check out. The baseline is
 // unpacked from git, so no answer is stored. Commits run through zhrn plan guard --range --no-proofs,
 // with a runProof that throws. Each distinct plan file runs through parse + serialise, next, status
 // and migrate. Allowed differences: plan-history.expected.tsv, which explains its own columns.
+// --forward gives every past plan with a block a run contract, answers or no phases yet, and asks the
+// baseline: an older zhrn that read such a plan as a block-less one would let it pass (PR 3b, R8).
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -264,6 +267,14 @@ const PREDICATES: Record<string, (d: Difference) => boolean> = {
   any: () => true,
   absent: (d) => d.absent,
   block: (d) => !d.absent,
+  longer: (d) => !d.absent && longer(d.old.text, d.now.text),
+}
+
+/** The old next line, with more phases that can run now listed after its one phase; the command is the same. */
+function longer(before: string, after: string): boolean {
+  const [was = '', next = ''] = before.split('; next: ')
+  const [now = '', ...rest] = after.split('; next: ')
+  return rest.length === 1 && rest[0] === next && now.startsWith(was + ', ') && now.split(', ').every((word) => /^([a-z0-9-]+ (open|changes|stale|lane)|\+\d+ more)$/.test(word))
 }
 
 function parseAllowed(text: string): Allowed[] {
@@ -313,6 +324,75 @@ function judge(differences: Difference[], allowed: Allowed[]): string[] {
     else if (used[i] !== a.count) problems.push('wrong count: ' + a.name + ' (' + a.surface + ') lists ' + a.count + ', found ' + used[i])
   })
   return problems
+}
+
+// ── The new form, read by the baseline ──────────────────────────────────────
+
+interface AnyBlock {
+  contract: unknown
+  phases: { name: string }[]
+  records: { kind: string }[]
+}
+const HASH = '0123456789ab'
+const said = (ask: string, by: string): { kind: string } => Object.assign({ kind: 'a' }, { ask, seq: 1, answer: 'yes', by, sha: BASELINE, contractHash: HASH })
+const CONTRACT = { until: 'live', decides: 'owner', accepts: 'client' }
+/** What the new form adds, each alone where it can stand alone. */
+const FORMS: Record<string, (b: AnyBlock) => AnyBlock> = {
+  draft: (b) => ({ ...b, contract: null, phases: [], records: [] }),
+  contract: (b) => ({ ...b, contract: CONTRACT }),
+  locked: (b) => ({ ...b, contract: CONTRACT, phases: [], records: [said('goal', 'agent')] }),
+  answers: (b) => ({ ...b, contract: CONTRACT, records: [said('goal', 'owner'), said('deploy', 'owner'), said('accept', 'client'), said('live', 'agent'), ...b.records] }),
+}
+
+/** Every plan with a block, in each form of the new grammar, by slug. */
+function newForms(code: PlanCode, corpus: Corpus): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const [oid, { text }] of corpus.blobs) {
+    const plan = text.toString('latin1')
+    const parsed = code.parseBlock(plan)
+    if (!parsed.ok) continue
+    for (const [form, make] of Object.entries(FORMS)) out.set(form + '-' + oid.slice(0, 12), code.serializeBlock(make(parsed.block as AnyBlock)) + plan.slice(parsed.end))
+  }
+  return out
+}
+
+/** The plans that code does not refuse on every path: parse, next, status and a guarded commit of all of them. */
+async function notRefused(code: PlanCode, plans: Map<string, string>): Promise<string[]> {
+  const problems: string[] = []
+  const repo = mkdtempSync(join(scratch, 'forward.'))
+  const active = join(repo, '.monows/plans/active')
+  mkdirSync(active, { recursive: true })
+  const run = (...args: string[]): void => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: repo, env })
+    if (r.status !== 0) fail('git ' + args[0] + ' failed: ' + String(r.stderr))
+  }
+  run('init', '-q')
+  run('commit', '-q', '--allow-empty', '-m', 'base')
+  for (const [slug, text] of plans) writeFileSync(join(active, slug + '.md'), text, 'latin1')
+  run('add', '-A')
+  run('commit', '-q', '-m', 'plans')
+  const guarded = await capture(repo, (ctx) => code.runGuard(['--range', 'HEAD~1..HEAD', '--no-proofs'], ctx, code.defaultGuardDeps(ctx)))
+  for (const [slug, text] of plans) {
+    const parsed = code.parseBlock(text)
+    if (parsed.ok || parsed.reason !== 'malformed') problems.push(slug + ': parsed as ' + (parsed.ok ? 'a block' : parsed.reason))
+    if (guarded.rc !== 1 || !guarded.text.includes('refused: ' + slug + ' ')) problems.push(slug + ': the guard lets it pass')
+    for (const verb of ['next', 'status']) {
+      const got = await capture(repo, (ctx) => code.runVerb(verb, ['--plan', slug], ctx))
+      if (got.rc !== 1 || !got.text.startsWith('refused: ')) problems.push(slug + ': ' + verb + ' exits ' + got.rc)
+    }
+  }
+  return problems
+}
+
+async function forward(corpus: Corpus, old: PlanCode, now: PlanCode): Promise<boolean> {
+  const plans = newForms(now, corpus)
+  if (plans.size === 0) fail('--forward: no past plan has a block')
+  // This checkout reads each of them, so the baseline refuses the form and not a broken file.
+  const broken = [...plans].filter(([, text]) => !now.parseBlock(text).ok).map(([slug]) => slug + ': this checkout does not read it')
+  const problems = [...broken, ...(await notRefused(old, plans))]
+  for (const p of problems.slice(0, 20)) process.stdout.write(p + '\n')
+  process.stdout.write(plans.size + ' plans in the new form (' + Object.keys(FORMS).join(', ') + '): ' + problems.length + ' problems at ' + BASELINE.slice(0, 8) + '\n')
+  return problems.length === 0
 }
 
 // ── Self-test ───────────────────────────────────────────────────────────────
@@ -404,6 +484,12 @@ async function selfTest(corpus: Corpus, baseline: string, old: Map<string, Answe
   check('accepted, a listed difference', sample.length > 0 && judge(sample, [row(sample.length)]).length === 0, sample.length + ' differences, all listed')
   check('refused, a wrong count', judge(sample, [row(sample.length + 1)]).join().startsWith('wrong count'), 'count one too high')
   check('refused, an unused class', judge([], [row(1)]).join().startsWith('unused class'), 'class without a difference')
+  const line = (before: string, after: string): boolean => longer(before + '; next: x\n', after + '; next: x\n')
+  check('refused, a next line that is not the old one made longer', line('a open', 'a open, b stale, +2 more') && !line('a open', 'b open, a open') && !line('a open', 'a open, b BLOCKED') && !longer('a open; next: x\n', 'a open, b open; next: y\n'), 'order, state and command')
+  // --forward on plans the baseline reads: each must be reported.
+  const known = new Map([...corpus.blobs].filter(([oid]) => old.get('block ' + oid)?.rc === 0).slice(0, 3).map(([oid, { text }]) => [oid.slice(0, 12), text.toString('latin1')]))
+  const passing = await notRefused(await load(baseline), known)
+  check('refused, a plan the baseline still reads', known.size === 3 && [...known.keys()].every((slug) => passing.some((p) => p === slug + ': parsed as a block') && passing.some((p) => p === slug + ': next exits 0')), passing.length + ' problems, e.g. ' + (passing[0] ?? 'none'))
   check('refused, another answer', judge(sample, [{ ...row(sample.length), line: 'some other answer' }]).length === sample.length + 1, 'every difference stays unlisted')
   return ok
 }
@@ -412,17 +498,19 @@ async function selfTest(corpus: Corpus, baseline: string, old: Map<string, Answe
 
 const argv = process.argv.slice(2)
 const selfTesting = argv.length === 1 && argv[0] === '--self-test'
-if (argv.length > 0 && !selfTesting && !(argv.length === 2 && argv[0] === '--src')) {
-  process.stderr.write('usage: bun tests/replay/plan-history.ts [--self-test | --src <dir>]\n')
+const forwarding = argv.length === 1 && argv[0] === '--forward'
+if (argv.length > 0 && !selfTesting && !forwarding && !(argv.length === 2 && argv[0] === '--src')) {
+  process.stderr.write('usage: bun tests/replay/plan-history.ts [--forward | --self-test | --src <dir>]\n')
   process.exit(2)
 }
 const started = performance.now()
 const corpus = readCorpus()
 const baseline = unpackBaseline()
-const old = await answers(await load(baseline), corpus)
 let ok: boolean
-if (selfTesting) ok = await selfTest(corpus, baseline, old)
+if (forwarding) ok = await forward(corpus, await load(baseline), await load(root))
+else if (selfTesting) ok = await selfTest(corpus, baseline, await answers(await load(baseline), corpus))
 else {
+  const old = await answers(await load(baseline), corpus)
   const src = argv[1] === undefined ? root : resolve(argv[1])
   const allowed = parseAllowed(readFileSync(EXPECTED, 'utf8'))
   const differences = compare(items(corpus, old), old, await answers(await load(src), corpus))

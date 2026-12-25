@@ -739,8 +739,15 @@
   "out": [
    "usage: zhrn plan <command> [--plan <slug>] [args]",
    "",
-   "  new <slug> --lane tiny|normal|high-risk --phase <name> [--after <p1,p2>]",
+   "  new <slug> --lane tiny|normal|high-risk",
+   "      a draft; or with phases, which also go into a draft or a locked plan, once:",
+   "      --phase <name> [--after <p1,p2>]",
    "      --classes <output,unit,integration,property,model,proof> --proof '<cmd>'... [--phase <name> ...]",
+   "  lock --until verified|pr|merged|live --decides <role> --accepts <role> --by <role>|agent [--confirm <hash>]",
+   "  answer goal yes|no --by <role>|agent [--confirm <hash>]",
+   "  answer deploy|accept yes|no --by <role> --sha <40hex|64hex>",
+   "  answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'",
+   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']",
    "  next | status",
    "  gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES",
    "      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]",
@@ -756,7 +763,7 @@
    "  merge %O %A %B %P",
    "",
    "--plan <slug> is needed only when more than one plan is active.",
-   "exit: 0 ok, 1 refused, 2 usage, 3 internal or git error",
+   "exit: 0 ok, 1 refused, 2 usage, 3 internal or git error, 4 may-deploy: already running, run the live check",
    ""
   ],
   "err": []
@@ -767,8 +774,15 @@
   "err": [
    "usage: zhrn plan <command> [--plan <slug>] [args]",
    "",
-   "  new <slug> --lane tiny|normal|high-risk --phase <name> [--after <p1,p2>]",
+   "  new <slug> --lane tiny|normal|high-risk",
+   "      a draft; or with phases, which also go into a draft or a locked plan, once:",
+   "      --phase <name> [--after <p1,p2>]",
    "      --classes <output,unit,integration,property,model,proof> --proof '<cmd>'... [--phase <name> ...]",
+   "  lock --until verified|pr|merged|live --decides <role> --accepts <role> --by <role>|agent [--confirm <hash>]",
+   "  answer goal yes|no --by <role>|agent [--confirm <hash>]",
+   "  answer deploy|accept yes|no --by <role> --sha <40hex|64hex>",
+   "  answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'",
+   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']",
    "  next | status",
    "  gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES",
    "      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]",
@@ -784,7 +798,7 @@
    "  merge %O %A %B %P",
    "",
    "--plan <slug> is needed only when more than one plan is active.",
-   "exit: 0 ok, 1 refused, 2 usage, 3 internal or git error",
+   "exit: 0 ok, 1 refused, 2 usage, 3 internal or git error, 4 may-deploy: already running, run the live check",
    ""
   ]
  },
@@ -795,8 +809,15 @@
    "usage: unknown plan command 'frobnicate'",
    "usage: zhrn plan <command> [--plan <slug>] [args]",
    "",
-   "  new <slug> --lane tiny|normal|high-risk --phase <name> [--after <p1,p2>]",
+   "  new <slug> --lane tiny|normal|high-risk",
+   "      a draft; or with phases, which also go into a draft or a locked plan, once:",
+   "      --phase <name> [--after <p1,p2>]",
    "      --classes <output,unit,integration,property,model,proof> --proof '<cmd>'... [--phase <name> ...]",
+   "  lock --until verified|pr|merged|live --decides <role> --accepts <role> --by <role>|agent [--confirm <hash>]",
+   "  answer goal yes|no --by <role>|agent [--confirm <hash>]",
+   "  answer deploy|accept yes|no --by <role> --sha <40hex|64hex>",
+   "  answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'",
+   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']",
    "  next | status",
    "  gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES",
    "      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]",
@@ -812,7 +833,7 @@
    "  merge %O %A %B %P",
    "",
    "--plan <slug> is needed only when more than one plan is active.",
-   "exit: 0 ok, 1 refused, 2 usage, 3 internal or git error",
+   "exit: 0 ok, 1 refused, 2 usage, 3 internal or git error, 4 may-deploy: already running, run the live check",
    ""
   ]
  },
@@ -885,6 +906,285 @@
    ""
   ]
  },
+ "plan-new-draft": {
+  "rc": 0,
+  "out": [
+   "draft: demo",
+   ""
+  ],
+  "err": [],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "---",
+    "# demo",
+    ""
+   ]
+  }
+ },
+ "plan-new-phases": {
+  "rc": 0,
+  "out": [
+   "base: 2e5ed47 rc=0",
+   ""
+  ],
+  "err": [],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
+    "until: live",
+    "roles: owner client",
+    "phase: only",
+    "a: goal 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "p: only 1 output\ttest -f a.txt",
+    "---",
+    "# demo",
+    "",
+    "## Goal",
+    "- outcome: a file",
+    "- assumptions: none",
+    "- requirements:",
+    "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+    "",
+    "## Log",
+    ""
+   ]
+  }
+ },
+ "plan-new-no-acceptance": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: acceptance: no --proof is exactly the acceptance command of R1; next: zhrn plan new demo ... --phase only --classes unit --proof <cmd>",
+   ""
+  ]
+ },
+ "plan-lock": {
+  "rc": 0,
+  "out": [],
+  "err": [],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "until: live",
+    "roles: owner client",
+    "a: goal 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "---",
+    "# demo",
+    "",
+    "## Goal",
+    "- outcome: a file",
+    "- assumptions: none",
+    "- requirements:",
+    "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+    "",
+    "## Log",
+    ""
+   ]
+  }
+ },
+ "plan-lock-unconfirmed": {
+  "rc": 1,
+  "out": [
+   "- outcome: a file",
+   "- assumptions: none",
+   "- requirements:",
+   "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+   "until: live",
+   "roles: owner client",
+   "hash: ebeaecb5ea4a",
+   ""
+  ],
+  "err": [
+   "refused: --confirm: read the Goal, then confirm its hash; next: zhrn plan lock --until live --decides owner --accepts client --by agent --confirm ebeaecb5ea4a",
+   ""
+  ]
+ },
+ "plan-lock-no-until": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: --until: missing, one of verified pr merged live; next: zhrn plan lock --until live --decides <role> --accepts <role> --by <role>",
+   ""
+  ]
+ },
+ "plan-lock-usage": {
+  "rc": 2,
+  "out": [],
+  "err": [
+   "usage: --until must be one of verified|pr|merged|live",
+   ""
+  ]
+ },
+ "plan-answer": {
+  "rc": 0,
+  "out": [],
+  "err": [],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
+    "until: live",
+    "roles: owner client",
+    "phase: only",
+    "a: goal 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "p: only 1 output\ttest -f a.txt",
+    "v: only 1 APPROVED gate same-session claude-fable-5-2 2e5ed47894ed315045fe08dbb2370a4c61a83903 01529d4c510d",
+    "a: deploy 1 yes owner 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "---",
+    "# demo",
+    "",
+    "## Goal",
+    "- outcome: a file",
+    "- assumptions: none",
+    "- requirements:",
+    "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+    "",
+    "## Log",
+    ""
+   ]
+  }
+ },
+ "plan-answer-goal": {
+  "rc": 1,
+  "out": [
+   "- outcome: a file",
+   "- assumptions: none",
+   "- requirements:",
+   "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+   "until: live",
+   "roles: owner client",
+   "hash: ebeaecb5ea4a",
+   ""
+  ],
+  "err": [
+   "refused: --confirm: read the Goal, then confirm its hash; next: zhrn plan answer goal yes --by owner --confirm ebeaecb5ea4a",
+   ""
+  ]
+ },
+ "plan-answer-agent": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: --by: deploy is answered by owner, not agent; next: zhrn plan next",
+   ""
+  ]
+ },
+ "plan-answer-live": {
+  "rc": 0,
+  "out": [],
+  "err": [],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
+    "until: live",
+    "roles: owner client",
+    "phase: only",
+    "a: goal 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "p: only 1 output\ttest -f a.txt",
+    "v: only 1 APPROVED gate same-session claude-fable-5-2 2e5ed47894ed315045fe08dbb2370a4c61a83903 01529d4c510d",
+    "a: deploy 1 yes owner 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: accept 1 yes client 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: live 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "---",
+    "# demo",
+    "",
+    "## Goal",
+    "- outcome: a file",
+    "- assumptions: none",
+    "- requirements:",
+    "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+    "",
+    "## Log",
+    ""
+   ]
+  }
+ },
+ "plan-answer-live-fails": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: live: the check exited 7, no is recorded, roll the deploy back; next: zhrn plan next",
+   ""
+  ],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
+    "until: live",
+    "roles: owner client",
+    "phase: only",
+    "a: goal 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "p: only 1 output\ttest -f a.txt",
+    "v: only 1 APPROVED gate same-session claude-fable-5-2 2e5ed47894ed315045fe08dbb2370a4c61a83903 01529d4c510d",
+    "a: deploy 1 yes owner 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: accept 1 yes client 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: live 1 no agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "---",
+    "# demo",
+    "",
+    "## Goal",
+    "- outcome: a file",
+    "- assumptions: none",
+    "- requirements:",
+    "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+    "",
+    "## Log",
+    ""
+   ]
+  }
+ },
+ "plan-answer-usage": {
+  "rc": 2,
+  "out": [],
+  "err": [
+   "usage: unknown flag --by",
+   ""
+  ]
+ },
+ "plan-may-deploy": {
+  "rc": 0,
+  "out": [],
+  "err": []
+ },
+ "plan-may-deploy-unanswered": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: accept: no current yes to accept; next: zhrn plan next",
+   ""
+  ]
+ },
+ "plan-may-deploy-running": {
+  "rc": 4,
+  "out": [
+   "2e5ed47 already running; next: zhrn plan answer live --sha <sha> --version-cmd <cmd> -- <check>",
+   ""
+  ],
+  "err": []
+ },
+ "plan-may-deploy-usage": {
+  "rc": 2,
+  "out": [],
+  "err": [
+   "usage: --sha must be 40 or 64 lowercase hex characters",
+   ""
+  ]
+ },
  "plan-next": {
   "rc": 0,
   "out": [
@@ -921,6 +1221,30 @@
   "rc": 0,
   "out": [
    "closed 2e5ed47; next: none",
+   ""
+  ],
+  "err": []
+ },
+ "plan-next-parallel": {
+  "rc": 0,
+  "out": [
+   "only open, other open; next: zhrn plan gate only --verdict APPROVED --mode gate --judge same-session --judge-model <id>",
+   ""
+  ],
+  "err": []
+ },
+ "plan-next-draft": {
+  "rc": 0,
+  "out": [
+   "draft; next: zhrn plan lock --until live --decides <role> --accepts <role> --by <role>",
+   ""
+  ],
+  "err": []
+ },
+ "plan-next-waiting": {
+  "rc": 0,
+  "out": [
+   "waiting for deploy and accept; next: zhrn plan answer deploy yes --by owner --sha <sha>",
    ""
   ],
   "err": []
@@ -965,6 +1289,19 @@
    "plan demo lane normal base 2e5ed47 rc=0",
    "build REQUEST_CHANGES p1 v1",
    "ship open p1 v0 after build",
+   ""
+  ],
+  "err": []
+ },
+ "plan-status-contract": {
+  "rc": 0,
+  "out": [
+   "plan demo lane tiny base 2e5ed47 rc=0",
+   "only done p1 v1",
+   "until live decides owner accepts client",
+   "goal yes agent 2e5ed47",
+   "deploy yes owner 2e5ed47",
+   "accept yes client 2e5ed47",
    ""
   ],
   "err": []
@@ -1103,6 +1440,48 @@
   "out": [],
   "err": [
    "refused: verdict: phase build has no current APPROVED v line; next: zhrn plan next",
+   ""
+  ]
+ },
+ "plan-close-live": {
+  "rc": 0,
+  "out": [],
+  "err": [],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
+    "until: live",
+    "roles: owner client",
+    "phase: only",
+    "a: goal 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "p: only 1 output\ttest -f a.txt",
+    "v: only 1 APPROVED gate same-session claude-fable-5-2 2e5ed47894ed315045fe08dbb2370a4c61a83903 01529d4c510d",
+    "a: deploy 1 yes owner 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: accept 1 yes client 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: live 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "close: 2e5ed47894ed315045fe08dbb2370a4c61a83903",
+    "---",
+    "# demo",
+    "",
+    "## Goal",
+    "- outcome: a file",
+    "- assumptions: none",
+    "- requirements:",
+    "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+    "",
+    "## Log",
+    ""
+   ]
+  }
+ },
+ "plan-close-unchecked": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: contract: the last live answer is not a yes; next: zhrn plan next",
    ""
   ]
  },
@@ -1460,6 +1839,22 @@
   "out": [],
   "err": [
    "refused: demo lane: changed from tiny to normal; no verb changes the lane after new; next: git stash push -u -- .monows/plans/active/demo.md",
+   ""
+  ]
+ },
+ "plan-guard-block-less": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: demo block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan demo",
+   ""
+  ]
+ },
+ "plan-guard-changed-goal": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: demo goal: the Goal, until or roles differ from the contract last confirmed; next: zhrn plan answer goal yes --by owner",
    ""
   ]
  },

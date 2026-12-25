@@ -67,6 +67,22 @@ const BLOCK_LESS: Step[] = [
   "printf -- '---\\nlane: tiny\\nstatus: active\\n---\\n# demo\\n\\n## Phases\\n\\n- phase_slug: \x60only\x60\\n  - phase check: \x60true\x60\\n\\n## Validation\\n\\n## Log\\n- 2026-01-01T00:00:00Z — only — decision — baseline: 1111111111111111111111111111111111111111 true rc=0\\n' >" + PLAN,
 ]
 const NO_BASE: Step[] = [...BLOCK_LESS, "{ printf -- '---\\nzhrn-plan: 1\\nlane: tiny\\nphase: only\\n---\\n'; cat " + PLAN + '; } >next && mv next ' + PLAN]
+// A run contract. BASE is the one commit of REPO, GOAL_HASH the contract hash of this Goal: both are fixed, and a
+// changed input makes the steps below refuse.
+const BASE = '2e5ed47894ed315045fe08dbb2370a4c61a83903'
+const GOAL_HASH = 'ebeaecb5ea4a'
+const DRAFT: Step[] = [
+  ...REPO,
+  ['plan', 'new', 'demo', '--lane', 'tiny'],
+  "printf '\\n## Goal\\n- outcome: a file\\n- assumptions: none\\n- requirements:\\n  - R1: a.txt is there | acceptance: \x60test -f a.txt\x60 | source: owner\\n\\n## Log\\n' >>" + PLAN,
+]
+const LOCK = ['plan', 'lock', '--until', 'live', '--decides', 'owner', '--accepts', 'client', '--by', 'agent']
+const LOCKED: Step[] = [...DRAFT, [...LOCK, '--confirm', GOAL_HASH]]
+const PHASE = ['plan', 'new', 'demo', '--phase', 'only', '--classes', 'output', '--proof', 'test -f a.txt']
+const said = (ask: string, by: string, answer = 'yes'): string[] => ['plan', 'answer', ask, answer, '--by', by, '--sha', BASE]
+const RUN: Step[] = [...LOCKED, PHASE, gate('only')]
+const APPROVED: Step[] = [...RUN, said('deploy', 'owner'), said('accept', 'client')]
+const LIVE = (check: string): string[] => ['plan', 'answer', 'live', '--sha', BASE, '--version-cmd', 'echo ' + BASE, '--', check]
 const INSTALLED: Step[] = [...REPO, ['install']]
 const BRANCHED: Step[] = [...REPO, 'mkdir -p src && seq 5 >src/new.ts && git add -A && git commit -q -m more']
 // The fork point holds the always-review list; the branch then commits one file, before the plan exists.
@@ -116,16 +132,37 @@ const CASES: Case[] = [
   { id: 'plan-new-exists', command: 'plan new', kind: 'refusal', before: PLANNED, argv: NEW },
   { id: 'plan-new-no-proof', command: 'plan new', kind: 'refusal', before: REPO, argv: ['plan', 'new', 'demo', '--lane', 'tiny', '--phase', 'a', '--classes', 'output'] },
   { id: 'plan-new-usage', command: 'plan new', kind: 'usage', before: REPO, argv: ['plan', 'new', 'demo'] },
+  { id: 'plan-new-draft', command: 'plan new', kind: 'success', before: REPO, argv: ['plan', 'new', 'demo', '--lane', 'tiny'] },
+  { id: 'plan-new-phases', command: 'plan new', kind: 'success', before: LOCKED, argv: PHASE },
+  { id: 'plan-new-no-acceptance', command: 'plan new', kind: 'refusal', before: LOCKED, argv: ['plan', 'new', 'demo', '--phase', 'only', '--classes', 'output', '--proof', 'true'] },
+  { id: 'plan-lock', command: 'plan lock', kind: 'success', before: DRAFT, argv: [...LOCK, '--confirm', GOAL_HASH] },
+  { id: 'plan-lock-unconfirmed', command: 'plan lock', kind: 'refusal', before: DRAFT, argv: LOCK },
+  { id: 'plan-lock-no-until', command: 'plan lock', kind: 'refusal', before: DRAFT, argv: ['plan', 'lock', '--decides', 'owner', '--accepts', 'client', '--by', 'owner'] },
+  { id: 'plan-lock-usage', command: 'plan lock', kind: 'usage', before: DRAFT, argv: ['plan', 'lock', '--until', 'someday'] },
+  { id: 'plan-answer', command: 'plan answer', kind: 'success', before: RUN, argv: said('deploy', 'owner') },
+  { id: 'plan-answer-goal', command: 'plan answer', kind: 'refusal', before: RUN, argv: ['plan', 'answer', 'goal', 'yes', '--by', 'owner'] },
+  { id: 'plan-answer-agent', command: 'plan answer', kind: 'refusal', before: RUN, argv: said('deploy', 'agent') },
+  { id: 'plan-answer-live', command: 'plan answer', kind: 'success', before: APPROVED, argv: LIVE('test -f a.txt') },
+  { id: 'plan-answer-live-fails', command: 'plan answer', kind: 'refusal', before: APPROVED, argv: LIVE('exit 7') },
+  { id: 'plan-answer-usage', command: 'plan answer', kind: 'usage', before: RUN, argv: ['plan', 'answer', 'live', 'yes', '--by', 'agent'] },
+  { id: 'plan-may-deploy', command: 'plan may-deploy', kind: 'success', before: APPROVED, argv: ['plan', 'may-deploy', '--sha', BASE, '--onto', 'main'] },
+  { id: 'plan-may-deploy-unanswered', command: 'plan may-deploy', kind: 'refusal', before: [...RUN, said('deploy', 'owner')], argv: ['plan', 'may-deploy', '--sha', BASE] },
+  { id: 'plan-may-deploy-running', command: 'plan may-deploy', kind: 'refusal', before: APPROVED, argv: ['plan', 'may-deploy', '--sha', BASE, '--version-cmd', 'echo ' + BASE] },
+  { id: 'plan-may-deploy-usage', command: 'plan may-deploy', kind: 'usage', before: APPROVED, argv: ['plan', 'may-deploy', '--sha', 'HEAD'] },
   { id: 'plan-next', command: 'plan next', kind: 'success', before: PLANNED, argv: ['plan', 'next'] },
   { id: 'plan-next-second', command: 'plan next', kind: 'success', before: [...PLANNED, gate('build')], argv: ['plan', 'next'] },
   { id: 'plan-next-blocked', command: 'plan next', kind: 'success', before: [...PLANNED, ['plan', 'block', 'build']], argv: ['plan', 'next'] },
   { id: 'plan-next-done', command: 'plan next', kind: 'success', before: [...REPO, TINY, gate('only')], argv: ['plan', 'next'] },
   { id: 'plan-next-closed', command: 'plan next', kind: 'success', before: CLOSED, argv: ['plan', 'next'] },
+  { id: 'plan-next-parallel', command: 'plan next', kind: 'success', before: [...REPO, [...TINY, '--phase', 'other', '--classes', 'output', '--proof', 'true']], argv: ['plan', 'next'] },
+  { id: 'plan-next-draft', command: 'plan next', kind: 'success', before: DRAFT, argv: ['plan', 'next'] },
+  { id: 'plan-next-waiting', command: 'plan next', kind: 'success', before: RUN, argv: ['plan', 'next'] },
   { id: 'plan-next-no-plan', command: 'plan next', kind: 'refusal', before: REPO, argv: ['plan', 'next'] },
   { id: 'plan-next-two-plans', command: 'plan next', kind: 'refusal', before: [...PLANNED, 'cp ' + PLAN + ' .monows/plans/active/other.md'], argv: ['plan', 'next'] },
   { id: 'plan-next-usage', command: 'plan next', kind: 'usage', before: PLANNED, argv: ['plan', 'next', '--plan'] },
   { id: 'plan-status', command: 'plan status', kind: 'success', before: [...PLANNED, gate('build')], argv: ['plan', 'status'] },
   { id: 'plan-status-changes', command: 'plan status', kind: 'success', before: [...PLANNED, gate('build', 'REQUEST_CHANGES')], argv: ['plan', 'status', '--plan', 'demo'] },
+  { id: 'plan-status-contract', command: 'plan status', kind: 'success', before: APPROVED, argv: ['plan', 'status'] },
   { id: 'plan-status-block-less', command: 'plan status', kind: 'refusal', before: BLOCK_LESS, argv: ['plan', 'status'] },
   { id: 'plan-status-malformed', command: 'plan status', kind: 'refusal', before: [...PLANNED, "sed 's/^lane: normal/lane: huge/' " + PLAN + ' >next && mv next ' + PLAN], argv: ['plan', 'status'] },
   { id: 'plan-status-usage', command: 'plan status', kind: 'usage', before: PLANNED, argv: ['plan', 'status', '--plan', 'Not A Slug'] },
@@ -138,6 +175,8 @@ const CASES: Case[] = [
   { id: 'plan-amend-usage', command: 'plan amend', kind: 'usage', before: PLANNED, argv: ['plan', 'amend', 'build'] },
   { id: 'plan-close', command: 'plan close', kind: 'success', before: [...REPO, TINY, gate('only')], argv: ['plan', 'close'] },
   { id: 'plan-close-open', command: 'plan close', kind: 'refusal', before: PLANNED, argv: ['plan', 'close'] },
+  { id: 'plan-close-live', command: 'plan close', kind: 'success', before: [...APPROVED, LIVE('true')], argv: ['plan', 'close'] },
+  { id: 'plan-close-unchecked', command: 'plan close', kind: 'refusal', before: APPROVED, argv: ['plan', 'close'] },
   { id: 'plan-close-usage', command: 'plan close', kind: 'usage', before: PLANNED, argv: ['plan', 'close', 'now'] },
   { id: 'plan-abandon', command: 'plan abandon', kind: 'success', before: PLANNED, argv: ['plan', 'abandon', '--reason', 'the owner dropped it'] },
   { id: 'plan-abandon-closed', command: 'plan abandon', kind: 'refusal', before: CLOSED, argv: ['plan', 'abandon', '--reason', 'late'] },
@@ -165,6 +204,8 @@ const CASES: Case[] = [
   { id: 'plan-guard-staged', command: 'plan guard', kind: 'success', before: STAGED, argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-range', command: 'plan guard', kind: 'success', before: [...STAGED, 'git commit -q -m plan'], argv: ['plan', 'guard', '--range', 'HEAD~1..HEAD'] },
   { id: 'plan-guard-self-grant', command: 'plan guard', kind: 'refusal', before: [...STAGED, 'git commit -q -m plan', "sed 's/^lane: tiny/lane: normal/' " + PLAN + ' >next && mv next ' + PLAN + ' && git add -A'], argv: ['plan', 'guard', '--staged'] },
+  { id: 'plan-guard-block-less', command: 'plan guard', kind: 'refusal', before: [...BLOCK_LESS, 'git add -A'], argv: ['plan', 'guard', '--staged'] },
+  { id: 'plan-guard-changed-goal', command: 'plan guard', kind: 'refusal', before: [...LOCKED, "sed 's/a file/two files/' " + PLAN + ' >next && mv next ' + PLAN + ' && git add -A'], argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-failing-proof', command: 'plan guard', kind: 'refusal', before: [...REPO, 'git update-ref refs/remotes/origin/main HEAD', [...TINY, '--proof', 'exit 7'], gate('only'), 'git add -A'], argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-earlier-commit', command: 'plan guard', kind: 'success', before: forked('docs/x.md'), argv: ['plan', 'guard', '--staged'] },
   { id: 'plan-guard-earlier-risky-commit', command: 'plan guard', kind: 'refusal', before: forked('core/x.ts'), argv: ['plan', 'guard', '--staged'] },
