@@ -2,12 +2,11 @@
 // zhrn-plan-state, R7, R8, R12). Three modes: the staged index (pre-commit,
 // pre-merge-commit), a revision range (CI, pre-push) and the commit trailer.
 //
-// Plans are read through model.ts only. New-shape plans (a "zhrn-plan: 1" block)
-// are judged on the block; the body is read for a base write alone. Old-shape
-// plans (five sections, no block) go through the old-shape rules for one release:
-// Validation and Log append-only, proof re-execution, and the R3/H3/R4/R8-presence
-// judge rules of the shell hook this module replaces. A side in a format version
-// this zhrn does not know is refused, never read as a plan without a block.
+// Plans are read through model.ts only and judged on their "zhrn-plan: 1" block; the
+// body is read for a base write, a migration and the Goal of a run contract
+// (contract.ts holds the rules the verbs share). A plan without a block cannot be
+// added or changed until it is migrated. A side in a format version this zhrn does
+// not know is refused, never read as a plan without a block.
 //
 // Rule names, as the hook had them:
 //   R2  a new approvable line re-runs its proofs      R3  high-risk forbids a same-session judge
@@ -30,6 +29,7 @@ import { isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { globMatches, pathLists } from '../paths'
 import { baseFromLog, secondLogLine } from './baseline'
 import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, recordTopic, serializeRecord } from './block'
+import { closeProblem, goalProblem, missingAcceptance } from './contract'
 import { createGitReader } from './gitread'
 import {
   answered,
@@ -43,7 +43,7 @@ import {
   readPlan,
   REQUIRED_CLASSES,
   type LogEntry,
-  type ValidationEntry,
+  type Plan,
 } from './model'
 import {
   POLICY_FILE,
@@ -81,7 +81,6 @@ import {
   type ProofClass,
   type ProofSet,
   type Refusal,
-  type Verdict,
   type VLine,
 } from './types'
 
@@ -133,7 +132,7 @@ export interface RuleEnv {
   effectiveLane(declared: Lane): Lane
   judgeRange(): JudgeRange | string
   runProof(command: string): ProofResult
-  /** Record lines (new shape) or entry texts (old shape) a merge parent already holds. */
+  /** Record lines a merge parent already holds. */
   known: Set<string>
   /** The same lines, one set per merge parent. Unset, known stands in as a single parent. */
   parents?: Set<string>[]
@@ -146,6 +145,8 @@ export interface RuleEnv {
   skipProofs?: boolean
   /** POLICY: the domains of .monows/proof-policy.json at the base that the changed paths match, or why it cannot tell (fail closed). Unset: none. */
   proofPolicy?(): PolicyDomain[] | string
+  /** The paths that differ between two commits; null when git cannot tell. Unset: it cannot tell (fail closed). */
+  diffPaths?(from: string, to: string): string[] | null
 }
 
 // ── Shared rules ────────────────────────────────────────────────────────────
@@ -296,10 +297,10 @@ function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: stri
 }
 
 /** POLICY on one approvable line: its set lists the class and holds every check command of each matched domain. */
-function policyRefusal(field: string, phase: string, lane: Lane | null, classes: string[], proofs: string[], env: RuleEnv, next?: string): Refusal | null {
+function policyRefusal(field: string, phase: string, lane: Lane, classes: string[], proofs: string[], env: RuleEnv): Refusal | null {
   const domains = env.proofPolicy?.() ?? []
   if (typeof domains === 'string') {
-    return { field, rule: 'POLICY: ' + domains + ' (failed closed)', next: next ?? 'fix ' + POLICY_FILE + ' on the default branch so that it parses, then gate again' }
+    return { field, rule: 'POLICY: ' + domains + ' (failed closed)', next: 'fix ' + POLICY_FILE + ' on the default branch so that it parses, then gate again' }
   }
   const lacks = policyShortfall(domains, classes, proofs)
   if (lacks.classes.length === 0 && lacks.checks.length === 0) return null
@@ -307,12 +308,12 @@ function policyRefusal(field: string, phase: string, lane: Lane | null, classes:
     ...(lacks.classes.length > 0 ? ['lacks class ' + lacks.classes.join(',')] : []),
     ...lacks.checks.map((c) => 'lacks the check ' + shellWord(c)),
   ]
-  const want = PROOF_CLASSES.filter((c) => (lane !== null && REQUIRED_CLASSES[lane].includes(c)) || lacks.classes.includes(c) || classes.includes(c))
+  const want = PROOF_CLASSES.filter((c) => REQUIRED_CLASSES[lane].includes(c) || lacks.classes.includes(c) || classes.includes(c))
   return {
     field,
     rule: 'POLICY: changed paths match ' + POLICY_FILE + ' domain ' + domains.map((d) => d.name).join(', ') + '; the proof set ' + problems.join('; '),
     // amend replaces the whole set, so the command repeats the proofs the set already holds
-    next: next ?? 'zhrn plan amend ' + phase + ' --classes ' + want.join(',') + [...proofs, ...lacks.checks].map((c) => ' --proof ' + shellWord(c)).join(''),
+    next: 'zhrn plan amend ' + phase + ' --classes ' + want.join(',') + [...proofs, ...lacks.checks].map((c) => ' --proof ' + shellWord(c)).join(''),
   }
 }
 
@@ -410,35 +411,51 @@ function closeRefusals(next: Block): Refusal[] {
   return refusals
 }
 
+/** Plan text for a message: it is read as latin1, one character per byte. */
+function shown(text: string): string {
+  return Buffer.from(text, 'latin1').toString('utf8')
+}
+
 /**
- * R3: the last goal answer is a yes to the Goal, until and roles in this very text. An abandoned
- * plan may end on a no, but its Goal stays the one that answer names.
+ * R3: the last goal answer is a yes to the Goal, until and roles in this very text. R4: each acceptance command is in
+ * a current proof set. An abandoned plan may end on a no or a lost command, but its Goal stays the one last answered.
  */
-function contractRefusals(next: Block, text: string): Refusal[] {
-  const read = readPlan(text)
-  if (!read.ok) throw new Error('a plan with a contract is judged on its whole text')
-  const { plan } = read
+function contractRefusals(plan: Plan): Refusal[] {
+  const { block } = plan
+  const { contract } = block
+  if (contract === null) return []
+  const last = lastAnswer(block, 'goal')
   const goal = plan.goal()
-  if (goal !== null && goal.second !== null) {
-    return [{ field: 'goal', rule: 'the plan has two ## Goal sections (second at line ' + goal.second + ')', next: 'keep one ## Goal section, then git add the plan' }]
+  if (endLine(block)?.kind === 'abandon' && goal !== null && goal.second === null && last?.contractHash === contractHash(contract, goal)) return []
+  const problem = goalProblem(plan, last?.by ?? contract.decides)
+  if (problem !== null) return [{ field: 'goal', rule: problem, next: 'fix the ## Goal, then zhrn plan answer goal yes --by ' + contract.decides }]
+  if (!answered(plan, 'goal')) {
+    const why = last?.answer === 'yes' ? 'the Goal, until or roles differ from the contract last confirmed' : 'the last goal answer is not a yes'
+    return [{ field: 'goal', rule: why, next: 'zhrn plan answer goal yes --by ' + contract.decides }]
   }
-  const last = lastAnswer(next, 'goal')
-  if (answered(plan, 'goal')) return []
-  if (endLine(next)?.kind === 'abandon' && next.contract !== null && goal !== null && last?.contractHash === contractHash(next.contract, goal)) return []
-  const why = last?.answer === 'yes' ? 'the Goal, until or roles differ from the contract last confirmed' : 'the last goal answer is not a yes'
-  return [{ field: 'goal', rule: why, next: 'zhrn plan answer goal yes --by ' + (next.contract?.decides ?? 'agent') }]
+  const missing = missingAcceptance(plan)
+  if (missing === null) return []
+  return [{
+    field: 'acceptance ' + missing.id,
+    rule: 'no current proof set holds the command ' + shown(missing.command),
+    next: 'zhrn plan amend ' + (block.phases[0]?.name ?? '') + " --classes output --proof '<cmd>'",
+  }]
 }
 
 /**
  * Refusals for a block against the block it replaces (null: the plan is new).
  * Old lines are compared as serialised bytes; the grammar has one spelling per
- * block, so equal bytes and equal records are the same thing.
+ * block, so equal bytes and equal records are the same thing. text is the whole
+ * plan as latin1; a block with a contract cannot be judged without it.
  */
 export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = ''): Refusal[] {
   const refusals: Refusal[] = []
   const slug = slugOf(env.path)
   const undo = restore(env.path)
   const oldLines = new Set<string>()
+  const read = text === '' ? null : readPlan(text)
+  const plan = read !== null && read.ok ? read.plan : null
+  if (plan === null && next.contract !== null) throw new Error('a plan with a contract is judged on its whole text')
 
   if (old !== null) {
     // A draft has no phases yet: it gains base and phases once, and its lane is settled by the lock (G14).
@@ -511,7 +528,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     refusals.push({ field: ended.kind, rule: 'the plan is ' + END_WORD[ended.kind] + '; no line may follow ' + ended.kind, next: undo })
   }
   const ran = new Set<string>()
-  if (next.contract !== null) refusals.push(...contractRefusals(next, text))
+  if (plan !== null) refusals.push(...contractRefusals(plan))
 
   const addedSet = new Set<BlockRecord>(added)
 
@@ -563,6 +580,8 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     }
     if (record.kind === 'close') {
       refusals.push(...closeRefusals(next))
+      const problem = plan === null ? null : closeProblem(plan, slug, (from, to) => env.diffPaths?.(from, to) ?? null)
+      if (problem !== null) refusals.push({ field: 'close', rule: problem, next: 'zhrn plan next --plan ' + slug })
       continue
     }
     if (record.kind === 'p') {
@@ -643,134 +662,9 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   return refusals.map((r) => ({ ...r, field: slug + ' ' + r.field }))
 }
 
-// ── Old shape: the five-section reader (R12, one release) ───────────────────
-
-/** The verdict on the entry's first line only; a quoted verdict deeper down never counts. */
-function entryVerdict(entry: ValidationEntry): Verdict | null {
-  const match = /`?verdict`?[ \t]*[:`][ \t]*`?(APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES)/.exec(firstLine(entry.raw))
-  return (match?.[1] as Verdict | undefined) ?? null
-}
-
-function entryProofs(entry: ValidationEntry): string[] {
-  return entry.raw.split('\n').map((line) => /^\s{2,}- `([^`]+)`/.exec(line)?.[1] ?? '').filter((proof) => proof.trim() !== '')
-}
-
-function entryFull(entry: ValidationEntry): boolean {
-  return /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(entry.raw).replace(/`/g, ''))
-}
-
-/** The first word of a sub-bullet's value after spaces or tabs, '' without one. */
-function entryWord(entry: ValidationEntry, name: string): string {
-  return new RegExp('^\\s{2,}- ' + name + ':[ \\t]*(\\S*)', 'm').exec(entry.raw.replace(/`/g, ''))?.[1] ?? ''
-}
-
-function oldShapeLane(text: string): Lane | null {
-  const lines = text.split('\n')
-  if (lines[0] !== '---') return null
-  for (const line of lines.slice(1)) {
-    if (line === '---') return null
-    const match = /^lane:[ \t]*(\S+)/.exec(line)
-    if (match !== null) return match[1] === 'tiny' || match[1] === 'normal' || match[1] === 'high-risk' ? match[1] : null
-  }
-  return null
-}
-
-/** Whether an added old-shape verdict can reach the judge range check. */
-function oldShapeNeedsJudgeRange(oldText: string, newText: string, known: Set<string>, laneOf: (declared: Lane) => Lane): boolean {
-  const seen = new Set(readBody(oldText, 0).validation().map((entry) => entry.raw))
-  const declared = oldShapeLane(newText)
-  const lane = declared === null ? null : laneOf(declared)
-  return readBody(newText, 0).validation().some((entry) => !seen.has(entry.raw) && !known.has(entry.raw) && entryVerdict(entry) !== null && (lane === 'high-risk' || entryFull(entry)))
-}
-
-/** Refusals for an unmigrated five-section plan against its old text ("" when new). */
-export function checkOldShape(oldText: string, newText: string, env: RuleEnv): Refusal[] {
-  const refusals: Refusal[] = []
-  const slug = slugOf(env.path)
-  const migrate = 'zhrn plan migrate --plan ' + slug
-  const before = readBody(oldText, 0)
-  const after = readBody(newText, 0)
-  const oldV = new Set(before.validation().map((entry) => entry.raw))
-  const newV = new Set(after.validation().map((entry) => entry.raw))
-  const newL = new Set(after.log().map((entry) => entry.raw))
-  for (const { raw } of before.validation()) {
-    if (!newV.has(raw)) refusals.push({ field: 'Validation', rule: 'entry removed or rewritten (append-only): ' + firstLine(raw).slice(0, 120), next: restore(env.path) })
-  }
-  for (const { raw } of before.log()) {
-    if (/(^- \S+ | — )(blocked|decision)([\s:(]|$)/.test(firstLine(raw)) && !newL.has(raw)) {
-      refusals.push({ field: 'Log', rule: 'blocked or decision entry removed or rewritten (append-only): ' + firstLine(raw).slice(0, 120), next: restore(env.path) })
-    }
-  }
-
-  const declared = oldShapeLane(newText)
-  for (const entry of after.validation()) {
-    if (oldV.has(entry.raw) || env.known.has(entry.raw)) continue
-    const field = 'Validation ' + (entry.phase ?? firstLine(entry.raw).slice(0, 40))
-    const lane = declared === null ? null : env.effectiveLane(declared)
-    const sameSession = /judge:[ \t]*same-session/.test(entry.raw.replace(/`/g, ''))
-    const full = entryFull(entry)
-    if (lane === 'high-risk' && sameSession && declared !== 'high-risk' && env.noDefaultBranch === true) {
-      refusals.push({ field, ...noDefaultR3 })
-      continue
-    }
-    if (lane === 'high-risk' && sameSession) {
-      refusals.push({ field, rule: 'R3: the lane is high-risk and the entry declares a same-session judge', next: migrate })
-      continue
-    }
-    if (full && sameSession) {
-      refusals.push({ field, rule: 'H3: mode full needs an independent judge', next: migrate })
-      continue
-    }
-    const verdict = entryVerdict(entry)
-    if (verdict !== null && (lane === 'high-risk' || full)) {
-      const problems: string[] = []
-      if (entryWord(entry, 'judge') !== 'independent') problems.push('no judge: independent sub-bullet')
-      const model = entryWord(entry, 'judge_model')
-      if (model === '') problems.push('no judge_model: sub-bullet')
-      const sha = entryWord(entry, 'judged_sha')
-      const validSha = /^[0-9a-f]{7,40}$/.test(sha) || FULL_SHA.test(sha)
-      if (sha === '') problems.push('no judged_sha: sub-bullet')
-      else if (!validSha) problems.push('judged_sha ' + sha + ' is not a commit SHA')
-      const range = env.judgeRange()
-      if (typeof range === 'string') {
-        problems.push(range + ' (failed closed)')
-      } else {
-        if (model !== '' && !judgeModelAllowed(model, range.allow)) problems.push('judge model ' + model + ' is not a judge in models.json: ' + range.allow.join(' '))
-        if (validSha && !range.inRange(sha)) problems.push('judged sha ' + sha.slice(0, 12) + ' is not in the range ' + (range.lower ?? '').slice(0, 12) + '..' + range.upper.slice(0, 12))
-      }
-      if (problems.length > 0) {
-        refusals.push({ field, rule: 'R8: ' + problems.join('; '), next: migrate })
-        continue
-      }
-    }
-    if (verdict === null || !approvable(verdict)) continue
-    const proofs = entryProofs(entry)
-    if (proofs.length === 0) {
-      refusals.push({ field, rule: 'R2: verdict ' + verdict + ' cites no proof commands', next: migrate })
-      continue
-    }
-    const classes = (entry.field('proof_classes') ?? '').replace(/\(.*/, '').split(/[,\s]+/)
-    if (lane !== null) {
-      const missing = REQUIRED_CLASSES[lane].filter((c) => !classes.includes(c))
-      if (missing.length > 0) {
-        refusals.push({ field, rule: 'R4: lane ' + lane + ' requires proof classes ' + REQUIRED_CLASSES[lane].join(',') + '; missing ' + missing.join(','), next: migrate })
-        continue
-      }
-    }
-    // the policy binds whatever the lane: a plan with no lane, or an unknown one, is no way around it
-    const policy = policyRefusal(field, entry.phase ?? '', lane, classes, proofs, env, migrate)
-    if (policy !== null) {
-      refusals.push(policy)
-      continue
-    }
-    refusals.push(...proofRefusals(field, proofs, env, 'fix what the proof shows, then git commit'))
-  }
-  return refusals.map((r) => ({ ...r, field: slug + ' ' + r.field }))
-}
-
 // ── Git side ────────────────────────────────────────────────────────────────
 
-const PLAN_PATH = new RegExp('^' + PLANS_DIR.replace(/\./g, '\\.') + '/(active|completed)/[^/]+\\.md$')
+const PLAN_PATH = new RegExp('^' + PLANS_DIR.replace(/\./g, '\\.') + '/(active|completed)/(?!README\\.md$)[^/]+\\.md$')
 const INDEX = ':'
 
 interface ChangedPlan {
@@ -1115,6 +1009,18 @@ function unknownVersion(slug: string, read: ReturnType<typeof readPlan> | null, 
   return { field: slug + ' ' + read.field, rule: 'line ' + read.line + where + ': ' + read.rule, next: 'zhrn --version, then install the zhrn release that wrote this plan' }
 }
 
+/** The first line of an old Validation, blocked or decision entry that body no longer holds byte for byte; null when all are there. Both as latin1. */
+function lostHistory(oldText: string, body: string): string | null {
+  const before = readBody(oldText, 0)
+  const after = readBody(body, 0)
+  const validation = new Set(after.validation().map((entry) => entry.raw))
+  const log = new Set(after.log().map((entry) => entry.raw))
+  const lost =
+    before.validation().find((entry) => !validation.has(entry.raw)) ??
+    before.log().find((entry) => /(^- \S+ | \xe2\x80\x94 )(blocked|decision)([\s:(]|$)/.test(firstLine(entry.raw)) && !log.has(entry.raw))
+  return lost === undefined ? null : firstLine(lost.raw)
+}
+
 async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
   const changed = changes(deps, base, head)
   const plans = changed.plans
@@ -1244,23 +1150,40 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     // migrate in place: the block migrate builds from the old text stands in as the old side, so a
     // byte-identical migrate adds nothing and any other line, field or close is judged as usual.
     const gainsBlock = parsed.ok && oldText !== null && oldText !== '' && oldPlan !== null && !oldPlan.ok && oldPlan.reason === 'absent'
-    if (gainsBlock && text.slice(parsed.plan.end) !== oldText) {
-      // The old body keeps its history (Validation entries included): a block goes on top of it unchanged.
-      refusals.push({ field: slug + ' block', rule: 'a block was added over a changed plan body; the old text stays byte-identical under it (append-only)', next: restore(plan.path) })
-      continue
-    }
     if (gainsBlock) {
-      const { planMigration } = await import('./migrate')
+      const { planMigration, MigrateError } = await import('./migrate')
+      const body = text.slice(parsed.plan.end)
+      const lost = lostHistory(oldText, body)
+      if (lost !== null) {
+        refusals.push({ field: slug + ' block', rule: 'a migration keeps every old Validation, blocked and decision entry (append-only); gone or rewritten: ' + shown(lost).slice(0, 120), next: restore(plan.path) })
+        continue
+      }
       try {
         oldBlock = planMigration(oldText).block
       } catch (e) {
-        // Fail closed: a block migrate would not write is not judged as a new plan over old history.
-        refusals.push({
-          field: slug + ' block',
-          rule: 'a block was added over an old-shape plan that zhrn plan migrate refuses (' + (e instanceof Error ? e.message : String(e)) + ')',
-          next: restore(plan.path) + ', fix the old plan by hand, then zhrn plan migrate --plan ' + slug,
-        })
-        continue
+        if (!(e instanceof MigrateError)) throw e
+        // An old plan migrate refuses may be fixed in the commit that migrates it: the fixed body is then the old side.
+        // An entry the fix adds would be taken for a committed approval nobody judged.
+        const before = new Set(readBody(oldText, 0).validation().map((entry) => entry.raw))
+        const forged = readBody(body, 0).validation().find((entry) => !before.has(entry.raw))
+        if (forged !== undefined) {
+          refusals.push({ field: slug + ' block', rule: 'the fix of an old plan adds a Validation entry: ' + shown(firstLine(forged.raw)).slice(0, 120), next: restore(plan.path) })
+          continue
+        }
+        try {
+          oldBlock = planMigration(body).block
+        } catch {
+          // Refused below, with the reason the old text gave.
+        }
+        if (oldBlock === null) {
+          // Fail closed: a block migrate would not write is not judged as a new plan over old history.
+          refusals.push({
+            field: slug + ' block',
+            rule: 'a block was added over an old-shape plan that zhrn plan migrate refuses (' + shown(e.message) + ')',
+            next: restore(plan.path) + ', fix the old plan by hand, then zhrn plan migrate --plan ' + slug,
+          })
+          continue
+        }
       }
     }
     const known = new Set<string>()
@@ -1271,27 +1194,36 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       // A parent without the plan is still a side: it holds no line.
       const side = theirs === null ? null : readPlan(theirs)
       unknownParent ??= unknownVersion(slug, side, ' of a merge parent')
-      // An old-shape parent's entries are known, but they are not record lines: its side of the block rules is empty.
+      // A parent without a block holds no record line.
       const lines = side !== null && side.ok ? side.plan.block.records.map((r) => serializeRecord(r)) : []
       for (const line of lines) known.add(line)
-      if (theirs !== null && side !== null && !side.ok) for (const entry of readBody(theirs, 0).validation()) known.add(entry.raw)
       sides.push(new Set(lines))
     }
     if (unknownParent !== null) {
       refusals.push(unknownParent)
       continue
     }
+    if (!parsed.ok) {
+      if (parsed.reason === 'malformed') {
+        refusals.push({ field: slug + ' ' + parsed.field, rule: 'line ' + parsed.line + ': ' + shown(parsed.rule), next: restore(plan.path) })
+      } else if (oldBlock !== null) {
+        refusals.push({ field: slug + ' block', rule: 'the zhrn-plan block was removed', next: restore(plan.path) })
+      } else {
+        // MERGE: a plan a parent already holds, byte for byte, is not changed by this commit.
+        let held = false
+        for (const parent of mergeParents()) held ||= (await readBlob(deps, parent, plan.path, 'latin1')) === text
+        if (!held) refusals.push({ field: slug + ' block', rule: 'a plan without a zhrn-plan block cannot be added or changed', next: 'zhrn plan migrate --plan ' + slug })
+      }
+      continue
+    }
     // The lane and judge rules apply to judged lines only: a plan that adds none costs no further git read.
     const oldRecords = new Set(oldBlock === null ? [] : oldBlock.records.map((r) => serializeRecord(r)))
-    const judged = !parsed.ok || parsed.plan.block.records.some((r) => r.kind === 'v' && r.verdict !== 'BLOCKED' && r.verdict !== 'UNBLOCKED' && !oldRecords.has(serializeRecord(r)) && !known.has(serializeRecord(r)))
+    const judged = parsed.plan.block.records.some((r) => r.kind === 'v' && r.verdict !== 'BLOCKED' && r.verdict !== 'UNBLOCKED' && !oldRecords.has(serializeRecord(r)) && !known.has(serializeRecord(r)))
     if (judged && gate === null) gate = await buildGate()
     const built = gate
     // R8 reads the judge range for a high-risk lane or a mode-full line only.
     const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs, built.exempt))
-    const needsJudgeRange = parsed.ok
-      ? laneOf(parsed.plan.block.lane) === 'high-risk' || parsed.plan.block.records.some((r) => r.kind === 'v' && r.mode === 'full')
-      : oldShapeNeedsJudgeRange(oldText ?? '', text, known, laneOf)
-    if (built !== null && needsJudgeRange) {
+    if (built !== null && (laneOf(parsed.plan.block.lane) === 'high-risk' || parsed.plan.block.records.some((r) => r.kind === 'v' && r.mode === 'full'))) {
       await built.prepare()
     }
     const policyNeed = built === null ? [] : await built.policy()
@@ -1308,16 +1240,10 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       activeCopy: false,
       say: ctx.stdout,
       proofPolicy: () => policyNeed,
-    }
-    if (!parsed.ok) {
-      if (parsed.reason === 'malformed') {
-        refusals.push({ field: slug + ' ' + parsed.field, rule: 'line ' + parsed.line + ': ' + parsed.rule, next: restore(plan.path) })
-      } else if (oldBlock !== null) {
-        refusals.push({ field: slug + ' block', rule: 'the zhrn-plan block was removed', next: restore(plan.path) })
-      } else {
-        refusals.push(...checkOldShape(oldText ?? '', text, env))
-      }
-      continue
+      diffPaths: (from, to) => {
+        const diff = deps.git(['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-relative', '--ignore-submodules=none', from, to, '--'])
+        return diff.code === 0 ? diff.stdout.split('\0').filter((path) => path !== '') : null
+      },
     }
     if (plan.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
       env.activeCopy = (await readBlob(deps, head, ACTIVE_PLANS_DIR + '/' + slug + '.md')) !== null
