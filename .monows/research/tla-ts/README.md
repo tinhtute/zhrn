@@ -74,6 +74,7 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 | `cli/src/plan/index.ts` | none: CLI dispatch glue; its properties belong to the verbs and guard it calls | none: no state of its own | none: no state of its own |
 | `cli/src/plan/merge.ts` | fits: mergeBlocks is a pure block union over parsed records | fits: the union and clash rules are a small set model | fits: the "Block union (pure)" section extracts and checks unchanged |
 | `cli/src/plan/migrate.ts` | fits: planMigration is a pure one-shot transform whose output the block parser and baseFromLog can check | none: one-shot text transform, no state | none: one-shot text transform, no state |
+| `cli/src/plan/policy.ts` | none: a strict parser, list differences and an option reader; a property would restate each rule, and policy.test.ts holds an allowed and a refused case per rule | none: no state | none: no state |
 | `cli/src/plan/refuse.ts` | fits: fit() clips a refusal to a 160-byte line, a byte bound a generator can push | none: formatting only, no state | none: formatting only, no state |
 | `cli/src/plan/select.ts` | none: about 40 lines of three-branch flag and plan selection; a property would only restate it, and the unit tests cover it | none: no state | none: no state |
 | `cli/src/plan/trailer.ts` | fits: prepareMessage and checkMessage are pure string functions with an idempotence contract | none: pure string functions; phaseDone is modelled in plan-guard | none: pure string functions; phaseDone is modelled in plan-guard |

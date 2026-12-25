@@ -8,6 +8,7 @@
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 
 ### Changed
+- **Breaking:** `.monows/proof-policy.json` is version 2: `{"version":2,"domains":[{"name","globs","class","checks"}]}`. On a path a domain matches, an approving gate needs the domain's class and each of its `checks` byte for byte, so a `zhrn check formal` wrapper around another command no longer satisfies it. Dropping or lowering a domain, glob, class or check needs an owner decision line naming that part, and so does deleting a version 1 file or replacing it with an empty `domains` list. A version 1 file replaced by a version 2 file with at least one domain needs no owner line, even if some old globs are gone. `zhrn plan guard` refuses a version 1 file with the edit that converts it. No policy file still means no requirement.
 - `zhrn runtime detect` drops the `kind` field: the text output no longer prints `(code)` or `(profile)` after the profile name, and `--json` has no `kind`. The pi, rex and herdr operations name the commands to run instead of the removed adapters.
 - `scripts/reinstall-all.sh` reports an agent this repository dropped that is still installed.
 
