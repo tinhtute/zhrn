@@ -31,7 +31,20 @@ import { globMatches, pathLists } from '../paths'
 import { baseFromLog, secondLogLine } from './baseline'
 import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, recordTopic, serializeRecord } from './block'
 import { createGitReader } from './gitread'
-import { approvable, phaseDone, phaseStates, readBody, readPlan, REQUIRED_CLASSES, type LogEntry, type ValidationEntry } from './model'
+import {
+  answered,
+  approvable,
+  contractHash,
+  lastAnswer,
+  mayAnswer,
+  phaseDone,
+  phaseStates,
+  readBody,
+  readPlan,
+  REQUIRED_CLASSES,
+  type LogEntry,
+  type ValidationEntry,
+} from './model'
 import {
   POLICY_FILE,
   POLICY_SHAPE,
@@ -49,6 +62,7 @@ import builtinModels from '../../../models.json'
 import { checkMessage, prepareMessage, trailerPhase, type PlanTrailer } from './trailer'
 import {
   ACTIVE_PLANS_DIR,
+  ASKS,
   COMPLETED_PLANS_DIR,
   END_WORD,
   EXIT,
@@ -310,7 +324,9 @@ function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], text:
   const derived = baseFromLog(text)
   if (!derived.ok || derived.sha !== nextBase.sha || derived.rc !== nextBase.rc) return false
   const decision = 'base: none → ' + derived.sha + ' rc=' + derived.rc + ' from ' + derived.lines + ' Log baseline line(s) (zhrn plan base)'
-  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && headLine(entry.text) === decision)
+  // The text may be UTF-8 or latin1, as in model.ts.
+  const spellings = [decision, Buffer.from(decision).toString('latin1')]
+  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && spellings.includes(headLine(entry.text)))
 }
 
 /** The entries of the plan's first ## Log section, the one the verbs write. */
@@ -395,6 +411,25 @@ function closeRefusals(next: Block): Refusal[] {
 }
 
 /**
+ * R3: the last goal answer is a yes to the Goal, until and roles in this very text. An abandoned
+ * plan may end on a no, but its Goal stays the one that answer names.
+ */
+function contractRefusals(next: Block, text: string): Refusal[] {
+  const read = readPlan(text)
+  if (!read.ok) throw new Error('a plan with a contract is judged on its whole text')
+  const { plan } = read
+  const goal = plan.goal()
+  if (goal !== null && goal.second !== null) {
+    return [{ field: 'goal', rule: 'the plan has two ## Goal sections (second at line ' + goal.second + ')', next: 'keep one ## Goal section, then git add the plan' }]
+  }
+  const last = lastAnswer(next, 'goal')
+  if (answered(plan, 'goal')) return []
+  if (endLine(next)?.kind === 'abandon' && next.contract !== null && goal !== null && last?.contractHash === contractHash(next.contract, goal)) return []
+  const why = last?.answer === 'yes' ? 'the Goal, until or roles differ from the contract last confirmed' : 'the last goal answer is not a yes'
+  return [{ field: 'goal', rule: why, next: 'zhrn plan answer goal yes --by ' + (next.contract?.decides ?? 'agent') }]
+}
+
+/**
  * Refusals for a block against the block it replaces (null: the plan is new).
  * Old lines are compared as serialised bytes; the grammar has one spelling per
  * block, so equal bytes and equal records are the same thing.
@@ -406,9 +441,14 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   const oldLines = new Set<string>()
 
   if (old !== null) {
-    if (old.lane !== next.lane) refusals.push({ field: 'lane', rule: 'changed from ' + old.lane + ' to ' + next.lane + '; no verb changes the lane after new', next: undo })
-    if (JSON.stringify(old.base) !== JSON.stringify(next.base) && !baseWriteFromLog(old.base, next.base, text)) refusals.push({ field: 'base', rule: 'changed; only new writes base', next: undo })
-    if (JSON.stringify(old.phases) !== JSON.stringify(next.phases)) refusals.push({ field: 'phases', rule: 'phase or after lines changed; only new declares them', next: undo })
+    // A draft has no phases yet: it gains base and phases once, and its lane is settled by the lock (G14).
+    const draft = old.phases.length === 0
+    if (old.lane !== next.lane && !(draft && old.contract === null)) refusals.push({ field: 'lane', rule: 'changed from ' + old.lane + ' to ' + next.lane + '; no verb changes the lane after new', next: undo })
+    if (JSON.stringify(old.contract) !== JSON.stringify(next.contract) && !(draft && old.contract === null)) {
+      refusals.push({ field: 'contract', rule: 'until or roles changed; only lock writes them, once, on a plan without phases', next: undo })
+    }
+    if (JSON.stringify(old.base) !== JSON.stringify(next.base) && !(draft && old.base === null) && !baseWriteFromLog(old.base, next.base, text)) refusals.push({ field: 'base', rule: 'changed; only new writes base', next: undo })
+    if (!draft && JSON.stringify(old.phases) !== JSON.stringify(next.phases)) refusals.push({ field: 'phases', rule: 'phase or after lines changed; only new declares them', next: undo })
     const nextLines = new Set(next.records.map((r) => serializeRecord(r)))
     for (const record of old.records) {
       const line = serializeRecord(record)
@@ -418,14 +458,14 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({ field: recordLabel(record), rule: 'line changed or removed; ' + how, next: undo })
     }
   }
-  // MERGE: append-only holds per side. A hand-resolved merge that drops a parent's p or v line (say the set that
+  // MERGE: append-only holds per side. A hand-resolved merge that drops a parent's p, v or a line (say the set that
   // superseded an approval) is refused like one that drops a committed line; the merge driver's union keeps them all.
   const parentSides = env.parents ?? (env.known.size > 0 ? [env.known] : [])
   const kept = new Set(next.records.map((r) => serializeRecord(r)))
   const reported = new Set<string>()
   for (const side of parentSides) {
     for (const line of side) {
-      const held = /^([pv]): (\S+) (\d+)[ \t]/.exec(line)
+      const held = /^([pva]): (\S+) (\d+)[ \t]/.exec(line)
       if (held === null || kept.has(line) || oldLines.has(line) || reported.has(line)) continue
       reported.add(line)
       const how = held[1] === 'p' ? 'proof sets change only through amend, which appends' : 'committed lines are append-only'
@@ -455,6 +495,13 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     }
   }
 
+  for (const ask of ASKS) {
+    const seqs = next.records.flatMap((r) => (r.kind === 'a' && r.ask === ask ? [r.seq] : [])).sort((a, b) => a - b)
+    if (seqs.some((seq, i) => seq !== i + 1)) {
+      refusals.push({ field: 'a ' + ask + ' seq', rule: 'seqs must run 1..n without a gap, found ' + seqs.join(','), next: undo })
+    }
+  }
+
   const added = next.records.filter((r) => {
     const line = serializeRecord(r)
     return !oldLines.has(line) && !env.known.has(line)
@@ -464,6 +511,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     refusals.push({ field: ended.kind, rule: 'the plan is ' + END_WORD[ended.kind] + '; no line may follow ' + ended.kind, next: undo })
   }
   const ran = new Set<string>()
+  if (next.contract !== null) refusals.push(...contractRefusals(next, text))
 
   const addedSet = new Set<BlockRecord>(added)
 
@@ -502,9 +550,15 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   }
 
   for (const record of added) {
-    const sha = isEndLine(record) ? record.sha : record.kind === 'v' ? record.judgedSha : null
+    const sha = isEndLine(record) || record.kind === 'a' ? record.sha : record.kind === 'v' ? record.judgedSha : null
     if (sha !== null && next.base !== null && sha.length !== next.base.sha.length) {
       refusals.push({ field: recordLabel(record), rule: 'commit id must match the plan base object format', next: undo })
+      continue
+    }
+    if (record.kind === 'a') {
+      if (next.contract !== null && !mayAnswer(next.contract, record.ask, record.by)) {
+        refusals.push({ field: recordLabel(record), rule: record.by + ' may not answer ' + record.ask + ' with until ' + next.contract.until, next: undo })
+      }
       continue
     }
     if (record.kind === 'close') {
@@ -783,25 +837,26 @@ function changes(deps: GuardDeps, base: string, head: string): Changes {
   return { plans, deleted, paths }
 }
 
-async function readBlob(deps: GuardDeps, rev: string, path: string): Promise<string | null> {
+/** latin1 for a plan, one character per byte: the contract hash covers the file's bytes, and UTF-8 decoding makes different bad bytes equal. */
+async function readBlob(deps: GuardDeps, rev: string, path: string, encoding: 'utf8' | 'latin1' = 'utf8'): Promise<string | null> {
   if (deps.reader !== undefined) {
     const bytes = rev === INDEX ? await deps.reader.readIndexFile(path) : await deps.reader.readAt(rev, path)
-    return bytes === null ? null : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('utf8')
+    return bytes === null ? null : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(encoding)
   }
   const result = deps.git(['show', (rev === INDEX ? '' : rev) + ':' + path])
-  return result.code === 0 ? result.stdout : null
+  return result.code === 0 ? (encoding === 'utf8' ? result.stdout : Buffer.from(result.stdout).toString(encoding)) : null
 }
 
 /** The plan's text on the old side: same path, else its rename source, else its active/ predecessor. */
-async function readOld(deps: GuardDeps, base: string, plan: ChangedPlan): Promise<string | null> {
-  const same = await readBlob(deps, base, plan.path)
+async function readOld(deps: GuardDeps, base: string, plan: ChangedPlan, encoding: 'utf8' | 'latin1' = 'utf8'): Promise<string | null> {
+  const same = await readBlob(deps, base, plan.path, encoding)
   if (same !== null) return same
   if (plan.from !== null) {
-    const source = await readBlob(deps, base, plan.from)
+    const source = await readBlob(deps, base, plan.from, encoding)
     if (source !== null) return source
   }
   if (plan.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
-    return readBlob(deps, base, ACTIVE_PLANS_DIR + '/' + plan.path.slice(COMPLETED_PLANS_DIR.length + 1))
+    return readBlob(deps, base, ACTIVE_PLANS_DIR + '/' + plan.path.slice(COMPLETED_PLANS_DIR.length + 1), encoding)
   }
   return null
 }
@@ -1157,7 +1212,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     // very path; a rename from another plan would carry that plan's lines in place of these.
     const completed = COMPLETED_PLANS_DIR + '/' + slug + '.md'
     if (path.startsWith(ACTIVE_PLANS_DIR + '/') && plans.some((p) => p.path === completed && (p.status === 'A' || (p.status === 'R' && p.from === path)))) continue
-    const oldText = await readBlob(deps, base, path)
+    const oldText = await readBlob(deps, base, path, 'latin1')
     if (oldText === null) continue
     const oldPlan = readPlan(oldText)
     const unknown = unknownVersion(slug, oldPlan, ' of the deleted plan')
@@ -1175,9 +1230,9 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       continue
     }
     // An emptied plan is judged, not skipped: against a block or Validation entries it is a removal.
-    const text = await readBlob(deps, head, plan.path)
+    const text = await readBlob(deps, head, plan.path, 'latin1')
     if (text === null) continue
-    const oldText = await readOld(deps, base, plan)
+    const oldText = await readOld(deps, base, plan, 'latin1')
     const parsed = readPlan(text)
     const oldPlan = oldText === null ? null : readPlan(oldText)
     const unknown = unknownVersion(slug, parsed, '') ?? unknownVersion(slug, oldPlan, ' of the committed plan')
@@ -1212,7 +1267,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     const sides: Set<string>[] = []
     let unknownParent: Refusal | null = null
     for (const parent of mergeParents()) {
-      const theirs = await readOld(deps, parent, plan)
+      const theirs = await readOld(deps, parent, plan, 'latin1')
       // A parent without the plan is still a side: it holds no line.
       const side = theirs === null ? null : readPlan(theirs)
       unknownParent ??= unknownVersion(slug, side, ' of a merge parent')
@@ -1283,8 +1338,8 @@ async function guardTrailer(mode: string, file: string, ctx: PlanContext, deps: 
   const trailers: PlanTrailer[] = []
   const unknown: Refusal[] = []
   for (const plan of changes(deps, 'HEAD', INDEX).plans) {
-    const text = await readBlob(deps, INDEX, plan.path)
-    const oldText = await readOld(deps, 'HEAD', plan)
+    const text = await readBlob(deps, INDEX, plan.path, 'latin1')
+    const oldText = await readOld(deps, 'HEAD', plan, 'latin1')
     const next = text === null ? null : readPlan(text)
     const old = oldText === null ? null : readPlan(oldText)
     const slug = slugOf(plan.path)
