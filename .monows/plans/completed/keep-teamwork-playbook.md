@@ -6,9 +6,10 @@ phase: keep
 p: keep 1 output,integration	test "$(git diff --name-only --no-renames --diff-filter=D 2eeffd6c1b70b89066972e4c2e7494771561870e HEAD | LC_ALL=C sort | git hash-object --stdin)" = a966107403971e528485ac23bb547a601ae1436e	! git grep -n -I -E "zhrn teamwork|teamwork conformance|TeamworkRuntime|src/teamwork" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!site"	test -f skills/poteto/playbooks/teamwork.md && grep -q '"teamwork", "slp" | .playbooks/teamwork.md' skills/poteto/SKILL.md && grep '^description:' skills/poteto/SKILL.md | grep -q 'seventeen playbooks.*teamwork or slp' && grep -q '(teamwork.md)' skills/poteto/playbooks/autopilot.md && grep -q '(teamwork.md)' skills/poteto/playbooks/swarm.md && grep -q '^skills/poteto/playbooks/teamwork.md|' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh
 p: keep 2 output,unit,integration	test "$(git diff --name-only --no-renames --diff-filter=D 2eeffd6c1b70b89066972e4c2e7494771561870e HEAD | LC_ALL=C sort | git hash-object --stdin)" = a966107403971e528485ac23bb547a601ae1436e	! git grep -n -I -E "zhrn teamwork|teamwork conformance|TeamworkRuntime|src/teamwork" -- . ":!.monows/plans" ":!.monows/research" ":!CHANGELOG.md" ":!evals" ":!cli/tests/fixtures" ":!site"	test -f skills/poteto/playbooks/teamwork.md && grep -q '"teamwork", "slp" | .playbooks/teamwork.md' skills/poteto/SKILL.md && grep '^description:' skills/poteto/SKILL.md | grep -q 'seventeen playbooks.*teamwork or slp' && grep -q '(teamwork.md)' skills/poteto/playbooks/autopilot.md && grep -q '(teamwork.md)' skills/poteto/playbooks/swarm.md && grep -q '^skills/poteto/playbooks/teamwork.md|' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh	cd cli && bun test tests/unit/cli.test.ts tests/unit/runtime
 v: keep 1 APPROVED full independent opus 0470caec0dd539c5839c29a7f4b7d349ba65c227 02b479671886
+close: b884aadc080f6fe992704b7a026cea412860f61b
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Keep the teamwork playbook while the zhrn teamwork command goes
@@ -43,8 +44,8 @@ lane: high-risk
 ## Log
 - 2026-12-25T12:21:14Z — keep — decision — the plan was added after the merge, so its base reads rc=0; before the merge, at 4e0f0a81, R1 and R3 exit 1 and R2 exits 0, and at 2eeffd6c all three exit 1
 - 2026-12-25T12:21:14Z — keep — decision — README.md and CHANGELOG.md said the playbook was gone; both are corrected here because the merge made them false
-- 2026-12-25T12:21:14Z — keep/T1 — done — merge ed230b36: R1, R2 and R3 exit 0; stop_if: not matched
 - 2026-12-25T12:51:52Z — keep — decision — the proof set gains the unit proof of cut-unused (the removed command stays unknown), since the high-risk lane requires the unit class
+- 2026-12-25T12:52:30Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-25T12:51:52Z — phase `keep` — verdict: APPROVED — mode: full
@@ -63,8 +64,8 @@ lane: high-risk
   - judged_sha: 0470caec0dd539c5839c29a7f4b7d349ba65c227
 
 ## Current State and Next Action
-- active_phase: keep
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: an independent gate
-- exact_next_action: check full: an independent verifier judges the merge
+- open_items: none
+- exact_next_action: none (closed; the PR waits for the owner)
