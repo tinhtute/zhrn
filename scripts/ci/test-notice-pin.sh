@@ -32,6 +32,7 @@ skills/stages/retro/references/codify.md|skills/stages/retro/references/codify.m
 skills/stages/recall/SKILL.md|skills/stages/recall
 skills/reason/reframe/SKILL.md|skills/reason/reframe
 skills/reason/in-your-own-words/SKILL.md|skills/reason/in-your-own-words
+skills/poteto/playbooks/teamwork.md|playbooks/teamwork.md
 skills/stages/work/references/work-swarm.md|skills/stages/work/references/work-swarm.md
 skills/poteto/playbooks/autopilot.md|autopilot.md
 skills/tools/create-verify/SKILL.md|skills/tools/create-verify
