@@ -1,5 +1,5 @@
 # Playbook: to-plan
-Turn the locked `## Goal` of `.monows/plans/active/{slug}.md` into `## Phases and Verification` in that same file. `to-plan` runs only for `high-risk`; a `normal` plan → stop and route to `work full phase main` (lock already wrote its phase). Requires a non-empty active plan with a complete Goal; ambiguous → `brainstorm refine`. IF several are active and the request names none → list them and stop. Arguments: `full` (whole plan) or `phase {slug}` (add one phase).
+Turn the locked `## Goal` of `.monows/plans/active/{slug}.md` into `## Phases and Verification` in that same file. `to-plan` runs only for `high-risk`; a `normal` plan → stop and route to `work full phase main` (lock already wrote its phase). Requires a non-empty active plan with a complete Goal; ambiguous → `brainstorm refine`; `zhrn plan next` prints `draft` → `brainstorm lock` first, since a plan with phases can no longer be locked. IF several are active and the request names none → list them and stop. Arguments: `full` (whole plan) or `phase {slug}` (write one phase; all phases enter the block in one call, step 7, and none can join later).
 ## Section Shape
 Add `constraints:` and `recovery:`, and waves per phase.
 
@@ -15,10 +15,10 @@ Add `constraints:` and `recovery:`, and waves per phase.
   - escalate_when: <condition that stops the phase and asks the owner>
   - wave 1:
     - T1 <task> (owner: <agent or role>, writes <files> only) — output: <expected result> — check: `<command>` — stop_if: <condition>
-  - phase check: `<command>`
+  - phase check: `<command>` `<command>`
 ```
 
-Write `status:` directly under `phase_slug:`, indented two spaces with no bullet (the guard reads only that form). Values: `planned|in-progress|checked|done`.
+Write `status:` directly under `phase_slug:`, indented two spaces with no bullet. Values: `planned|in-progress|checked|done`.
 
 After a phase/task definition is written, it is immutable; work/check/handoff may change only that phase's lifecycle status in this file. Do not add task status fields. `## Log` is the sole task execution-status source; never write parallel task/phase state anywhere else.
 ## Steps
@@ -27,6 +27,10 @@ After a phase/task definition is written, it is immutable; work/check/handoff ma
 3. **Phases** — split only for dependency, risk, or independent verification; each phase leaves the system usable. A requirement only the owner can accept by looking (look, feel, motion) → put that owner look in the first phase, on a tracer that renders enough of the real surface to judge it; later phases depend on it.
 4. **Tasks** — every task traces to a requirement; planning never adds product behavior. Same wave only for tasks that can proceed independently. Vertical tracer bullets (one thin path through every touched layer, one context window each); prefactor first; a wide mechanical refactor is its own task.
 5. **Seams** — prefer existing interfaces; confirm a new seam with the user.
-6. **Checks** — every task gets a command at a seam; a missing check is a planning blocker.
-7. **Write** — replace `approach: not-planned`; set `exact_next_action: work full phase {first-slug}`; each `phase check:` backtick span becomes the phase's proof set, `zhrn plan new` writes the block for a plan not yet committed, and never write the block by hand.
-8. **Verify** — unique slugs, acyclic dependencies, statuses coherent with `## Log`, no second plan file; every requirement appears in some phase `goal:` and every `acceptance:` maps to a check.
+6. **Checks** — every task gets a command at a seam; a missing check is a planning blocker. Copy each requirement's acceptance command into a `phase check:` unchanged, character for character, as its own backtick span: on a locked plan every one must be a proof of some phase, and a longer command that contains it does not count.
+7. **Write** — replace `approach: not-planned`; set `exact_next_action: work full phase {first-slug}`; then put every phase into the block with one call, each `phase check:` span a `--proof` and each `depends_on:` an `--after`; never write the block by hand. It runs every proof once at HEAD for `base:` (failures are expected there), and refuses a locked plan whose acceptance command is in no proof.
+
+   ```bash
+   zhrn plan new {slug} --phase <a> --classes output,unit,integration --proof '<cmd>' --phase <b> --after <a> --classes output,unit,integration --proof '<cmd>'
+   ```
+8. **Verify** — unique slugs, acyclic dependencies, statuses coherent with `## Log`, no second plan file; every requirement appears in some phase `goal:` and every `acceptance:` maps to a check; `zhrn plan next` lists the phases that can start.

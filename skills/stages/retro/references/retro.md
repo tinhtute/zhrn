@@ -103,9 +103,9 @@ Pick the mode from the finding, not from preference:
   smallest native check on the highest rung that holds it, positive and negative
   proof, rung and enforcement reach stated.
 - **experiment** — anything else: a judgement call, a steering or navigation
-  change, or a mechanical rule nobody has accepted yet. Copy
-  `harness-improvement.md` (next to this file) to
-  `.monows/plans/active/harness-improvement-{slug}.md`, make the one change, record
+  change, or a mechanical rule nobody has accepted yet. Start
+  `.monows/plans/active/harness-improvement-{slug}.md` as `harness-improvement.md`
+  (next to this file) says, make the one change, record
   native proof, and leave `Decision: pending fresh rerun`. Several plans
   may be active; when more than one is, `zhrn plan` needs `--plan <slug>`.
   A new skill, script, or global rule is built the way `codify.md` §§ 3–4 says.

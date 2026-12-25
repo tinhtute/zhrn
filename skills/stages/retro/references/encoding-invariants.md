@@ -14,7 +14,7 @@ that can hold it:
 2. **Model** — every state of a bounded model is explored. Example: `cli/tests/formal/plan-guard/repeat.tla` (`bash scripts/ci/test-formal-pilot.sh`, [local]); a TLA-ts model runs through `zhrn check formal`.
 3. **Property** — a stated property holds over many generated inputs. Example: `cli/tests/formal/plan-guard/lane.fc.ts` (same script, [local]); a fast-check property runs through `zhrn check formal`.
 4. **Example** — named cases pass. Example: `cli/tests/unit/plan/guard.test.ts`, the SELF-GRANT cases in `bash scripts/ci/test-guards.sh`, and the replayed goldens in `(cd cli && bun tests/replay/risk-history.ts)`, which replay `zhrn check risk` against real history.
-5. **Judge** — a reviewer's verdict covers no input mechanically. Example: the `judge: independent` label with a `judge_model` from the `models.json` `judges` allowlist; the label is declared, not proven.
+5. **Judge** — a reviewer's verdict covers no input mechanically. Example: the `judge: independent` label with a `judge_model` from the `models.json` `judges` allowlist, or the owner's `a:` answer in a plan block; both are declared, not proven.
 
 Agent text is no check: a reference, skill or `AGENTS.md` line an agent reads
 sits on no rung. Example: the auto-merge rule under Unattended Shipping in

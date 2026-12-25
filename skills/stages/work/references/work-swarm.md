@@ -1,7 +1,7 @@
 # Playbook: work (swarm)
 Loaded by [work-full.md](work-full.md) step 4 when a wave runs tasks on sub-agents. The main agent owns every worker's output: it frames, briefs, integrates and verifies. Workers never merge, rebase, force-push, or edit outside their scope; the one exception, a PR owner rebasing and force-pushing only its own branch, is stated after the brief template.
 ## When to fan out
-- Only tasks the plan marks independent. Work one agent finishes in the session runs sequentially; prefer fewer, broader workers over many thin ones.
+- Only tasks the plan marks independent. Phases that `zhrn plan next` lists together wait for nothing, but may still share files: check their write sets too. Work one agent finishes in the session runs sequentially; prefer fewer, broader workers over many thin ones.
 - Shape: **partition** (disjoint slices, all required), **race** (N workers on one identical brief; declare `first pass`, `rank all` or `best-of` before spawning), or **review panel** (read-only reviewers on one diff).
 - State the done predicate for the wave before spawning: what each worker returns and what the combined tree must pass.
 

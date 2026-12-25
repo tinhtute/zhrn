@@ -5,6 +5,7 @@
 - `zhrn plan next` / `status`: the next transition and a one-line-per-phase summary.
 - `zhrn plan gate <phase> --verdict … --mode … --judge … --judge-model <id>`: appends a `v:` line.
 - `zhrn plan close`: appends `close: <sha>`.
+- With a run contract the plan starts as a draft: `zhrn plan new <slug> --lane <lane>`, then `lock`, then `new <slug> --phase …`; `answer` and `may-deploy` follow (`cli/docs/CONTRACT.md` § Run contract; not driven below).
 
 ## How to get to it (user POV)
 A stage skill opens a plan for multi-session work, gates each phase after its check, and closes it when every phase is APPROVED. Each step is one appended line, committed through the plan hooks.
