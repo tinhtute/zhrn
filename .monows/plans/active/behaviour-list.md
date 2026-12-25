@@ -26,7 +26,7 @@ lane: high-risk
 - non-goals:
   - NG1: changing any behaviour of `zhrn`.
   - NG2: deleting or rewriting a module.
-  - NG3: recording `zhrn teamwork`, which another PR deletes, or the text of `zhrn runtime detect`, which depends on the terminal.
+  - NG3: recording the text of `zhrn runtime detect`, which depends on the terminal.
 
 ## Phases and Verification
 - approach: one phase. The plan corpus is replayed against a build of the baseline commit, so no answer is copied by hand; the other commands compare with recorded answers. Rejected: recording the plan corpus as files (large, and it hides which commit an answer came from).

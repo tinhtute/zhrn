@@ -30,8 +30,6 @@ Why each rewrite:
 
 `installer/legacy.ts` (244 lines) serves only layouts from v0.40 and older. It can go when the owner decides to stop supporting them.
 
-`cli/src/teamwork/` has no row: the PR that removes unused code deletes it.
-
 ## Modules
 
 | File | Behaviour it keeps | Check | Verdict |
@@ -63,10 +61,11 @@ Why each rewrite:
 | `cli/src/plan/baseline.ts` | Derives the base from `baseline:` Log lines, lists the gate commands, and finds where a Log line goes. | `cli/tests/unit/plan/baseline.test.ts`, `cli/tests/unit/plan/base.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/plan/block.ts` | Parses and writes the state block byte for byte, and refuses a malformed one with its line. Hashes a proof set. | `cli/tests/unit/plan/block.test.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | keep |
 | `cli/src/plan/gitread.ts` | Reads objects, refs and the index as git does, in every repository layout, and falls back to git where it cannot. | `cli/tests/unit/plan/gitread.test.ts`, `cli/tests/replay/plan-history.ts` | rewrite |
-| `cli/src/plan/guard.ts` | Refuses a staged diff or range that edits plan state by hand, lowers a lane, breaks append-only history, grants itself an exemption, or cites a failing proof. | `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | rewrite |
+| `cli/src/plan/guard.ts` | Refuses a staged diff or range that edits plan state by hand, lowers a lane, breaks append-only history, grants itself an exemption, weakens the proof policy without an owner decision, approves without a check the policy demands, or cites a failing proof. | `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | rewrite |
 | `cli/src/plan/index.ts` | Sends `zhrn plan` to a verb, guard or merge. Exit 0, 1 refused, 2 usage. | `cli/tests/replay/commands.ts`, `cli/tests/unit/plan/verbs.test.ts` | keep |
 | `cli/src/plan/merge.ts` | Merges two sides of a plan: block lines by key, the same result in any order, body through git. Refuses two different lines with one key. | `cli/tests/unit/plan/merge.test.ts`, `scripts/ci/test-plan-merge.sh`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/migrate.ts` | Builds a block from the old plan shape without touching the original text. Reports what the old text does not say. | `cli/tests/unit/plan/migrate.test.ts`, `cli/tests/replay/plan-history.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/plan/policy.ts` | Reads the version 2 proof policy and refuses any other shape, a version 1 file with the edit that converts it. Says which domains the changed paths match, what a proof set lacks and what a new policy takes away. Parses the options of `zhrn check formal`. | `cli/tests/unit/plan/policy.test.ts`, `cli/tests/unit/plan/guard.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/refuse.ts` | Prints each refusal as one line: field, rule, one valid next command. | `cli/tests/unit/plan/refusals.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/select.ts` | Finds the active plans, and asks for `--plan` only when there are several. | `cli/tests/unit/plan/select.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/trailer.ts` | Writes and checks the `Plan:` commit trailer and the conventional subject. | `cli/tests/unit/plan/trailer.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/commands.ts` | keep |
@@ -133,7 +132,7 @@ Why each rewrite:
 | `scripts/ci/upstream-ledger.py` | Refuses a ledger row with a bad date, a repeated commit, no verdict or no notice entry. | `scripts/ci/upstream-ledger.py` with `--selftest` | keep |
 | `scripts/ci/validate-skill.sh` | Refuses a skill with broken frontmatter; warns on the rest. | `scripts/ci/validate-skills.sh`, `scripts/ci/test-guards.sh` | keep |
 | `scripts/ci/validate-skills.sh` | Validates every tracked skill, and its own bad fixtures first. | `scripts/ci/validate-skills.sh` | keep |
-| `scripts/install-agents.sh` | Installs the agents, backs up a file that differs, retires old names without deleting them. | `.github/workflows/cli-ci.yml`, job agent-models | keep |
+| `scripts/install-agents.sh` | Installs the agents, backs up a file that differs, retires old names without deleting them. `--retired` only lists those still installed. | `.github/workflows/cli-ci.yml`, job agent-models | keep |
 | `scripts/install-git-hooks.sh` | Installs the hooks: plan guard, secret scan, hollow tests, skill validation. Refuses to commit without a recent enough zhrn. | `scripts/ci/test-guards.sh`, `scripts/ci/test-plan-invariants.sh` | keep |
 | `scripts/install-zhrn.sh` | Downloads, verifies and installs a release, and refuses one from before the rename. | `scripts/ci/test-install-zhrn.sh` | keep |
 | `scripts/reinstall-all.sh` | Reinstalls everything on the machine, then compares every installed file with the repository. | `scripts/ci/test-reinstall-all.sh` | keep |
@@ -152,4 +151,4 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 
 | Path | Lines | Reason | Paid back by |
 |---|---|---|---|
-| `cli/src/teamwork/` | 1177 | the ceiling was set without this folder, which is still here | the PR that removes unused code |
+| `cli/src/plan/policy.ts` | 72 | version 2 of the proof policy (#464) added 92 lines, and removing unused code (#455) had left room for 20 | the PR that rewrites `cli/src/plan/guard.ts` |

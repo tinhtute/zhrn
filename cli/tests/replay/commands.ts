@@ -9,7 +9,7 @@
 //
 // Every command needs a success, a refusal and a usage case, or a line in CANNOT saying why it has none.
 // The commands come from the help texts and from the literals the dispatchers compare argv with.
-// Not recorded: zhrn teamwork (the cut-unused PR deletes it) and the text of zhrn runtime detect (it changes there too).
+// Not recorded: the text of zhrn runtime detect, which depends on the terminal; its exit code is.
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -20,7 +20,6 @@ const EXPECTED = join(import.meta.dir, 'commands.expected.json')
 const FAKE_GH = join(import.meta.dir, '..', 'fixtures', 'pr', 'bin')
 const BUDGET_S = 240
 const PARALLEL = 6
-const LEAVING = 'teamwork'
 const GROUPS = ['plan', 'check', 'git', 'pr', 'runtime']
 
 type Kind = 'success' | 'refusal' | 'usage'
@@ -279,9 +278,6 @@ function scrub(text: string, tmp: string, started: number): string {
     .replaceAll(tmp, '<TMP>')
     .replace(/verify-ro\.[A-Za-z0-9]{6}/g, 'verify-ro.<X>')
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, (at) => (Math.abs(Date.parse(at) - started) < 600_000 ? '<NOW>' : at))
-    // The cut-unused PR removes these two from the top-level help.
-    .replace(/^ {2}zhrn teamwork .*\n/gm, '')
-    .replace(' teamwork runs harness-runtime conformance exercises.', '')
 }
 
 function lines(text: string, tmp: string, started: number): string[] {
@@ -383,7 +379,7 @@ async function commandsOf(dir: string): Promise<string[]> {
   } finally {
     removeAll(tmp)
   }
-  return [...found].filter((name) => name.split(' ')[0] !== LEAVING).sort()
+  return [...found].sort()
 }
 
 function coverage(commands: string[], cases: Case[]): string[] {

@@ -27,7 +27,6 @@ unset $(git rev-parse --local-env-vars)
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
 LIST=.monows/research/zhrn-autopilot-fde/modules.md
 CEILING=11094
-LEAVING=cli/src/teamwork/ # deleted by the PR that removes unused code, so it has no rows
 COMMANDS=cli/tests/replay/commands.expected.json
 GOLDENS=cli/tests/fixtures/check
 RULES=scripts/ci/plan-invariants.tsv
@@ -60,7 +59,6 @@ check_table() {
   local rows
   rows=$(table Modules <"$root/$LIST")
   while IFS= read -r path; do
-    case "$path" in "$LEAVING"*) continue ;; esac
     found=$(printf '%s\n' "$rows" | awk -F'\t' -v p="\`$path\`" '$1 == p' | grep -c . || true)
     if [ "$found" != 1 ]; then echo "FAIL  $path: $found rows in $LIST, needs 1"; failed=1; fi
   done < <(files "$root" cli/src scripts)
