@@ -18,12 +18,13 @@ import type { Prop } from '../_lib/fc'
 type VerbModule = Pick<typeof Verbs, 'runVerbWith' | 'laneOk' | 'isBlocked' | 'nextLine'>
 
 const HEAD = 'c0ffee'.padEnd(40, '0')
-const PHASES = ['build', 'ship'] as const
+/** docs waits for nothing, and only a plan made with it has it: elsewhere it is an unknown phase. */
+const PHASES = ['build', 'ship', 'docs'] as const
 const deps: VerbDeps = { resolveHead: async () => HEAD, runProof: async () => 0 }
 
 type Cmd = { verb: VerbName; args: string[] }
 
-const phaseArb = constantFrom<string>(...PHASES, 'nope')
+const phaseArb = constantFrom<string>(...PHASES)
 const cmdArb: Arbitrary<Cmd> = oneof(
   { weight: 5, arbitrary: record({ phase: phaseArb, verdict: constantFrom('APPROVED', 'APPROVE_WITH_REQUESTS', 'REQUEST_CHANGES'), mode: constantFrom(...MODES), judge: constantFrom(...JUDGES) })
       .map(({ phase, verdict, mode, judge }) => ({ verb: 'gate' as const, args: [phase, '--verdict', verdict, '--mode', mode, '--judge', judge, '--judge-model', 'opus'] })) },
@@ -61,9 +62,9 @@ class Plan {
   }
 }
 
-async function fresh(m: VerbModule, lane: string): Promise<Plan> {
+async function fresh(m: VerbModule, lane: string, docs = false): Promise<Plan> {
   const plan = new Plan(m)
-  const args = ['alpha', '--lane', lane, '--phase', 'build', '--classes', 'unit', '--proof', 'true', '--phase', 'ship', '--after', 'build', '--classes', 'unit', '--proof', 'true']
+  const args = ['alpha', '--lane', lane, '--phase', 'build', '--classes', 'unit', '--proof', 'true', '--phase', 'ship', '--after', 'build', '--classes', 'unit', '--proof', 'true', ...(docs ? ['--phase', 'docs', '--classes', 'unit', '--proof', 'true'] : [])]
   const code = await plan.run('new', args)
   if (code !== EXIT.OK) throw new Error(`new exited ${code}`)
   return plan
@@ -102,6 +103,16 @@ function suggested(line: string): Cmd | null {
   return { verb: m[1] as VerbName, args }
 }
 
+/** What is wrong with the phases the next line lists; null when they are all that can run now, or the first blocked one when none can. */
+function listsReady(m: VerbModule, b: Block, line: string): string | null {
+  if (endLine(b) !== null) return null
+  const waiting = b.phases.filter((ph) => (!phaseDone(b, ph.name) || !m.laneOk(b, ph.name)) && ph.after.every((d) => phaseDone(b, d)))
+  const free = waiting.filter((ph) => !m.isBlocked(b, ph.name)).map((ph) => ph.name)
+  const want = free.length > 0 ? free : waiting.slice(0, 1).map((ph) => ph.name)
+  const got = want.length === 0 ? [] : (line.split(';')[0] as string).split(', ').map((word) => word.split(' ')[0])
+  return JSON.stringify(got) === JSON.stringify(want) ? null : `listsReady: next lists ${got.join(',')}, ${want.join(',')} can run`
+}
+
 export function verbsProps(m: VerbModule): Record<string, Prop> {
   return {
     // Every step: refusal leaves the bytes, acceptance appends one line and respects
@@ -121,13 +132,16 @@ export function verbsProps(m: VerbModule): Record<string, Prop> {
         plan.dispose()
       }
     }),
-    // From any reachable state, the command `zhrn plan next` prints is accepted (exit 0).
+    // From any reachable state, the command `zhrn plan next` prints is accepted (exit 0), and the line lists
+    // every phase that can run now (R12: listsReady).
     nextIsAccepted: asyncProperty(scenario, async ({ lane, cmds }) => {
-      const plan = await fresh(m, lane)
+      const plan = await fresh(m, lane, true)
       try {
         for (const cmd of cmds) await plan.run(cmd.verb, cmd.args)
         const line = m.nextLine(plan.block().block, '')
         const next = suggested(line)
+        const listed = listsReady(m, plan.block().block, line)
+        if (listed !== null) throw new Error(listed)
         if (next === null) return endLine(plan.block().block) !== null
         const code = await plan.run(next.verb, next.args)
         if (code !== EXIT.OK) throw new Error(`next said "${line.trim()}" and it exited ${code}`)

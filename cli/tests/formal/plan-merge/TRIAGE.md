@@ -10,7 +10,7 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/plan/merge.ts` | fast-check | real code, sampled 200 runs: commutative, union, canonical, idempotent, non-vacuous | 0.2s | yes | refusal-order (fixed) |
+| `cli/src/plan/merge.ts` | fast-check | real code, sampled 200 runs: commutative, union, canonical, idempotent, answerOrder (answers merge only when one side's list starts the other's), non-vacuous; 2 mutants caught | 0.7s | yes | refusal-order (fixed) |
 | `cli/src/plan/merge.ts` | tla-ts | extracted real code (types as any), exhaustive over a 3-record pool, 2048 states: commutative, idempotent | 6.2s | yes | none |
 
 refusal-order: FIXED. mergeBlocks now collects every clashing key and names the

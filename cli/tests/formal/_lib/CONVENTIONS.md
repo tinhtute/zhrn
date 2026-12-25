@@ -34,7 +34,7 @@ The pilot uses only cli devDependencies: `fast-check` and `tla`. It runs under `
 
 - Put the properties in `<stem>.props.ts`. Export a function that takes the module, `(m: typeof Module) => Record<string, Prop>`, so the pass and broken runners check the same properties.
 - The pass runner imports the real module: `await main(() => props(Module))` (from `_lib/fc.ts`).
-- The broken runner loads a mutated copy: `const m = await mutant<typeof Module>('src/x/y.ts', [['from', 'to']])` (from `_lib/mutant.ts`). Each `from` must occur exactly once in the source, or the check fails with a spec error.
+- The broken runner loads a mutated copy: `const m = await mutant<typeof Module>('src/x/y.ts', [['from', 'to']])` (from `_lib/mutant.ts`). Each `from` must occur exactly once in the source, or the check fails with a spec error. For more than one mutant use `mainMutants`: each must fail on its own.
 - The script runs it as `cd cli && bun --bun tests/formal/<module>/<file>`.
 - Exit codes: 0 pass, 10 violation (it also prints `[violation] <property>`), 40 spec error. Any other code is a harness error.
 - `FC_SEED` (default 20261221) and `FC_RUNS` (default 200) fix the run. The second argument of `main` lowers the run count for slow properties.
