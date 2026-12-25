@@ -5,9 +5,10 @@ base: c06c047033dbd905b2dca7a28e037e1fd01d5332 rc=1
 phase: model
 p: model 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/unsupported.test.ts	cd cli && bun test tests/unit/plan/one-reader.test.ts	cd cli && bun tests/replay/plan-history.ts	cd cli && bun tests/replay/plan-history.ts --self-test	cd cli && bun run typecheck && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-merge.sh	bash scripts/ci/test-formal-pilot.sh	bash scripts/ci/test-formal-pilot.sh --check-report	bash scripts/ci/test-plan-invariants.sh --list
 v: model 1 APPROVED full independent opus 8f0fc6158d76e5ffb1fcf7b2f7520f2f9be103a1 b290911d63d0
+close: eb90edb9c3bfa18d3703774c2d1efd9b732c9b09
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Core plan model: one reader for all plan state
@@ -66,6 +67,7 @@ lane: high-risk
 - 2026-12-25T15:24:49Z — model — decision — review of c12d873c: a line of an old Validation entry ends at LF alone again in the guard and in migrate, and the last proof_classes: on a line counts; new assertions failed before the fixes, and 195454 generated plans give the base's answers in the old-shape check and planMigration, G2 aside
 - 2026-12-25T15:24:49Z — model — decision — G3 declared: the guard no longer reads judge_profile:, as the rewrite spec orders; G1 now names the base line around a lone CR; the one-reader scan sees alternations, templates and split headings, and allows the one heading migrate normalises
 - 2026-12-25T15:24:50Z — model — decision — proofs rerun: unit/plan (6 write-permission tests fail as root here and on c12d873c, and pass as an unprivileged user), one-reader, unsupported, plan-history with its self-test, plan guard, plan merge, formal pilot plan-* and its report all pass; cli/src stays at 11094 lines
+- 2026-12-25T16:44:20Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-25T16:42:13Z — phase `model` — verdict: APPROVED — mode: full
@@ -90,8 +92,8 @@ lane: high-risk
   - judged_sha: 8f0fc6158d76e5ffb1fcf7b2f7520f2f9be103a1
 
 ## Current State and Next Action
-- active_phase: model
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: close the plan
-- exact_next_action: zhrn plan close --plan core-plan-model
+- open_items: none
+- exact_next_action: none (closed; the PR waits for the owner)
