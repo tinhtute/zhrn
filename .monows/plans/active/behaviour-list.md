@@ -26,21 +26,22 @@ lane: high-risk
 - non-goals:
   - NG1: changing any behaviour of `zhrn`.
   - NG2: deleting or rewriting a module.
-  - NG3: recording the text of `zhrn runtime detect`, which depends on the terminal.
+  - NG3: recording the text of `zhrn runtime detect`, which depends on the terminal; its exit code is recorded.
 
 ## Phases and Verification
-- approach: one phase. The plan corpus is replayed against a build of the baseline commit, so no answer is copied by hand; the other commands compare with recorded answers. Rejected: recording the plan corpus as files (large, and it hides which commit an answer came from).
+- approach: one phase. The plan corpus is replayed against a build of the baseline commit, so no answer is copied by hand; the other commands compare with answers recorded on this branch; the three that differ from the baseline are listed in `modules.md`, Allowed differences. Rejected: recording the plan corpus as files (large, and it hides which commit an answer came from).
 - risks: the check cannot tell whether a PR that adds an allowed difference also restructures code → the reviewer judges it. A behaviour nobody lists can still be lost. Past commits hold few refusals → block rules the corpus never breaks rest on `scripts/ci/test-plan-invariants.sh` and the unit tests. The comparer in `cli/tests/replay/commands.ts` and new rows in `cli/tests/replay/plan-history.expected.tsv` are not frozen: a rewrite PR could loosen the one or add to the other and stay green → a reviewer must read any rewrite PR that edits either file.
 - seams: existing: the `zhrn` command line, `cli/tests/replay/risk-history.ts`, `scripts/ci/plan-invariants.tsv`. New: none.
-- constraints: no edit to `cli/src` or an existing test; full Git history is needed for the replay.
-- recovery: the branch only adds files; revert its commits.
+- constraints: no edit to `cli/src` or an existing test; full Git history is needed for the replay. CI runs everything but the replay of past commits, the risk replay and the plan rules, which take over 10 minutes together.
+- recovery: the branch adds files, one CI step and gate-command lines; revert its commits.
 - phase_slug: `list`
   status: planned
   - goal: R1 to R6 | depends_on: none
-  - surfaces: `cli/tests/replay/plan-history.ts`, `cli/tests/replay/plan-history.expected.tsv`, `cli/tests/replay/commands.ts`, `cli/tests/replay/commands.expected.json`, `scripts/ci/test-behaviour-list.sh`, `.monows/research/zhrn-autopilot-fde/modules.md` | avoided: `cli/src/**`, existing tests, `.github/**`
+  - surfaces: `cli/tests/replay/plan-history.ts`, `cli/tests/replay/plan-history.expected.tsv`, `cli/tests/replay/commands.ts`, `cli/tests/replay/commands.expected.json`, `scripts/ci/test-behaviour-list.sh`, `.monows/research/zhrn-autopilot-fde/modules.md`, `.github/workflows/cli-ci.yml`, `AGENTS.md` (§ Gate Commands) | avoided: `cli/src/**`, existing tests, other workflows
   - escalate_when: a listed behaviour differs between the baseline and master.
   - wave 1:
-    - T1 replays, module table and its check (owner: engineer) — output: the six files above — check: the phase check — stop_if: a requirement needs a change in `cli/src`
+    - T1 replays, module table and its check (owner: engineer) — output: the first six files above — check: the phase check — stop_if: a requirement needs a change in `cli/src`
+    - T2 CI step and gate-command lines (owner: engineer) — output: the last two files above — check: the step's commands pass locally — stop_if: the step needs more than 4 minutes
   - phase check: `cd cli && bun tests/replay/plan-history.ts && bun tests/replay/plan-history.ts --self-test` `cd cli && bun tests/replay/commands.ts` `cd cli && bun tests/replay/commands.ts --self-test` `bash scripts/ci/test-behaviour-list.sh` `bash scripts/ci/test-behaviour-list.sh --frozen-selftest` `bash scripts/ci/test-behaviour-list.sh --size-selftest` `cd cli && bun run typecheck`
 
 ## Log
@@ -51,5 +52,5 @@ lane: high-risk
 - active_phase: list
 - lifecycle_status: active
 - blockers: none
-- open_items: the coordinator adds the gate-command and CI lines
-- exact_next_action: work full phase list
+- open_items: none
+- exact_next_action: independent review of the final head, then `zhrn plan gate list`

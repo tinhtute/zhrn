@@ -81,7 +81,7 @@ Why each rewrite:
 | `cli/src/runtime/runtimes.json` | States every operation of each supported host, or why it is unsupported. | `cli/tests/unit/runtime/profile.test.ts` | keep |
 | `cli/src/transaction/plan.ts` | Writes a set of files all or nothing, inside the repository root only, under a lock. Rolls back on failure and records the recovery. | `cli/tests/unit/transaction/plan.test.ts`, `cli/tests/integration/lifecycle.test.ts` | keep |
 | `cli/src/types.d.ts` | Lets TypeScript import Markdown as text. | `cli/tsconfig.json` through `bun run typecheck` | keep |
-| `scripts/ci/bench-plan-latency.sh` | Measures each plan verb against a hello binary and gates the difference. | `scripts/ci/bench-plan-latency.sh` with `--selftest` | keep |
+| `scripts/ci/bench-plan-latency.sh` | Measures each plan verb against a hello binary, both built with the release flags, and gates the difference. | `scripts/ci/bench-plan-latency.sh` with `--selftest` and `--flags-selftest` | keep |
 | `scripts/ci/bench-plan.sh` | Rebuilds the replay plans and checks the before table, the effort limit and the output-size limit. | `scripts/ci/bench-plan.sh` with `--check` | keep |
 | `scripts/ci/bundle.pl` | Packs a fixture tree into one file and unpacks it byte for byte. | `scripts/ci/test-skill-scripts.sh`, `scripts/ci/validate-skills.sh` | keep |
 | `scripts/ci/fixtures/bad-skill/SKILL.md` | Input: a skill that must be refused. | `scripts/ci/validate-skills.sh`, `scripts/ci/test-guards.sh` | keep |
@@ -135,7 +135,7 @@ Why each rewrite:
 | `scripts/install-agents.sh` | Installs the agents, backs up a file that differs, retires old names without deleting them. `--retired` only lists those still installed. | `.github/workflows/cli-ci.yml`, job agent-models | keep |
 | `scripts/install-git-hooks.sh` | Installs the hooks: plan guard, secret scan, hollow tests, skill validation. Refuses to commit without a recent enough zhrn. | `scripts/ci/test-guards.sh`, `scripts/ci/test-plan-invariants.sh` | keep |
 | `scripts/install-zhrn.sh` | Downloads, verifies and installs a release, and refuses one from before the rename. | `scripts/ci/test-install-zhrn.sh` | keep |
-| `scripts/reinstall-all.sh` | Reinstalls everything on the machine, then compares every installed file with the repository. | `scripts/ci/test-reinstall-all.sh` | keep |
+| `scripts/reinstall-all.sh` | Reinstalls everything on the machine, then compares every installed file with the repository and reports a retired agent still installed. | `scripts/ci/test-reinstall-all.sh` | keep |
 | `scripts/workflow/bun-hollow-tests.ts` | Reports a new test that asserts nothing. | `scripts/ci/test-guards.sh` | keep |
 
 ## Allowed differences
@@ -144,6 +144,11 @@ A diff that changes `cli/src` and a recorded answer needs one new row here per c
 
 | Key | Reason | PR |
 |---|---|---|
+| `command:top-help` | the help no longer lists `zhrn teamwork`, which is removed | #455 |
+| `command:top-none` | same help text | #455 |
+| `command:top-unknown` | same help text | #455 |
+
+These rows are the only recorded answers that differ from the baseline `c06c0470`. Three more changes since then have no recorded answer: the command `zhrn teamwork` is gone (#455), the text of `zhrn runtime detect` no longer prints a kind (#455), and `zhrn plan guard` reads version 2 of the proof policy and refuses version 1 (#464).
 
 ## Size overruns
 
