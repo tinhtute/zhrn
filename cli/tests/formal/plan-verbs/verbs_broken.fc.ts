@@ -6,7 +6,7 @@ import { mainMutants } from '../_lib/mutant'
 import { verbsProps } from './verbs.props'
 
 await mainMutants<typeof Verbs>('src/plan/verbs.ts', [
-  ['if (!laneOk(block, name)) return refuse(', 'if (false) return refuse('],
+  ['if (!laneOk(block, name)) throw', 'if (false) throw'],
   ['const words = ready.map(', 'const words = ready.slice(0, 1).map('],
   ['const ready = waitsForNothing.filter((ph) => !isBlocked(block, ph.name))', 'const ready = waitsForNothing'],
   ['if (ready.length === 0) {', 'if (ready.length < waitsForNothing.length) {'],

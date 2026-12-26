@@ -390,7 +390,7 @@ contract_cases() {
   commit "new run"
   run_plan "$goal
 - non-goals: refunds" | stage
-  expect "contract R3: a Goal edit without a confirmation refused" 1 "^refused: run goal: .*zhrn plan answer goal yes" guard
+  expect "contract R3: a Goal edit without a confirmation refused" 1 "^refused: run goal: .*zhrn plan answer goal <yes.no> --by owner" guard
   run_plan "$goal" | sed 's/^until: live$/until: pr/' | stage
   expect "contract R3: a changed until refused" 1 "^refused: run contract: until or roles changed" guard
   run_plan "$goal" "$(printf 'p: build 2 output,unit\ttrue')" | stage

@@ -30,6 +30,7 @@ import { globMatches, pathLists } from '../paths'
 import { baseFromLog, secondLogLine } from './baseline'
 import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, recordTopic, serializeRecord } from './block'
 import { changedPathsArgs, closeProblem, goalProblem, missingAcceptance } from './contract'
+import { askCommand } from './refuse'
 import { createGitReader } from './gitread'
 import {
   answered,
@@ -431,10 +432,10 @@ function contractRefusals(plan: Plan): Refusal[] {
   const goal = plan.goal()
   if (endLine(block)?.kind === 'abandon' && goal !== null && goal.second === null && last?.contractHash === contractHash(contract, goal)) return []
   const problem = goalProblem(plan, last?.by ?? contract.decides)
-  if (problem !== null) return [{ field: 'goal', rule: problem, next: 'fix the ## Goal, then zhrn plan answer goal yes --by ' + contract.decides }]
+  if (problem !== null) return [{ field: 'goal', rule: problem, next: 'fix the ## Goal, then ' + askCommand('goal', contract.decides, '') }]
   if (!answered(plan, 'goal')) {
     const why = last?.answer === 'yes' ? 'the Goal, until or roles differ from the contract last confirmed' : 'the last goal answer is not a yes'
-    return [{ field: 'goal', rule: why, next: 'zhrn plan answer goal yes --by ' + contract.decides }]
+    return [{ field: 'goal', rule: why, next: askCommand('goal', contract.decides, '') }]
   }
   const missing = missingAcceptance(plan)
   if (missing === null) return []
