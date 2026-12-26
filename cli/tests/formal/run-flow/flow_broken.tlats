@@ -1,0 +1,4 @@
+// TLA-ts, broken variant: closeProblem no longer asks for the live yes, so a plan closes before the
+// live check. `closedAfterLiveCheck` must fail (exit 12).
+// @base flow.tlats
+// @mutate ["(['goal', 'deploy', 'accept', 'live'] as const)", "(['goal', 'deploy', 'accept'] as const)"]

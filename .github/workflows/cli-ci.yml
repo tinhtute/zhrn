@@ -16,8 +16,10 @@ on:
       - ".monows/proof-policy.json"
       - ".claude/rules/installer.md"
       - ".claude/rules/risk.md"
+      - ".claude/rules/run-flow.md"
       - ".claude/skills/verify-installer/**"
       - ".claude/skills/verify-risk/**"
+      - ".claude/skills/verify-run-flow/**"
       - ".github/workflows/**"
       - ".github/dependabot.yml"
   pull_request:
@@ -120,7 +122,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        domain: [installer, risk]
+        domain: [installer, risk, run-flow]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
