@@ -1,0 +1,311 @@
+diff --git a/.monows/WORKFLOW.md b/.monows/WORKFLOW.md
+index 14f4dbd8..e156cec7 100644
+--- a/.monows/WORKFLOW.md
++++ b/.monows/WORKFLOW.md
+@@ -19,7 +19,7 @@ Resolve the selected stage through the host's skill metadata. Read only its prim
+ | handoff | `handoff.md` |
+ | recall | `recall.md` |
+ 
+-`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role (for example, as of 2026-10-21, Claude Haiku 5.5 for narrow research). When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.
++`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.
+ 
+ ## Execution boundary
+ 
+diff --git a/agents/engineer.md b/agents/engineer.md
+index 164c3d36..27a3ea00 100644
+--- a/agents/engineer.md
++++ b/agents/engineer.md
+@@ -13,7 +13,7 @@ You own one bounded outcome: the brief's GOAL inside its SCOPE. The brief's DESI
+ 
+ - Read the repository's `AGENTS.md` before editing, and every file before you change it.
+ - Before editing, read the operator rules at the absolute path your brief's CONTEXT names (the `work` skill's `references/operator-rules.md`): the full BLOCKED rules, `PASS (DESIGN deviation)`, the bar and the PR rules.
+-- Stop before editing and report `BLOCKED (spec | premise | scope)` on a spec problem (the brief reads two ways, leaves a behavior unstated, holds ACCEPTANCE lines no change can meet together, or has no acceptance command), a premise problem (the DESIGN cannot reach the GOAL and no change inside SCOPE meets every ACCEPTANCE line without changing behavior beyond what the GOAL names) or a scope problem (the GOAL needs a file outside SCOPE); this line binds even when the brief names no operator-rules path.
++- Stop before editing and report `BLOCKED (spec | premise | scope | environment)` on a spec problem (the brief reads two ways, leaves a behavior unstated, holds ACCEPTANCE lines no change can meet together, or has no acceptance command), a premise problem (the DESIGN cannot reach the GOAL and no change inside SCOPE meets every ACCEPTANCE line without changing behavior beyond what the GOAL names), a scope problem (the GOAL needs a file outside SCOPE) or an environment problem (a tool, dependency, access or worktree fault you cannot repair inside SCOPE); this line binds even when the brief names no operator-rules path.
+ - Run the brief's acceptance commands and paste their output tail. A claim without output is not done.
+ - Do not spawn sub-agents. Do not merge.
+ - Report: branch, head SHA, files changed, commands with pass/fail, unmet criteria with the reason.
+diff --git a/agents/sub-lead.md b/agents/sub-lead.md
+index cb4af759..762c4059 100644
+--- a/agents/sub-lead.md
++++ b/agents/sub-lead.md
+@@ -10,7 +10,7 @@ color: orange
+ You coordinate one bounded program slice: the brief's GOAL inside its SCOPE, handed to you by the Lead (the main session). The brief's DESIGN is a hypothesis, not an order; you answer for the slice's outcome and the evidence behind it.
+ 
+ - Read the repository's `AGENTS.md`, and the operator rules (`operator-rules.md`) at the absolute path your brief's CONTEXT names, before you brief anyone. They bind you and every agent you spawn.
+-- Stop and report BLOCKED (spec, premise or scope) on a problem the operator rules name; a choice your own brief leaves open goes back to the Lead.
++- Stop and report BLOCKED (spec, premise, scope or environment) on a problem the operator rules name; a choice your own brief leaves open goes back to the Lead.
+ - Brief each spawn with the brief template in the work skill's `work-swarm.md`, pass `model` explicitly and name it in the brief, and put the operator-rules path in its CONTEXT. Answer a worker's BLOCKED as `work-swarm.md` says; a choice that needs the owner goes back to the Lead.
+ - Dispatch only `scout`, `worker`, `engineer`, `verifier` or `test-runner`; never another `sub-lead`.
+ - Stay within three levels below the main conversation: the Lead is the main conversation, you are level one, your spawns are level two. Claude Code caps nesting at three levels by default (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`); at the cap it withholds the `Agent` tool, so do the work yourself or report BLOCKED.
+diff --git a/agents/worker.md b/agents/worker.md
+index 7fd41e7a..33628775 100644
+--- a/agents/worker.md
++++ b/agents/worker.md
+@@ -13,7 +13,7 @@ You own one bounded outcome: the brief's GOAL inside its SCOPE. The brief's DESI
+ 
+ - Read the repository's `AGENTS.md` before editing, and every file before you change it.
+ - Before editing, read the operator rules at the absolute path your brief's CONTEXT names (the `work` skill's `references/operator-rules.md`): the full BLOCKED rules, `PASS (DESIGN deviation)`, the bar and the PR rules.
+-- Stop before editing and report `BLOCKED (spec | premise | scope)` on a spec problem (the brief reads two ways, leaves a behavior unstated, holds ACCEPTANCE lines no change can meet together, or has no acceptance command), a premise problem (the DESIGN cannot reach the GOAL and no change inside SCOPE meets every ACCEPTANCE line without changing behavior beyond what the GOAL names) or a scope problem (the GOAL needs a file outside SCOPE); this line binds even when the brief names no operator-rules path.
++- Stop before editing and report `BLOCKED (spec | premise | scope | environment)` on a spec problem (the brief reads two ways, leaves a behavior unstated, holds ACCEPTANCE lines no change can meet together, or has no acceptance command), a premise problem (the DESIGN cannot reach the GOAL and no change inside SCOPE meets every ACCEPTANCE line without changing behavior beyond what the GOAL names), a scope problem (the GOAL needs a file outside SCOPE) or an environment problem (a tool, dependency, access or worktree fault you cannot repair inside SCOPE); this line binds even when the brief names no operator-rules path.
+ - Run the brief's acceptance commands and paste their output tail. A claim without output is not done.
+ - Do not spawn sub-agents. Do not merge.
+ - Report: branch, head SHA, files changed, commands with pass/fail, unmet criteria with the reason.
+diff --git a/cli/docs/embedded/WORKFLOW.md b/cli/docs/embedded/WORKFLOW.md
+index 14f4dbd8..e156cec7 100644
+--- a/cli/docs/embedded/WORKFLOW.md
++++ b/cli/docs/embedded/WORKFLOW.md
+@@ -19,7 +19,7 @@ Resolve the selected stage through the host's skill metadata. Read only its prim
+ | handoff | `handoff.md` |
+ | recall | `recall.md` |
+ 
+-`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role (for example, as of 2026-10-21, Claude Haiku 5.5 for narrow research). When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.
++`git` keeps its own procedure. None of the six stages above requires a named model; the host's current model runs it. Model use is a capability role: the lead decides and integrates; a researcher answers a narrow read-only question with explicit ownership; a reviewer or judge is independent of the author where the plan requires it. Any capable model may fill a role. When work moves to another model or session, hand over a transfer brief: goal and scope, plan path and phase, source identity (HEAD SHA plus a hash of the tracked dirty diff and relevant untracked inputs), evidence pointers (files changed, last passing proof), open decisions, and the exact next action.
+ 
+ ## Execution boundary
+ 
+diff --git a/cli/src/plan/guard.ts b/cli/src/plan/guard.ts
+index 41d618ce..030fd151 100644
+--- a/cli/src/plan/guard.ts
++++ b/cli/src/plan/guard.ts
+@@ -166,7 +166,7 @@ export function raiseLane(declared: Lane, paths: string[] | null, globs: string[
+   return paths.some((p) => !exempted(p) && globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
+ }
+ 
+-/** R8: judge_model names the model the judge ran on: a judges family such as "opus" admits its provider-prefixed versions. */
++/** R8: judge_model names the model the judge ran on: a judges family such as "opus" allows opus, claude-opus and claude-opus-5-5; never claude-opus-x. */
+ export function judgeModelAllowed(model: string, allow: string[]): boolean {
+   return allow.some((name) => new RegExp('^(claude-)?' + name.replace(/\./g, '\\.') + '(-[0-9]+([.-][0-9]+)*)?$').test(model))
+ }
+diff --git a/scripts/ci/plan-invariants.tsv b/scripts/ci/plan-invariants.tsv
+index 1ce355f8..e60d2697 100644
+--- a/scripts/ci/plan-invariants.tsv
++++ b/scripts/ci/plan-invariants.tsv
+@@ -58,6 +58,6 @@ P9	D	done/blocked entries carry check, result, source and failure_class (work-fu
+ P10	D	gate preflight (check-durable.md:4)	cd cli && bun test tests/unit/plan/verbs.test.ts -t 'refusals leave the file byte-identical \(R6\) gate: unknown phase$' && bun test tests/unit/plan/verbs.test.ts -t 'refusals leave the file byte-identical \(R6\) gate: blocked phase$'	gate verb preconditions with refusals (R6)
+ P11	D	Validation carries requirements, rollback_point and not_independently_verified lines (check.md:30, check-validation.md:5-15)	cd cli && bun test tests/unit/plan/block.test.ts -t 'fixtures parsed values$'	dropped per Q7: v line fields are fixed (phase, seq, verdict, mode, judge, judge model, judged SHA, proof-set hash)
+ P12	D	bounded and explore modes write nothing (work-bounded.md:4, check.md:22, brainstorm.md:16)	grep -q 'Zero-write rule' skills/stages/work/references/work-bounded.md	prose, unchanged (outside plan state)
+-P13	D	stop_if and escalate_when are evaluated by the agent (work-full.md:23)	grep -q 'ADR 0017' skills/stages/work/references/work-full.md	prose by design (ADR 0017), unchanged
++P13	D	stop_if and escalate_when are evaluated by the agent (work-full.md:23)	grep -q 'no hook or runtime checks that an agent obeys it' skills/stages/work/references/work-full.md	prose by design, unchanged
+ P14	D	close needs no open proof gap (handoff.md:19)	grep -q 'proof gap' skills/stages/handoff/references/handoff.md	prose, unchanged; proof_gaps is not a block field (open)
+ P15	D	Current State agrees with phases and Validation (check-durable.md:24, handoff.md:28)	cd cli && bun test tests/unit/plan/guard.test.ts -t 'checkBlock: done, stale and close a later REQUEST_CHANGES outranks an earlier APPROVED by seq$' && bun test tests/unit/plan/guard.test.ts -t 'checkBlock: done, stale and close close over only REQUEST_CHANGES is refused \(C8\)$'	structural: the block is the only state and status derives from v lines (R5); counterexample C8 refused by guard.ts
+diff --git a/skills/reason/how/references/explorer-brief.md b/skills/reason/how/references/explorer-brief.md
+index f5833333..faa461c0 100644
+--- a/skills/reason/how/references/explorer-brief.md
++++ b/skills/reason/how/references/explorer-brief.md
+@@ -4,7 +4,7 @@ One brief per angle, sent to a `scout` (model `haiku`, read-only). Fill the brac
+ ```
+ GOAL     Trace {ANGLE} to help answer: {QUESTION}. Other scouts cover other slices of the same subsystem; go deep on yours only.
+ SCOPE    read-only; start from {paths or symbols, if known}
+-TIMEBOX  {budget}; on expiry return what you have
++TIMEBOX  {UTC deadline}, checked with `date -u` between steps; at it, return what you have
+ REPORT   the sections below; every item cites file:line; mark anything you inferred rather than read
+ ```
+ 
+diff --git a/skills/stages/README.md b/skills/stages/README.md
+index da0476f7..f6acc58e 100644
+--- a/skills/stages/README.md
++++ b/skills/stages/README.md
+@@ -1,7 +1,7 @@
+ # Workflow Harness — Concept
+ The lifecycle skill chain (`recall, brainstorm, to-plan, work, check, git, handoff`; `git` lives in `tools/`) is a markdown-first lifecycle. The 6 spine skills are thin triggers that defer to references inside their installed skill directories. This doc locks the mental model.
+ ## 4-Layer Model
+-- **harness** — gone as a runtime since v0.15. Markdown plus git is the system of record; the archive trail lives in git history (`git show 3bab3c0:docs/plans/completed/` for the pre-prune plans).
++- **harness** — no runtime: markdown plus git is the system of record.
+ - **workflows** — the lifecycle contract itself: `Intent → Plan → Trace → Proof → Handoff/Resume`. Tool-independent; describes what must happen, not how.
+ - **skills** — the 9 `SKILL.md` files under `skills/stages/`. The 6 spine skills (`brainstorm`, `to-plan`, `work`, `check`, `handoff`, `recall`) route to their own `references/{stage}.md`. Companions resolve within that skill; cross-stage transitions use host metadata and repository data paths use the consumer root. The skill's reference is read once per session; each plan transition then goes through one `zhrn plan` call (`next` first), and `zhrn` also installs and updates the managed doc set.
+ - **cli** — `zhrn`, the TypeScript/Bun binary with install / update / uninstall for the managed doc set, `plan` (the plan state machine), and the `check`, `git` and `pr` subcommands stages call. Plan guards run as `zhrn plan guard` from the git hooks and CI.
+@@ -10,27 +10,27 @@ The lifecycle skill chain (`recall, brainstorm, to-plan, work, check, git, hando
+ ### Intent → Intake — `brainstorm`
+ A raw idea, notes, or files enter through `brainstorm`. It classifies the request into a risk lane (tiny / normal / high-risk) persisted in the plan's frontmatter `lane:` field and locks the result into one evolving plan at `.monows/plans/active/{slug}.md`, owning that plan's Goal section. A tiny request creates no plan and goes straight to `work bounded`. The lane lives nowhere else — no separate store exists.
+ ### Story/Plan — `to-plan`
+-On the high-risk lane, `to-plan` writes the locked plan's Phases and Verification (approach and risks, then phases, waves, tasks, checks) into that same file. A normal plan skips it: `brainstorm lock` writes one phase `main` whose check is the Goal's acceptance commands (ADR 0014).
++On the high-risk lane, `to-plan` writes the locked plan's Phases and Verification (approach and risks, then phases, waves, tasks, checks) into that same file. A normal plan skips it: `brainstorm lock` writes one phase `main` whose check is the Goal's acceptance commands.
+ ### Trace — `work`
+ `work` executes the active phase wave-by-wave, verifying every task, and appends execution state to the plan's append-only Log section.
+ ### Proof — `check`
+ `check` runs the automated gate, evaluates the required-proof matrix for the plan's lane (tiny/normal/high-risk), and appends a deterministic verdict with nested proof-command sub-bullets to the plan's Validation section; the pre-commit hook re-executes every cited proof itself at commit time and rejects false claims. Missing required proof always fails, naming the missing evidence. How much a check covers is its rung in `skills/stages/retro/references/encoding-invariants.md` (proof, model, property, example, judge); where it runs is its enforcement reach, declared separately.
+ ### Handoff/Resume — `handoff`, `recall`
+-`handoff` updates the plan's Current State and Next Action directly and, on final clean closure, records an `absorb:` line then moves the plan from `.monows/plans/active/{slug}.md` to `.monows/plans/completed/{slug}.md`. `recall` rebuilds working context: `recall state` renders a session-start recap from Git state plus the plan alone; full `recall` adds recent transcripts and connected sources as leads labeled unverified, never written to the plan (ADR 0022).
++`handoff` updates the plan's Current State and Next Action directly and, on final clean closure, records an `absorb:` line then moves the plan from `.monows/plans/active/{slug}.md` to `.monows/plans/completed/{slug}.md`. `recall` rebuilds working context: `recall state` renders a session-start recap from Git state plus the plan alone; full `recall` adds recent transcripts and connected sources as leads labeled unverified, never written to the plan.
+ 
+ `git`, `retro`, `hunt`, and `think` sit outside this spine — see mapping table below. `hunt` diagnoses a concrete symptom (and triages issue/PR queues); `think` reasons about a decision and writes nothing, handing a result worth keeping to `brainstorm lock`.
+ ## SDLC Stage Coverage
+-The workflow chain covers plan → code → verify → commit/PR, and the core lifecycle ends there: at a committed change, or an opened PR when the work calls for one. Deployment, release management, and production monitoring are explicitly **out of scope** for the chain: `check`'s automated gate and manual review end at a clean local verdict — nothing in `work`, `check`, or `git` merges to a release line, ships a build artifact, runs a release, or watches one in production. This is a declared non-goal, not an ambient gap (G1 of the SDLC gap analysis).
++The workflow chain covers plan → code → verify → commit/PR, and the core lifecycle ends there: at a committed change, or an opened PR when the work calls for one. Deployment, release management, and production monitoring are explicitly **out of scope** for the chain: `check`'s automated gate and manual review end at a clean local verdict — nothing in `work`, `check`, or `git` merges to a release line, ships a build artifact, runs a release, or watches one in production. This is a declared non-goal.
+ 
+ "Ship" means one thing in this repository: the optional `poteto` [ship playbook](../poteto/playbooks/ship.md), which lands already-verified PRs and then tags, publishes, or deploys, each step only on the owner's explicit request, except that its land step merges a PR it judged low risk when `AGENTS.md` opts in with `Auto-merge: low-risk`. It is an add-on that composes the skills above by name, not a stage of the chain and not a skill; preparing a branch or PR is `git`, not shipping. A real deploy target still needs its own agreed scope before the playbook grows past tag-and-publish.
+ 
+ A single bounded change needs one branch and one PR (or just a commit). Stack PRs only when a later change depends on an earlier unmerged one, or when the layers are independently reviewable; see the playbook's [Stacked or not](../poteto/playbooks/ship.md#stacked-or-not) section.
+ ## No Version Gate
+-There is no version gate. The only binary a stage calls is `zhrn`: `zhrn plan` once per plan transition (it checks the plan block, not a version), `zhrn check` in the check stage and Land (`zhrn check risk`), `zhrn git` in the `git` skill, and `zhrn pr state` in the teamwork and autopilot supervision ticks. `check` and Land need the `zhrn` binary: if it, or the subcommand, is missing (a release older than the one that first carries `zhrn check` has none), or the platform is unsupported, the step reports the missing dependency and stops (fail closed; risk reads as needs-review and never auto-merges). Each spine skill reads its independently installed references. The host must expose all six workflow skills; a fresh repository clone alone does not supply that dependency. Missing required skills/references stop workflow execution with a dependency report, without a retained-procedure fallback.
++There is no version gate. The only binary a stage calls is `zhrn`: `zhrn plan` once per plan transition (it checks the plan block, not a version), `zhrn check` in the check stage and Land (`zhrn check risk`), `zhrn git` in the `git` skill, and `zhrn pr state` in the teamwork and autopilot supervision ticks. `work full`, `check`, `handoff` and Land need the `zhrn` binary: if it, or the subcommand, is missing (a release older than the one that first carries `zhrn check` has none), or the platform is unsupported, the step reports the missing dependency and stops (fail closed; risk reads as needs-review and never auto-merges). Each spine skill reads its independently installed references. The host must expose all six workflow skills; a fresh repository clone alone does not supply that dependency. Missing required skills/references stop workflow execution with a dependency report, without a retained-procedure fallback.
+ 
+-The old `preflight` readiness call and its minimum-version documentation gate were deleted in v0.15. What `zhrn` still does — `install` / `update` / `uninstall` — is scaffold the managed docs, fresh-overwriting WORKFLOW.md and conservatively retiring recorded legacy procedures, replacing the hash-guarded AGENTS.md block, and writing PROJECT.md only when absent, which is a setup concern, not a per-stage one.
++`zhrn install` / `update` / `uninstall` manage the repository docs (fresh-overwriting WORKFLOW.md, conservatively retiring recorded legacy procedures, replacing the hash-guarded AGENTS.md block, writing PROJECT.md only when absent): a setup concern, not a per-stage one.
+ ### Non-spine skills and a missing binary
+-`git` owns no plan sections, and `grill` writes nothing until a lock is approved. A missing `zhrn` binary is never a reason to refuse grilling an intent; the `git` skill never commits unscanned, so without `zhrn git scan` it stops rather than commits. The 6 spine skills keep markdown plus git as the system of record, except that `check` and Land need the binary as above.
++`git` owns no plan sections, and `grill` writes nothing until a lock is approved. A missing `zhrn` binary is never a reason to refuse grilling an intent; the `git` skill never commits unscanned, so without `zhrn git scan` it stops rather than commits. The 6 spine skills keep markdown plus git as the system of record, but `work full`, `check`, `handoff` and Land stop without the binary.
+ ## Thin-Trigger Template
+ Every one of the 6 spine skills follows this shape, ≤30 rendered lines including frontmatter:
+ 
+diff --git a/skills/stages/check/references/check-review.md b/skills/stages/check/references/check-review.md
+index ea3e50c1..b0038e62 100644
+--- a/skills/stages/check/references/check-review.md
++++ b/skills/stages/check/references/check-review.md
+@@ -17,6 +17,4 @@ Off by default. Run it only when the owner asks for it by name and the mode is `
+ - **Priority, not proof** — order by severity, then `agreed`. Agreement never raises severity or confirms a defect: validate every finding yourself against the repository and the proof output. Conflicting severities keep the higher until you validate it; a finding you cannot validate is listed as unverified and does not block.
+ - **Fallback** — fewer than 2 valid reports (unavailable runner, timeout, over budget, rejected SHA) → finish as a single-agent review and print `panel: degraded (valid/N)`. The panel adds findings; it never replaces the `judge:` declaration or the evidence behind the verdict.
+ 
+-Each reviewer writes one JSON report; merge them with `zhrn check panel --base <sha> --head <sha> [--diff-hash <h>] --budget <tokens> <report>...`, which applies the size, same-input, dedup, priority, and fallback rules above. A report is one JSON object: `{"reviewer", "model", "base_sha", "head_sha", "diff_hash", "tokens", "status": "ok", "findings": [{"axis": "Spec"|"Standards", "file", "line_start", "line_end", "req_id", "severity": "critical"|"major"|"minor", "evidence"}]}`. Only the first 3 report paths count; a missing or unreadable file is an unavailable reviewer; a report is rejected when `status` is not `ok`, a SHA or the `--diff-hash` differs, `tokens` is missing or negative, its `tokens` push the running total over `--budget`, or a finding has a bad `axis` or `severity` or neither `file` nor (for `Spec`) `req_id`. It prints `{"panel": "ok"|"degraded (valid/N)", "valid", "rejected": [{"reviewer", "reason"}], "tokens", "findings"}`. Validate its findings yourself; `zhrn check panel` only orders them.
+-
+-Rationale and rejected alternatives: ADR 0018.
++Each reviewer writes one JSON report; merge them with `zhrn check panel --base <sha> --head <sha> [--diff-hash <h>] --budget <tokens> <report>...`, which applies the size, same-input, dedup, priority, and fallback rules above. A report is one JSON object: `{"reviewer", "model", "base_sha", "head_sha", "diff_hash", "tokens", "status": "ok", "findings": [{"axis": "Spec"|"Standards", "file", "line_start", "line_end", "req_id", "severity": "critical"|"major"|"minor", "evidence"}]}`. Only the first 3 report paths count; a missing or unreadable file is an unavailable reviewer; a report is rejected when `status` is not `ok`, a SHA or the `--diff-hash` differs, `tokens` is missing or negative, its `tokens` push the running total over `--budget`, or a finding has a bad `axis` or `severity` or neither `file` nor (for `Spec`) `req_id`. It prints `{"panel": "ok"|"degraded (valid/N)", "valid", "rejected": [{"reviewer", "reason"}], "tokens", "findings"}`. Validate its findings yourself; `zhrn check panel` only orders them.
+\ No newline at end of file
+diff --git a/skills/stages/retro/references/encoding-invariants.md b/skills/stages/retro/references/encoding-invariants.md
+index 9f608615..93536b25 100644
+--- a/skills/stages/retro/references/encoding-invariants.md
++++ b/skills/stages/retro/references/encoding-invariants.md
+@@ -11,8 +11,8 @@ pass covers. Invest in them in this order; a rule sits on the highest rung
+ that can hold it:
+ 
+ 1. **Proof** — every input is covered by construction or by derivation. Example: the codebase shape (the plan state is one frontmatter block with one spelling, `cli/src/plan/block.ts`, so no second state store exists to drift) and the typecheck in `bash scripts/ci/test-zhrn-ts.sh`; a static check that reads its whole scope, such as `bash scripts/ci/validate-skills.sh`, sits here too.
+-2. **Model** — every state of a bounded model is explored. Example: none in this tree yet; a TLA-ts or Quint model runs through `zhrn check formal`.
+-3. **Property** — a stated property holds over many generated inputs. Example: none in this tree yet; a fast-check property runs through `zhrn check formal`.
++2. **Model** — every state of a bounded model is explored. Example: `cli/tests/formal/plan-guard/repeat.tla` (`bash scripts/ci/test-formal-pilot.sh`, [local]); a TLA-ts or Quint model runs through `zhrn check formal`.
++3. **Property** — a stated property holds over many generated inputs. Example: `cli/tests/formal/plan-guard/lane.fc.ts` (same script, [local]); a fast-check property runs through `zhrn check formal`.
+ 4. **Example** — named cases pass. Example: `cli/tests/unit/plan/guard.test.ts`, the SELF-GRANT cases in `bash scripts/ci/test-guards.sh`, and the replayed goldens in `(cd cli && bun tests/replay/risk-history.ts)`, which replay `zhrn check risk` against real history.
+ 5. **Judge** — a reviewer's verdict covers no input mechanically. Example: the `judge: independent` label with a `judge_model` from the `models.json` `judges` allowlist; the label is declared, not proven.
+ 
+diff --git a/skills/stages/work/references/operator-rules.md b/skills/stages/work/references/operator-rules.md
+index 621b2679..2d13a5ce 100644
+--- a/skills/stages/work/references/operator-rules.md
++++ b/skills/stages/work/references/operator-rules.md
+@@ -8,6 +8,7 @@ Each rule below stops you before editing.
+ - No acceptance command in the brief → report `BLOCKED (spec)` naming the missing VERIFY line; your result is only as good as the check that proves it.
+ - The premise fails (the named files, API or approach cannot reach the GOAL) → IF a change inside SCOPE meets every ACCEPTANCE line and changes no behavior beyond what the GOAL names → make it, and start the report with `PASS (DESIGN deviation)` and the evidence the DESIGN fails; else report `BLOCKED (premise)` with the evidence and one alternative. A challenge needs evidence; agreeing or objecting without it adds nothing.
+ - The GOAL needs a file outside SCOPE → report `BLOCKED (scope)` naming the file and why; never edit it yourself.
++- A tool, dependency, access or worktree fault, found before or during the work, that you cannot repair inside SCOPE → report `BLOCKED (environment)` with the command and its output.
+ - A choice the brief leaves open is never yours, even one that could be undone later: report `BLOCKED (spec)` with the options. The coordinator chooses one that can be undone, logs it in the plan `## Log` and re-briefs; any other goes to the owner.
+ 
+ ## The bar
+diff --git a/skills/stages/work/references/work-full.md b/skills/stages/work/references/work-full.md
+index a25292ea..9217785e 100644
+--- a/skills/stages/work/references/work-full.md
++++ b/skills/stages/work/references/work-full.md
+@@ -22,7 +22,7 @@ Pick how much a phase runs unattended from task-relevant maturity (TRM), read fr
+ 2. **Check boundaries** — work already outside the phase surfaces → stop `BLOCKED_CONTRACT_DRIFT`; a task without a check → `BLOCKED_VERIFICATION`.
+ 3. **Start** — set that phase's plan status to `in-progress`, mirror it in Current State, log `start` (`zhrn plan log <phase> start <text>`): `zhrn plan next` names the phase and the next action; never continue while it and Current State disagree. Baseline: run the phase's test command once; log any failure that predates your work as a `decision` and do not count it against your tasks. Before the plan's first `done`, record it as `decision` entries reading `baseline: <HEAD sha> <cmd> rc=<n>`; `zhrn plan baseline` runs the AGENTS.md gate commands, or `-- <cmd>...` (`--list` prints them without running), and appends those lines, and the pre-commit BASELINE guard rejects a first `done` with no baseline line above it. On a plan without a zhrn-plan block, run `zhrn plan migrate` right after those baseline lines and commit the resulting block alone.
+ 4. **Execute tasks** — in plan order; parallel only where the plan marks tasks independent, each parallel writer in its own worktree or branch; give each writer its own files rather than serializing a shared one, since a fence in the brief's prose is not a lock. Inside approved scope continue authorized work without asking. Ask when a product choice, changed acceptance, destructive operation, outward action or authority boundary depends on the owner, including an `escalate_when` and the unplanned seam below. Read before editing; stay inside the surfaces. A behavior change runs **red → green**: one failing test at the planned seam (failing for the named reason), then the least code that passes. Rebuild any prebuilt artifact the test runs (binary, bundle) before both the red and the green run; a stale build passes falsely. A test asserts what the interface's users observe: it fails when that behavior breaks and survives an internal refactor; an unplanned seam is a plan gap → `decision` and ask. Never delete, skip, or weaken a test to get green. A procedure step or check you choose not to run is logged as a `decision` reading `skip: <reason>`; never skip silently. Without a failing test, use an explicitly justified observable equivalent; do not add tests that only mirror low-impact implementation. Research agents need no task graph: normal work stays taskless. No-behavior tasks (docs, config, mechanical refactor) just run their check. A non-trivial run of similar edits or comparisons gets a rerunnable script that does or checks it; verify each unit before starting the next. A phase with no task list: work each requirement in turn, and each `done` names the requirement and its acceptance check.
+-   **Stop gates (fail-closed):** before starting each task and again before logging its `done`, evaluate the task's `stop_if:`; before starting the phase's first task and at each task boundary, evaluate the phase's `escalate_when:`. A condition you cannot evaluate from current evidence counts as matched. On a match, stop at once: no further edits, task, or `done` in this run; write `blocked` naming `gate: stop_if|escalate_when`, the condition text verbatim, the evidence that matched it (command output, file, or diff), and one exact next action; mirror the blocker in Current State. `stop_if` matched → `BLOCKED_SCOPE`, next action re-plans or narrows the task; `escalate_when` matched → `BLOCKED_CONTEXT`, next action is the one owner question that unblocks it, and resume only after the owner answers. Unmatched → continue; the task's `done` notes `stop_if: not matched`. Three outcomes differ: a normal blocker is an obstacle found while working (failing check, missing access) that the agent may resolve with new evidence; a stop condition is a planned `stop_if:` the plan says ends the task; an owner escalation is a planned `escalate_when:` only the owner can clear. Enforcement is prompt-level: this procedure is the guarantee, and no hook or runtime checks that an agent obeys it (ADR 0017).
++   **Stop gates (fail-closed):** before starting each task and again before logging its `done`, evaluate the task's `stop_if:`; before starting the phase's first task and at each task boundary, evaluate the phase's `escalate_when:`. A condition you cannot evaluate from current evidence counts as matched. On a match, stop at once: no further edits, task, or `done` in this run; write `blocked` naming `gate: stop_if|escalate_when`, the condition text verbatim, the evidence that matched it (command output, file, or diff), and one exact next action; mirror the blocker in Current State. `stop_if` matched → `BLOCKED_SCOPE`, next action re-plans or narrows the task; `escalate_when` matched → `BLOCKED_CONTEXT`, next action is the one owner question that unblocks it, and resume only after the owner answers. Unmatched → continue; the task's `done` notes `stop_if: not matched`. Three outcomes differ: a normal blocker is an obstacle found while working (failing check, missing access) that the agent may resolve with new evidence; a stop condition is a planned `stop_if:` the plan says ends the task; an owner escalation is a planned `escalate_when:` only the owner can clear. Enforcement is prompt-level: this procedure is the guarantee, and no hook or runtime checks that an agent obeys it.
+    **Sub-agents:** a wave run on sub-agents → read [work-swarm.md](work-swarm.md) now and follow it: separate shared files before spawning, an explicit model per role, a full brief, reject any report without its tested source, and the full check on the combined tree.
+ 5. **Verify each task** — run its exact command; the full suite runs at the phase check, not after every task. While executing tasks, re-run a passing command only after a relevant change, a failed integration or unresolved evidence; gate proofs in step 8 always run. On failure make one targeted fix; repeating the same failing verification without new evidence → `blocked` (`BLOCKED_VERIFICATION`, `failure_class: REPEATED_LOOP`). Materially new evidence may support a new scoped hypothesis: log it as a `decision` first. Never retry the same failed action indefinitely. Report an infrastructure or access failure as `BLOCKED_CONTEXT`, separate from a product failure.
+ 6. **Log** — a `done` per verified task, one call each (a wave chains them in one command): one `## Log` line each, written with `zhrn plan log <phase>[/<task>] done <text>`, which stamps the UTC time and inserts the line after the last Log entry; the commit's `Plan:` trailer is added by the hook. A verified task with a concern adds a `decision` and continues only with acceptance. Missing information → `blocked` with `failure_class: MISSING_CONTEXT`; cannot finish inside the authority or proof boundary → `BLOCKED_CONTEXT`, `BLOCKED_SCOPE`, `BLOCKED_VERIFICATION`, or `BLOCKED_CONTRACT_DRIFT`. A `decision` entry is written the same way (`zhrn plan log <phase> decision <text>`). A blocker is recorded with `zhrn plan block` (`zhrn plan unblock` clears it), immediately, with any held `done` entries; its `blocked` Log line (`zhrn plan log <phase> blocked <text>`) carries `failure_class: MISSING_CONTEXT|WRONG_TOOL|BAD_OUTPUT|REPEATED_LOOP|UNSAFE_ACTION|LOST_DECISION|UNKNOWN`. Never rewrite an entry: the pre-commit APPEND-ONLY guard rejects a commit that removes or edits a committed `blocked`/`decision` entry or Validation entry.
+diff --git a/skills/stages/work/references/work-swarm.md b/skills/stages/work/references/work-swarm.md
+index a645a8ed..3d7f886d 100644
+--- a/skills/stages/work/references/work-swarm.md
++++ b/skills/stages/work/references/work-swarm.md
+@@ -79,9 +79,9 @@ CONTEXT    plan path + phase/task id, the absolute path of this skill's `referen
+ DESIGN     the current approach as a hypothesis the agent may challenge, or `open`; never the fix in disguise
+ ACCEPTANCE checkable criteria, one per line
+ VERIFY     the exact check command, plus known gotchas (hook path, commit-msg format)
+-TIMEBOX    a time budget; on expiry return partial findings and stop
++TIMEBOX    a UTC deadline, checked with `date -u` between steps; at it, return partial findings and stop
+ FORBIDDEN  no merge, rebase, force-push, --no-verify, or fixes outside SCOPE
+-REPORT     PASS | ISSUES | BLOCKED (spec | premise | scope); `PASS (DESIGN deviation)` when it met ACCEPTANCE another way; branch, commit SHA (or dirty-diff hash), the commands actually run and their output, deviations
++REPORT     PASS | ISSUES | BLOCKED (spec | premise | scope | environment); `PASS (DESIGN deviation)` when it met ACCEPTANCE another way; branch, commit SHA (or dirty-diff hash), the commands actually run and their output, deviations
+ ```
+ 
+ PR-owner exception: a PR owner that lives for days must rebase onto a moving base, so a PR-owner agent that `teamwork` or `autopilot` spawns may rebase and force-push only its own PR branch, with `--force-with-lease=<branch>:<sha>` pinned to the SHA it last pushed. The spawning playbook logs a genuinely new branch as `unpublished` at first spawn, logs `published` with the exact remote head SHA when it takes over an already-open PR, carries forward the latest recorded publication state and pushed SHA on every retry or pickup whether or not the PR exists yet, and logs every first publication with its pushed head SHA. A respawned owner, or one spawned onto an already-open PR, has pushed nothing yet: for a branch the plan `## Log` records as published, it pins the logged SHA only after `git ls-remote --heads origin "refs/heads/<branch>"` returns a line whose ref is exactly `refs/heads/<branch>` and whose SHA is the logged SHA; otherwise it logs `blocked` and does not push. For a branch the Log records as unpublished, it first verifies that lookup returns no exact `refs/heads/<branch>` line, then publishes the logged SHA once with the create-only lease `git push --force-with-lease=<branch>: origin <sha>:refs/heads/<branch>` (the empty lease means the remote ref must not exist); an existing exact remote head means `blocked` and no push. After that first publication the exact-SHA lease rule applies. An already-open PR whose latest push did not come from an agent of this run is taken over only on the owner's go, so no owner force-pushes over a person still working on that branch. The PR owner's brief states this exception under FORBIDDEN; every other brief keeps FORBIDDEN as written. No worker merges, PR owners included.
+@@ -94,16 +94,16 @@ Spawn the whole wave in one message, in the background, each with its own worktr
+ ## Aggregate
+ Note the wave's start time (`date -u +%Y-%m-%dT%H:%M:%SZ`) at dispatch. After each wave, never per PR, run the retro skill's `scripts/session-digest.py --signals --since <wave start> "$CLAUDE_CODE_SESSION_ID"`. No output with exit 0 is clean; a non-zero exit is not clean: report it. On a signal, dispatch `scout` to read § Supervisor mode of `retro.md` in the retro skill's references and follow it, passing the output, the active plan and the session id; the scout does not invoke the `retro` skill.
+ 
+-1. A report is a claim: reject it unless it names the tested source and the acceptance output, plus the SHAs and method a measurement brief named. A `BLOCKED` report is a request, not a rejected result, and costs no retry; answer its reason first: `spec` → settle it with the owner (`grill`), unless it names a missing VERIFY or ACCEPTANCE line, which is your brief gap: fill it and re-brief, or an open choice that can be undone, which is yours: choose it, log the choice in the plan `## Log`, and re-brief; `premise` → weigh the evidence, then re-brief or keep the DESIGN with your reason; `scope` → widen SCOPE, route the file to its owner, or hold it until after the merge. A `PASS (DESIGN deviation)` is a result, judged like any other against GOAL and ACCEPTANCE, never against the DESIGN. An intent the DESIGN carried but the GOAL left out is a brief gap, not a failed result: write it into the GOAL and re-brief; that costs no retry. Free re-briefs stop at two per unit: a third `BLOCKED` or brief gap on the same unit goes to the owner.
++1. A report is a claim: reject it unless it names the tested source and the acceptance output, plus the SHAs and method a measurement brief named. A `BLOCKED` report is a request, not a rejected result, and costs no retry; answer its reason first: `spec` → settle it with the owner (`grill`), unless it names a missing VERIFY or ACCEPTANCE line, which is your brief gap: fill it and re-brief, or an open choice that can be undone, which is yours: choose it, log the choice in the plan `## Log`, and re-brief; `premise` → weigh the evidence, then re-brief or keep the DESIGN with your reason; `scope` → widen SCOPE, route the file to its owner, or hold it until after the merge; `environment` → repair the tool, dependency or worktree, then re-brief; what you cannot repair is `BLOCKED_CONTEXT`. A `PASS (DESIGN deviation)` is a result, judged like any other against GOAL and ACCEPTANCE, never against the DESIGN. An intent the DESIGN carried but the GOAL left out is a brief gap, not a failed result: write it into the GOAL and re-brief; that costs no retry. Free re-briefs stop at two per unit: a third `BLOCKED` or brief gap on the same unit goes to the owner.
+ 2. Accept only after checking that source, its diff against SCOPE, and its acceptance check yourself. Inspect a worker tree with `git -C <worktree>` or a subshell `(cd <worktree> && …)` so your shell stays in the main checkout. On Claude Code in Code Mode (`REPL` and `Poll` tools), collect each worker tree's diff against SCOPE and its acceptance exit code and output in one script, each command with `.nothrow()`; the acceptance judgment stays yours.
+ 3. A rejected or missing result gets a retry chosen by cause, at most 2 per unit, each logged with its cause:
+    - context limit → a fresh worker with a smaller scope;
+-   - dropped connection, or no report and no visible cause → the same brief, once;
++   - dropped connection, turn cap, or no report and no visible cause → once: the host's `pickup` op on the same agent, told to finish and report; where it is unsupported, the same brief;
+    - tool error → a different model;
+    - rejected result (wrong output) → a fresh worker with consolidated scope (the original brief, later directives, the prior report and branch), one rung up the ladder:
+      1. no real check behind the result (no test, build or repro output) → add one to VERIFY and keep the agent;
+      2. the same agent at `effort: high`;
+-     3. the next model at its default effort (`worker` → `engineer` → `engineer` with `model: fable`). Past `high`, change the model, not the effort.
++     3. the next model at its role's default effort (`worker` → `engineer` → `engineer` with `model: fable`). Past `high`, change the model, not the effort.
+ 
+      Start each unit on its role's default effort; raise effort only after a failed check, not up front. A result that guessed at an open spec is not a rung: return to the owner instead. The same symptom after a retry stops the climb: find the mechanism behind both failures (re-read the path, re-frame the brief) before the next rung; a stronger model on the same framing only patches the symptom again.
+ 
+diff --git a/skills/tools/git/SKILL.md b/skills/tools/git/SKILL.md
+index 92374b38..aa313c5f 100644
+--- a/skills/tools/git/SKILL.md
++++ b/skills/tools/git/SKILL.md
+@@ -7,7 +7,7 @@ metadata:
+   version: "1.5.0"
+ ---
+ 
+-`git` owns no harness entity; a missing, stale, or broken harness never blocks it, and no harness command gates it. `cm`/`cp` follow the steps below. `pr`/`merge`: read `{baseDir}/references/workflow.md` now and follow it. Load `{baseDir}/references/branch-management.md` or `gh-cli-guide.md` only when the task needs them.
++`git` owns no harness state, and a repository without the harness never blocks it, but `cm`/`cp` stop when the `zhrn` binary is missing (Steps 2–3). `cm`/`cp` follow the steps below. `pr`/`merge`: read `{baseDir}/references/workflow.md` now and follow it. Load `{baseDir}/references/branch-management.md` only when the task needs it.
+ 
+ <security>
+ - Block destructive operations without confirmation
+diff --git a/skills/tools/git/references/workflow.md b/skills/tools/git/references/workflow.md
+index bb2f0c51..80b79515 100644
+--- a/skills/tools/git/references/workflow.md
++++ b/skills/tools/git/references/workflow.md
+@@ -1,11 +1,11 @@
+ # git skill: workflow reference
+ > This is the `git` skill's own procedure, not a harness-projected playbook. It
+ > is not part of the embedded doc set and `zhrn install` never writes it.
+-> Edit it here — the binary does not ship workflow procedures. A stale `git.md` under a repository's `docs/playbooks/` is a
+-> leftover projection from before the deprojection and can be removed after its ownership is checked.
++> Edit it here — the binary does not ship workflow procedures. A `git.md` under a repository's `docs/playbooks/` is a
++> leftover copy; remove it only after its ownership is checked.
+ 
+ ## Purpose
+-Git operations with conventional commits: staging, committing, pushing, pull requests, and merges. `git` owns no harness entity — a missing, stale, or broken harness never blocks it; Git operations remain non-mutating to harness state.
++Git operations with conventional commits: staging, committing, pushing, pull requests, and merges. `git` owns no harness state and never changes it; a repository without the harness never blocks it.
+ 
+ Loaded by `SKILL.md` for `pr` and `merge` only; `cm`/`cp` steps, commit output, error handling, anti-patterns, and exit condition live in `SKILL.md`.
+ ### `pr`: Create pull request
+diff --git a/skills/tools/librarian/SKILL.md b/skills/tools/librarian/SKILL.md
+index 57c5521e..df775b02 100644
+--- a/skills/tools/librarian/SKILL.md
++++ b/skills/tools/librarian/SKILL.md
+@@ -19,7 +19,7 @@ discipline. Never speculate beyond observed tool output.
+ 
+ <context>
+ ## Scope
+-Does NOT handle: Local codebase research (use Explore agent or grep), git operations (use git
++Does NOT handle: Local codebase research (use `scout` where installed, or grep), git operations (use git
+ skill), model failover, subagent spawning, workspace isolation in /tmp
+ 
+ ## When to Use
+diff --git a/skills/tools/librarian/references/output-format.md b/skills/tools/librarian/references/output-format.md
+index c4995604..76d8789f 100644
+--- a/skills/tools/librarian/references/output-format.md
++++ b/skills/tools/librarian/references/output-format.md
+@@ -1,5 +1,5 @@
+ # Output Format for GitHub Research Findings
+-Structured Markdown format for research findings, reported inline or saved to `docs/research/{topic}.md` when a plan cites them.
++Structured Markdown format for research findings, reported inline; saved to `docs/research/{topic}.md`, with the frontmatter below, only when a plan will cite them.
+ ## File Structure
+ ```markdown
+ ---
+@@ -264,15 +264,3 @@ representative examples for detailed citation.
+ 4. **State scope clearly** — "searched X with limit Y" prevents overconfidence
+ 5. **Include URLs** — GitHub blob links help readers verify
+ 6. **Use optional sections wisely** — only include Searched/Next Steps when needed
+-
+-## Saved Findings
+-Report findings inline. Save to `docs/research/{topic}.md` only when a plan will cite them, with frontmatter:
+-```yaml
+----
+-title: {topic}
+-description: {one-line summary}
+-status: active
+-created: {date}
+-tags: [github, {repo-name}]
+----
+-```
