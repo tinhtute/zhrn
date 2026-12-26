@@ -165,5 +165,5 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 
 | Path | Lines | Reason | Paid back by |
 |---|---|---|---|
-| `cli/src/plan/verbs.ts` | 644 | the run contract, net over `cli/src/plan`: verbs +335, model +95, contract +78, block +51, refuse +34, types +34, merge +21, index +7, migrate +8, guard -19 | the PR that moves the CLI onto packages |
+| `cli/src/plan/verbs.ts` | 706 | the run contract, net over `cli/src/plan`: verbs +342, model +95, contract +78, block +51, refuse +32, types +34, merge +21, index +7, migrate +22, guard +24 | the PR that moves the CLI onto packages |
 | `cli/src/installer/update.ts` | 19 | `zhrn update` saves the files of a repository zhrn does not manage, where it lost a WORKFLOW.md | the PR that moves the CLI onto packages |

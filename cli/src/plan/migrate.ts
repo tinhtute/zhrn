@@ -142,6 +142,20 @@ function entryProofs(subs: string[]): string[] {
   return subs.map((sub) => sub.match(/^\s{2,}- `([^`]+)`/)).filter((match) => match !== null).map((match) => match[1] as string)
 }
 
+/**
+ * The lane an old plan names in its frontmatter, or above its first section without a closed one; null when none; one zhrn does not know counts as high-risk.
+ * Read more loosely than migrate reads a header (case, quotes, comments, CRLF): the highest counts.
+ */
+export function oldLane(text: string): Lane | null {
+  const top = /^\W*?---[ \t]*\r?\n([^]*?\r?\n)---[ \t]*(?:\r?\n|$)/.exec(text)?.[1] ?? (`\n${text}`.split('\n##')[0] as string)
+  const values = [...top.matchAll(/^[^\w#]*lane\W*?:(.*)$/gim)].map((match) => (match[1] as string).replace(/\s#.*/, '').replace(/[\s"'`*.,\xc2]/g, '').toLowerCase())
+  const ranks = values.filter((value) => value !== '').map((value) => ((LANES as readonly string[]).includes(value) ? LANES.indexOf(value as Lane) : LANES.length - 1))
+  return LANES[Math.max(...ranks)] ?? null
+}
+
+/** A block over old text may raise its lane, never lower it. */
+export const lowersLane = (text: string, lane: Lane): boolean => LANES.indexOf(lane) < LANES.indexOf(oldLane(text) ?? 'tiny')
+
 /** The old text holds no phase and no verdict, in any spelling, and body keeps its decision and blocked entries whole: `zhrn plan new` may write the block over it. */
 export function noHistory(text: string, body: string): boolean {
   if (/phase_slug|verdict\W*[:|]/i.test(text) || readOld(text).entries.length > 0) return false
@@ -160,7 +174,7 @@ export function planMigration(text: string): Migration {
   const issues: string[] = []
   const lane = old.lane
   if (lane === null || !(LANES as readonly string[]).includes(lane)) {
-    throw new MigrateError('lane', `old frontmatter needs lane: ${LANES.join('|')}`)
+    throw new MigrateError('lane', `old frontmatter needs lane: ${LANES.slice(LANES.indexOf(oldLane(text) ?? 'tiny')).join('|')}`)
   }
   const laneValue = lane as Lane
   if (old.phases.length === 0) throw new MigrateError('phase', 'no - phase_slug: line')

@@ -12,5 +12,10 @@
 #   count      how many differences match
 #   reason     why it is allowed, with the PR
 #class	surface	predicate	rc	answer	lost	count	reason
-no-block	guard	absent	1	refused: <slug> block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan <slug>	any	224	a plan needs a block before it changes (run-contract R6, #468 to #470)
+no-block	guard	absent	1	refused: <slug> block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan <slug>	any	202	a plan needs a block before it changes (run-contract R6, #468 to #470)
 ready-set	next	longer	0	<*>, <*>; next: zhrn plan gate <*> --verdict APPROVED <*>	any	30	next lists every phase that can run now (run-contract R12, #468 to #470)
+no-block-closed	guard	absent	1	refused: <slug> block: a plan without a zhrn-plan block cannot be added or changed; next: git checkout <*> -- .monows/plans/completed/<slug>.md	any	1	the same rule for a changed plan in completed/, which migrate cannot reach
+no-block-moved	guard	absent	1	refused: <slug> block: a plan without a zhrn-plan block cannot be added or changed; next: mkdir -p .monows/plans/active, then git mv .monows/plans/completed/<slug>.md .monows/plans/active/<slug>.md, then zhrn plan migrate --plan <slug>	any	19	the same rule for a plan added or moved to completed/
+no-block-both	guard	absent	1	refused: <slug> block: a plan without a zhrn-plan block cannot be added or changed; next: <*>	any	2	the same rule in a commit with a plan in active/ and plans moved to completed/
+migrate-draft	migrate	absent	1	refused: phase: no - phase_slug: line; next: zhrn plan new <slug> --lane <*>	any	16	the hint keeps the lane of the plan
+migrate-fix	migrate	absent	1	refused: <*>; next: zhrn plan migrate --plan <slug>	any	15	the guard refuses a block from new over a plan with phases, so the hint names migrate

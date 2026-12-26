@@ -88,6 +88,8 @@ reads staged bytes and trusts no marker an agent writes:
 4. **A plan needs a block** — a commit that adds or changes a plan without a
    `zhrn-plan` block is refused, under `active/` and `completed/`, until
    `zhrn plan migrate` converts it. A `README.md` in either folder is not a plan.
+   The block may not name a lower lane than the old header; a header lane zhrn
+   does not know counts as `high-risk`.
    Record lines (`p:`, `v:`, `a:`, `close:`, `abandon:`) are append-only; the
    Log and Validation text is checked only while a plan is migrated.
 5. **Run contract** — the last goal answer is a yes to the Goal, `until` and

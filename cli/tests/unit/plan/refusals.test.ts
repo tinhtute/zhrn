@@ -38,7 +38,8 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   sameProofs: () => REFUSALS.sameProofs(ph, p),
   headUnresolved: () => REFUSALS.headUnresolved(),
   alreadyMigrated: () => REFUSALS.alreadyMigrated(p),
-  notMigratable: () => REFUSALS.notMigratable('p.proofs', 'phase merge-migrate has no backticked proof', 'post-cutover-hardening'),
+  notMigratable: () => REFUSALS.notMigratable('p.proofs', 'phase merge-migrate has no backticked proof', 'post-cutover-hardening', null),
+  laneLowered: () => REFUSALS.laneLowered('high-risk', 'zhrn plan new post-cutover-hardening --lane high-risk'),
   afterCycle: () => REFUSALS.afterCycle(ph, `zhrn plan new post-cutover-hardening ... --phase ${ph} ...`),
   goalUnfit: () => REFUSALS.goalUnfit('line 12: R1 has no acceptance command in backticks', p),
   lockUsage: () => REFUSALS.lockUsage('--until', 'missing, one of verified pr merged live', p),
@@ -81,7 +82,8 @@ const WORST: [string, () => Refusal][] = [
   ['confirmGoal with long roles', () => REFUSALS.confirmGoal(null, '0123456789ab', 'lock', ['--until', 'live', '--decides', ROLE, '--accepts', ROLE, '--by', ROLE])],
   ['versionCmd with hostile output', () => REFUSALS.versionCmd(plain('a;b\n' + 'x'.repeat(300)), p)],
   ['commitUnresolved with a long ref', () => REFUSALS.commitUnresolved('--onto', 'x;'.repeat(200))],
-  ['notMigratable long rule', () => REFUSALS.notMigratable('p.proofs', `phase ${'x'.repeat(200)} has no backticked proof`, 'post-cutover-hardening')],
+  ['notMigratable long rule', () => REFUSALS.notMigratable('p.proofs', `phase ${'x'.repeat(200)} has no backticked proof`, 'post-cutover-hardening', null)],
+  ['notMigratable without phases', () => REFUSALS.notMigratable('phase', 'no - phase_slug: line', 'post-cutover-hardening', 'high-risk')],
 ]
 
 const LINE = /^refused: ([^:\n]+): ([^;\n]+); next: ((?:zhrn|git|chmod) [^\n]+)\n$/
