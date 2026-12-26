@@ -83,7 +83,7 @@ Diagram sources: [`workflow.tldraw`](site/assets/workflow.tldraw),
 
 ## Versions
 
-Current release: v0.49.0. Since v0.15 there is no SQLite or task database; pin
+Current release: v0.50.0. Since v0.15 there is no SQLite or task database; pin
 `v0.14.x` for the old binary. CLI contract: [`cli/docs/CONTRACT.md`](cli/docs/CONTRACT.md).
 
 ## Development
