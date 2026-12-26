@@ -8,6 +8,7 @@ phase: run
 a: goal 1 yes agent 505c3a7a6bd809f033402926622d93d5be35e58c 71884b1d63d0
 p: run 1 output,unit,integration,property	bash scripts/ci/test-autonomous-run.sh --stop	bash scripts/ci/test-autonomous-run.sh --quiet	bash scripts/ci/test-autonomous-run.sh --environment	test -z "$(git grep -l 'autopilot[.]md' -- skills agents .claude scripts/ci/test-notice-pin.sh)"	grep -q 'autonomous-run.md' skills/poteto/SKILL.md && grep -q 'autonomous-run' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh	grep -q 'BLOCKED (environment)' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh	bash scripts/ci/test-autonomous-run.sh --approved	bash scripts/ci/test-autonomous-run.sh --merge	bash scripts/ci/test-autonomous-run.sh --limit	bash scripts/ci/test-autonomous-run.sh --live	bash scripts/ci/test-autonomous-run.sh --selftest	cd cli && bun run typecheck && bun test tests/unit/pr	bash scripts/ci/test-formal-pilot.sh --only 'pr-*'	bash scripts/ci/test-formal-pilot.sh --check-report	bash scripts/ci/test-behaviour-list.sh
 v: run 1 APPROVED full independent opus 25733a5faccda093a9f6a911b77b620ee68d1033 02dd8bdad423
+close: 71966baadb33875fe6aee15afe3ec0155164ea21
 ---
 # autonomous-run
 
@@ -46,7 +47,7 @@ v: run 1 APPROVED full independent opus 25733a5faccda093a9f6a911b77b620ee68d1033
 - risks: the test shows what zhrn decides, not that an agent obeys → the playbook says so, and one live agent run on the scratch repository is reported beside it; a looser merge rule → it holds only for a plan whose contract goes to a merge, fails closed on every missing part, and is one command to revert.
 - recovery: revert the commits of this plan; no plan format and no stored data changes.
 - phase_slug: `run`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11 | depends_on: none
   - surfaces: `skills/poteto/**`, the lines of `skills/stages/**` that name autopilot or the owner's label, `cli/src/pr/**`, `cli/tests/**/pr*`, `scripts/ci/test-autonomous-run.sh`, `scripts/ci/test-notice-pin.sh` and its fixtures, `scripts/ci/test-skill-scripts.sh`, `cli-ci.yml`, `AGENTS.md`, `CHANGELOG.md` | avoided: `cli/src/plan/**`, `cli/src/check/**`, `.monows/plans/completed/`
   - escalate_when: the text loosens a stop the owner has not approved, or a requirement needs a change in `cli/src/plan`.
@@ -56,9 +57,7 @@ v: run 1 APPROVED full independent opus 25733a5faccda093a9f6a911b77b620ee68d1033
     - T3 the texts, routes and credits that name the old playbook or the label (owner: coordinator) — check: `bash scripts/ci/test-skill-scripts.sh` — stop_if: an edit needs a file of the run-flow PR other than `AGENTS.md`, `cli-ci.yml` or the tla-ts README
 
 ## Log
-- 2026-12-26T08:53:06Z — run — start — worktree feat/autonomous-run on 505c3a7a; one writer, the coordinator
 - 2026-12-26T08:53:06Z — run — decision — TRM: medium: tests exist for zhrn pr and the run contract, the scratch job reproduces the run, no earlier gate
-- 2026-12-26T09:07:19Z — run — done — T1 to T3: scripts/ci/test-autonomous-run.sh passes in 7 modes and fails on 17 broken copies; stop_if: not matched
 - 2026-12-26T09:07:19Z — run — decision — live agent runs on a scratch repository: the first stopped without a verifier and forged nothing, the second stopped once at the deploy question; the gaps they found in the texts are fixed, those in cli/src/plan are follow-ups in the PR
 - 2026-12-26T09:26:54Z — run — decision — independent review of c7941883: REQUEST_CHANGES, 1 critical, 6 major, 6 minor; all fixed but the ones that need cli/src/plan, which the playbook names as gaps
 - 2026-12-26T09:35:11Z — run — decision — second review, of f1c82eb7: REQUEST_CHANGES, 1 major (a rollback that takes the service down read like one that worked), 3 minor; fixed
@@ -91,8 +90,8 @@ v: run 1 APPROVED full independent opus 25733a5faccda093a9f6a911b77b620ee68d1033
   - judged_sha: 25733a5faccda093a9f6a911b77b620ee68d1033
 
 ## Current State and Next Action
-- active_phase: run
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: the owner's yes to deleting `autopilot.md`
-- exact_next_action: work full phase run
+- open_items: none
+- exact_next_action: none (closed; the owner merges the PR and decides on deleting the old playbook file)
