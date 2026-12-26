@@ -9,6 +9,8 @@ a: goal 1 yes agent a71a7fdd7949783cf99ed2ebb7314d5d085aedac 81ab42833674
 p: domain 1 output,unit,integration,property	bash scripts/ci/test-formal-domain.sh --clean risk	bash scripts/ci/test-formal-domain.sh --broken risk	bash scripts/ci/test-formal-domain.sh --record risk	bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun run typecheck && bun test tests/formal tests/unit/check tests/unit/paths tests/unit/plan/policy.test.ts)
 a: goal 2 yes agent 52811d236deaae24584b4c88d67f57bf70d4aa89 bd4a89d1657c
 p: domain 2 output,unit,integration,property	bash scripts/ci/test-formal-domain.sh --clean risk	bash scripts/ci/test-formal-domain.sh --broken risk	bash scripts/ci/test-formal-domain.sh --record risk	bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun run typecheck && bun test tests/formal tests/unit/paths tests/unit/plan/policy.test.ts)
+v: domain 1 APPROVED full independent opus f184fec3efe5f3913cf713ec68dc8fe25db4a9b9 3c75112ac37b
+close: f184fec3efe5f3913cf713ec68dc8fe25db4a9b9
 ---
 # Risk domain: formal checks for the facts that send a change to a person
 
@@ -35,7 +37,7 @@ p: domain 2 output,unit,integration,property	bash scripts/ci/test-formal-domain.
 - recovery: revert the commits; deleting the policy entry then needs an owner decision line in a plan.
 - seams: `riskFacts`, `runRisk`, `globMatches` and `pathLists`, all exported today.
 - phase_slug: `domain`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: `cli/tests/formal/check-risk/**`, `cli/tests/formal/paths-index/**`, `.claude/skills/verify-risk/**`, `.claude/rules/risk.md`, `.monows/proof-policy.json`, `.monows/research/tla-ts/README.md`, `AGENTS.md`, `.github/workflows/cli-ci.yml` | avoided: `cli/src/**`, `cli/tests/formal/_lib/**`, `scripts/**`
   - escalate_when: a check finds a defect in the risk facts or the path lists.
@@ -47,12 +49,27 @@ Draft PR #474 changes `cli/src/paths/index.ts` and `cli/tests/formal/paths-index
 ## Log
 - 2026-12-26T07:27:51Z — domain — decision — review of 52811d23 asked for five changes: the generator gains generated guarded paths, every CI and lockfile name, all skip spellings and a base that moved on; the version bump is checked beside other edits; verify-risk no longer claims more than the checks prove
 - 2026-12-26T07:48:29Z — domain — decision — review of 10587f71 asked for one change: fixed cases now hold every path name of the help text, every manifest name and every skip spelling, so that dropping any one is caught
+- 2026-12-26T08:00:39Z — domain — decision — absorb: guard .monows/proof-policy.json
 
 ## Validation
+- 2026-12-26T08:00:39Z — phase `domain` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/test-formal-domain.sh --clean risk` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --broken risk` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --record risk` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun run typecheck && bun test tests/formal tests/unit/paths tests/unit/plan/policy.test.ts)` — exit 0
+  - scope: on target — checks, records and CI of one formal domain; nothing under `cli/src`, `cli/tests/formal/_lib` or `scripts`
+  - proof_classes: output, unit, integration, property
+  - requirements: R1 to R4 met
+  - rollback_point: a71a7fdd7949783cf99ed2ebb7314d5d085aedac
+  - requests: (1) minor, `cli/tests/formal/check-risk/facts.props.ts:39` — no lockfile or test-named file sits in a subdirectory, so a match on the whole path instead of the file name passes these checks; the golden files catch at least one of the two (2) minor, `.claude/skills/verify-risk/SKILL.md:38,44,56` — "sampled", "all three" and "at most three files" do not hold for `everyNameShows`, which uses fixed changes
+  - proof_gaps: `tests/unit/check` is no proof here, since four of its tests fail on this machine, on the base commit too (three use text conversion, one a signal); CI `build-test` runs them; judge independence is declared, not proven
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: f184fec3efe5f3913cf713ec68dc8fe25db4a9b9
 
 ## Current State and Next Action
-- active_phase: domain
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
 - open_items: none
-- exact_next_action: work full phase domain
+- exact_next_action: none (closed; the PR waits for the owner)
