@@ -95,12 +95,10 @@ export const REFUSALS = {
   sameProofs: (phase: string, p: string): Refusal => refusal('proof', `phase ${phase} already has this proof set`, `zhrn plan next${p}`),
   headUnresolved: (): Refusal => refusal('HEAD', 'HEAD does not resolve to a commit', 'git commit'),
   alreadyMigrated: (p: string): Refusal => refusal('block', 'the plan already has a zhrn-plan block', `zhrn plan next${p}`),
-  // new on a block-less plan prepends a block and keeps the body (V-a).
-  notMigratable: (field: string, rule: string, slug: string): Refusal => fit({
-      field,
-      rule,
-      next: `zhrn plan new ${slug} --lane normal --phase <name> --classes unit --proof <cmd>`,
-    }),
+  // lane: given for a plan with nothing to migrate, which new turns into a draft. Any other plan is fixed by hand first.
+  notMigratable: (field: string, rule: string, slug: string, lane: string | null): Refusal =>
+    fit(refusal(field, rule, lane === null ? `zhrn plan migrate --plan ${slug}` : `zhrn plan new ${slug} --lane ${lane}`)),
+  laneLowered: (lane: string, slug: string): Refusal => refusal('--lane', `the old header of the plan says lane ${lane}`, `zhrn plan new ${slug} --lane ${lane}`),
   afterCycle: (phase: string, retry: string): Refusal => fit(refusal('after', `after: lines form a cycle through ${phase}`, retry)),
   // ── Run contract. rule in goalUnfit and closeEarly comes from contract.ts. ──
   goalUnfit: (rule: string, p: string): Refusal => fit(refusal('Goal', rule, `zhrn plan next${p}`)),

@@ -2,7 +2,7 @@
 
 ## 0.50.0 — 2026-12-26
 
-Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 refuses a plan with a run contract, a draft, an abandoned plan and a version 2 proof policy.
+Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 refuses a plan with a run contract, a draft, an abandoned plan and a version 2 proof policy. Then update the skills: the ones of 0.50.0 need `zhrn plan lock`, and the ones of 0.49.0 can write a plan without a block, which 0.50.0 refuses.
 
 ### Added
 - Skill `create-formal-verification-skill` binds one code area to checks that pass on the real code and fail on a broken copy: the checks, a `verify-<domain>` skill, a rule file and a `.monows/proof-policy.json` domain. `onboard` offers it. In this repository the installer is the first such area, and CI runs its checks (`scripts/ci/test-formal-domain.sh`); the formal pilot no longer uses Quint.
@@ -22,7 +22,7 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 
 ### Changed
-- **Breaking:** `zhrn plan guard` refuses a commit that adds or changes a plan without a `zhrn-plan` block, in `active/` and in `completed/`; the rules for the older five-section plans are gone. To convert an active plan, run `zhrn plan migrate --plan <slug>`; if it reports no `base:`, run `zhrn plan baseline` and `zhrn plan base` too; commit. A plan with no phases yet becomes a draft with `zhrn plan new <slug> --lane <lane>`, which keeps its text. An untouched old plan is not refused, and neither is a `README.md` in those folders.
+- **Breaking:** `zhrn plan guard` refuses a commit that adds or changes a plan without a `zhrn-plan` block, in `active/` and in `completed/`; the rules for the older five-section plans are gone. To convert an active plan, run `zhrn plan migrate --plan <slug>`; if it reports no `base:`, run `zhrn plan baseline` and `zhrn plan base` too; commit. A plan with no phases yet becomes a draft with `zhrn plan new <slug> --lane <lane>`, which keeps its text. A block with a lower lane than the old header is refused; when there is nothing to migrate, `zhrn plan migrate` prints the `new` command with the lane of the plan. An untouched old plan is not refused, and neither is a `README.md` in those folders. Leave an old plan in `completed/` as it is; to change one, move it back to `active/`, migrate it, and end it with `close` or `abandon`.
 - **Breaking:** a plan with a run contract, and a draft, need a zhrn newer than 0.49.0 in the hooks, in CI and on every machine that commits them; 0.49.0 refuses such a plan as malformed. Update zhrn first, then lock plans.
 - `zhrn plan next` lists every phase that can run now (`a open, b open; next: ...`), also when another phase is blocked. With one such phase the line is unchanged.
 - The skills lock every new plan with a run contract, and `handoff` describes the deploy, accept and live steps.

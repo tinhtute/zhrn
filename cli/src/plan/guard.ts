@@ -1128,6 +1128,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       refusals.push({ field: slug + ' block', rule: 'the plan was deleted; its committed lines are append-only', next: 'git checkout HEAD -- ' + path })
     }
   }
+  /** Undoes a change to a plan: a range holds commits, which git stash does not touch. */
+  const back = (path: string): string => (staged ? restore(path) : 'git checkout ' + base + ' -- ' + path)
   for (const plan of plans) {
     const slug = slugOf(plan.path)
     if (plan.special) {
@@ -1150,7 +1152,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     // byte-identical migrate adds nothing and any other line, field or close is judged as usual.
     const gainsBlock = parsed.ok && oldText !== null && oldText !== '' && oldPlan !== null && !oldPlan.ok && oldPlan.reason === 'absent'
     if (gainsBlock) {
-      const { planMigration, MigrateError, noHistory } = await import('./migrate')
+      const { planMigration, MigrateError, noHistory, lowersLane, oldLane } = await import('./migrate')
       const body = text.slice(parsed.plan.end)
       const lost = lostHistory(oldText, body)
       if (lost !== null) {
@@ -1184,6 +1186,11 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
           })
           continue
         }
+        // Migrated from a changed body, or a new block: checkBlock cannot see the lane of the old header.
+        if (lowersLane(shown(oldText), parsed.plan.block.lane)) {
+          refusals.push({ field: slug + ' lane', rule: 'the old header says lane ' + oldLane(shown(oldText)) + ', the block says ' + parsed.plan.block.lane, next: back(plan.path) + ', then zhrn plan migrate --plan ' + slug })
+          continue
+        }
       }
     }
     const known = new Set<string>()
@@ -1212,7 +1219,12 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         // MERGE: a plan a parent already holds, byte for byte, is not changed by this commit.
         let held = false
         for (const parent of mergeParents()) held ||= (await readBlob(deps, parent, plan.path, 'latin1')) === text
-        if (!held) refusals.push({ field: slug + ' block', rule: 'a plan without a zhrn-plan block cannot be added or changed', next: 'zhrn plan migrate --plan ' + slug })
+        // migrate works on active plans only. A closed plan is left as it was; one that is new here goes back to active/.
+        const migrate = 'zhrn plan migrate --plan ' + slug
+        const next = plan.path.startsWith(ACTIVE_PLANS_DIR + '/') ? migrate
+          : plan.status === 'M' ? back(plan.path)
+          : 'mkdir -p ' + ACTIVE_PLANS_DIR + ', then git mv ' + plan.path + ' ' + ACTIVE_PLANS_DIR + '/' + slug + '.md, then ' + migrate
+        if (!held) refusals.push({ field: slug + ' block', rule: 'a plan without a zhrn-plan block cannot be added or changed', next })
       }
       continue
     }

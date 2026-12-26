@@ -751,13 +751,13 @@ describe('migrate (real migrate.ts)', () => {
     expect(r.err).toEndWith('; next: zhrn plan next\n')
     expect(bytes(root)).toBe(before)
   })
-  test('R6: an unmigratable plan is refused with zhrn plan new as next', async () => {
+  test('R6: an unmigratable plan with a phase is refused with migrate as next, after the fix', async () => {
     const root = repo()
     writeFileSync(plan(root), OLD_SHAPE.replace('lane: tiny\n', ''))
     const r = await run(root, 'migrate', [], deps())
     expect(r.code).toBe(EXIT.REFUSED)
     expect(r.err).toMatch(REFUSAL)
-    expect(r.err).toContain('; next: zhrn plan new alpha --lane ')
+    expect(r.err).toEndWith('; next: zhrn plan migrate --plan alpha\n')
     expect(Math.ceil(Buffer.byteLength(r.err) / 4)).toBeLessThanOrEqual(40)
   })
   test('the migrate report goes to stderr, rc 0', async () => {

@@ -142,6 +142,15 @@ function entryProofs(subs: string[]): string[] {
   return subs.map((sub) => sub.match(/^\s{2,}- `([^`]+)`/)).filter((match) => match !== null).map((match) => match[1] as string)
 }
 
+/** The lane an old header names; one zhrn does not know counts as high-risk, none is null. */
+export function oldLane(text: string): Lane | null {
+  const lane = readOld(text).lane
+  return lane === null || lane === '' || (LANES as readonly string[]).includes(lane) ? ((lane || null) as Lane | null) : 'high-risk'
+}
+
+/** A block over old text may raise its lane, never lower it. */
+export const lowersLane = (text: string, lane: Lane): boolean => LANES.indexOf(lane) < LANES.indexOf(oldLane(text) ?? 'tiny')
+
 /** The old text holds no phase and no verdict, in any spelling, and body keeps its decision and blocked entries whole: `zhrn plan new` may write the block over it. */
 export function noHistory(text: string, body: string): boolean {
   if (/phase_slug|verdict\W*[:|]/i.test(text) || readOld(text).entries.length > 0) return false

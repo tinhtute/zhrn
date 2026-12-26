@@ -37,7 +37,7 @@ import {
 } from './block'
 import { answerProblem, changedPathsArgs, closeProblem, goalProblem, missingAcceptance, oneGoal } from './contract'
 import { createGitReader } from './gitread'
-import { MigrateError, planMigration } from './migrate'
+import { lowersLane, MigrateError, noHistory, oldLane, planMigration } from './migrate'
 import { approvable, changedSinceApproval, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, type PhaseState, type Plan } from './model'
 import { formatRefusal, plain, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
@@ -598,7 +598,10 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
     const text = readFileSync(target.path, 'latin1')
     const existing = readPlan(text)
     if (!existing.ok) {
-      if (existing.reason === 'absent') return null
+      if (existing.reason === 'absent') {
+        if (lane !== null && lowersLane(text, lane)) throw new Refused(REFUSALS.laneLowered(oldLane(text) as Lane, slug))
+        return null
+      }
       throw new Refused(existing.reason === 'malformed' ? REFUSALS.planExists(slug) : unreadable(target, ctx, existing))
     }
     const { block } = existing.plan
@@ -1184,7 +1187,7 @@ function runMigrate(sel: Selected, rest: string[], ctx: PlanContext, migrate: No
   try {
     migration = migrate(decoded)
   } catch (error) {
-    if (error instanceof MigrateError) return refuse(ctx, REFUSALS.notMigratable(error.field, error.rule, sel.slug))
+    if (error instanceof MigrateError) return refuse(ctx, REFUSALS.notMigratable(error.field, error.rule, sel.slug, noHistory(decoded, decoded) ? (oldLane(decoded) ?? 'normal') : null))
     throw error
   }
   if (!migration.text.endsWith(decoded)) throw new Error('migrate changed the original text')

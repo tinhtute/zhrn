@@ -1,0 +1,51 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: a71a7fdd7949783cf99ed2ebb7314d5d085aedac rc=0
+until: pr
+roles: owner owner
+phase: fix
+a: goal 1 yes agent a71a7fdd7949783cf99ed2ebb7314d5d085aedac 660af7d13c33
+p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun test tests/unit/plan/refusals.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh
+---
+# old-plan-lane
+
+## Goal
+- outcome: an old plan without a block keeps its lane when it gets one, and every command a refusal prints for an old plan leads out of that refusal.
+- success_signal: on a throwaway repository the printed commands, run as printed, end in an accepted commit, and an old high-risk plan never ends up in a lower lane.
+- actors: owners and agents that upgrade a repository from 0.49.0 to 0.50.0.
+- authority: the owner's request of 2026-12-26 to fix the two defects the review of the whole chain found before 0.50.0 is published.
+- assumptions: a header lane zhrn does not know counts as high-risk; R6 of run-contract stays, so a closed old plan still needs a block when it is changed.
+- requirements:
+  - R1: the guard and `zhrn plan new` refuse a block whose lane is lower than the lane in the old header, also when the same commit edits that header; a higher lane is accepted | acceptance: `cd cli && bun test tests/unit/plan/no-block.test.ts` | source: defect 1
+  - R2: the command `zhrn plan migrate` prints when it refuses a plan without phases keeps the plan's lane and is accepted by the guard; for a plan with phases it names migrate, after the fix | acceptance: `cd cli && bun test tests/unit/plan/no-block.test.ts` and `cd cli && bun test tests/unit/plan/refusals.test.ts` | source: defect 1
+  - R3: the guard's refusal of an old plan in completed/ prints steps that work: a changed one goes back to what it was, an added or moved one becomes an active plan that migrate can read | acceptance: `cd cli && bun test tests/unit/plan/no-block.test.ts` | source: defect 2
+  - R4: every other answer stays | acceptance: `bash scripts/ci/test-behaviour-list.sh` and `bash scripts/ci/test-plan-guard.sh` | source: the rewrite's rule of same behaviour
+- non-goals:
+  - NG1: publishing 0.50.0.
+  - NG2: the other remarks of that review.
+
+## Phases and Verification
+- approach: one lane rule in the guard for every block added over an old plan, the same check in `new`, and hints built from the plan's own header. Rejected: letting closed old plans change without a block, because R6 of run-contract forbids it; and sending a changed closed plan through migrate and close, because `close` refused 25 of 34 real old plans tried.
+- risks: a plan whose header lane is misspelled now asks for high-risk → the refusal names the header.
+- recovery: revert the commit.
+- phase_slug: `fix`
+  status: in-progress
+  - goal: R1, R2, R3, R4 | depends_on: none
+  - surfaces: `cli/src/plan/{guard,migrate,refuse,verbs}.ts`, their unit tests, the history replay's list, `cli/docs/CONTRACT.md`, `CHANGELOG.md`, the size row | avoided: everything else
+  - escalate_when: the replay shows a new difference on past commits.
+  - T1 tests that fail, then the fix — output: R1 to R3 — check: `cd cli && bun test tests/unit/plan/no-block.test.ts` — stop_if: a past plan at HEAD is refused
+  - phase check: `cd cli && bun test tests/unit/plan/no-block.test.ts` `cd cli && bun test tests/unit/plan/refusals.test.ts` `bash scripts/ci/test-behaviour-list.sh` `bash scripts/ci/test-plan-guard.sh`
+
+## Log
+- 2026-12-26T05:54:31Z — fix — start — the 12 new tests failed on a71a7fdd before the change
+- 2026-12-26T05:54:31Z — fix — decision — a changed closed plan goes back to what it was: close refused 25 of 34 real old plans after migrate
+
+## Validation
+
+## Current State and Next Action
+- active_phase: fix
+- lifecycle_status: in-progress
+- blockers: none
+- open_items: none
+- exact_next_action: work full phase fix

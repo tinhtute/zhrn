@@ -24,9 +24,9 @@ function withOld(text = old(), path = PLAN): Repo {
   r.commit()
   return r
 }
-/** What --staged and --range say of the staged step: 'refused' only when the refusal names the migrate command. */
+/** What --staged and --range say of the staged step: 'refused' only for the rule on a missing block. */
 async function refused(r: Repo): Promise<string[]> {
-  const say = ({ code, err }: Result): string => (code === 1 && err.startsWith('refused: alpha') && err.includes('zhrn plan migrate --plan alpha') ? 'refused' : code + ' ' + err)
+  const say = ({ code, err }: Result): string => (code === 1 && err.startsWith('refused: alpha block: a plan without a zhrn-plan block cannot be added or changed; next: ') ? 'refused' : code + ' ' + err)
   const staged = await r.guard()
   const from = r.git('rev-parse', 'HEAD')
   r.commit()
@@ -205,5 +205,126 @@ describe('R6: an old plan without phases becomes a draft', () => {
     const r = withOld(BARE)
     r.put(PLAN, planText(['lane: normal'], BARE.replace(/- 2026.*\n/, '')))
     expect((await r.guard()).err).toContain('append-only')
+  })
+})
+
+/** The command a refusal prints after "next: ". */
+const next = ({ err }: Result): string => /; next: (.*)\n/.exec(err)?.[1] ?? ''
+const zhrn = (r: Repo, command: string): Promise<Result> => {
+  expect(command).toStartWith('zhrn plan ')
+  const [verb = '', ...args] = command.split(' ').slice(2)
+  return r.verb(verb, ...args)
+}
+const LANE = /^lane: (.*)$/m
+const bare = (lane: string | null): string => (lane === null ? '# alpha\n' : '---\nstatus: active\nlane: ' + lane + '\n---\n# alpha\n') + '\n## Goal\n- outcome: x\n\n## Log\n\n## Validation\n'
+
+describe('an old plan keeps its lane when it gets a block', () => {
+  for (const lane of ['tiny', 'normal', 'high-risk']) {
+    test('the command migrate prints for a ' + lane + ' plan without phases, run as printed, is accepted', async () => {
+      const r = withOld(bare(lane))
+      const refused = await r.verb('migrate')
+      expect(refused.code).toBe(1)
+      expect(await zhrn(r, next(refused))).toMatchObject({ code: 0, err: '' })
+      r.git('add', PLAN)
+      expect(await r.guard()).toEqual(ACCEPTED)
+      expect(LANE.exec(r.read())?.[1]).toBe(lane)
+      expect(r.read()).toEndWith(bare(lane))
+    })
+  }
+  const lower: [string, string][] = [['high-risk', 'normal'], ['high-risk', 'tiny'], ['normal', 'tiny'], ['High-Risk', 'normal'], ['high-risk # payments', 'normal']]
+  for (const [was, now] of lower) {
+    test('refuses ' + now + ' over lane: ' + was + ', from the verb and by hand', async () => {
+      const r = withOld(bare(was))
+      const shown = await r.verb('new', 'alpha', '--lane', now, '--phase', 'main', '--classes', 'output,unit', '--proof', 'test -f app.txt')
+      expect(shown.code).toBe(1)
+      expect(r.read()).toBe(bare(was))
+      expect((await zhrn(r, next(shown))).code).toBe(0)
+      r.git('add', PLAN)
+      expect(await r.guard()).toEqual(ACCEPTED)
+      r.put(PLAN, planText(['lane: ' + now], bare(was)))
+      const result = await r.guard()
+      expect(result.code).toBe(1)
+      expect(result.err).toStartWith('refused: alpha lane: ')
+    })
+  }
+  test('refuses it when the same commit edits the old header, with phases and without', async () => {
+    const phases = (lane: string, check: string): string => old(check).replace('lane: normal', 'lane: ' + lane)
+    for (const [before, after] of [[bare('high-risk'), planText(['lane: normal'], bare('normal'))], [phases('high-risk', 'see the script'), migrate(phases('normal', '`test -f app.txt`'))]] as const) {
+      const r = withOld(before)
+      r.put(PLAN, after)
+      expect((await r.guard()).err).toStartWith('refused: alpha lane: ')
+    }
+  })
+  test('accepts a higher lane, and any lane where the old text names none', async () => {
+    for (const [was, now] of [['normal', 'high-risk'], [null, 'tiny']] as const) {
+      const r = withOld(bare(was))
+      expect((await r.verb('new', 'alpha', '--lane', now)).code).toBe(0)
+      r.git('add', PLAN)
+      expect(await r.guard()).toEqual(ACCEPTED)
+    }
+  })
+  test('for a plan with phases migrate names itself, after the fix', async () => {
+    const r = withOld(old('see the script'))
+    const refused = await r.verb('migrate')
+    expect(refused.err).toContain('has no backticked proof')
+    expect(next(refused)).toBe('zhrn plan migrate --plan alpha')
+    r.put(PLAN, old())
+    expect((await zhrn(r, next(refused))).code).toBe(0)
+    r.git('add', PLAN)
+    expect(await r.guard()).toEqual(ACCEPTED)
+  })
+})
+
+describe('the printed steps lead out of a refusal', () => {
+  const closed = (): string => old('`test -f app.txt`', 'APPROVED').replace('status: active', 'status: completed')
+  /** Runs the steps of a refusal as printed. */
+  async function follow(r: Repo, refused: Result): Promise<void> {
+    expect(refused.code).toBe(1)
+    for (const step of next(refused).split(', then ')) {
+      if (step.startsWith('zhrn ')) expect((await zhrn(r, step)).code).toBe(0)
+      else expect(Bun.spawnSync(step.split(' '), { cwd: r.dir }).exitCode).toBe(0)
+    }
+    r.git('add', '-A')
+  }
+  test('a closed old plan that changed goes back to what it was', async () => {
+    const r = withOld(closed(), DONE)
+    const from = r.git('rev-parse', 'HEAD')
+    const edit = closed().replace('# alpha', '# Alpha')
+    r.put(DONE, edit)
+    await follow(r, await r.guard())
+    expect(r.git('status', '--porcelain')).toBe('')
+    r.put(DONE, edit)
+    r.commit()
+    await follow(r, await r.guard('--range', from + '..HEAD', '--no-proofs'))
+    r.commit()
+    expect(r.git('diff', from, 'HEAD')).toBe('')
+    expect((await r.guard('--range', from + '..HEAD', '--no-proofs')).code).toBe(0)
+  })
+  for (const [name, verdict] of [['with an approval', 'APPROVED'], ['without one', undefined]] as const) {
+    test('an old plan added or moved to completed/ ' + name + ' becomes an active plan with a block', async () => {
+      for (const start of [repo, () => withOld(old('`test -f app.txt`', verdict))]) {
+        const r = start()
+        const from = r.git('rev-parse', 'HEAD')
+        r.git('rm', '-rq', '--ignore-unmatch', '.monows/plans/active')
+        r.put(DONE, old('`test -f app.txt`', verdict))
+        await follow(r, await r.guard())
+        expect(await r.guard()).toMatchObject({ code: 0, err: '' })
+        r.commit()
+        expect((await r.guard('--range', from + '..HEAD', '--no-proofs')).code).toBe(0)
+        expect((await r.verb('next')).code).toBe(0)
+      }
+    })
+  }
+  test('a lower lane written by hand', async () => {
+    const r = withOld(old().replace('lane: normal', 'lane: high-risk'))
+    r.put(PLAN, migrate(r.read()).replace('lane: high-risk', 'lane: tiny'))
+    await follow(r, await r.guard())
+    expect(LANE.exec(r.read())?.[1]).toBe('high-risk')
+    expect(await r.guard()).toEqual(ACCEPTED)
+  })
+  test('an active old plan is sent to migrate', async () => {
+    const r = repo()
+    r.put(PLAN, old())
+    expect(next(await r.guard())).toBe('zhrn plan migrate --plan alpha')
   })
 })
