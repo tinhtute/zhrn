@@ -3,8 +3,10 @@
 ## Sub-features
 - `zhrn pr state PR [PR...]`: one `gh pr view PR --json number,state,headRefOid,statusCheckRollup,updatedAt` per argument, run in parallel. Each PR prints one tab-separated row: `NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT`, or `ARG ERROR MESSAGE`. Each check counts once, by its latest run.
 
+- `zhrn pr may-merge PR --plan SLUG`: prints the head's commit id (rc 0) when the plan at that head goes to a merge and holds an independent full verdict on it, CI is green and the judged proofs hold the app verify and the formal checks; else one `refused:` line per missing check (rc 1).
+
 ## How to get to it (user POV)
-The autopilot playbook polls open PRs with it to decide whether to wait, fix or land.
+The autonomous-run playbook polls open PRs with it to decide whether to wait, fix or land.
 
 ## Driving it with zhrn
 A fake `gh` first on PATH is the production boundary: no network and no real PR. The fake logs its argv and prints a JSON body. For PR 404 it exits 1 with a GraphQL error on stderr.
@@ -14,6 +16,8 @@ PATH=$work/fakegh:$PATH zhrn pr state 7 404   # rc 1; the row above, then "404	E
 grep -c '^pr view 404 --json number,state,headRefOid,statusCheckRollup,updatedAt$' $work/fakegh/calls.log   # "1"
 ```
 The fake's rollup is two runs of `ci/build` (FAILURE, then a later SUCCESS) and one PENDING `lint` context. The rerun counts once, so the row reads pass 1, fail 0, pending 1.
+
+`may-merge` needs a gated plan and a PR head git has: `bash scripts/ci/test-autonomous-run.sh --merge` builds one, tries all four checks present and each one missing.
 
 ## Gotchas
 - With no `gh` on PATH the row is `ERROR gh: command not found`, rc 1 (pinned in `cli/tests/unit/pr/pr.test.ts`). It is not a usage error.

@@ -115,6 +115,9 @@ jobs:
       - name: Guard fixture tests (guard-v3)
         run: bash scripts/ci/test-guards.sh
 
+      - name: A scratch run stops once, before a fake deploy
+        run: bash scripts/ci/test-autonomous-run.sh && bash scripts/ci/test-autonomous-run.sh --selftest
+
   formal-domain:
     # Each domain of .monows/proof-policy.json: its formal checks pass on the real code,
     # fail on a scratch copy with one broken promise, and its records agree.

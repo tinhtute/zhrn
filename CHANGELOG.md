@@ -15,9 +15,11 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
   - An answer is declared, not proven: an agent can type one under the owner's role, and only the diff shows it.
   - A plan without a contract works as before.
 - `zhrn plan abandon --reason '<why>'` ends a plan the owner drops, whatever its phases say. The plan then moves to `completed/` and no verb writes to it again. 0.49.0 refuses a plan with that line ([#449](https://github.com/tinhtute/zhrn/pull/449)).
+- Playbook `autonomous-run` replaces `autopilot` and starts on the same word: one job, or a queue of PRs, runs from a confirmed goal until the plan's `until` and stops once, for the yes before a deploy. It then deploys only the approved commit, checks the live version and rolls back when that fails.
+- `zhrn pr may-merge PR --plan <slug>` prints the head to merge when the plan goes `until: merged` or `live` and, at that head, an independent agent gave a full verdict, CI is green, and the judged proofs hold the app verify (class `integration`) and a formal check. A missing one counts as failed. On such a run it replaces the `owner-reviewed` label.
 
 ### Removed
-- **Breaking:** `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. Trust level L5 and the `sub-lead` agent go with it; the `teamwork` playbook stays, rebuilt on the Supervisor, Lead, Peer (SLP) roles, and `autopilot` and `swarm` stay. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
+- **Breaking:** `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. Trust level L5 and the `sub-lead` agent go with it; the `teamwork` playbook stays, rebuilt on the Supervisor, Lead, Peer (SLP) roles, and `swarm` stays. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
 - `models.json` no longer has `judgeProfiles`, and the check skill no longer documents `judge_profile:`. `zhrn plan guard` no longer reads that line: a repository whose own `models.json` lists `judgeProfiles` gets no refusal for a profile outside the list.
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 

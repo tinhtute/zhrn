@@ -171,13 +171,13 @@ interface GhResult {
   stderr: string
 }
 
-function ghView(pr: string): Promise<GhResult> {
+export function ghView(pr: string, fields = FIELDS): Promise<GhResult> {
   return new Promise((resolve) => {
     const out: Buffer[] = []
     const err: Buffer[] = []
     let child
     try {
-      child = spawn('gh', ['pr', 'view', pr, '--json', FIELDS], { stdio: ['ignore', 'pipe', 'pipe'] })
+      child = spawn('gh', ['pr', 'view', pr, '--json', fields], { stdio: ['ignore', 'pipe', 'pipe'] })
     } catch (e) {
       resolve({ rc: 127, stdout: '', stderr: e instanceof Error ? e.message : String(e) })
       return
@@ -223,7 +223,7 @@ export async function runPrState(argv: string[]): Promise<number> {
     process.stderr.write(PR_STATE_USAGE)
     return 2
   }
-  const results = await Promise.all(argv.map(ghView))
+  const results = await Promise.all(argv.map((pr) => ghView(pr)))
   let status = 0
   let out = ''
   argv.forEach((pr, i) => {

@@ -5,8 +5,10 @@ export const PR_HELP = `usage: zhrn pr <command> [args]
 
   state PR [PR...]   one tab-separated row per PR: NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT
                      (or ARG ERROR MESSAGE); each check counts once, by its latest run
+  may-merge PR --plan SLUG   prints the head's commit id when an agent may merge it without the owner's
+                     label: at that head an independent full verdict, green CI, app verify and formal checks
 
-exit: 0 every row printed, 1 any ERROR row, 2 usage
+exit: 0 every row printed, or may merge; 1 any ERROR row, or refused; 2 usage
 `
 
 /** `zhrn pr <argv>`; resolves the exit code. */
@@ -16,6 +18,10 @@ export async function runPr(argv: string[]): Promise<number> {
     case 'state': {
       const { runPrState } = await import('./state')
       return runPrState(rest)
+    }
+    case 'may-merge': {
+      const { runMayMerge } = await import('./may-merge')
+      return runMayMerge(rest)
     }
     case '-h':
     case '--help':

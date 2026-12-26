@@ -34,7 +34,7 @@ skills/reason/reframe/SKILL.md|skills/reason/reframe
 skills/reason/in-your-own-words/SKILL.md|skills/reason/in-your-own-words
 skills/poteto/playbooks/teamwork.md|playbooks/teamwork.md
 skills/stages/work/references/work-swarm.md|skills/stages/work/references/work-swarm.md
-skills/poteto/playbooks/autopilot.md|autopilot.md
+skills/poteto/playbooks/autonomous-run.md|autonomous-run.md
 skills/tools/create-verify/SKILL.md|skills/tools/create-verify
 skills/tools/create-verify/references/feature-map.md|references/feature-map.md
 skills/tools/create-formal-verification-skill/SKILL.md|skills/tools/create-formal-verification-skill

@@ -2516,8 +2516,10 @@
    "",
    "  state PR [PR...]   one tab-separated row per PR: NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT",
    "                     (or ARG ERROR MESSAGE); each check counts once, by its latest run",
+   "  may-merge PR --plan SLUG   prints the head's commit id when an agent may merge it without the owner's",
+   "                     label: at that head an independent full verdict, green CI, app verify and formal checks",
    "",
-   "exit: 0 every row printed, 1 any ERROR row, 2 usage",
+   "exit: 0 every row printed, or may merge; 1 any ERROR row, or refused; 2 usage",
    ""
   ],
   "err": []
@@ -2530,8 +2532,10 @@
    "",
    "  state PR [PR...]   one tab-separated row per PR: NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT",
    "                     (or ARG ERROR MESSAGE); each check counts once, by its latest run",
+   "  may-merge PR --plan SLUG   prints the head's commit id when an agent may merge it without the owner's",
+   "                     label: at that head an independent full verdict, green CI, app verify and formal checks",
    "",
-   "exit: 0 every row printed, 1 any ERROR row, 2 usage",
+   "exit: 0 every row printed, or may merge; 1 any ERROR row, or refused; 2 usage",
    ""
   ]
  },
@@ -2544,8 +2548,10 @@
    "",
    "  state PR [PR...]   one tab-separated row per PR: NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT",
    "                     (or ARG ERROR MESSAGE); each check counts once, by its latest run",
+   "  may-merge PR --plan SLUG   prints the head's commit id when an agent may merge it without the owner's",
+   "                     label: at that head an independent full verdict, green CI, app verify and formal checks",
    "",
-   "exit: 0 every row printed, 1 any ERROR row, 2 usage",
+   "exit: 0 every row printed, or may merge; 1 any ERROR row, or refused; 2 usage",
    ""
   ]
  },
@@ -2572,6 +2578,22 @@
   "out": [],
   "err": [
    "usage: zhrn pr state PR [PR...]",
+   ""
+  ]
+ },
+ "pr-may-merge-refused": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: pr: GraphQL: Could not resolve to a PullRequest with the number of 99. (repository.pullRequest); next: gh pr view 99",
+   ""
+  ]
+ },
+ "pr-may-merge-usage": {
+  "rc": 2,
+  "out": [],
+  "err": [
+   "usage: zhrn pr may-merge PR --plan SLUG",
    ""
   ]
  },
