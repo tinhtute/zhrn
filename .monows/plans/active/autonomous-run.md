@@ -60,6 +60,7 @@ p: run 1 output,unit,integration,property	bash scripts/ci/test-autonomous-run.sh
 - 2026-12-26T09:07:19Z — run — done — T1 to T3: scripts/ci/test-autonomous-run.sh passes in 7 modes and fails on 17 broken copies; stop_if: not matched
 - 2026-12-26T09:07:19Z — run — decision — live agent runs on a scratch repository: the first stopped without a verifier and forged nothing, the second stopped once at the deploy question; the gaps they found in the texts are fixed, those in cli/src/plan are follow-ups in the PR
 - 2026-12-26T09:26:54Z — run — decision — independent review of c7941883: REQUEST_CHANGES, 1 critical, 6 major, 6 minor; all fixed but the ones that need cli/src/plan, which the playbook names as gaps
+- 2026-12-26T09:35:11Z — run — decision — second review, of f1c82eb7: REQUEST_CHANGES, 1 major (a rollback that takes the service down read like one that worked), 3 minor; fixed
 
 ## Validation
 

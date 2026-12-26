@@ -246,12 +246,14 @@ mode_live() {
   grep -q "^a: live 1 no agent $sha " "$plan_file" || die "no live no for $sha"
   [ "$(running)" = "$old" ] || die "running $(running) after a bad deploy, want $old"
   if zhrn plan close 2>/dev/null; then die "the run closes after a live no"; fi
-  ship_ready
-  live_check='exit 1' rollback=false
-  play Deploy && die "a failed rollback passed" || [ $? = 3 ] || die "a failed rollback reads like a rollback: $(cat "$OUT")"
-  ship_ready
-  live_check='exit 1' rollback=true
-  play Deploy && die "a rollback that did nothing passed" || [ $? = 3 ] || die "a rollback that did nothing reads like one: $(cat "$OUT")"
+  # A rollback that fails, does nothing, takes the service down, or restores it but reports a failure.
+  # shellcheck disable=SC2016 # the rollback reads MARKER itself
+  for broken in false true 'rm "$MARKER"' 'printf "%s\n" "$old" >"$MARKER"; exit 1'; do
+    ship_ready
+    export old
+    live_check='exit 1' rollback=$broken
+    play Deploy && die "a bad deploy passed with rollback '$broken'" || [ $? = 3 ] || die "rollback '$broken' reads like one that worked: $(cat "$OUT")"
+  done
   # A deploy that leaves the old version running, or fails, is rolled back too, and nothing is recorded.
   for broken in true false; do
     ship_ready
@@ -353,7 +355,8 @@ stop@cli/src/plan/verbs.ts@for (const ask of ['goal', 'deploy', 'accept'] as con
 approved@skills/poteto/playbooks/autonomous-run.md@ --onto "origin/$base"@
 live@skills/poteto/playbooks/autonomous-run.md@"$live_check" || back@"$live_check" || exit 1
 live@skills/poteto/playbooks/autonomous-run.md@"$deploy" || back@"$deploy" || exit 1
-live@skills/poteto/playbooks/autonomous-run.md@[ "$now" != "$sha" ] && @
+live@skills/poteto/playbooks/autonomous-run.md@[ "$now" = "$before" ] && @
+live@skills/poteto/playbooks/autonomous-run.md@sh -c "$rollback" && now@sh -c "$rollback"; now
 live@skills/poteto/playbooks/autonomous-run.md@  4) ;;@  4) exit 1 ;;
 limit@skills/poteto/playbooks/autonomous-run.md@[ -r "$plan_file" ] || exit 1@
 live@cli/src/plan/verbs.ts@if (rc === 0) {@if (true) {

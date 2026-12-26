@@ -25,7 +25,7 @@ Rules for the whole run:
    - Fetch the base. `live` → `zhrn plan may-deploy --sha <head> --onto origin/<base>` has to pass. Otherwise bring the base in when its changes can affect the patch: a conflict, a file both sides changed, a change to which checks run. A base brought in goes back to step 4.
    - No unresolved review thread. `zhrn check risk origin/<base> <head>`: a `tests` hit, or no answer, leaves the PR to the owner. CI does not run `zhrn plan guard --range` here → run it on `origin/<base>..<head>` yourself.
    - [§ Merge](#merge) prints the head SHA. Run [ship.md § Merge command](ship.md#merge-command) with that SHA and no `--delete-branch`: the approved commit has to stay until the plan is closed.
-7. `live` only: [§ Deploy](#deploy) with the merged commit. Exit 0 → `handoff` closes the plan. Exit 1 → the version from before still runs: report what failed, and ask for a new yes before the next deploy. Exit 3 → the rollback failed too: tell the owner at once, with what `version_cmd` prints.
+7. `live` only: [§ Deploy](#deploy) with the merged commit. Exit 0 → `handoff` closes the plan. Exit 1 → the version from before still runs: report what failed. It printed `rolled back` → ask for a new yes before the next deploy; else nothing was deployed, so fix what it names and run it again on the same yes, unless `zhrn` refuses that. Exit 3 → tell the owner at once, with what it printed.
 
 ## Queue of PRs
 A queue needs a mode, declared before spawning. The grant covers only the PRs the owner named; any other PR, or one the owner keeps, stops at verified, and a request to state the plan is not a go.
@@ -68,15 +68,16 @@ zhrn pr may-merge "$pr" --plan "$slug"
 ```
 
 ### Deploy
-`sha` is the merged commit; `deploy`, `rollback`, `version_cmd` and `live_check` are the commands from step 1. Any failure after the deploy started rolls back. Exit 1: the version from before runs. Exit 3: the rollback failed.
+`sha` is the merged commit; `deploy`, `rollback`, `version_cmd` and `live_check` are the commands from step 1. Any failure after the deploy started rolls back. Exit 1: the version from before runs. Exit 3: nothing shows that it does, as after a failed rollback, or when `sha` was already running and the older version is not known.
 
 ```bash
 back() {
-  sh -c "$rollback" && now=$(sh -c "$version_cmd") && [ "$now" != "$sha" ] && echo "rolled back, running: $now" && exit 1
-  echo "ROLLBACK FAILED, $sha may still be running" >&2
+  sh -c "$rollback" && now=$(sh -c "$version_cmd") && [ "$now" = "$before" ] && [ "$now" != "$sha" ] && echo "rolled back, running: $now" && exit 1
+  echo "ROLLBACK NOT CONFIRMED, running: ${now:-unknown}, before: $before" >&2
   exit 3
 }
 git fetch -q origin "$base" || exit 1
+before=$(sh -c "$version_cmd") || exit 1
 zhrn plan may-deploy --plan "$slug" --sha "$sha" --onto "origin/$base" --version-cmd "$version_cmd"
 case $? in
   0) sh -c "$deploy" || back ;;
@@ -90,7 +91,7 @@ zhrn plan answer live --plan "$slug" --sha "$sha" --version-cmd "$version_cmd" -
 - The deploy yes is a line an agent could type itself. It shows in the PR; nothing else catches it. The same holds for `judge: independent`.
 - `zhrn pr may-merge` decides, it does not enforce. GitHub blocks a merge only where a required check does; elsewhere the run relies on the coordinator asking.
 - App verify and formal checks are read from the classes of the judged proof set. The guard in the hook and in CI reruns those proofs; `may-merge` does not.
-- A deploy command that fails before anything runs leaves no record, so only this text asks for the new yes then.
+- A deploy whose live check never ran, because the deploy or the version command failed, leaves no record. Only this text asks for the new yes then.
 - After a live yes, `zhrn plan close` does not ask for a check of a second deploy. Deploying again → a new yes, then the whole of [§ Deploy](#deploy), before the close.
 - An unattended run cannot log in, grant a permission or do the customer's side. It reports those with the exact command.
 
