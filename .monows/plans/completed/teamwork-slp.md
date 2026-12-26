@@ -5,9 +5,10 @@ base: 2eeffd6c1b70b89066972e4c2e7494771561870e rc=1
 phase: slp
 p: slp 1 output,unit,integration	grep -q '^| Supervisor (optional) |' skills/poteto/playbooks/teamwork.md && grep -q 'BLOCKED (spec | premise | scope)' skills/poteto/playbooks/teamwork.md && grep -q 'WORKSPACE_PROTOCOL.md' skills/poteto/playbooks/teamwork.md && ! grep -qE 'TeamworkRuntime|zhrn teamwork|sub-lead|fixed tick|Standing Orders' skills/poteto/playbooks/teamwork.md	grep -q '"teamwork", "slp" | .playbooks/teamwork.md' skills/poteto/SKILL.md && grep '^description:' skills/poteto/SKILL.md | grep -q 'teamwork or slp' && bash scripts/ci/validate-skills.sh	grep -q 'A premise that fails during the work stops you too' skills/stages/work/references/operator-rules.md && grep -q 'tell every other worker whose brief rests on that premise' skills/stages/work/references/work-swarm.md && grep -q 'mark each constraint .owner. or .design choice.' skills/stages/work/references/work-swarm.md	! git grep -nE 'L5|Standing Orders|ZHRN_SUPERVISOR_TICK' -- skills/stages skills/poteto	test -s site/assets/teamwork-slp.png && test -s site/assets/teamwork-slp.svg && grep -q '(site/assets/teamwork-slp.png)' README.md	bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-brief-card.sh && bash scripts/ci/test-writing-rules.sh	bash scripts/ci/test-skill-scripts.sh
 v: slp 1 APPROVED full independent opus 648cce5b85590153cb4a08e528c91f30baefba45 81e3e7354087
+close: a5eb04941f822de0d90722eb785ee8b4b97bd6c8
 ---
 ---
-status: active
+status: completed
 lane: high-risk
 ---
 # Teamwork on SLP: rebuild the playbook on the Supervisor, Lead, Peer model
@@ -50,13 +51,11 @@ lane: high-risk
 - 2026-12-25T04:40:53Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/validate-skills.sh rc=0
 - 2026-12-25T04:40:55Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/test-notice-pin.sh rc=0
 - 2026-12-25T04:40:59Z — slp — decision — baseline: 0d7112235b9e7a8f22279d17bb1e16dc2663caaa bash scripts/ci/test-skill-scripts.sh rc=0
-- 2026-12-25T04:40:59Z — slp — start — TRM: medium: the guards cover the edited files and master 2eeffd6c is green on them; base rc=1 is the text checks failing before the edits, as intended
 - 2026-12-25T04:48:31Z — slp — decision — verifier (opus, independent) APPROVE_WITH_REQUESTS on 2eeffd6c..6d40b92c, 5 major and 3 minor; F1, F2 and F4 to F8 are fixed in the text and re-judged
 - 2026-12-25T04:48:31Z — slp — decision — F3: the surfaces line omits skills/stages/check/references/check-risk.md (it named L5) and skills/stages/retro/references/retro.md (it named teamwork step 6); both edits only drop the removed name, and the phase definition stays as written
 - 2026-12-25T04:48:31Z — slp — decision — skip: the full bun suite, plan invariants, formal pilot and release dry-run on this machine, no cli/node_modules here; CI runs the suite and the release dry-run on the PR
-- 2026-12-25T04:48:31Z — slp/T1 — done — R1 to R4 checks exit 0 at b0f2b1ca; stop_if: not matched
-- 2026-12-25T04:48:31Z — slp/T2 — done — R5 check exits 0 at b0f2b1ca
 - 2026-12-25T04:50:12Z — slp — decision — verifier (opus, independent) APPROVED 2eeffd6c..648cce5b: F1 to F8 closed, no new finding, all seven proofs re-run by it with exit 0
+- 2026-12-25T04:52:49Z — plan — decision — absorb: none
 
 ## Validation
 - 2026-12-25T04:50:12Z — phase `slp` — verdict: APPROVED — mode: full
@@ -78,8 +77,8 @@ lane: high-risk
   - proof_gaps: the full bun suite and the release dry-run run only in CI; the scratch runs in #462 were not run (NG3); judge independence is declared, not proven
 
 ## Current State and Next Action
-- active_phase: slp
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: CI on the draft PR
-- exact_next_action: handoff: close the plan once CI is green on the PR
+- open_items: none
+- exact_next_action: none (closed; merged in #463)
