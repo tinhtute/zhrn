@@ -14,6 +14,8 @@ const MUTANTS: [caughtBy: string, mutation: Mutation][] = [
   ['guardedPathsShow', ['!BUILT_IN.includes(p) && anyGlob(exempt, p)', 'anyGlob(exempt, p)']],
   // The generated mark is read from the change.
   ['everyLineCounts', ['`--source=${baseRef}`', '`--source=${sha}`']],
+  // A generated file is never held against the guarded paths.
+  ['guardedPathsShow', ['if (isExempt(p)) return', 'if (isExempt(p) || generated.has(p)) return']],
   // 401 lines pass.
   ['everyLineCounts', ['counted > SIZE_LIMIT', 'counted > SIZE_LIMIT + 1']],
   // One removed assertion goes unreported.
@@ -30,5 +32,5 @@ await mainMutants<typeof Risk>(
     const name = (MUTANTS[next++] as (typeof MUTANTS)[number])[0]
     return { [name]: factsProps(m, noShrink(changeArb))[name] as Prop }
   },
-  60,
+  80,
 )

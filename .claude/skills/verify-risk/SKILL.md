@@ -40,21 +40,24 @@ The source of each promise is the text of `zhrn check risk --help` and `skills/s
 
 | Behavior | Check |
 |---|---|
-| a changed path that the base's `AGENTS.md` guards, CI config, a manifest or a lockfile is always shown; `AGENTS.md` and the proof policy can never be exempted | `check-risk/facts.fc.ts` (`guardedPathsShow`) |
+| a changed path that the base's `AGENTS.md` guards, CI config, a manifest or a lockfile is shown, also when git marks it generated, unless the base's Review-exempt list names it; `AGENTS.md` and the proof policy can never be exempted | `check-risk/facts.fc.ts` (`guardedPathsShow`) |
 | a change cannot excuse itself: its own `AGENTS.md` and `.gitattributes` decide nothing | `check-risk/facts.fc.ts` (all three, with the tricks `dropLists`, `exemptAll`, `hideDiff`) |
-| every changed line is counted or listed as excluded, and more than 400 counted lines is a hit | `check-risk/facts.fc.ts` (`everyLineCounts`) |
-| a deleted test file, an added skip marker and a removed or changed assertion are always shown | `check-risk/facts.fc.ts` (`weakerTestsShow`) |
-| an exempt `package.json` stays exempt only when its version goes up and nothing else changes | `check-risk/risk.fc.ts` (`exemptIffUp`) |
-| a glob the matcher refuses stops `check risk` with exit 2 instead of printing facts | `check-risk/risk.fc.ts` (`refusedGlobExits2`) |
-| a glob whose meaning depends on the machine is refused, never read as "not listed" | `paths-index/index.fc.ts` (`refusesLibc`) |
-| an escaped path matches only itself, `dir/*` covers exactly the paths under `dir/` | `paths-index/index.fc.ts` |
+| every changed line is counted or its file is listed as excluded, and more than 400 counted lines is a hit | `check-risk/facts.fc.ts` (`everyLineCounts`) |
+| outside docs, each added skip marker and each assertion changed in place is shown; removed assertions are shown when the whole change removes more than it adds; a deleted test file is shown | `check-risk/facts.fc.ts` (`weakerTestsShow`) |
+| an exempt `package.json` stays exempt only when its version goes up and no other line changes | `check-risk/risk.fc.ts` (`exemptIffUp`) |
+| a glob the matcher refuses, in either list, stops `check risk` with exit 2 and no facts once a changed path is compared with it | `check-risk/risk.fc.ts` (`refusedGlobExits2`) |
+| an equivalence class, an unknown class name and a range that ends in a named symbol are refused, never read as "not listed" | `paths-index/index.fc.ts` (`refusesLibc`) |
+| an escaped path matches only itself; `dir/*` and `dir/**` cover exactly the paths under `dir/`, at any depth | `paths-index/index.fc.ts` (`escapedOnlySelf`, `dirStar`) |
 | the three path lists hold exactly the items `AGENTS.md` writes at column 0 | `paths-index/index.fc.ts` (`pathLists`) |
 
 ## Limits
 
-- Sampled means a fixed seed and 40 to 2000 runs, not every input. `facts.fc.ts` changes at most three files besides `AGENTS.md` and `.gitattributes`, all plain text.
+- Sampled means a fixed seed and 40 to 2000 runs, not every input. `facts.fc.ts` changes at most three files besides `AGENTS.md` and `.gitattributes`, all plain text, on a branch one commit behind its base.
+- The changed paths come from a fixed list: every CI and lockfile name of the help text except other `*.lock` files, and two of the thirteen manifest names, `package.json` and `Cargo.toml`. Dropping another manifest name from `risk.ts` passes these checks.
+- Assertion patterns are sampled with nine spellings, not all that `risk.ts` knows, and trivial assertions on a literal true not at all.
+- Two answers still depend on the machine or on Unicode tables and are not refused: a class such as `[:alpha:]` against a letter above ASCII, and an unclosed extended group. The step limit of a match is not checked here. `cli/tests/unit/paths/paths.test.ts` covers the first and the last.
+- A refused glob that no changed path reaches goes unnoticed: a path that an earlier glob already matches is not compared with the later ones.
 - Not covered here: binary and encoded files, text conversion, renames, mode changes, file names that decode to the same string, and a git command that fails. `cli/tests/unit/check/risk.test.ts` has an example of each.
-- The skip and assertion patterns are sampled with one spelling each (`it.skip(`, `expect(`). The golden files in `cli/tests/fixtures/check` hold the others.
 - Agreement of the glob port with bash itself is not checked: see `cli/tests/formal/paths-index/TRIAGE.md`.
 - The facts are not the verdict. What a judge does with an empty `hits` array is outside these checks.
 

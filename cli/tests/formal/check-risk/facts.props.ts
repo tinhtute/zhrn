@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { array, constant, constantFrom, property, record, subarray, tuple, type Arbitrary } from 'fast-check'
+import { array, constant, constantFrom, oneof, property, record, subarray, tuple, type Arbitrary } from 'fast-check'
 import type * as Risk from '../../../src/check/risk'
 import type { Prop } from '../_lib/fc'
 
@@ -16,35 +16,43 @@ type RiskModule = Pick<typeof Risk, 'riskFacts'>
 type Row = { excluded?: 'doc' | 'test' | 'other'; ci?: true; manifest?: true; builtIn?: true }
 /** What the help text says of each path a case may change. gen/** is linguist-generated on the base. */
 const FILES: Record<string, Row> = {
+  '.circleci/config.yml': { ci: true },
   '.github/dependabot.yml': { ci: true },
   '.github/workflows/ci.yml': { ci: true },
+  '.gitlab-ci.yml': { ci: true },
   '.monows/proof-policy.json': { builtIn: true },
+  'Cargo.toml': { manifest: true },
   'bun.lock': { excluded: 'other', manifest: true },
   'docs/gate.md': { excluded: 'doc' },
   'gen/api.ts': { excluded: 'other' },
+  'go.sum': { excluded: 'other', manifest: true },
+  'package-lock.json': { excluded: 'other', manifest: true },
   'package.json': { manifest: true },
+  'pnpm-lock.yaml': { excluded: 'other', manifest: true },
   'src/app.ts': {},
   'src/gate/free.ts': {},
-  'src/gate/rule.ts': {},
   'src/gate/rule.test.ts': { excluded: 'test' },
+  'src/gate/rule.ts': {},
   'tests/run.sh': { excluded: 'test' },
 }
 const row = (path: string): Row => (path === 'AGENTS.md' ? { excluded: 'doc', builtIn: true } : (FILES[path] ?? {}))
 
-const KINDS = ['plain', 'assert', 'skip'] as const
-type Kind = (typeof KINDS)[number]
-const TEXT: Record<Kind, string> = { plain: 'let v = ', assert: 'expect(1).toBe(1) // ', skip: "it.skip('x', f) // " }
-const kindOf = (line: string): Kind => KINDS.find((k) => line.startsWith(TEXT[k])) ?? 'plain'
+// How a line can start: the skip markers the help text lists, and assertion or test-case lines of five languages.
+const PLAIN = 'let v = '
+const SKIPS = ['#[ignore', '@skip', "it.skip('x', f) // ", '@pytest.mark.skip', 't.Skip(', 'xit(', 'xdescribe(', 'test.todo(', 'it.failing(', 'describe.skipIf(']
+const ASSERTS = ['expect(1).toBe(1) // ', "test('x', f) // ", 'assert!(', '#[test] ', 'assert x ', 'self.assertEqual(', 'def test_', 't.Errorf(', 'func Test']
+const isSkip = (line: string): boolean => SKIPS.some((s) => line.startsWith(s))
+const isAssert = (line: string): boolean => ASSERTS.some((s) => line.startsWith(s))
 
-type Edit = { path: string; op: 'add' | 'delete' | 'edit'; old: Kind[]; now: Kind[]; lines: number }
+type Edit = { path: string; op: 'add' | 'delete' | 'edit'; old: string[]; now: string[]; lines: number }
 type Change = { always: string[]; exempt: string[]; edits: Edit[]; trick: 'none' | 'dropLists' | 'exemptAll' | 'hideDiff' }
 
 // `lines` pads an added or edited file with plain lines to that many changed lines, so 400 and 401 both occur.
-const kinds = array(constantFrom<Kind>('plain', 'assert', 'assert', 'skip'), { minLength: 1, maxLength: 3 })
-const editArb = record({ op: constantFrom('add', 'delete', 'edit', 'edit'), old: kinds, now: kinds, lines: constantFrom(0, 0, 0, 200, 400, 401) })
+const starts = array(oneof(constant(PLAIN), constantFrom(...SKIPS), { arbitrary: constantFrom(...ASSERTS), weight: 2 }), { minLength: 1, maxLength: 3 })
+const editArb = record({ op: constantFrom('add', 'delete', 'edit', 'edit'), old: starts, now: starts, lines: constantFrom(0, 0, 200, 400, 401) })
 export const changeArb: Arbitrary<Change> = subarray(Object.keys(FILES), { minLength: 1, maxLength: 3 }).chain((paths) =>
   record({
-    always: subarray(['src/gate/**', 'docs/**', 'tests/run.sh'], { minLength: 1 }),
+    always: subarray(['src/gate/**', 'docs/**', 'gen/**', 'tests/run.sh'], { minLength: 1 }),
     exempt: subarray(['src/gate/free.ts', '.github/dependabot.yml', 'package.json', '**'], { maxLength: 3 }),
     edits: tuple(...paths.map((path) => editArb.map((e) => ({ path, ...e }) as Edit))),
     // What a change can write to look harmless: the policy and the attributes count only as the base has them.
@@ -62,9 +70,9 @@ function trees({ always, exempt, edits, trick }: Change): [Tree, Tree] {
   if (trick === 'exemptAll') after['AGENTS.md'] = ['# Rules', ...policy.filter((l) => l !== '- Review-exempt paths: **'), '- Review-exempt paths: **']
   if (trick === 'hideDiff') after['.gitattributes'] = [...(before['.gitattributes'] as string[]), '* -diff linguist-generated']
   for (const { path, op, old, now, lines } of edits) {
-    const marked = (side: string, ks: Kind[]) => ks.map((k, i) => `${TEXT[k]}${path} ${side} ${i}`)
+    const marked = (side: string, ss: string[]) => ss.map((s, i) => `${s}${path} ${side} ${i}`)
     const pad = lines - now.length - (op === 'add' ? 1 : old.length)
-    const padding = Array.from({ length: Math.max(pad, 0) }, (_, i) => `${TEXT.plain}${path} pad ${i}`)
+    const padding = Array.from({ length: Math.max(pad, 0) }, (_, i) => `${PLAIN}${path} pad ${i}`)
     if (op !== 'add') before[path] = [`${path} stays`, ...marked('old', old)]
     if (op !== 'delete') after[path] = [`${path} stays`, ...marked('now', now), ...padding]
   }
@@ -113,8 +121,8 @@ export function expected(change: Change): Facts {
     }
     if (excluded === 'test' && !(path in after)) tests.removed_files.push(path)
     if (excluded === 'doc') continue
-    tests.skip_markers_added.push(...added.filter((l) => kindOf(l) === 'skip').map((l) => `${path}:${is.indexOf(l) + 1}: ${l}`))
-    const [less, more] = [gone, added].map((ls) => ls.filter((l) => kindOf(l) === 'assert').length) as [number, number]
+    tests.skip_markers_added.push(...added.filter(isSkip).map((l) => `${path}:${is.indexOf(l) + 1}: ${l}`))
+    const [less, more] = [gone, added].map((ls) => ls.filter(isAssert).length) as [number, number]
     if (less > more) tests.assertions_removed.push(`${path}: -${less - more}`)
     if (Math.min(less, more) > 0) tests.assertions_changed.push(`${path}: ${Math.min(less, more)}`)
     net += less - more
@@ -126,12 +134,12 @@ export function expected(change: Change): Facts {
   return facts
 }
 
-/** What the real riskFacts prints for the change, in a throwaway repository. */
+/** What the real riskFacts prints for the change, in a throwaway repository whose base has moved on since. */
 function actual(m: RiskModule, change: Change): Facts {
   const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-facts-'))
   const cwd = process.cwd()
   const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=f@example.com', '-c', 'user.name=f', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' })
-  const commit = (tree: Tree, old: Tree) => {
+  const commit = (tree: Tree, old: Tree = {}) => {
     for (const path of Object.keys(old)) if (!(path in tree)) rmSync(join(root, path))
     for (const [path, lines] of Object.entries(tree)) {
       mkdirSync(dirname(join(root, path)), { recursive: true })
@@ -143,10 +151,13 @@ function actual(m: RiskModule, change: Change): Facts {
   try {
     const [before, after] = trees(change)
     git('init', '-q')
-    commit(before, {})
+    commit(before)
+    commit({ 'src/later.ts': ['on the base only'] })
+    git('tag', 'base')
+    git('checkout', '-q', '--detach', 'HEAD~1')
     commit(after, before)
     process.chdir(root)
-    return JSON.parse(m.riskFacts('HEAD~1', 'HEAD')) as Facts
+    return JSON.parse(m.riskFacts('base', 'HEAD')) as Facts
   } finally {
     process.chdir(cwd)
     rmSync(root, { recursive: true, force: true })
@@ -169,16 +180,16 @@ export function factsProps(m: RiskModule, changes = changeArb): Record<string, P
     guardedPathsShow: same((f) => [f.always_review_hits, f.ci_config_touched, f.manifest_or_lockfile_touched, f.hits.includes('always_review')]),
     // Every changed line is counted or named as excluded, and over 400 counted lines is a hit.
     everyLineCounts: same((f) => [f.counted_lines, f.excluded_lines, f.excluded_paths, f.hits.includes('size')]),
-    // A deleted test file, an added skip and a removed or changed assertion are always shown.
+    // A deleted test file, an added skip, a net loss of assertions and an assertion changed in place are shown.
     weakerTestsShow: same((f) => [f.test_changes, f.hits.includes('tests')]),
     // Not vacuous: among the changes checked above, each hit is present and absent, 400 and 401 counted
-    // lines both occur, and each trick comes with a guarded path that the change itself did not write.
+    // lines both occur, and each trick comes with a path that only the base's lists guard.
     nonVacuous: property(constant(null), () => {
       const cases = [...seen].map(([key, facts]) => ({ trick: (JSON.parse(key) as Change).trick, facts }))
       return (
         ['size', 'always_review', 'tests'].every((h) => cases.some((c) => c.facts.hits.includes(h)) && cases.some((c) => !c.facts.hits.includes(h))) &&
         [400, 401].every((n) => cases.some((c) => c.facts.counted_lines === n)) &&
-        ['dropLists', 'exemptAll', 'hideDiff'].every((t) => cases.some((c) => c.trick === t && c.facts.always_review_hits.some((p) => p !== 'AGENTS.md')))
+        ['dropLists', 'exemptAll', 'hideDiff'].every((t) => cases.some((c) => c.trick === t && c.facts.always_review_hits.some((p) => row(p).builtIn !== true)))
       )
     }),
   }

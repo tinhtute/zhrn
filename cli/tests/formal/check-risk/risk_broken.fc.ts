@@ -1,8 +1,18 @@
-// fast-check, broken variant: risk.ts with `order < 0` relaxed to `order <= 0`, so a
-// change of build metadata alone (same precedence) is exempt. `exemptIffUp` must fail.
+// fast-check, broken variants of risk.ts, each caught on its own by `exemptIffUp`: a change of build
+// metadata alone (same precedence) is exempt; a bump that also changes another line is exempt.
 import type * as Risk from '../../../src/check/risk'
-import { main } from '../_lib/fc'
-import { mutant } from '../_lib/mutant'
+import { mainMutants } from '../_lib/mutant'
 import { riskProps } from './risk.props'
 
-await main(async () => riskProps(await mutant<typeof Risk>('src/check/risk.ts', [['&& order < 0', '&& order <= 0']])), 40)
+await mainMutants<typeof Risk>(
+  'src/check/risk.ts',
+  [
+    ['&& order < 0', '&& order <= 0'],
+    ['changed.length !== 1', 'changed.length < 1'],
+  ],
+  (m) => {
+    const { exemptIffUp } = riskProps(m)
+    return { exemptIffUp } as ReturnType<typeof riskProps>
+  },
+  40,
+)

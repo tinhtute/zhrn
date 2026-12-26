@@ -53,10 +53,12 @@ export function precedence(a: string, b: string): number {
   return Math.sign(pa.length - pb.length)
 }
 
-const pkg = (v: string) => `{\n  "name": "x",\n  "version": "${v}"\n}\n`
+const pkg = (v: string, script = 'a', more = '') => `{\n  "name": "x",\n  "version": "${v}",\n${more}  "scripts": { "postinstall": "${script}" }\n}\n`
+/** What else the bump changes, if anything: [script, extra line]. */
+const besideArb = constantFrom<[string, string] | null>(null, null, ['b', ''], ['a', '  "main": "x",\n'])
 
-/** riskFacts of one commit that changes package.json's version from a to b, package.json Always-review and Review-exempt. */
-function exempt(m: RiskModule, a: string, b: string): boolean {
+/** riskFacts of one commit that changes package.json's version from a to b and `beside`, package.json Always-review and Review-exempt. */
+function exempt(m: RiskModule, a: string, b: string, beside: [string, string] | null): boolean {
   const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-risk-'))
   const cwd = process.cwd()
   const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=f@example.com', '-c', 'user.name=f', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' })
@@ -66,7 +68,7 @@ function exempt(m: RiskModule, a: string, b: string): boolean {
     writeFileSync(join(root, 'package.json'), pkg(a))
     git('add', '.')
     git('commit', '-qm', 'a')
-    writeFileSync(join(root, 'package.json'), pkg(b))
+    writeFileSync(join(root, 'package.json'), pkg(b, ...(beside ?? [])))
     git('commit', '-qam', 'b')
     process.chdir(root)
     const facts = JSON.parse(m.riskFacts('HEAD~1', 'HEAD')) as { always_review_hits: string[]; manifest_or_lockfile_touched: boolean }
@@ -77,15 +79,16 @@ function exempt(m: RiskModule, a: string, b: string): boolean {
   }
 }
 
-/** runRisk of one commit under an AGENTS.md whose Always-review list holds `glob`: its exit code. */
-function riskExit(m: RiskModule, glob: string): number {
+/** runRisk of one commit under an AGENTS.md whose `list` holds `glob`: its exit code and what it printed. */
+function refusal(m: RiskModule, list: string, glob: string): [code: number, printed: string] {
   const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-risk-'))
   const cwd = process.cwd()
   const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=f@example.com', '-c', 'user.name=f', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' })
-  const write = process.stderr.write.bind(process.stderr)
+  const [out, err] = [process.stdout.write, process.stderr.write]
+  let printed = ''
   try {
     git('init', '-q')
-    writeFileSync(join(root, 'AGENTS.md'), `- Always-review paths: ${glob}\n`)
+    writeFileSync(join(root, 'AGENTS.md'), `- ${list} paths: ${glob}\n`)
     writeFileSync(join(root, 'f'), 'a\n')
     git('add', '.')
     git('commit', '-qm', 'a')
@@ -93,9 +96,11 @@ function riskExit(m: RiskModule, glob: string): number {
     git('commit', '-qam', 'b')
     process.chdir(root)
     process.stderr.write = (() => true) as typeof process.stderr.write
-    return m.runRisk(['HEAD~1', 'HEAD'])
+    process.stdout.write = ((text: string) => ((printed += text), true)) as typeof process.stdout.write
+    return [m.runRisk(['HEAD~1', 'HEAD']), printed]
   } finally {
-    process.stderr.write = write
+    process.stdout.write = out
+    process.stderr.write = err
     process.chdir(cwd)
     rmSync(root, { recursive: true, force: true })
   }
@@ -103,14 +108,18 @@ function riskExit(m: RiskModule, glob: string): number {
 
 export function riskProps(m: RiskModule): Record<string, Prop> {
   return {
-    // A glob the matcher refuses is a usage/config error: exit 2, the documented code, never 3.
-    refusedGlobExits2: property(constantFrom('[[=a=]]', '[[:nope:]]'), (glob) => riskExit(m, glob) === 2),
-    // Exempt iff the new version has strictly higher precedence than the old one.
-    exemptIffUp: property(pairArb, ([a, b]) => exempt(m, a, b) === precedence(a, b) < 0),
-    // Not vacuous (generator only, no git): each batch of 40 pairs holds a bump up, one down, and a build-only change.
-    nonVacuous: property(array(pairArb, { minLength: 40, maxLength: 40 }), (batch) => {
-      const c = batch.map(([a, b]) => precedence(a, b))
-      return c.includes(-1) && c.includes(1) && c.includes(0)
+    // A glob the matcher refuses is a usage/config error: exit 2, the documented code, never 3, and no facts.
+    refusedGlobExits2: property(constantFrom('Always-review', 'Review-exempt'), constantFrom('[[=a=]]', '[[:nope:]]'), (list, glob) => {
+      const [code, printed] = refusal(m, list, glob)
+      return code === 2 && printed === ''
+    }),
+    // Exempt iff the new version has strictly higher precedence than the old one and nothing else changes.
+    exemptIffUp: property(pairArb, besideArb, ([a, b], beside) => exempt(m, a, b, beside) === (precedence(a, b) < 0 && beside === null)),
+    // Not vacuous (generator only, no git): each batch of 40 holds a bump up alone and beside another
+    // change, one down, and a build-only change.
+    nonVacuous: property(array(tuple(pairArb, besideArb), { minLength: 40, maxLength: 40 }), (batch) => {
+      const c = batch.map(([[a, b], beside]) => `${precedence(a, b)} ${beside === null}`)
+      return ['-1 true', '-1 false', '1 true', '0 true'].every((x) => c.includes(x))
     }),
   }
 }

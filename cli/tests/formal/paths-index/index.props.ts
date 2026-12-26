@@ -3,7 +3,7 @@
 // line parser. Coverage: property, sampled, real code. The port's agreement with bash
 // itself is not checked here: runners ship other bash versions than the 5.3 it ports.
 
-import { array, constant, constantFrom, oneof, property, record, string, tuple } from 'fast-check'
+import { array, boolean, constant, constantFrom, oneof, property, record, string, tuple } from 'fast-check'
 import type * as Paths from '../../../src/paths/index'
 import type { Prop } from '../_lib/fc'
 
@@ -32,8 +32,8 @@ const lineArb = record({
   cr: constantFrom('', '', '\r'),
 }).map(({ key, indent, items, cr }) => ({ key, indent, items, text: `${indent}- ${key} paths: ${items.join(',')}${cr}` }))
 
-// Constructs whose meaning depends on the machine's libc.
-const libcArb = constantFrom('[[=a=]]', '[[:nope:]]', '[[.a.]-z]', '[!a[.-.]-z]')
+// Constructs whose meaning depends on the machine's libc: a class of equals, an unknown class, a named range end.
+const libcArb = constantFrom('[[=a=]]', '[[:nope:]]', '[[.a.]-z]', '[a-[.z.]]', '[!a[.-.]-z]')
 
 /** Whether matching throws the refusal, so that no caller can read it as "this path is not listed". */
 function refuses(m: PathsModule, glob: string, path: string): boolean {
@@ -50,7 +50,11 @@ export function indexProps(m: PathsModule): Record<string, Prop> {
     escapedSelf: property(pathArb, (p) => m.globMatches(escape(p), p)),
     escapedOnlySelf: property(pairArb, ([p, q]) => p === q || !m.globMatches(escape(p), q)),
     starAll: property(pathArb, (p) => m.globMatches('*', p)),
-    dirStar: property(seg, pathArb, (d, p) => m.globMatches(`${escape(d)}/*`, p) === p.startsWith(`${d}/`)),
+    // Both forms cover the whole subtree: "*" crosses "/".
+    dirStar: property(seg, boolean(), array(seg, { minLength: 1, maxLength: 3 }), pathArb, (d, under, parts, other) => {
+      const p = under ? `${d}/${parts.join('/')}` : other
+      return ['*', '**'].every((star) => m.globMatches(`${escape(d)}/${star}`, p) === p.startsWith(`${d}/`))
+    }),
     // A glob whose answer depends on the machine is refused, wherever the construct stands.
     refusesLibc: property(seg, libcArb, seg, pathArb, (before, libc, after, p) => refuses(m, `${before}${libc}${after}`, p)),
     // pathLists reads exactly the column-0 lines with a known key, each item without backticks or blanks.
