@@ -69,6 +69,11 @@ export function blockProps(m: M): Record<string, Prop> {
       const parsed = m.parseBlock(text + body)
       return parsed.ok && same(parsed.block, b) && parsed.end === text.length && m.blockEnd(new TextEncoder().encode(text + body)) === text.length
     }),
+    // Any other version is refused as unsupported, whatever follows the marker.
+    newerRefused: property(blockArb, integer({ min: 2, max: 99 }), string(), (b, version, body) => {
+      const parsed = m.parseBlock(m.serializeBlock(b).replace('zhrn-plan: 1', `zhrn-plan: ${version}`) + body)
+      return !parsed.ok && parsed.reason === 'unsupported' && parsed.line === 2
+    }),
     // Non-vacuous: the generator reaches multi-proof p lines, v lines, close lines and abandon lines.
     nonVacuous: property(array(blockArb, { minLength: 50, maxLength: 50 }), (batch) => {
       const recs = batch.flatMap((b) => b.records)

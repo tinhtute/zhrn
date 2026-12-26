@@ -2,7 +2,8 @@
 // Pure text functions: guard.ts reads the staged plans and the message file.
 // No guarantee depends on the trailer (Q8): it is the human-readable log.
 
-import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, serializeRecord } from './block'
+import { endLine, isEndLine, serializeRecord } from './block'
+import { phaseDone } from './model'
 import { TRAILER_KEY, type Block, type Refusal } from './types'
 
 export const CONVENTIONAL_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'test', 'chore', 'perf', 'ci', 'build', 'revert'] as const
@@ -18,15 +19,6 @@ export interface PlanTrailer {
 
 export function trailerLine(t: PlanTrailer): string {
   return TRAILER_KEY + ': ' + t.slug + ' phase: ' + t.phase
-}
-
-/** True when the phase's highest-seq v line is approvable and judged the current proof set. */
-export function phaseDone(block: Block, phase: string): boolean {
-  const last = lastVLine(block, phase)
-  const set = currentProofSet(block, phase)
-  if (last === null || set === null) return false
-  if (last.verdict !== 'APPROVED' && last.verdict !== 'APPROVE_WITH_REQUESTS') return false
-  return last.proofHash === proofSetHash(set)
 }
 
 /**

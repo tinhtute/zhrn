@@ -283,7 +283,7 @@ for (const slug of readdirSync(corpus).sort()) {
       writeFileSync(A, x, 'latin1')
       writeFileSync(B, y, 'latin1')
       let err = ''
-      const code = runMergeWith({ codec: { parseBlock, serializeBlock }, stderr: (s: string) => void (err += s) }, O, A, B, 'plan.md')
+      const code = runMergeWith({ stderr: (s: string) => void (err += s) }, O, A, B, 'plan.md')
       return { code, err, out: readFileSync(A, 'latin1') }
     }
     const ab = drive(a.text, b.text, 'ab')
@@ -328,7 +328,8 @@ const [root, corpus, scratch] = process.argv.slice(2) as [string, string, string
 const plan = join(root, 'cli', 'src', 'plan')
 const { migrate } = await import(join(plan, 'migrate.ts'))
 const { parseBlock, serializeBlock, serializeRecord } = await import(join(plan, 'block.ts'))
-const { runVerbWith, isDone, laneOk } = await import(join(plan, 'verbs.ts'))
+const { phaseDone } = await import(join(plan, 'model.ts'))
+const { runVerbWith, laneOk } = await import(join(plan, 'verbs.ts'))
 const { runMergeWith } = await import(join(process.env.PLAN_MERGE_DIR || plan, 'merge.ts'))
 
 const SHA_A = '1'.repeat(40)
@@ -374,7 +375,7 @@ function merge(o: string, x: string, y: string, tag: string) {
   writeFileSync(A, x, 'latin1')
   writeFileSync(B, y, 'latin1')
   let err = ''
-  const code = runMergeWith({ codec: { parseBlock, serializeBlock }, stderr: (s: string) => void (err += s) }, O, A, B, P)
+  const code = runMergeWith({ stderr: (s: string) => void (err += s) }, O, A, B, P)
   return { code, err, out: readFileSync(A, 'latin1') }
 }
 
@@ -398,7 +399,7 @@ for (const slug of readdirSync(corpus).sort()) {
 let derived = 0
 for (const { slug, o } of [...snapshots]) {
   const b = parseBlock(o).block as Block
-  const first = b.phases.map((ph) => ph.name).find((n) => !isDone(b, n) || !laneOk(b, n))
+  const first = b.phases.map((ph) => ph.name).find((n) => !phaseDone(b, n) || !laneOk(b, n))
   if (first === undefined || b.phases.length < 2) continue
   const blocked = await verb(slug, o, ['block', first])
   if (blocked === null) continue
@@ -415,7 +416,7 @@ for (const { slug, o, derived } of snapshots) {
   const po = parseBlock(o)
   const block = po.block as Block
   const body = o.slice(po.end)
-  const open = block.phases.map((ph) => ph.name).filter((n) => !isDone(block, n) || !laneOk(block, n))
+  const open = block.phases.map((ph) => ph.name).filter((n) => !phaseDone(block, n) || !laneOk(block, n))
   // Each applicable action, run once per phase and side on O.
   const apply = new Map<string, { name: string; argv: string[]; text: string }[]>()
   for (const ph of open) {

@@ -18,22 +18,21 @@
 import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { constants as osConstants } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
-import { activePhase, appendToLog, baseFromLog, baselineEntry, gateCommands, hasLog, secondLogLine } from './baseline'
+import { activePhase, appendToLog, baseFromLog, baselineEntry, gateCommands, hasLog, logInsertion, secondLogLine } from './baseline'
 import {
   appendRecord,
   afterCycle,
   BlockFormatError,
   isPhaseName,
-  currentProofSet,
   endLine,
   lastVLine,
   nextSeq,
-  parseBlock,
   proofSetHash,
   serializeBlock,
 } from './block'
 import { createGitReader } from './gitread'
 import { MigrateError, planMigration } from './migrate'
+import { approvable, phaseDone, phaseStates, readPlan, type PhaseState, type Plan } from './model'
 import { formatRefusal, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
 import {
@@ -47,6 +46,7 @@ import {
   PROOF_CLASSES,
   WRITING_VERBS,
   type Block,
+  type BlockError,
   type BlockRecord,
   type Judge,
   type Lane,
@@ -88,9 +88,15 @@ export const defaultDeps: VerbDeps = {
 }
 
 const GATE_VERDICTS = ['APPROVED', 'APPROVE_WITH_REQUESTS', 'REQUEST_CHANGES'] as const satisfies readonly Verdict[]
-const APPROVABLE: readonly Verdict[] = ['APPROVED', 'APPROVE_WITH_REQUESTS']
 
 class Usage extends Error {}
+
+/** A refusal thrown from inside a verb; runVerbWith prints it and exits EXIT.REFUSED. */
+class Refused extends Error {
+  constructor(readonly refusal: Refusal) {
+    super(refusal.rule)
+  }
+}
 
 function usage(ctx: PlanContext, message: string): number {
   ctx.stderr(`usage: ${message}\n`)
@@ -137,18 +143,11 @@ function one(flags: Map<string, string[]>, flag: string): string {
 
 // ── Block state ─────────────────────────────────────────────────────────────
 
-/** Effective v line approvable and judged on the phase's current proof set. */
-export function isDone(block: Block, phase: string): boolean {
-  const v = lastVLine(block, phase)
-  const set = currentProofSet(block, phase)
-  return v !== null && set !== null && APPROVABLE.includes(v.verdict) && v.proofHash === proofSetHash(set)
-}
-
 export function isBlocked(block: Block, phase: string): boolean {
   return lastVLine(block, phase)?.verdict === 'BLOCKED'
 }
 
-/** The phase's effective v line satisfies the lane's close rule (Q16, V-b); assumes isDone. */
+/** The phase's effective v line satisfies the lane's close rule (Q16, V-b); assumes phaseDone. */
 export function laneOk(block: Block, phase: string): boolean {
   const v = lastVLine(block, phase)
   if (v === null) return false
@@ -166,23 +165,21 @@ function laneGate(lane: Lane): string {
 export function nextLine(block: Block, p: string): string {
   const end = endLine(block)
   if (end !== null) return `${END_WORD[end.kind]} ${end.sha.slice(0, 7)}; next: none\n`
-  const open = block.phases.filter((ph) => !isDone(block, ph.name) || !laneOk(block, ph.name))
+  const open = block.phases.filter((ph) => !phaseDone(block, ph.name) || !laneOk(block, ph.name))
   if (open.length === 0) return `all phases done; next: zhrn plan close${p}\n`
-  const ready = open.find((ph) => ph.after.every((d) => isDone(block, d))) ?? (open[0] as Phase)
+  const ready = open.find((ph) => ph.after.every((d) => phaseDone(block, d))) ?? (open[0] as Phase)
   const name = ready.name
   if (isBlocked(block, name)) return `${name} BLOCKED; next: zhrn plan unblock ${name}${p}\n`
   const v = lastVLine(block, name)
-  const why = isDone(block, name) ? 'lane' : v !== null && APPROVABLE.includes(v.verdict) ? 'stale' : v === null || v.verdict === 'UNBLOCKED' ? 'open' : 'changes'
+  const why = phaseDone(block, name) ? 'lane' : v !== null && approvable(v.verdict) ? 'stale' : v === null || v.verdict === 'UNBLOCKED' ? 'open' : 'changes'
   return `${name} ${why}; next: zhrn plan gate ${name} --verdict APPROVED ${laneGate(block.lane)} --judge-model <id>${p}\n`
 }
 
 function statusText(block: Block, slug: string): string {
   const out = [`plan ${slug} lane ${block.lane} base ${block.base ? `${block.base.sha.slice(0, 7)} rc=${block.base.rc}` : '-'}`]
-  for (const ph of block.phases) {
-    const v = lastVLine(block, ph.name)
-    const state = isDone(block, ph.name) ? 'done' : isBlocked(block, ph.name) ? 'blocked' : v === null ? 'open' : APPROVABLE.includes(v.verdict) ? 'stale' : v.verdict
-    const set = currentProofSet(block, ph.name)
-    out.push(`${ph.name} ${state} p${set?.seq ?? 0} v${v?.seq ?? 0}${ph.after.length > 0 ? ` after ${ph.after.join(',')}` : ''}`)
+  for (const { name, after, set, last, status } of phaseStates(block)) {
+    const state = status === 'open' || status === 'changes' ? (last?.verdict ?? 'open') : status
+    out.push(`${name} ${state} p${set?.seq ?? 0} v${last?.seq ?? 0}${after.length > 0 ? ` after ${after.join(',')}` : ''}`)
   }
   const end = endLine(block)
   if (end !== null) out.push(`${END_WORD[end.kind]} ${end.sha.slice(0, 7)}${end.kind === 'abandon' ? `: ${end.reason}` : ''}`)
@@ -215,10 +212,8 @@ interface Selected {
   p: string
 }
 
-interface Loaded extends Selected {
+interface Loaded extends Selected, Plan {
   text: string
-  block: Block
-  end: number
 }
 
 type Select = { ok: true; sel: Selected; rest: string[] } | { ok: false; code: number }
@@ -242,20 +237,23 @@ function fromCwd(ctx: PlanContext, path: string): string {
   return relative(ctx.cwd, path) || '.'
 }
 
-function malformed(sel: Selected, ctx: PlanContext, parsed: { field: string; line: number; rule: string }): Refusal {
-  return REFUSALS.blockMalformed(parsed.field, parsed.line, parsed.rule, fromCwd(ctx, sel.path))
+/** The refusal for a plan whose block cannot be read. */
+function unreadable(sel: Selected, ctx: PlanContext, error: BlockError): Refusal {
+  switch (error.reason) {
+    case 'absent':
+      return REFUSALS.blockAbsent(sel.p)
+    case 'malformed':
+      return REFUSALS.blockMalformed(error.field, error.line, error.rule, fromCwd(ctx, sel.path))
+    case 'unsupported':
+      return REFUSALS.blockUnsupported(error.field, error.line, error.rule)
+  }
 }
 
-type Read = { ok: true; plan: Loaded } | { ok: false; code: number }
-
-function read(sel: Selected, ctx: PlanContext): Read {
+function read(sel: Selected, ctx: PlanContext): Loaded {
   const text = readFileSync(sel.path, 'latin1')
-  const parsed = parseBlock(text)
-  if (!parsed.ok) {
-    const r = parsed.reason === 'absent' ? REFUSALS.blockAbsent(sel.p) : malformed(sel, ctx, parsed)
-    return { ok: false, code: refuse(ctx, r) }
-  }
-  return { ok: true, plan: { ...sel, text, block: parsed.block, end: parsed.end } }
+  const read = readPlan(text)
+  if (!read.ok) throw new Refused(unreadable(sel, ctx, read))
+  return { ...sel, ...read.plan, text }
 }
 
 // ── Lock ────────────────────────────────────────────────────────────────────
@@ -373,15 +371,19 @@ function nearestDir(path: string): string {
 }
 
 /**
- * A permission error on the plan or its directory as a refusal (PS2, R6); null
- * for any other error. The target is the plan when the plan is read-only, else
+ * Runs fn; a permission error it meets on the plan or its directory is thrown as
+ * a refusal (PS2, R6). The target is the plan when the plan is read-only, else
  * the nearest existing directory on its path, so chmod names a file that exists (N2).
  */
-function unwritable(sel: Selected, ctx: PlanContext, error: unknown): Refusal | null {
-  const { code, path } = error as { code?: string; path?: string }
-  if (code === undefined || !UNWRITABLE.includes(code)) return null
-  const target = path === sel.path ? sel.path : nearestDir(dirname(sel.path))
-  return REFUSALS.planUnwritable(code, fromCwd(ctx, target))
+async function writing<T>(sel: Selected, ctx: PlanContext, fn: () => Promise<T> | T): Promise<T> {
+  try {
+    return await fn()
+  } catch (error) {
+    const { code, path } = error as { code?: string; path?: string }
+    if (code === undefined || !UNWRITABLE.includes(code)) throw error
+    const target = path === sel.path ? sel.path : nearestDir(dirname(sel.path))
+    throw new Refused(REFUSALS.planUnwritable(code, fromCwd(ctx, target)))
+  }
 }
 
 /** Throws the permission error a write would meet: the plan, or the directory it would be created in. */
@@ -396,12 +398,14 @@ function checkWritable(path: string): void {
   }
 }
 
-/** Runs fn holding the plan's lock; refuses when the lock stays taken or the plan cannot be written. */
-/** argv: the verb and its arguments as invoked, for the planLocked retry next. */
-async function locked(sel: Selected, ctx: PlanContext, deps: VerbDeps, argv: [string, string[]], fn: () => Promise<number> | number): Promise<number> {
-  try {
+/**
+ * Runs fn holding the plan's lock; refuses when the lock stays taken or the plan cannot be written.
+ * argv: the verb and its arguments as invoked, for the planLocked retry next.
+ */
+function locked(sel: Selected, ctx: PlanContext, deps: VerbDeps, argv: [string, string[]], fn: () => Promise<number> | number): Promise<number> {
+  return writing(sel, ctx, async () => {
     const release = await acquireLock(sel.path, deps.lockWaitMs ?? LOCK_WAIT_MS)
-    if (release === null) return refuse(ctx, REFUSALS.planLocked(fromCwd(ctx, lockPath(sel.path)), LOCK_STALE_MS / 1000, ...argv))
+    if (release === null) throw new Refused(REFUSALS.planLocked(fromCwd(ctx, lockPath(sel.path)), LOCK_STALE_MS / 1000, ...argv))
     try {
       // A read-only plan would still be replaced by the rename; honour its mode.
       if (existsSync(sel.path)) accessSync(sel.path, constants.W_OK)
@@ -409,11 +413,7 @@ async function locked(sel: Selected, ctx: PlanContext, deps: VerbDeps, argv: [st
     } finally {
       release()
     }
-  } catch (error) {
-    const r = unwritable(sel, ctx, error)
-    if (r === null) throw error
-    return refuse(ctx, r)
-  }
+  })
 }
 
 function append(plan: Loaded, record: BlockRecord): number {
@@ -421,10 +421,25 @@ function append(plan: Loaded, record: BlockRecord): number {
   return EXIT.OK
 }
 
-function phaseOf(plan: Loaded, name: string | undefined, verb: string): string | Refusal {
+function phaseOf(plan: Loaded, name: string | undefined, verb: string): PhaseState {
   if (name === undefined) throw new Usage(`zhrn plan ${verb} <phase>`)
-  const names = plan.block.phases.map((ph) => ph.name)
-  return names.includes(name) ? name : REFUSALS.unknownPhase(name, names, plan.p)
+  const phase = plan.phase(name)
+  if (phase === null) throw new Refused(REFUSALS.unknownPhase(name, plan.block.phases.map((ph) => ph.name), plan.p))
+  return phase
+}
+
+/** Refuses a closed or abandoned plan. */
+function refuseEnded(block: Block, p: string): void {
+  const end = endLine(block)
+  if (end !== null) throw new Refused(REFUSALS.ended(end, p))
+}
+
+/** The commit a line records: the one given, else HEAD, in the object format of the plan's base. */
+async function commitId(plan: Loaded, deps: VerbDeps, verb: string, given?: string): Promise<string> {
+  const sha = given ?? (await deps.resolveHead(plan.root))
+  if (sha === null) throw new Refused(REFUSALS.headUnresolved())
+  if (plan.block.base !== null && sha.length !== plan.block.base.sha.length) throw new Usage(`${verb} commit id must match the plan base object format`)
+  return sha
 }
 
 // ── Verbs ───────────────────────────────────────────────────────────────────
@@ -485,41 +500,28 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
   const root = findRoot(ctx.cwd)
   if (root === null) throw new Error('not inside a git repository')
   const path = planPath(root, slug)
-  /** The body new keeps: the block-less plan's bytes, or "# <slug>"; null when the plan already has a block. */
-  const bodyOf = (): string | null => {
+  const target = { root, slug, path, p: '' }
+  /** The body new keeps: the block-less plan's bytes, or "# <slug>"; refuses a plan that already has a block. */
+  const bodyOf = (): string => {
     if (!existsSync(path)) return `# ${slug}\n`
     const text = readFileSync(path, 'latin1')
-    const existing = parseBlock(text)
-    return existing.ok || existing.reason !== 'absent' ? null : text
+    const existing = readPlan(text)
+    if (existing.ok || existing.reason === 'malformed') throw new Refused(REFUSALS.planExists(slug))
+    if (existing.reason !== 'absent') throw new Refused(unreadable(target, ctx, existing))
+    return text
   }
-  if (bodyOf() === null) return refuse(ctx, REFUSALS.planExists(slug))
+  bodyOf()
   // Write access is checked before HEAD is resolved or a proof runs (N5).
-  const target = { root, slug, path, p: '' }
-  const denied = (error: unknown): number => {
-    const r = unwritable(target, ctx, error)
-    if (r === null) throw error
-    return refuse(ctx, r)
-  }
-  try {
-    checkWritable(path)
-  } catch (error) {
-    return denied(error)
-  }
+  await writing(target, ctx, () => checkWritable(path))
   const head = await deps.resolveHead(root)
   if (head === null) return refuse(ctx, REFUSALS.headUnresolved())
   let rc = 0
   for (const set of sets) for (const cmd of set.proofs) rc = Math.max(rc, await deps.runProof(cmd, root, ctx.env))
   const text = serializeBlock({ version: 1, lane, base: { sha: head, rc }, phases, records })
-  try {
-    mkdirSync(dirname(path), { recursive: true })
-  } catch (error) {
-    return denied(error)
-  }
+  await writing(target, ctx, () => mkdirSync(dirname(path), { recursive: true }))
   // The proofs ran unlocked; the body is read again under the lock, right before the write.
   return locked(target, ctx, deps, ['new', args], () => {
-    const body = bodyOf()
-    if (body === null) return refuse(ctx, REFUSALS.planExists(slug))
-    atomicWrite(path, text + body)
+    atomicWrite(path, text + bodyOf())
     ctx.stdout(`base: ${head.slice(0, 7)} rc=${rc}\n`)
     return EXIT.OK
   })
@@ -535,30 +537,15 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   const shaArg = flags.get('--sha')?.[0]
   if (shaArg !== undefined && !FULL_SHA.test(shaArg)) throw new Usage('--sha must be 40 or 64 lowercase hex characters')
   const { block, p } = plan
-  const end = endLine(block)
-  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
-  const phase = phaseOf(plan, positional[0], 'gate')
-  if (typeof phase !== 'string') return refuse(ctx, phase)
+  refuseEnded(block, p)
+  const { name: phase, after, set, status } = phaseOf(plan, positional[0], 'gate')
   if (block.base === null) return refuse(ctx, REFUSALS.noBase(p))
-  if (isBlocked(block, phase)) return refuse(ctx, REFUSALS.phaseBlocked(phase, p))
-  const dep = block.phases.find((ph) => ph.name === phase)?.after.find((d) => !isDone(block, d))
+  if (status === 'blocked') return refuse(ctx, REFUSALS.phaseBlocked(phase, p))
+  const dep = after.find((d) => !phaseDone(block, d))
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))
-  const set = currentProofSet(block, phase)
   if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))
-  const sha = shaArg ?? (await deps.resolveHead(plan.root))
-  if (sha === null) return refuse(ctx, REFUSALS.headUnresolved())
-  if (sha.length !== block.base.sha.length) throw new Usage('gate commit id must match the plan base object format')
-  return append(plan, {
-    kind: 'v',
-    phase,
-    seq: nextSeq(block, 'v', phase),
-    verdict,
-    mode,
-    judge,
-    judgeModel,
-    judgedSha: sha,
-    proofHash: proofSetHash(set),
-  })
+  const judgedSha = await commitId(plan, deps, 'gate', shaArg)
+  return append(plan, { kind: 'v', phase, seq: nextSeq(block, 'v', phase), verdict, mode, judge, judgeModel, judgedSha, proofHash: proofSetHash(set) })
 }
 
 function verbAmend(plan: Loaded, rest: string[], ctx: PlanContext): number {
@@ -567,32 +554,24 @@ function verbAmend(plan: Loaded, rest: string[], ctx: PlanContext): number {
   const classes = parseClasses(one(flags, '--classes'))
   const proofs = flags.get('--proof') ?? []
   const { block, p } = plan
-  const end = endLine(block)
-  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
-  const phase = phaseOf(plan, positional[0], 'amend')
-  if (typeof phase !== 'string') return refuse(ctx, phase)
+  refuseEnded(block, p)
+  const { name: phase, set: current } = phaseOf(plan, positional[0], 'amend')
   if (proofs.length === 0) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes ${classes.join(',')} --proof <cmd>${p}`))
   const set: ProofSet = { kind: 'p', phase, seq: nextSeq(block, 'p', phase), classes, proofs }
-  const cur = currentProofSet(block, phase)
-  if (cur !== null && proofSetHash(cur) === proofSetHash(set)) return refuse(ctx, REFUSALS.sameProofs(phase, p))
+  if (current !== null && proofSetHash(current) === proofSetHash(set)) return refuse(ctx, REFUSALS.sameProofs(phase, p))
   return append(plan, set)
 }
 
 async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   if (rest.length > 0) throw new Usage('zhrn plan close takes no arguments besides --plan')
   const { block, p } = plan
-  const end = endLine(block)
-  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
-  for (const ph of block.phases) {
-    const v = lastVLine(block, ph.name)
-    if (v === null || !APPROVABLE.includes(v.verdict)) return refuse(ctx, REFUSALS.notApproved(ph.name, p))
-    if (!isDone(block, ph.name)) return refuse(ctx, REFUSALS.staleApproval(ph.name, p))
-    if (!laneOk(block, ph.name)) return refuse(ctx, block.lane === 'high-risk' ? REFUSALS.highRiskClose(ph.name, p) : REFUSALS.normalCloseMode(ph.name, p))
+  refuseEnded(block, p)
+  for (const { name, status } of plan.phases()) {
+    if (status === 'stale') return refuse(ctx, REFUSALS.staleApproval(name, p))
+    if (status !== 'done') return refuse(ctx, REFUSALS.notApproved(name, p))
+    if (!laneOk(block, name)) return refuse(ctx, block.lane === 'high-risk' ? REFUSALS.highRiskClose(name, p) : REFUSALS.normalCloseMode(name, p))
   }
-  const sha = await deps.resolveHead(plan.root)
-  if (sha === null) return refuse(ctx, REFUSALS.headUnresolved())
-  if (block.base !== null && sha.length !== block.base.sha.length) throw new Usage('close commit id must match the plan base object format')
-  return append(plan, { kind: 'close', sha })
+  return append(plan, { kind: 'close', sha: await commitId(plan, deps, 'close') })
 }
 
 /** Ends a plan the owner dropped. No phase is checked: the state it stops in is the record. */
@@ -601,87 +580,47 @@ async function verbAbandon(plan: Loaded, rest: string[], ctx: PlanContext, deps:
   if (positional.length > 0) throw new Usage("zhrn plan abandon takes --reason '<text>' and no phase")
   const reason = one(flags, '--reason')
   if (!/^[\x20-\x7e]+$/.test(reason) || reason !== reason.trim()) throw new Usage('--reason must be one line of printable ASCII, not empty, with no space at either end')
-  const { block, p } = plan
-  const end = endLine(block)
-  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
-  const sha = await deps.resolveHead(plan.root)
-  if (sha === null) return refuse(ctx, REFUSALS.headUnresolved())
-  if (block.base !== null && sha.length !== block.base.sha.length) throw new Usage('abandon commit id must match the plan base object format')
-  return append(plan, { kind: 'abandon', sha, reason })
+  refuseEnded(plan.block, plan.p)
+  return append(plan, { kind: 'abandon', sha: await commitId(plan, deps, 'abandon'), reason })
 }
 
 function verbBlock(plan: Loaded, rest: string[], ctx: PlanContext, verdict: 'BLOCKED' | 'UNBLOCKED'): number {
   const verb = verdict === 'BLOCKED' ? 'block' : 'unblock'
   if (rest.length !== 1) throw new Usage(`zhrn plan ${verb} <phase>`)
   const { block, p } = plan
-  const end = endLine(block)
-  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
-  const phase = phaseOf(plan, rest[0], verb)
-  if (typeof phase !== 'string') return refuse(ctx, phase)
-  const blocked = isBlocked(block, phase)
-  if (verdict === 'BLOCKED' && blocked) return refuse(ctx, REFUSALS.phaseBlocked(phase, p))
-  if (verdict === 'UNBLOCKED' && !blocked) return refuse(ctx, REFUSALS.phaseNotBlocked(phase, p))
-  return append(plan, {
-    kind: 'v',
-    phase,
-    seq: nextSeq(block, 'v', phase),
-    verdict,
-    mode: null,
-    judge: null,
-    judgeModel: null,
-    judgedSha: null,
-    proofHash: null,
-  })
+  refuseEnded(block, p)
+  const { name: phase, status } = phaseOf(plan, rest[0], verb)
+  if (verdict === 'BLOCKED' && status === 'blocked') return refuse(ctx, REFUSALS.phaseBlocked(phase, p))
+  if (verdict === 'UNBLOCKED' && status !== 'blocked') return refuse(ctx, REFUSALS.phaseNotBlocked(phase, p))
+  return append(plan, { kind: 'v', phase, seq: nextSeq(block, 'v', phase), verdict, mode: null, judge: null, judgeModel: null, judgedSha: null, proofHash: null })
 }
 
-/** Byte position after the last non-empty line of the body's ## Log section (its heading when empty); null without one. */
-function logInsertion(text: string, end: number): { pos: number; newlineBefore: boolean } | null {
-  let inLog = false
-  let last: { pos: number; newlineBefore: boolean } | null = null
-  let offset = end
-  while (offset < text.length) {
-    const eol = text.indexOf('\n', offset)
-    const lineEnd = eol === -1 ? text.length : eol
-    const line = text.slice(offset, lineEnd)
-    if (line === '## Log') {
-      inLog = true
-      last = { pos: eol === -1 ? lineEnd : lineEnd + 1, newlineBefore: eol === -1 }
-    }
-    else if (inLog && line.startsWith('## ')) break
-    else if (inLog && line !== '') last = { pos: eol === -1 ? lineEnd : lineEnd + 1, newlineBefore: eol === -1 }
-    if (eol === -1) break
-    offset = eol + 1
-  }
-  return last
+/** Writes the plan with one line added at the end of `## Log` and, when given, a new block; every other byte is kept. */
+function writeLog(plan: Loaded, entry: string, noLog: Refusal, block?: Block): void {
+  const twoLogs = secondLogLine(plan.text)
+  if (twoLogs !== null) throw new Refused(REFUSALS.twoLogs(twoLogs, plan.p))
+  const at = logInsertion(plan.text, plan.end)
+  if (at === null) throw new Refused(noLog)
+  const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const original = Buffer.from(plan.text, 'latin1')
+  atomicWrite(plan.path, Buffer.concat([
+    block === undefined ? original.subarray(0, plan.end) : Buffer.from(serializeBlock(block), 'utf8'),
+    original.subarray(plan.end, at.pos),
+    Buffer.from(`${at.newlineBefore ? '\n' : ''}- ${stamp} — ${entry}\n`, 'utf8'),
+    original.subarray(at.pos),
+  ]))
 }
 
 /** base: write the block's one base line from the Log baselines and record that derivation in ## Log. */
 function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
   if (rest.length > 0) throw new Usage('zhrn plan base takes no arguments besides --plan')
   const { block, p } = plan
-  const end = endLine(block)
-  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
+  refuseEnded(block, p)
   if (block.base !== null) return refuse(ctx, REFUSALS.baseExists(p))
   const derived = baseFromLog(plan.text)
-  if (!derived.ok) {
-    if (derived.reason === 'rc-above-255') return refuse(ctx, REFUSALS.baselineRc(derived.rc, p))
-    return refuse(ctx, REFUSALS.noBaseline(p))
-  }
-  const twoLogs = secondLogLine(plan.text)
-  if (twoLogs !== null) return refuse(ctx, REFUSALS.twoLogs(twoLogs, p))
-  const at = logInsertion(plan.text, plan.end)
-  if (at === null) return refuse(ctx, REFUSALS.noBaseline(p))
-  const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
-  const line = `- ${stamp} — plan — decision — base: none → ${derived.sha} rc=${derived.rc} from ${derived.lines} Log baseline line(s) (zhrn plan base)`
-  const insertion = `${at.newlineBefore ? '\n' : ''}${line}\n`
-  const head = serializeBlock({ ...block, base: { sha: derived.sha, rc: derived.rc } })
-  const original = Buffer.from(plan.text, 'latin1')
-  atomicWrite(plan.path, Buffer.concat([
-    Buffer.from(head, 'utf8'),
-    original.subarray(plan.end, at.pos),
-    Buffer.from(insertion, 'utf8'),
-    original.subarray(at.pos),
-  ]))
+  if (!derived.ok) return refuse(ctx, derived.reason === 'rc-above-255' ? REFUSALS.baselineRc(derived.rc, p) : REFUSALS.noBaseline(p))
+  const why = `plan — decision — base: none → ${derived.sha} rc=${derived.rc} from ${derived.lines} Log baseline line(s) (zhrn plan base)`
+  writeLog(plan, why, REFUSALS.noBaseline(p), { ...block, base: { sha: derived.sha, rc: derived.rc } })
   ctx.stdout(`base: ${derived.sha} rc=${derived.rc}\n`)
   return EXIT.OK
 }
@@ -696,23 +635,11 @@ function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
   if (where === undefined || kind === undefined || text === '') throw new Usage('zhrn plan log <phase>[/<task>] start|done|blocked|decision <text>')
   if (!LOG_KINDS.includes(kind)) throw new Usage(`log kind must be one of ${LOG_KINDS.join('|')}, got ${kind}`)
   if (/[\r\n]/.test(where + raw)) throw new Usage('a Log line takes no line break')
-  const { block, p } = plan
-  const end = endLine(block)
-  if (end !== null) return refuse(ctx, REFUSALS.ended(end, p))
+  refuseEnded(plan.block, plan.p)
   if (!/^[^\s/—]+(\/[^\s/—]+)?$/.test(where)) throw new Usage('the Log place is <phase> or <phase>/<task>, without spaces or —')
   const phase = where.split('/')[0] as string
-  if (phase !== 'plan') {
-    const known = phaseOf(plan, phase, 'log')
-    if (typeof known !== 'string') return refuse(ctx, known)
-  }
-  const twoLogs = secondLogLine(plan.text)
-  if (twoLogs !== null) return refuse(ctx, REFUSALS.twoLogs(twoLogs, p))
-  const at = logInsertion(plan.text, plan.end)
-  if (at === null) return refuse(ctx, REFUSALS.noLog(p))
-  const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
-  const insertion = `${at.newlineBefore ? '\n' : ''}- ${stamp} — ${where} — ${kind} — ${text}\n`
-  const original = Buffer.from(plan.text, 'latin1')
-  atomicWrite(plan.path, Buffer.concat([original.subarray(0, at.pos), Buffer.from(insertion, 'utf8'), original.subarray(at.pos)]))
+  if (phase !== 'plan') phaseOf(plan, phase, 'log')
+  writeLog(plan, `${where} — ${kind} — ${text}`, REFUSALS.noLog(plan.p))
   return EXIT.OK
 }
 
@@ -762,11 +689,15 @@ function baselineRefused(ctx: PlanContext, message: string): number {
   return EXIT.USAGE
 }
 
-/** The refusal for a plan whose block is closed or abandoned; null otherwise, and for an old-shape plan, which has no block. */
-function endedRefusal(text: string, sel: Selected): Refusal | null {
-  const parsed = parseBlock(text)
-  const end = parsed.ok ? endLine(parsed.block) : null
-  return end === null ? null : REFUSALS.ended(end, sel.p)
+/**
+ * Refuses a plan baseline cannot write to: closed, abandoned or of an unknown
+ * version. An old-shape plan has no block and passes, as does a malformed one:
+ * only the Log is written.
+ */
+function refuseUnloggable(text: string, sel: Selected, ctx: PlanContext): void {
+  const parsed = readPlan(text)
+  if (parsed.ok) refuseEnded(parsed.plan.block, sel.p)
+  else if (parsed.reason !== 'absent' && parsed.reason !== 'malformed') throw new Refused(unreadable(sel, ctx, parsed))
 }
 
 async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
@@ -805,22 +736,20 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
   const path = planPath(root, sel.slug)
   const target: Selected = { root, slug: sel.slug, path, p: planFlag(sel.flagNeeded || flag.plan !== null ? sel.slug : null) }
   const raw = readFileSync(path)
-  if (!hasLog(raw.toString('latin1'))) return baselineRefused(ctx, `${fromCwd(ctx, path)} has no ## Log section`)
-  const twoLogs = secondLogLine(raw.toString('latin1'))
-  if (twoLogs !== null) return baselineRefused(ctx, `${fromCwd(ctx, path)} has two ## Log sections (second at line ${twoLogs})`)
+  /** Why the entries have no place to go, or null. */
+  const noPlace = (text: string): string | null => {
+    if (!hasLog(text)) return `${fromCwd(ctx, path)} has no ## Log section`
+    const second = secondLogLine(text)
+    return second === null ? null : `${fromCwd(ctx, path)} has two ## Log sections (second at line ${second})`
+  }
+  const lost = noPlace(raw.toString('latin1'))
+  if (lost !== null) return baselineRefused(ctx, lost)
   const sha = await deps.resolveHead(root)
   if (sha === null) return baselineRefused(ctx, 'no HEAD commit to baseline')
-  const ended = endedRefusal(raw.toString('latin1'), target)
-  if (ended !== null) return refuse(ctx, ended)
+  refuseUnloggable(raw.toString('latin1'), target, ctx)
   const phase = activePhase(raw.toString('utf8'))
   // A plan that cannot take the append refuses before the commands run, not after.
-  try {
-    checkWritable(path)
-  } catch (error) {
-    const r = unwritable(target, ctx, error)
-    if (r === null) throw error
-    return refuse(ctx, r)
-  }
+  await writing(target, ctx, () => checkWritable(path))
 
   const run = deps.runBaseline ?? runBaselineCommand
   let entries = ''
@@ -833,11 +762,9 @@ async function verbBaseline(args: string[], ctx: PlanContext, deps: VerbDeps): P
   // The commands may have run for minutes: read the plan again under the lock.
   return locked(target, ctx, deps, ['baseline', args], () => {
     const text = readFileSync(path, 'latin1')
-    if (!hasLog(text)) return baselineRefused(ctx, `${fromCwd(ctx, path)} has no ## Log section`)
-    const second = secondLogLine(text)
-    if (second !== null) return baselineRefused(ctx, `${fromCwd(ctx, path)} has two ## Log sections (second at line ${second})`)
-    const endedNow = endedRefusal(text, target)
-    if (endedNow !== null) return refuse(ctx, endedNow)
+    const lostNow = noPlace(text)
+    if (lostNow !== null) return baselineRefused(ctx, lostNow)
+    refuseUnloggable(text, target, ctx)
     // Plans are written as latin1 (atomicWrite); the entries go in as their UTF-8 bytes.
     atomicWrite(path, appendToLog(text, Buffer.from(entries, 'utf8').toString('latin1')))
     ctx.stdout(entries)
@@ -864,9 +791,7 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
       return await locked(sel, ctx, deps, [verb, args], () => runMigrate(sel, rest, ctx, migrate))
     }
     const run = async (): Promise<number> => {
-      const loaded = read(sel, ctx)
-      if (!loaded.ok) return loaded.code
-      const { plan } = loaded
+      const plan = read(sel, ctx)
       switch (verb) {
         case 'next':
           if (rest.length > 0) throw new Usage('zhrn plan next takes no arguments besides --plan')
@@ -899,6 +824,7 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
     return (WRITING_VERBS as readonly string[]).includes(verb) ? await locked(sel, ctx, deps, [verb, args], run) : await run()
   } catch (error) {
     if (error instanceof Usage) return usage(ctx, error.message)
+    if (error instanceof Refused) return refuse(ctx, error.refusal)
     // A value the block grammar cannot hold (phase name, judge model, proof command).
     if (error instanceof BlockFormatError) return usage(ctx, `${error.field}: ${error.rule}`)
     ctx.stderr(`error: ${error instanceof Error ? error.message : String(error)}\n`)
@@ -915,9 +841,9 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
 function runMigrate(sel: Selected, rest: string[], ctx: PlanContext, migrate: NonNullable<VerbDeps['migrate']>): number {
   if (rest.length > 0) throw new Usage('zhrn plan migrate takes no arguments besides --plan')
   const raw = readFileSync(sel.path)
-  const existing = parseBlock(raw.toString('latin1'))
+  const existing = readPlan(raw.toString('latin1'))
   if (existing.ok) return refuse(ctx, REFUSALS.alreadyMigrated(sel.p))
-  if (existing.reason === 'malformed') return refuse(ctx, malformed(sel, ctx, existing))
+  if (existing.reason !== 'absent') return refuse(ctx, unreadable(sel, ctx, existing))
   const decoded = raw.toString('utf8')
   let migration: { text: string; issues: string[] }
   try {

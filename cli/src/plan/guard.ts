@@ -2,11 +2,12 @@
 // zhrn-plan-state, R7, R8, R12). Three modes: the staged index (pre-commit,
 // pre-merge-commit), a revision range (CI, pre-push) and the commit trailer.
 //
-// New-shape plans (a "zhrn-plan: 1" block) are judged on the block alone; the
-// body is never read. Old-shape plans (five sections, no block) go through the
-// old-shape reader for one release: Validation and Log append-only, proof
-// re-execution, and the R3/H3/R4/R8-presence judge rules of the shell hook
-// this module replaces.
+// Plans are read through model.ts only. New-shape plans (a "zhrn-plan: 1" block)
+// are judged on the block; the body is read for a base write alone. Old-shape
+// plans (five sections, no block) go through the old-shape rules for one release:
+// Validation and Log append-only, proof re-execution, and the R3/H3/R4/R8-presence
+// judge rules of the shell hook this module replaces. A side in a format version
+// this zhrn does not know is refused, never read as a plan without a block.
 //
 // Rule names, as the hook had them:
 //   R2  a new approvable line re-runs its proofs      R3  high-risk forbids a same-session judge
@@ -27,9 +28,10 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { globMatches, pathLists } from '../paths'
-import { baseFromLog } from './baseline'
-import { currentProofSet, endLine, isEndLine, lastVLine, parseBlock, proofSetHash, serializeRecord } from './block'
+import { baseFromLog, secondLogLine } from './baseline'
+import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, serializeRecord } from './block'
 import { createGitReader } from './gitread'
+import { approvable, phaseDone, phaseStates, readBody, readPlan, REQUIRED_CLASSES, type LogEntry, type ValidationEntry } from './model'
 import {
   POLICY_FILE,
   POLICY_SHAPE,
@@ -44,7 +46,7 @@ import {
 } from './policy'
 import { findRoot } from './select'
 import builtinModels from '../../../models.json'
-import { checkMessage, phaseDone, prepareMessage, trailerPhase, type PlanTrailer } from './trailer'
+import { checkMessage, prepareMessage, trailerPhase, type PlanTrailer } from './trailer'
 import {
   ACTIVE_PLANS_DIR,
   COMPLETED_PLANS_DIR,
@@ -65,6 +67,7 @@ import {
   type ProofClass,
   type ProofSet,
   type Refusal,
+  type Verdict,
   type VLine,
 } from './types'
 
@@ -106,8 +109,6 @@ export interface JudgeRange {
   upper: string
   /** judges names from models.json at the lower bound: the model families a judge_model may name. */
   allow: string[]
-  /** judgeProfiles ids from models.json at the lower bound: exact logical ids a Validation judge_profile: may name, never a judge_model. */
-  profiles?: string[]
   inRange(sha: string): boolean
 }
 
@@ -135,20 +136,14 @@ export interface RuleEnv {
 
 // ── Shared rules ────────────────────────────────────────────────────────────
 
-const REQUIRED_CLASSES: Record<Lane, ProofClass[]> = {
-  tiny: ['output'],
-  normal: ['output', 'unit'],
-  'high-risk': ['output', 'unit', 'integration'],
-}
-
 /** check-risk.md "Always-review paths": the built-in list; AGENTS.md adds its own. The proof policy raises the lane too. */
 const RISKY_GLOBS = [
   'AGENTS.md', POLICY_FILE, '.github/*', '.gitlab-ci.yml', '*Cargo.toml', '*Cargo.lock', '*package.json', '*package-lock.json',
   '*bun.lock', '*pnpm-lock.yaml', '*yarn.lock', '*go.mod', '*go.sum', '*migrations/*', '*schema*',
 ]
 
-function approvable(verdict: string): boolean {
-  return verdict === 'APPROVED' || verdict === 'APPROVE_WITH_REQUESTS'
+function slugOf(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '')
 }
 
 /**
@@ -314,27 +309,25 @@ function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], text:
   if (oldBase !== null || nextBase === null) return false
   const derived = baseFromLog(text)
   if (!derived.ok || derived.sha !== nextBase.sha || derived.rc !== nextBase.rc) return false
-  const line = new RegExp(
-    '^- \\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z — plan — decision — base: none → ' +
-      derived.sha +
-      ' rc=' +
-      derived.rc +
-      ' from ' +
-      derived.lines +
-      ' Log baseline line\\(s\\) \\(zhrn plan base\\)$',
-    'm',
-  )
-  const lines = text.split('\n')
-  const start = lines.findIndex((lineText) => lineText === '## Log')
-  if (start === -1) return false
-  let end = lines.length
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if ((lines[i] as string).startsWith('## ')) {
-      end = i
-      break
-    }
-  }
-  return line.test(lines.slice(start + 1, end).join('\n'))
+  const decision = 'base: none → ' + derived.sha + ' rc=' + derived.rc + ' from ' + derived.lines + ' Log baseline line(s) (zhrn plan base)'
+  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && headLine(entry.text) === decision)
+}
+
+/** The entries of the plan's first ## Log section, the one the verbs write. */
+function firstLog(text: string): LogEntry[] {
+  // The guard reads UTF-8, where a plan without a real dash has no log line, whatever model.ts makes of its bytes.
+  if (!text.includes('—')) return []
+  const second = secondLogLine(text) ?? Infinity
+  return readBody(text, 0).log().filter((entry) => entry.line < second)
+}
+
+function firstLine(text: string): string {
+  return text.split('\n', 1)[0] as string
+}
+
+/** The first line of a Log entry or of its text as a decision is compared: trailing whitespace never counts, whatever line follows. */
+function headLine(text: string): string {
+  return firstLine(text).trimEnd()
 }
 
 /** Undoes the plan change: back to HEAD when tracked, out of the index and tree when newly added. */
@@ -375,9 +368,6 @@ function judgeRefusal(line: VLine, lane: Lane, env: RuleEnv, declared: Lane = la
     return { field, rule: 'R8: models.json at ' + (range.lower ?? range.upper).slice(0, 12) + ' lists no judges (failed closed)', next: JUDGES_EDIT }
   }
   if (!judgeModelAllowed(line.judgeModel ?? '', range.allow)) {
-    if ((range.profiles ?? []).includes(line.judgeModel ?? '')) {
-      return { field, rule: 'R8: judge model ' + line.judgeModel + ' is a judgeProfiles id; judge_model names the model the judge ran on (' + range.allow.join(' ') + '), and the profile goes in the Validation judge_profile: sub-bullet', next }
-    }
     return { field, rule: 'R8: judge model ' + line.judgeModel + ' is not a judge in models.json: ' + range.allow.join(' '), next }
   }
   if (!range.inRange(line.judgedSha ?? '')) {
@@ -388,44 +378,20 @@ function judgeRefusal(line: VLine, lane: Lane, env: RuleEnv, declared: Lane = la
 
 function closeRefusals(next: Block): Refusal[] {
   const refusals: Refusal[] = []
-  for (const phase of next.phases) {
-    const command = gateCommand(phase.name, next.lane)
-    if (!phaseDone(next, phase.name)) {
-      const last = lastVLine(next, phase.name)
-      const why = last === null ? 'has no v line' : !approvable(last.verdict) ? 'ends on ' + last.verdict : 'was approved on a proof set that has since been amended (stale)'
-      refusals.push({ field: 'close', rule: 'phase ' + phase.name + ' ' + why + '; close needs a current APPROVED line for every phase', next: command })
+  for (const { name, last, status } of phaseStates(next)) {
+    const command = gateCommand(name, next.lane)
+    if (last === null || status !== 'done') {
+      const why = last === null ? 'has no v line' : status === 'stale' ? 'was approved on a proof set that has since been amended (stale)' : 'ends on ' + last.verdict
+      refusals.push({ field: 'close', rule: 'phase ' + name + ' ' + why + '; close needs a current APPROVED line for every phase', next: command })
       continue
     }
-    const last = lastVLine(next, phase.name)
-    if (last === null) continue
     if (next.lane === 'high-risk' && (last.mode !== 'full' || last.judge !== 'independent')) {
-      refusals.push({ field: 'close', rule: 'lane high-risk: the last line of phase ' + phase.name + ' must be mode full with an independent judge', next: command })
+      refusals.push({ field: 'close', rule: 'lane high-risk: the last line of phase ' + name + ' must be mode full with an independent judge', next: command })
     } else if (next.lane === 'normal' && last.mode !== 'gate' && last.mode !== 'full') {
-      refusals.push({ field: 'close', rule: 'lane normal: the last line of phase ' + phase.name + ' must be mode gate or full', next: command })
+      refusals.push({ field: 'close', rule: 'lane normal: the last line of phase ' + name + ' must be mode gate or full', next: command })
     }
   }
   return refusals
-}
-
-function profileProblem(profile: string, range: JudgeRange): string {
-  const known = range.profiles ?? []
-  return 'judge_profile ' + profile + ' is not in judgeProfiles of models.json' + (known.length > 0 ? ': ' + known.join(' ') : ' (none listed)')
-}
-
-/** R8: a judge_profile: on the Validation entry behind a v line must be a judgeProfiles id at the range base. */
-function profileRefusal(text: string, line: VLine, env: RuleEnv): Refusal | null {
-  for (const entry of oldShapeEntries(text, '## Validation')) {
-    if (entryPhase(entry) !== line.phase) continue
-    const plain = entry.replace(/`/g, '')
-    const sha = entryField(plain, 'judged_sha')
-    if (sha.length < 7 || !(line.judgedSha ?? '').startsWith(sha)) continue
-    const profile = entryField(plain, 'judge_profile')
-    if (profile === '') continue
-    const range = env.judgeRange()
-    if (typeof range === 'string') return { field: recordLabel(line), rule: 'R8: ' + range + ' (failed closed)', next: 'git fetch origin' }
-    if (!(range.profiles ?? []).includes(profile)) return { field: recordLabel(line), rule: 'R8: ' + profileProblem(profile, range), next: 'name a judgeProfiles id in judge_profile:, or drop the sub-bullet' }
-  }
-  return null
 }
 
 /**
@@ -435,7 +401,7 @@ function profileRefusal(text: string, line: VLine, env: RuleEnv): Refusal | null
  */
 export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = ''): Refusal[] {
   const refusals: Refusal[] = []
-  const slug = env.path.slice(env.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
+  const slug = slugOf(env.path)
   const undo = restore(env.path)
   const oldLines = new Set<string>()
 
@@ -582,7 +548,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       continue
     }
     const lane = env.effectiveLane(next.lane)
-    const judged = judgeRefusal(record, lane, env, next.lane) ?? (lane === 'high-risk' || record.mode === 'full' ? profileRefusal(text, record, env) : null)
+    const judged = judgeRefusal(record, lane, env, next.lane)
     if (judged !== null) {
       refusals.push(judged)
       continue
@@ -625,62 +591,23 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
 
 // ── Old shape: the five-section reader (R12, one release) ───────────────────
 
-/** Entries of one "## " section: each starts at an unindented "- " line; trailing whitespace trimmed. */
-export function oldShapeEntries(text: string, heading: string): string[] {
-  const entries: string[] = []
-  let inside = false
-  let current: string | null = null
-  const flush = (): void => {
-    if (current !== null) entries.push(current.replace(/\s+$/, ''))
-    current = null
-  }
-  for (const line of text.split('\n')) {
-    if (line.startsWith('## ')) {
-      if (inside) flush()
-      inside = line === heading
-      continue
-    }
-    if (!inside) continue
-    if (line.startsWith('- ')) {
-      flush()
-      current = line
-    } else if (current !== null) {
-      current += '\n' + line
-    }
-  }
-  flush()
-  return entries
-}
-
-function firstLine(entry: string): string {
-  const eol = entry.indexOf('\n')
-  return eol === -1 ? entry : entry.slice(0, eol)
-}
-
 /** The verdict on the entry's first line only; a quoted verdict deeper down never counts. */
-function entryVerdict(entry: string): string {
-  const match = /`?verdict`?[ \t]*[:`][ \t]*`?(APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES)/.exec(firstLine(entry))
-  return match?.[1] ?? ''
+function entryVerdict(entry: ValidationEntry): Verdict | null {
+  const match = /`?verdict`?[ \t]*[:`][ \t]*`?(APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES)/.exec(firstLine(entry.raw))
+  return (match?.[1] as Verdict | undefined) ?? null
 }
 
-function entryPhase(entry: string): string {
-  // "phase" as a word: "multiphase foo" or "sub-phase foo" names no phase
-  const match = /(?:^|[^\w-])phase (\S+)/.exec(firstLine(entry).replace(/`/g, ''))
-  return match?.[1] ?? ''
+function entryProofs(entry: ValidationEntry): string[] {
+  return entry.raw.split('\n').map((line) => /^\s{2,}- `([^`]+)`/.exec(line)?.[1] ?? '').filter((proof) => proof.trim() !== '')
 }
 
-function entryProofs(entry: string): string[] {
-  const proofs: string[] = []
-  for (const line of entry.split('\n')) {
-    const match = /^\s{2,}- `([^`]+)`/.exec(line)
-    if (match?.[1] !== undefined && match[1].trim() !== '') proofs.push(match[1])
-  }
-  return proofs
+function entryFull(entry: ValidationEntry): boolean {
+  return /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(entry.raw).replace(/`/g, ''))
 }
 
-function entryField(plain: string, field: string): string {
-  const match = new RegExp('^\\s{2,}- ' + field + ':[ \\t]*(\\S+)', 'm').exec(plain)
-  return match?.[1] ?? ''
+/** The first word of a sub-bullet's value after spaces or tabs, '' without one. */
+function entryWord(entry: ValidationEntry, name: string): string {
+  return new RegExp('^\\s{2,}- ' + name + ':[ \\t]*(\\S*)', 'm').exec(entry.raw.replace(/`/g, ''))?.[1] ?? ''
 }
 
 function oldShapeLane(text: string): Lane | null {
@@ -694,51 +621,40 @@ function oldShapeLane(text: string): Lane | null {
   return null
 }
 
-function isKeptLogEntry(entry: string): boolean {
-  return /(^- \S+ | — )(blocked|decision)([\s:(]|$)/.test(firstLine(entry))
-}
-
-/** Whether an added old-shape verdict can reach the judge_profile range check. */
+/** Whether an added old-shape verdict can reach the judge range check. */
 function oldShapeNeedsJudgeRange(oldText: string, newText: string, known: Set<string>, laneOf: (declared: Lane) => Lane): boolean {
-  const seen = new Set(oldShapeEntries(oldText, '## Validation'))
+  const seen = new Set(readBody(oldText, 0).validation().map((entry) => entry.raw))
   const declared = oldShapeLane(newText)
   const lane = declared === null ? null : laneOf(declared)
-  return oldShapeEntries(newText, '## Validation').some((entry) => {
-    if (seen.has(entry) || known.has(entry) || entryVerdict(entry) === '') return false
-    const plain = entry.replace(/`/g, '')
-    const full = /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(plain))
-    return lane === 'high-risk' || full
-  })
+  return readBody(newText, 0).validation().some((entry) => !seen.has(entry.raw) && !known.has(entry.raw) && entryVerdict(entry) !== null && (lane === 'high-risk' || entryFull(entry)))
 }
 
 /** Refusals for an unmigrated five-section plan against its old text ("" when new). */
 export function checkOldShape(oldText: string, newText: string, env: RuleEnv): Refusal[] {
   const refusals: Refusal[] = []
-  const slug = env.path.slice(env.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
+  const slug = slugOf(env.path)
   const migrate = 'zhrn plan migrate --plan ' + slug
-  const oldV = oldShapeEntries(oldText, '## Validation')
-  const newV = oldShapeEntries(newText, '## Validation')
-  const newL = new Set(oldShapeEntries(newText, '## Log'))
-  const have = new Set(newV)
-  for (const entry of oldV) {
-    if (!have.has(entry)) refusals.push({ field: 'Validation', rule: 'entry removed or rewritten (append-only): ' + firstLine(entry).slice(0, 120), next: restore(env.path) })
+  const before = readBody(oldText, 0)
+  const after = readBody(newText, 0)
+  const oldV = new Set(before.validation().map((entry) => entry.raw))
+  const newV = new Set(after.validation().map((entry) => entry.raw))
+  const newL = new Set(after.log().map((entry) => entry.raw))
+  for (const { raw } of before.validation()) {
+    if (!newV.has(raw)) refusals.push({ field: 'Validation', rule: 'entry removed or rewritten (append-only): ' + firstLine(raw).slice(0, 120), next: restore(env.path) })
   }
-  for (const entry of oldShapeEntries(oldText, '## Log')) {
-    if (isKeptLogEntry(entry) && !newL.has(entry)) {
-      refusals.push({ field: 'Log', rule: 'blocked or decision entry removed or rewritten (append-only): ' + firstLine(entry).slice(0, 120), next: restore(env.path) })
+  for (const { raw } of before.log()) {
+    if (/(^- \S+ | — )(blocked|decision)([\s:(]|$)/.test(firstLine(raw)) && !newL.has(raw)) {
+      refusals.push({ field: 'Log', rule: 'blocked or decision entry removed or rewritten (append-only): ' + firstLine(raw).slice(0, 120), next: restore(env.path) })
     }
   }
 
-  const seen = new Set(oldV)
   const declared = oldShapeLane(newText)
-  for (const entry of newV) {
-    if (seen.has(entry) || env.known.has(entry)) continue
-    const head = firstLine(entry)
-    const field = 'Validation ' + (entryPhase(entry) || head.slice(0, 40))
-    const plain = entry.replace(/`/g, '')
+  for (const entry of after.validation()) {
+    if (oldV.has(entry.raw) || env.known.has(entry.raw)) continue
+    const field = 'Validation ' + (entry.phase ?? firstLine(entry.raw).slice(0, 40))
     const lane = declared === null ? null : env.effectiveLane(declared)
-    const sameSession = /judge:[ \t]*same-session/.test(plain)
-    const full = /mode:[ \t]*full|\smode[ \t]+full/.test(firstLine(plain))
+    const sameSession = /judge:[ \t]*same-session/.test(entry.raw.replace(/`/g, ''))
+    const full = entryFull(entry)
     if (lane === 'high-risk' && sameSession && declared !== 'high-risk' && env.noDefaultBranch === true) {
       refusals.push({ field, ...noDefaultR3 })
       continue
@@ -752,40 +668,34 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
       continue
     }
     const verdict = entryVerdict(entry)
-    if (verdict !== '' && (lane === 'high-risk' || full)) {
+    if (verdict !== null && (lane === 'high-risk' || full)) {
       const problems: string[] = []
-      if (!/^\s{2,}- judge:[ \t]*independent(\s|$)/m.test(plain)) problems.push('no judge: independent sub-bullet')
-      const model = entryField(plain, 'judge_model')
+      if (entryWord(entry, 'judge') !== 'independent') problems.push('no judge: independent sub-bullet')
+      const model = entryWord(entry, 'judge_model')
       if (model === '') problems.push('no judge_model: sub-bullet')
-      const sha = entryField(plain, 'judged_sha')
+      const sha = entryWord(entry, 'judged_sha')
       const validSha = /^[0-9a-f]{7,40}$/.test(sha) || FULL_SHA.test(sha)
       if (sha === '') problems.push('no judged_sha: sub-bullet')
       else if (!validSha) problems.push('judged_sha ' + sha + ' is not a commit SHA')
-      const profile = entryField(plain, 'judge_profile')
       const range = env.judgeRange()
       if (typeof range === 'string') {
         problems.push(range + ' (failed closed)')
       } else {
-        if (model !== '' && !judgeModelAllowed(model, range.allow)) {
-          if ((range.profiles ?? []).includes(model)) problems.push('judge model ' + model + ' is a judgeProfiles id; judge_model names the model the judge ran on (' + range.allow.join(' ') + '), and the profile goes in the Validation judge_profile: sub-bullet')
-          else problems.push('judge model ' + model + ' is not a judge in models.json: ' + range.allow.join(' '))
-        }
+        if (model !== '' && !judgeModelAllowed(model, range.allow)) problems.push('judge model ' + model + ' is not a judge in models.json: ' + range.allow.join(' '))
         if (validSha && !range.inRange(sha)) problems.push('judged sha ' + sha.slice(0, 12) + ' is not in the range ' + (range.lower ?? '').slice(0, 12) + '..' + range.upper.slice(0, 12))
-        if (profile !== '' && !(range.profiles ?? []).includes(profile)) problems.push(profileProblem(profile, range))
       }
       if (problems.length > 0) {
         refusals.push({ field, rule: 'R8: ' + problems.join('; '), next: migrate })
         continue
       }
     }
-    if (!approvable(verdict)) continue
+    if (verdict === null || !approvable(verdict)) continue
     const proofs = entryProofs(entry)
     if (proofs.length === 0) {
       refusals.push({ field, rule: 'R2: verdict ' + verdict + ' cites no proof commands', next: migrate })
       continue
     }
-    const line = plain.split('\n').find((l) => /^\s{2,}- proof_classes:/.test(l)) ?? ''
-    const classes = line.replace(/^.*proof_classes:\s*/, '').replace(/\(.*/, '').split(/[,\s]+/)
+    const classes = (entry.field('proof_classes') ?? '').replace(/\(.*/, '').split(/[,\s]+/)
     if (lane !== null) {
       const missing = REQUIRED_CLASSES[lane].filter((c) => !classes.includes(c))
       if (missing.length > 0) {
@@ -794,7 +704,7 @@ export function checkOldShape(oldText: string, newText: string, env: RuleEnv): R
       }
     }
     // the policy binds whatever the lane: a plan with no lane, or an unknown one, is no way around it
-    const policy = policyRefusal(field, entryPhase(entry), lane, classes, proofs, env, migrate)
+    const policy = policyRefusal(field, entry.phase ?? '', lane, classes, proofs, env, migrate)
     if (policy !== null) {
       refusals.push(policy)
       continue
@@ -936,24 +846,26 @@ function judgedShaInRange(deps: GuardDeps, given: string, lower: string | null, 
   return patchId(deps.git(['log', '-p', '--no-merges', '--no-color', '--no-ext-diff', lower + '..' + upper]).stdout).includes(own)
 }
 
-export interface JudgePolicy {
-  /** Model families a judge_model may name (models.json judges). */
-  judges: string[]
-  /** Runtime-neutral logical judge profile ids a Validation judge_profile: may name (models.json judgeProfiles). */
-  profiles: string[]
+/** The judge names of a models.json text; one that does not parse lists none. */
+function judgesOf(models: string): string[] {
+  try {
+    const { judges } = JSON.parse(models) as { judges?: unknown }
+    return Array.isArray(judges) ? judges.filter((j): j is string => typeof j === 'string' && /^[A-Za-z0-9._-]+$/.test(j)) : []
+  } catch {
+    return []
+  }
 }
 
 /** The judges built into this binary from the zhrn repository's models.json: the list a repository without its own models.json at the base judges against. */
-export const BUILTIN_JUDGES: readonly string[] = judgePolicyOf(JSON.stringify({ judges: builtinModels.judges })).judges
+export const BUILTIN_JUDGES: readonly string[] = judgesOf(JSON.stringify({ judges: builtinModels.judges }))
 
 // R8: models.json at the base replaces the built-in judges, so one that lists none can only be fixed by editing it.
 const JUDGES_EDIT = 'add "judges": ["' + BUILTIN_JUDGES.join('", "') + '"] (the built-in judges, or your own) to models.json and merge it to the default branch'
 
-/** The judge policy at a range base: models.json when the base has one, else the built-in judges (no profiles). */
 /** The judges at a range base: its models.json, else the built-in list only when the file is provably absent there (an unreadable one fails closed). */
-export function basePolicyOf(models: string | null, absent: boolean): JudgePolicy {
-  if (models !== null) return judgePolicyOf(models)
-  return absent ? { judges: [...BUILTIN_JUDGES], profiles: [] } : judgePolicyOf(null)
+export function judgesAtBase(models: string | null, absent: boolean): string[] {
+  if (models !== null) return judgesOf(models)
+  return absent ? [...BUILTIN_JUDGES] : []
 }
 
 /** Whether rev's tree resolves and holds no models.json; a tree read alone, so a missing blob does not count. */
@@ -961,26 +873,6 @@ function absentAt(deps: GuardDeps, rev: string, models: string | null): boolean 
   if (models !== null) return false
   const listed = deps.git(['ls-tree', '--name-only', rev, '--', 'models.json'])
   return listed.code === 0 && listed.stdout.trim() === ''
-}
-
-export function judgePolicyOf(models: string | null): JudgePolicy {
-  if (models === null) return { judges: [], profiles: [] }
-  try {
-    const parsed = JSON.parse(models) as { judges?: unknown; judgeProfiles?: unknown }
-    const legacy = Array.isArray(parsed.judges) ? parsed.judges.filter((j): j is string => typeof j === 'string' && /^[A-Za-z0-9._-]+$/.test(j)) : []
-    const profiles: string[] = []
-    if (parsed.judgeProfiles !== null && typeof parsed.judgeProfiles === 'object' && !Array.isArray(parsed.judgeProfiles)) {
-      for (const [id, value] of Object.entries(parsed.judgeProfiles)) {
-        // A profile id that repeats a judges family name would make one word mean both a model and a profile; the family wins.
-        if (legacy.includes(id) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || value === null || typeof value !== 'object' || Array.isArray(value)) continue
-        const profile = value as { tier?: unknown }
-        if (typeof profile.tier === 'string' && profile.tier.length > 0) profiles.push(id)
-      }
-    }
-    return { judges: legacy, profiles }
-  } catch {
-    return { judges: [], profiles: [] }
-  }
 }
 
 function lazy<T>(make: () => T): () => T {
@@ -1018,27 +910,15 @@ interface Gate {
   policy(): Promise<PolicyDomain[] | string>
 }
 
-/** A decision line the owner wrote through zhrn plan log: "- <stamp> — <phase> — decision — owner ...". */
-const OWNER_DECISION = /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — \S+ — decision — owner\b/
-
-/** The lines of a plan's ## Log section, up to the next ## heading. */
-function logLines(text: string): string[] {
-  const lines = text.split('\n')
-  const start = lines.indexOf('## Log')
-  if (start === -1) return []
-  const end = lines.findIndex((line, i) => i > start && line.startsWith('## '))
-  return lines.slice(start + 1, end === -1 ? lines.length : end)
-}
-
-/** The owner's text of an owner decision line: what follows the line's own "decision — owner <date>:" marker. */
-const OWNER_TEXT = /^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z — \S+ — decision — owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
+/** The text of an owner decision line, which zhrn plan log writes as "owner <date>: ...". */
+const OWNER_TEXT = /^owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
 
 /**
  * The owner text, trimmed, as whitespace- or backtick-delimited tokens, one trailing period dropped. An approval
  * is the whole text, so words before "approve" or after the phrase never approve.
  */
-function ownerTokens(line: string): string[] {
-  const text = OWNER_TEXT.exec(line)?.[1] ?? ''
+function ownerTokens(entry: LogEntry): string[] {
+  const text = OWNER_TEXT.exec(headLine(entry.text))?.[1] ?? ''
   return text.trim().replace(/\.$/, '').split(/[\s`]+/).filter((t) => t !== '')
 }
 
@@ -1069,9 +949,9 @@ function broaderIn(list: string[], glob: string): boolean {
 async function ownerApprovals(deps: GuardDeps, base: string, head: string, plans: ChangedPlan[]): Promise<(phrase: string[]) => boolean> {
   const texts: string[][] = []
   for (const plan of plans) {
-    const old = new Set(logLines((await readOld(deps, base, plan)) ?? ''))
-    for (const line of logLines((await readBlob(deps, head, plan.path)) ?? '')) {
-      if (!old.has(line) && OWNER_DECISION.test(line)) texts.push(ownerTokens(line))
+    const old = new Set(firstLog((await readOld(deps, base, plan)) ?? '').map((entry) => headLine(entry.raw)))
+    for (const entry of firstLog((await readBlob(deps, head, plan.path)) ?? '')) {
+      if (entry.kind === 'decision' && !old.has(headLine(entry.raw))) texts.push(ownerTokens(entry))
     }
   }
   return (phrase) => texts.some((t) => t.length === phrase.length && phrase.every((word, i) => t[i] === word))
@@ -1174,6 +1054,12 @@ async function policyAt(deps: GuardDeps, rev: string): Promise<PolicyDomain[] | 
   return typeof domains === 'string' ? POLICY_FILE + ' at ' + rev.slice(0, 12) + ' does not parse: ' + domains : domains
 }
 
+/** The refusal of a side whose format version this zhrn does not know, else null; where names the side. */
+function unknownVersion(slug: string, read: ReturnType<typeof readPlan> | null, where: string): Refusal | null {
+  if (read === null || read.ok || read.reason !== 'unsupported') return null
+  return { field: slug + ' ' + read.field, rule: 'line ' + read.line + where + ': ' + read.rule, next: 'zhrn --version, then install the zhrn release that wrote this plan' }
+}
+
 async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
   const changed = changes(deps, base, head)
   const plans = changed.plans
@@ -1198,8 +1084,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         if (upper === null) return none
         const lower = resolves(deps, base + '^{commit}')
         if (lower === null && resolves(deps, base + '^{tree}') === null) return none
-        const policy = basePolicyOf(models, absentAt(deps, base, models))
-        return { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
+        return { lower, upper, allow: judgesAtBase(models, absentAt(deps, base, models)), inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, false) }
       })
       const policy = lazy(async (): Promise<PolicyDomain[] | string> => {
         const domains = await policyAt(deps, base)
@@ -1243,8 +1128,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       const lower = await forkPoint()
       if (upper === null || lower === null) return
       const models = await readBlob(deps, lower, 'models.json')
-      const policy = basePolicyOf(models, absentAt(deps, lower, models))
-      range = { lower, upper, allow: policy.judges, profiles: policy.profiles, inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
+      range = { lower, upper, allow: judgesAtBase(models, absentAt(deps, lower, models)), inRange: (sha) => judgedShaInRange(deps, sha, lower, upper, true) }
     })
     return { lanePaths, noDefault: from === null, globs, exempt, prepare, judgeRange: () => range, policy }
   }
@@ -1268,22 +1152,25 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
 
   // A deleted plan with history is a removed block; the close move (completed/<slug>.md on the new side) is not.
   for (const path of changed.deleted) {
-    const slug = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '')
+    const slug = slugOf(path)
     // The close move only: completed/<slug>.md arrives in this same diff, added or renamed from this
     // very path; a rename from another plan would carry that plan's lines in place of these.
     const completed = COMPLETED_PLANS_DIR + '/' + slug + '.md'
     if (path.startsWith(ACTIVE_PLANS_DIR + '/') && plans.some((p) => p.path === completed && (p.status === 'A' || (p.status === 'R' && p.from === path)))) continue
     const oldText = await readBlob(deps, base, path)
     if (oldText === null) continue
-    const oldParsed = parseBlock(oldText)
-    if (oldParsed.ok || (oldParsed.reason === 'absent' && oldShapeEntries(oldText, '## Validation').length > 0)) {
+    const oldPlan = readPlan(oldText)
+    const unknown = unknownVersion(slug, oldPlan, ' of the deleted plan')
+    if (unknown !== null) {
+      refusals.push(unknown)
+    } else if (oldPlan.ok || (oldPlan.reason === 'absent' && readBody(oldText, 0).validation().length > 0)) {
       // git stash refuses a path git rm or git mv already took out of the index; checkout puts it back.
       refusals.push({ field: slug + ' block', rule: 'the plan was deleted; its committed lines are append-only', next: 'git checkout HEAD -- ' + path })
     }
   }
   for (const plan of plans) {
+    const slug = slugOf(plan.path)
     if (plan.special) {
-      const slug = plan.path.slice(plan.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
       refusals.push({ field: slug + ' block', rule: 'a plan is a regular file; this diff makes it, or changes it from, a symlink or gitlink (status ' + plan.status + ')', next: restore(plan.path) })
       continue
     }
@@ -1291,13 +1178,18 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     const text = await readBlob(deps, head, plan.path)
     if (text === null) continue
     const oldText = await readOld(deps, base, plan)
-    const parsed = parseBlock(text)
-    let oldParsed = oldText === null ? null : parseBlock(oldText)
-    const slug = plan.path.slice(plan.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
+    const parsed = readPlan(text)
+    const oldPlan = oldText === null ? null : readPlan(oldText)
+    const unknown = unknownVersion(slug, parsed, '') ?? unknownVersion(slug, oldPlan, ' of the committed plan')
+    if (unknown !== null) {
+      refusals.push(unknown)
+      continue
+    }
+    let oldBlock = oldPlan !== null && oldPlan.ok ? oldPlan.plan.block : null
     // migrate in place: the block migrate builds from the old text stands in as the old side, so a
     // byte-identical migrate adds nothing and any other line, field or close is judged as usual.
-    const gainsBlock = parsed.ok && oldText !== null && oldText !== '' && oldParsed !== null && !oldParsed.ok && oldParsed.reason === 'absent'
-    if (gainsBlock && text.slice(parsed.end) !== oldText) {
+    const gainsBlock = parsed.ok && oldText !== null && oldText !== '' && oldPlan !== null && !oldPlan.ok && oldPlan.reason === 'absent'
+    if (gainsBlock && text.slice(parsed.plan.end) !== oldText) {
       // The old body keeps its history (Validation entries included): a block goes on top of it unchanged.
       refusals.push({ field: slug + ' block', rule: 'a block was added over a changed plan body; the old text stays byte-identical under it (append-only)', next: restore(plan.path) })
       continue
@@ -1305,7 +1197,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     if (gainsBlock) {
       const { planMigration } = await import('./migrate')
       try {
-        oldParsed = { ok: true, block: planMigration(oldText).block, end: 0 }
+        oldBlock = planMigration(oldText).block
       } catch (e) {
         // Fail closed: a block migrate would not write is not judged as a new plan over old history.
         refusals.push({
@@ -1318,24 +1210,31 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     }
     const known = new Set<string>()
     const sides: Set<string>[] = []
+    let unknownParent: Refusal | null = null
     for (const parent of mergeParents()) {
       const theirs = await readOld(deps, parent, plan)
       // A parent without the plan is still a side: it holds no line.
-      const block = theirs === null ? null : parseBlock(theirs)
+      const side = theirs === null ? null : readPlan(theirs)
+      unknownParent ??= unknownVersion(slug, side, ' of a merge parent')
       // An old-shape parent's entries are known, but they are not record lines: its side of the block rules is empty.
-      const entries = block === null || theirs === null ? [] : block.ok ? block.block.records.map((r) => serializeRecord(r)) : oldShapeEntries(theirs, '## Validation')
-      for (const line of entries) known.add(line)
-      sides.push(new Set(block !== null && block.ok ? entries : []))
+      const lines = side !== null && side.ok ? side.plan.block.records.map((r) => serializeRecord(r)) : []
+      for (const line of lines) known.add(line)
+      if (theirs !== null && side !== null && !side.ok) for (const entry of readBody(theirs, 0).validation()) known.add(entry.raw)
+      sides.push(new Set(lines))
+    }
+    if (unknownParent !== null) {
+      refusals.push(unknownParent)
+      continue
     }
     // The lane and judge rules apply to judged lines only: a plan that adds none costs no further git read.
-    const oldRecords = new Set(oldParsed !== null && oldParsed.ok ? oldParsed.block.records.map((r) => serializeRecord(r)) : [])
-    const judged = !parsed.ok || parsed.block.records.some((r) => r.kind === 'v' && r.verdict !== 'BLOCKED' && r.verdict !== 'UNBLOCKED' && !oldRecords.has(serializeRecord(r)) && !known.has(serializeRecord(r)))
+    const oldRecords = new Set(oldBlock === null ? [] : oldBlock.records.map((r) => serializeRecord(r)))
+    const judged = !parsed.ok || parsed.plan.block.records.some((r) => r.kind === 'v' && r.verdict !== 'BLOCKED' && r.verdict !== 'UNBLOCKED' && !oldRecords.has(serializeRecord(r)) && !known.has(serializeRecord(r)))
     if (judged && gate === null) gate = await buildGate()
     const built = gate
     // R8 reads the judge range for a high-risk lane or a mode-full line only.
     const laneOf = (declared: Lane): Lane => (built === null || declared === 'high-risk' ? 'high-risk' : raiseLane(declared, built.lanePaths(), built.globs, built.exempt))
     const needsJudgeRange = parsed.ok
-      ? laneOf(parsed.block.lane) === 'high-risk' || parsed.block.records.some((r) => r.kind === 'v' && r.mode === 'full')
+      ? laneOf(parsed.plan.block.lane) === 'high-risk' || parsed.plan.block.records.some((r) => r.kind === 'v' && r.mode === 'full')
       : oldShapeNeedsJudgeRange(oldText ?? '', text, known, laneOf)
     if (built !== null && needsJudgeRange) {
       await built.prepare()
@@ -1358,7 +1257,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     if (!parsed.ok) {
       if (parsed.reason === 'malformed') {
         refusals.push({ field: slug + ' ' + parsed.field, rule: 'line ' + parsed.line + ': ' + parsed.rule, next: restore(plan.path) })
-      } else if (oldParsed !== null && oldParsed.ok) {
+      } else if (oldBlock !== null) {
         refusals.push({ field: slug + ' block', rule: 'the zhrn-plan block was removed', next: restore(plan.path) })
       } else {
         refusals.push(...checkOldShape(oldText ?? '', text, env))
@@ -1368,7 +1267,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     if (plan.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
       env.activeCopy = (await readBlob(deps, head, ACTIVE_PLANS_DIR + '/' + slug + '.md')) !== null
     }
-    refusals.push(...checkBlock(oldParsed !== null && oldParsed.ok ? oldParsed.block : null, parsed.block, env, text))
+    refusals.push(...checkBlock(oldBlock, parsed.plan.block, env, text))
   }
   printRefusals(ctx, refusals)
   return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
@@ -1382,14 +1281,20 @@ async function guardTrailer(mode: string, file: string, ctx: PlanContext, deps: 
     return EXIT.INTERNAL
   }
   const trailers: PlanTrailer[] = []
+  const unknown: Refusal[] = []
   for (const plan of changes(deps, 'HEAD', INDEX).plans) {
     const text = await readBlob(deps, INDEX, plan.path)
-    const parsed = text === null ? null : parseBlock(text)
-    if (parsed === null || !parsed.ok) continue
     const oldText = await readOld(deps, 'HEAD', plan)
-    const old = oldText === null ? null : parseBlock(oldText)
-    const slug = plan.path.slice(plan.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
-    trailers.push({ slug, phase: trailerPhase(old !== null && old.ok ? old.block : null, parsed.block) })
+    const next = text === null ? null : readPlan(text)
+    const old = oldText === null ? null : readPlan(oldText)
+    const slug = slugOf(plan.path)
+    const refusal = unknownVersion(slug, next, '') ?? unknownVersion(slug, old, ' of the committed plan')
+    if (refusal !== null) unknown.push(refusal)
+    else if (next !== null && next.ok) trailers.push({ slug, phase: trailerPhase(old !== null && old.ok ? old.plan.block : null, next.plan.block) })
+  }
+  if (unknown.length > 0) {
+    printRefusals(ctx, unknown)
+    return EXIT.REFUSED
   }
   if (mode === 'prepare') {
     const prepared = prepareMessage(message, trailers)

@@ -8,14 +8,13 @@ import * as guardModule from '../../../src/plan/guard'
 import { PLAN_HELP } from '../../../src/plan/index'
 import { migrate } from '../../../src/plan/migrate'
 import {
-  basePolicyOf,
   BUILTIN_JUDGES,
   checkBlock,
   checkOldShape,
   defaultGuardDeps,
   exemptGlobs,
   judgeModelAllowed,
-  judgePolicyOf,
+  judgesAtBase,
   proofIsTrivial,
   raiseLane,
   reviewGlobs,
@@ -125,6 +124,24 @@ describe('checkBlock: what a verb could have produced', () => {
     expect(rules(old, next, probe(), outsideLog)).toEqual(['demo base: changed; only new writes base'])
     const wrong = block(HEAD[0]!, 'base: ' + SHA + ' rc=1', ...HEAD.slice(2), ...P)
     expect(rules(old, wrong, probe(), text)).toEqual(['demo base: changed; only new writes base'])
+  })
+
+  test('the base decision line: trailing whitespace is free; a garbled dash, another place or a second ## Log is not', () => {
+    const old = block(HEAD[0]!, ...HEAD.slice(2), ...P)
+    const next = block(HEAD[0]!, 'base: ' + SHA2 + ' rc=1', ...HEAD.slice(2), ...P)
+    const baseline = '- 2026-12-08T05:31:00Z — build — decision — baseline: ' + SHA2 + ' proof rc=1'
+    const decision = '- 2026-12-08T10:00:00Z — plan — decision — base: none → ' + SHA2 + ' rc=1 from 1 Log baseline line(s) (zhrn plan base)'
+    const refusal = ['demo base: changed; only new writes base']
+    const answer = (...lines: string[]): string[] => rules(old, next, probe(), ['# demo', '', '## Log', baseline, ...lines, '', '## Validation', ''].join('\n'))
+    expect(answer(decision)).toEqual([])
+    expect(answer(decision + ' \t')).toEqual([])
+    expect(answer(decision + ' ', '  continued')).toEqual([])
+    expect(answer(decision.replaceAll('—', '\xe2\x80\x94'))).toEqual(refusal)
+    expect(answer(decision.replace('— plan —', '— plan/ —'))).toEqual(refusal)
+    expect(answer(decision.replace('— decision —', '— note —'))).toEqual(refusal)
+    expect(answer(decision + ' more')).toEqual(refusal)
+    for (const line of [decision + '\r- more', '- note\r' + decision]) expect(answer(line), JSON.stringify(line)).toEqual(refusal)
+    expect(answer('', '## Log', decision)).toEqual(refusal)
   })
 
   test('phase lines change only through new', () => {
@@ -319,32 +336,6 @@ describe('checkBlock: lane and judge rules', () => {
     expect(judgeModelAllowed('opusx', ['opus'])).toBe(false)
   })
 
-  test('R8: judgeProfiles decode as profile ids, never as judge models', () => {
-    const models = '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"},"broken":{"runtime":"pi"}}}'
-    expect(judgePolicyOf(models)).toEqual({ judges: ['opus'], profiles: ['capable'] })
-    expect(judgePolicyOf('{"judges":["opus"],"judgeProfiles":{"opus":{"tier":"default"}}}')).toEqual({ judges: ['opus'], profiles: [] })
-    expect(judgeModelAllowed('capable', ['opus'])).toBe(false)
-    expect(judgeModelAllowed('claude-opus-5-5', ['opus'])).toBe(true)
-  })
-
-  test('R8: a judgeProfiles id as judge_model is refused: judge_model names the model the judge ran on', () => {
-    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
-    const out = rules(hr, block(...HR, ...P3, v('APPROVED full independent capable ' + SHA + ' ' + H3)), probe({ judgeRange: () => range }))
-    expect(out[0]).toContain('R8: judge model capable is a judgeProfiles id; judge_model names the model the judge ran on (opus)')
-  })
-
-  test('R8: a judge_profile: on the Validation entry behind the line must be a judgeProfiles id', () => {
-    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
-    const p = probe({ judgeRange: () => range })
-    const next = block(...HR, ...P3, v('APPROVED full independent claude-opus-5-5 ' + SHA + ' ' + H3))
-    const entry = (profile: string, sha = SHA): string =>
-      ['# demo', '', '## Validation', '- 2026-12-09T00:00:00Z — phase `build` — verdict: APPROVED — mode: full', '  - judge: independent', '  - judge_model: claude-opus-5-5', '  - judge_profile: ' + profile, '  - judged_sha: ' + sha, ''].join('\n')
-    expect(rules(hr, next, p, entry('capable'))).toEqual([])
-    expect(rules(hr, next, probe({ judgeRange: () => range }), entry('frontier'))[0]).toContain('R8: judge_profile frontier is not in judgeProfiles of models.json: capable')
-    // An entry for another judged sha is not the evidence behind this line.
-    expect(rules(hr, next, probe({ judgeRange: () => range }), entry('frontier', SHA2))).toEqual([])
-  })
-
   test('R8: a judged sha outside the range is refused', () => {
     const out = rules(hr, block(...HR, ...P3, v('APPROVED full independent opus ' + SHA2 + ' ' + H3)))
     expect(out[0]).toContain('R8: judged sha bbbbbbbbbbbb is not in the range')
@@ -361,14 +352,14 @@ describe('checkBlock: lane and judge rules', () => {
     const root = JSON.parse(readFileSync(join(import.meta.dir, '../../../../models.json'), 'utf8')) as { judges: string[] }
     expect([...BUILTIN_JUDGES]).toEqual(root.judges)
     expect(BUILTIN_JUDGES).toContain('opus')
-    expect(basePolicyOf(null, true)).toEqual({ judges: root.judges, profiles: [] })
-    expect(basePolicyOf('{"judges":["sonnet"]}', false)).toEqual({ judges: ['sonnet'], profiles: [] })
-    expect(basePolicyOf('{"tiers":{}}', false)).toEqual({ judges: [], profiles: [] })
-    expect(basePolicyOf('not json', false)).toEqual({ judges: [], profiles: [] })
+    expect(judgesAtBase(null, true)).toEqual(root.judges)
+    expect(judgesAtBase('{"judges":["sonnet"],"judgeProfiles":{"capable":{"tier":"default"}}}', false)).toEqual(['sonnet'])
+    expect(judgesAtBase('{"tiers":{}}', false)).toEqual([])
+    expect(judgesAtBase('not json', false)).toEqual([])
   })
 
   test('R8: a models.json that cannot be read at the base (not provably absent) fails closed, never the built-in judges', () => {
-    expect(basePolicyOf(null, false)).toEqual({ judges: [], profiles: [] })
+    expect(judgesAtBase(null, false)).toEqual([])
   })
 
   test('R8: a models.json that lists no judges names the edit to make, never git fetch origin', () => {
@@ -577,6 +568,21 @@ describe('checkOldShape: an unmigrated five-section plan is still guarded', () =
     expect(out[0]).toContain('R4: lane normal requires proof classes output,unit; missing unit')
   })
 
+  test('only a line feed ends a line of an entry, and the last proof_classes: on a line counts', () => {
+    const classes = '  - proof_classes: output, unit'
+    const guarded = (line: string, p?: Probe): string[] => oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY.replace(classes, line)]), p)
+    for (const end of ['\r', '\u2028', '\u2029']) {
+      const [missing, ...more] = guarded('  - x' + end + classes)
+      expect(missing, JSON.stringify(end)).toContain('R4: lane normal requires proof classes output,unit; missing output,unit')
+      expect(more).toEqual([])
+      const p = probe()
+      expect(guarded(classes + end + '  - `bun evil`', p)).toEqual([])
+      expect(p.ran, JSON.stringify(end)).toEqual(['bun test'])
+    }
+    expect(guarded(classes + ' proof_classes: output')[0]).toContain('missing unit')
+    expect(guarded('  - proof_classes: output proof_classes: output, unit\r')).toEqual([])
+  })
+
   test('R8: a high-risk entry must carry judge, judge_model and judged_sha', () => {
     const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration')
     const out = oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent]))
@@ -590,17 +596,9 @@ describe('checkOldShape: an unmigrated five-section plan is still guarded', () =
     expect(check('a'.repeat(64))[0]).toContain('is not in the range')
   })
 
-  test('R8: a judge_profile: sub-bullet must be a judgeProfiles id at the range base', () => {
-    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
-    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
-    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent + '\n  - judge_profile: capable']), probe({ judgeRange: () => range }))).toEqual([])
-    const out = oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent + '\n  - judge_profile: frontier']), probe({ judgeRange: () => range }))
-    expect(out[0]).toContain('R8: judge_profile frontier is not in judgeProfiles of models.json: capable')
-  })
-
   test('R8: an old-shape high-risk entry checks the model family and judged_sha range', () => {
-    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA + '\n  - judge_profile: capable'
-    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], profiles: ['capable'], inRange: (sha) => sha === SHA }
+    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
+    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], inRange: (sha) => sha === SHA }
     const badModel = independent.replace('judge_model: claude-opus-5-5', 'judge_model: claude-sonnet-5-5')
     expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [badModel]), probe({ judgeRange: () => range }))[0]).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
     const stale = independent.replace('judged_sha: ' + SHA, 'judged_sha: ' + SHA2)
@@ -1175,6 +1173,49 @@ describe('runGuard', () => {
     expect(range.err).toContain('R6 SELF-GRANT')
   })
 
+  test('R6 SELF-GRANT: only a decision line that is new in the first ## Log approves', async () => {
+    const r = repo()
+    const SEED = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
+    const OWNER = '- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve Review-exempt scripts/ci/**'
+    const agents = (list: string): void => {
+      writeFileSync(join(r.dir, 'AGENTS.md'), '- Review-exempt paths: ' + list + '\n')
+      r.git('add', 'AGENTS.md')
+    }
+    /** Whether --staged and --range both take the widened list, the plan body going from old to next. */
+    const approves = async (old: string, next: string): Promise<boolean> => {
+      agents('cli/package.json')
+      r.plan(planText(...HEAD, ...OKP) + old)
+      r.git('commit', '-q', '--allow-empty', '-m', 'docs: seed')
+      const seeded = r.git('rev-parse', 'HEAD')
+      agents('cli/package.json, scripts/ci/**')
+      r.plan(planText(...HEAD, ...OKP) + next)
+      const staged = await r.guard('--staged')
+      r.git('commit', '-q', '-m', 'docs: widen')
+      const range = await r.guard('--range', seeded + '..HEAD')
+      for (const out of [staged, range]) if (out.code !== 0) expect(out.err).toContain('R6 SELF-GRANT: adds scripts/ci/**')
+      expect(range.code).toBe(staged.code)
+      return staged.code === 0
+    }
+    expect(await approves(SEED, SEED + OWNER + '\n')).toBe(true)
+    expect(await approves(SEED, SEED + OWNER + ' \n  continued\n')).toBe(true)
+    expect(await approves(SEED, SEED + OWNER + '\r\n')).toBe(true)
+    expect(await approves(SEED, SEED + OWNER + '\r\n  continued\n')).toBe(true)
+    // an approval already committed is spent, whatever changes around it
+    expect(await approves(SEED + OWNER + '\n', SEED + OWNER + '\n- more\n')).toBe(false)
+    expect(await approves(SEED + OWNER + ' \n  continued\n', SEED + OWNER + ' \n')).toBe(false)
+    expect(await approves(SEED + OWNER + ' \n', SEED + OWNER + ' \n  continued\n')).toBe(false)
+    expect(await approves(SEED + OWNER + '\n', SEED + OWNER + ' \n  continued\n')).toBe(false)
+    // another kind, or another section
+    for (const kind of ['note', 'done', 'blocked']) expect(await approves(SEED, SEED + OWNER.replace('— decision —', '— ' + kind + ' —') + '\n'), kind).toBe(false)
+    expect(await approves(SEED, SEED + '\n## Log\n' + OWNER + '\n')).toBe(false)
+    expect(await approves(SEED, SEED + '\n## Validation\n' + OWNER + '\n')).toBe(false)
+    // any place approves; a garbled dash does not, with or without a real one elsewhere in the plan
+    for (const place of ['/build', 'build/', 'build/t1']) expect(await approves(SEED, SEED + OWNER.replace('— build —', '— ' + place + ' —') + '\n'), place).toBe(true)
+    const garbled = OWNER.replaceAll('—', '\xe2\x80\x94')
+    expect(await approves(SEED, SEED + garbled + '\n')).toBe(false)
+    expect(await approves('\n## Log\n', '\n## Log\n' + garbled + '\n')).toBe(false)
+  })
+
   test('R6 SELF-GRANT: an owner line approves only the exact glob it names; a shrunk High-risk or Always-review list needs one too', async () => {
     const r = repo()
     const LOG = '\n## Log\n- 2026-12-18T00:00:00Z — build — start — seed\n'
@@ -1428,7 +1469,8 @@ describe('runGuard', () => {
     expect((await r.guard()).err).toContain('refused: demo block: the zhrn-plan block was removed')
   })
 
-  test('R8 staged: an old-shape high-risk entry with a valid judge_profile resolves the judge range', async () => {
+  test('R8 staged: an old-shape high-risk entry with an allowed judge resolves the judge range', async () => {
+    // G3 of core-plan-model: a judge_profile: line is not checked, whatever judgeProfiles lists
     const r = repo()
     writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
     r.git('add', 'models.json')
@@ -1436,7 +1478,7 @@ describe('runGuard', () => {
     r.git('commit', '-q', '-m', 'docs(plan): old shape')
     r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
     const head = r.git('rev-parse', 'HEAD')
-    const entry = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + head + '\n  - judge_profile: capable'
+    const entry = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + head + '\n  - judge_profile: frontier'
     r.plan(oldPlan('high-risk', [entry]))
     const out = await r.guard('--staged')
     expect(out.err).toBe('')
@@ -1445,13 +1487,13 @@ describe('runGuard', () => {
 
   test('R8 staged: an old-shape high-risk entry rejects a disallowed model and an out-of-range sha', async () => {
     const r = repo()
-    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
+    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"]}\n')
     r.git('add', 'models.json')
     r.plan(oldPlan('high-risk', []))
     r.git('commit', '-q', '-m', 'docs(plan): old shape')
     r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
     const head = r.git('rev-parse', 'HEAD')
-    const entry = (model: string, sha: string): string => '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: ' + model + '\n  - judged_sha: ' + sha + '\n  - judge_profile: capable'
+    const entry = (model: string, sha: string): string => '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: ' + model + '\n  - judged_sha: ' + sha
     r.plan(oldPlan('high-risk', [entry('claude-sonnet-5-5', head)]))
     expect((await r.guard('--staged')).err).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
     r.plan(oldPlan('high-risk', [entry('claude-opus-5-5', r.git('rev-parse', 'HEAD~1'))]))
@@ -1851,6 +1893,17 @@ describe('pilot-fixes R4: guard and wrapper gaps', () => {
     }
     // one function, not two copies: the wrapper re-exports the guard's parser
     expect(formal.parseFormalArgs).toBe(guardModule.parseFormalArgs)
+  })
+
+  test('entryWord: a judge value follows its colon after spaces or tabs only, and the first line decides', () => {
+    const full = ENTRY.replace('mode: gate', 'mode: full').replace('judge: same-session', 'judge: independent\n  - judge_model: opus\n  - judged_sha: ' + SHA)
+    const answer = (entry: string): string[] => oldRules(oldPlan('normal', []), oldPlan('normal', [entry]))
+    expect(answer(full)).toEqual([])
+    expect(answer(full.replace('judge: ', 'judge:\t `').replace('independent', 'independent`'))).toEqual([])
+    expect(answer(full.replace('judge: ', 'judge:\xa0'))).toEqual(['demo Validation build: R8: no judge: independent sub-bullet'])
+    expect(answer(full.replace('judge_model: ', 'judge_model:\xa0'))).toEqual(['demo Validation build: R8: no judge_model: sub-bullet'])
+    // G2: an empty first line decides, a later one with a value does not
+    expect(answer(full.replace('  - judged_sha:', '  - judged_sha:\n  - judged_sha:'))).toEqual(['demo Validation build: R8: no judged_sha: sub-bullet'])
   })
 
   test('entryPhase: an old-shape entry names its phase on a word boundary only', () => {

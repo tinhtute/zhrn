@@ -252,6 +252,13 @@ export function parseBlock(text: string): ParseResult {
       if (lead[2] !== '') return { ok: false, reason: 'malformed', line: 1, field: 'line', rule: 'the block must open the file on line 1' }
       return { ok: false, reason: 'malformed', line: text.startsWith('---\r') ? 1 : 2, field: 'line', rule: 'must use LF line endings' }
     }
+    const lines = text.slice(lead[0].length).split('\n')
+    const isDelimiter = (at: number): boolean => lines[at] === DELIMITER || lines[at] === `${DELIMITER}\r`
+    for (let at = 1; isDelimiter(0) && at < lines.length && !isDelimiter(at); at += 1) {
+      if (!(lines[at] as string).startsWith('zhrn-plan:') || (at === 1 && lines[at] === MARKER)) continue
+      const above = lead[0].split('\n').length - 1
+      return { ok: false, reason: 'unsupported', line: above + at + 1, field: 'zhrn-plan', rule: `this zhrn reads only ${MARKER} on line 2, install a newer zhrn` }
+    }
     const line = text.startsWith(`${DELIMITER}\n`) ? 2 : 1
     return { ok: false, reason: 'absent', line, field: 'block', rule: `the plan must open with ${DELIMITER} and ${MARKER}` }
   }
