@@ -58,10 +58,10 @@ bash scripts/ci/test-plan-consumer.sh && bash scripts/ci/test-plan-merge.sh && b
 # [local] Before/after measurement: bench-plan.sh --check covers the replay fixtures, `--check effort` and `--check tokens` build zhrn from cli/
 bash scripts/ci/bench-plan.sh --check && bash scripts/ci/bench-plan.sh --check effort && bash scripts/ci/bench-plan.sh --check tokens
 
-# [CI] Formal domain `installer` of .monows/proof-policy.json: its checks pass, fail on a broken copy, and its records agree — .github/workflows/cli-ci.yml, job `formal-domain`
-for m in --record --clean --broken; do bash scripts/ci/test-formal-domain.sh $m installer || break; done
+# [CI] Formal domains `installer` and `risk` of .monows/proof-policy.json: their checks pass, fail on a broken copy, and their records agree — .github/workflows/cli-ci.yml, job `formal-domain`
+for d in installer risk; do for m in --record --clean --broken; do bash scripts/ci/test-formal-domain.sh $m $d || break 2; done; done
 
-# [local] Formal pilot: each fast-check and TLA-ts check under cli/tests/formal and its broken variant, within 240 s; `--check-report` checks .monows/research/tla-ts/README.md (CI runs only the installer domain's modules)
+# [local] Formal pilot: each fast-check and TLA-ts check under cli/tests/formal and its broken variant, within 240 s; `--check-report` checks .monows/research/tla-ts/README.md (CI runs only the modules of the formal domains)
 bash scripts/ci/test-formal-pilot.sh && bash scripts/ci/test-formal-pilot.sh --check-report
 
 # [CI] Runner-relative latency gate (R4) — .github/workflows/cli-ci.yml, job `plan-latency-gate` (report-only on ubuntu-latest: a miss does not fail the job; macOS is gated locally); the plan guard over the PR range (R13) — job `plan-guard-range`

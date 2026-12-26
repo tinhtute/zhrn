@@ -1,0 +1,6 @@
+{
+  "file": "cli/src/check/risk.ts",
+  "from": "  const agents = git(['show', `${baseRef}:AGENTS.md`])",
+  "to": "  const agents = git(['show', `${sha}:AGENTS.md`])",
+  "shows": "check-risk/facts.fc.ts (violation)"
+}
