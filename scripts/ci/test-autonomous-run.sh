@@ -335,7 +335,11 @@ mode_merge() {
   echo 'ready, and more' >app.txt
   commit 'change the app after the verdict' >/dev/null
   rollup "$green"; refused 'a fix PR changed after the verdict' review
-  job output full same-session; refused 'a fix PR its author judged' review
+  job output
+  sed -i.bak 's/ full independent / full same-session /' "$plan_file"
+  rm "$plan_file.bak"
+  commit 'judge the fix myself' >/dev/null
+  rollup "$green"; refused 'a fix PR its author judged' review
   start live; iterate; gate; approve "$(git rev-parse HEAD)"; rollup "$green"; refused 'a fix PR on a run that deploys' until
   ok "allowed with all four, or two for a fix PR, refused without any one of them"
 }
