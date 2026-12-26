@@ -27,6 +27,9 @@
 - `zhrn runtime detect` drops the `kind` field: the text output no longer prints `(code)` or `(profile)` after the profile name, and `--json` has no `kind`. The pi, rex and herdr operations name the commands to run instead of the removed adapters.
 - `scripts/reinstall-all.sh` reports an agent this repository dropped that is still installed.
 
+### Fixed
+- `zhrn update` no longer loses a `.monows/WORKFLOW.md` it does not manage, in a repository without an install or after an uninstall gave the file back. It saves the original as `zhrn install` does, so `zhrn uninstall` restores it, and refuses when another original is already saved there.
+
 ## 0.49.0 — 2026-12-21
 
 ### Fixed

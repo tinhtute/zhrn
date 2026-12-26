@@ -8,7 +8,6 @@ import { array, constant, constantFrom, oneof, property, record, tuple, type Arb
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type * as Install from '../../../src/installer/install'
-import { loadBaseManifest } from '../../../src/installer/manifest'
 import { ORIGINAL_DIR, originalFileNames } from '../../../src/installer/paths'
 import type * as Uninstall from '../../../src/installer/uninstall'
 import type * as Update from '../../../src/installer/update'
@@ -21,6 +20,8 @@ type Command = 'install' | 'update' | 'uninstall'
 type Step = Command | { readonly edit: typeof WORKFLOW | typeof PROJECT; readonly text: string | null }
 
 const command: Arbitrary<Command> = constantFrom('install', 'update', 'uninstall')
+/** What brings zhrn into the repository: update does it too. */
+const first: Arbitrary<Command> = constantFrom('install', 'update')
 /** The user writes the file or, with null, deletes it. */
 const edit: Arbitrary<Step> = record({ edit: constantFrom(WORKFLOW, PROJECT), text: constantFrom('edited\n', 'edited again\n', null) })
 /** At least one file of the consumer's own, so a run always has something to lose. */
@@ -28,11 +29,8 @@ const owned: Arbitrary<Scenario> = tuple(scenario, constantFrom('mine\n', 'no ne
 
 function run(m: Installer, root: string, step: Step): void {
   if (step === 'install') m.installProject(root)
-  else if (step === 'update') {
-    // Open bug update-uninstalled (TRIAGE.md): update overwrites a WORKFLOW.md that zhrn does
-    // not manage and saves nothing. Drop this condition when it is fixed.
-    if (loadBaseManifest(root).files.has(WORKFLOW)) m.updateProject(root)
-  } else if (step === 'uninstall') m.uninstallProject(root)
+  else if (step === 'update') m.updateProject(root)
+  else if (step === 'uninstall') m.uninstallProject(root)
   else if (step.text === null) rmSync(join(root, step.edit), { force: true })
   else writeAt(root, step.edit, step.text)
 }
@@ -48,11 +46,11 @@ const saved = (root: string, path: string, content: string): boolean => original
 
 export function preservedProps(m: Installer): Record<string, Prop> {
   return {
-    // Files from before the first install are byte for byte the same after install, any
-    // install, update (while installed) and uninstall commands, and a last uninstall.
-    preserved: property(owned, array(command, { maxLength: 5 }), (s, middle) => {
+    // Files from before the first install or update are byte for byte the same after any
+    // install, update and uninstall commands, and a last uninstall.
+    preserved: property(owned, first, array(command, { maxLength: 5 }), (s, start, middle) => {
       const root = makeRepo(s)
-      for (const step of ['install', ...middle, 'uninstall'] as const) run(m, root, step)
+      for (const step of [start, ...middle, 'uninstall'] as const) run(m, root, step)
       return untouched(root, s)
     }),
     // Not vacuous: install really replaces the consumer's WORKFLOW.md.
@@ -71,15 +69,15 @@ export function editsProps(m: Installer): Record<string, Prop> {
     // With edits and deletions of the managed docs in between, uninstall may keep the edited file
     // or leave a deleted one out, but the consumer's bytes stay at their path or in that path's
     // saved original after every step.
-    originalSurvivesEdits: property(owned, array(oneof(command, edit), { maxLength: 6 }), (s, middle) => {
+    originalSurvivesEdits: property(owned, first, array(oneof(command, edit), { maxLength: 6 }), (s, start, middle) => {
       const root = makeRepo(s)
       const owed = new Map([WORKFLOW, PROJECT].flatMap((path) => (s.files[path] === undefined ? [] : [[path, s.files[path]] as const])))
       // The files an uninstall gave back: an edit there is the consumer's, and is owed from then on;
       // after a deletion nothing is.
       const home = new Set<string>()
-      for (const step of ['install', ...middle, 'uninstall'] as const) {
+      for (const step of [start, ...middle, 'uninstall'] as const) {
         run(m, root, step)
-        if (step === 'install') home.clear()
+        if (step === 'install' || step === 'update') home.clear()
         else if (typeof step === 'object' && home.has(step.edit)) {
           if (step.text === null) owed.delete(step.edit)
           else owed.set(step.edit, step.text)
