@@ -80,6 +80,9 @@ describe('update and check', () => {
     const update = run(['update', '--root', root])
     expect(update.status).toBe(0)
     expect(readFileSync(workflow, 'utf8')).not.toBe('edited\n')
+    // An installed file is zhrn's: an edit of it is no original.
+    expect(update.stdout).toContain('refreshed      .monows/WORKFLOW.md\n')
+    expect(existsSync(join(root, ORIGINAL_DIR, originalFileNames('.monows/WORKFLOW.md')[0]!))).toBe(false)
   })
 
   test('update saves a WORKFLOW.md zhrn does not manage, and uninstall gives it back', () => {
@@ -98,7 +101,7 @@ describe('update and check', () => {
       writeFileSync(workflow, 'mine, no final newline')
       const update = run(['update', '--root', root], config)
       expect(update.status).toBe(0)
-      expect(update.stdout).toContain('replaced       .monows/WORKFLOW.md (yours is saved; uninstall gives it back)')
+      expect(update.stdout).toContain('replaced       .monows/WORKFLOW.md (the old file is saved; uninstall gives it back)')
       expect(readFileSync(join(root, ORIGINAL_DIR, originalFileNames('.monows/WORKFLOW.md')[0]!), 'utf8')).toBe('mine, no final newline')
       expect(run(['update', '--root', root], config).stdout).not.toContain('WORKFLOW.md')
       expect(run(['uninstall', '--root', root], config).stdout).toContain('restored   .monows/WORKFLOW.md (pre-install original)')
@@ -147,8 +150,42 @@ describe('update and check', () => {
     const before = snapshot(root)
     const update = run(['update', '--root', root, '--force'], config)
     expect(update.status).toBe(1)
-    expect(update.stdout + update.stderr).toContain('already holds another original')
+    expect(update.stdout + update.stderr).toContain('already holds an original')
     expect(snapshot(root)).toEqual(before)
+  })
+
+  test('after a lost manifest update repairs the install when nothing can be lost, and uninstall restores the original', () => {
+    for (const moved of [false, true]) {
+      const root = fixtureRoot()
+      const config = configHome()
+      mkdirSync(join(root, '.monows'))
+      writeFileSync(join(root, '.monows/WORKFLOW.md'), 'first\n')
+      install(root, config)
+      unlinkSync(join(root, '.zhrn/base/manifest.json'))
+      if (moved) unlinkSync(join(root, '.monows/WORKFLOW.md'))
+      expect(run(['update', '--root', root], config).status).toBe(0)
+      expect(run(['uninstall', '--root', root], config).stdout).toContain('restored   .monows/WORKFLOW.md (pre-install original)')
+      expect(readFileSync(join(root, '.monows/WORKFLOW.md'), 'utf8')).toBe('first\n')
+    }
+  })
+
+  test('after a lost manifest a WORKFLOW.md the user wrote is saved, though the ledger says zhrn created it', () => {
+    const root = fixtureRoot()
+    const config = install(root)
+    unlinkSync(join(root, '.zhrn/base/manifest.json'))
+    writeFileSync(join(root, '.monows/WORKFLOW.md'), 'mine\n')
+    expect(run(['update', '--root', root], config).status).toBe(0)
+    expect(run(['uninstall', '--root', root], config).status).toBe(0)
+    expect(readFileSync(join(root, '.monows/WORKFLOW.md'), 'utf8')).toBe('mine\n')
+  })
+
+  test('a .gitignore the user adds after that update keeps its lines', () => {
+    const root = fixtureRoot()
+    const config = configHome()
+    expect(run(['update', '--root', root], config).status).toBe(0)
+    writeFileSync(join(root, '.gitignore'), 'dist\n/.zhrn/\n')
+    expect(run(['uninstall', '--root', root], config).status).toBe(0)
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('dist\n/.zhrn/\n')
   })
 
   test('update leaves an identical workflow untouched and force says it rewrote it', () => {

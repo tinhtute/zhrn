@@ -30,6 +30,6 @@ Checks: the `gitignoreBytes` and `emptyAgents` properties of `uninstallProps`
 update-uninstalled (fixed): `zhrn update` overwrote a `.monows/WORKFLOW.md` that zhrn did not manage and
 saved no copy, in a repository without an install and after an uninstall that gave the file back. Update now
 records the origins and saves the originals as install does when the manifest has no row for `WORKFLOW.md`,
-and refuses when another original is already saved. Checks: `preserved` and `originalSurvivesEdits` start with
+and refuses to overwrite the file when an original is already saved. Checks: `preserved` and `originalSurvivesEdits` start with
 install or update and run update without a condition; unit tests in `cli/tests/unit/installer/update.test.ts`
 ("update saves a WORKFLOW.md zhrn does not manage…").
