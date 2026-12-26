@@ -84,15 +84,15 @@ export function managedOriginalPaths(): string[] {
   return [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET, GITATTRIBUTES_TARGET, ...retiredLegacyPaths]
 }
 
-function hasOriginal(root: string, path: string): boolean {
+export function hasOriginal(root: string, path: string): boolean {
   return originalFileNames(path).some((name) => existsSync(statePath(root, `${ORIGINAL_DIR}/${name}`)))
 }
 
-function originalDestination(path: string): string {
+export function originalDestination(path: string): string {
   return `${ORIGINAL_DIR}/${originalFileNames(path)[0]}`
 }
 
-function decideOrigins(root: string, ledger: OwnershipLedger): void {
+export function decideOrigins(root: string, ledger: OwnershipLedger): void {
   for (const path of [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET]) {
     ledger.record(KIND_FILE, path, existsSync(join(root, path)) ? ORIGIN_PREEXISTING : 'created_by_installer')
   }
@@ -102,7 +102,7 @@ function decideOrigins(root: string, ledger: OwnershipLedger): void {
   }
 }
 
-function captureOriginalOperations(root: string, ledger: OwnershipLedger, operations: Operation[]): void {
+export function captureOriginalOperations(root: string, ledger: OwnershipLedger, operations: Operation[]): void {
   for (const path of [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET]) {
     if (ledger.get(KIND_FILE, path) !== ORIGIN_PREEXISTING || hasOriginal(root, path)) continue
     if (!existsSync(join(root, path))) continue

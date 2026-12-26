@@ -82,6 +82,75 @@ describe('update and check', () => {
     expect(readFileSync(workflow, 'utf8')).not.toBe('edited\n')
   })
 
+  test('update saves a WORKFLOW.md zhrn does not manage, and uninstall gives it back', () => {
+    for (const before of ['nothing', 'install and uninstall', 'an uninstall that kept PROJECT.md']) {
+      const root = fixtureRoot()
+      const config = configHome()
+      const workflow = join(root, '.monows/WORKFLOW.md')
+      mkdirSync(join(root, '.monows'))
+      if (before !== 'nothing') {
+        install(root, config)
+        if (before.endsWith('PROJECT.md')) writeFileSync(join(root, '.monows/PROJECT.md'), 'edited\n')
+        expect(run(['uninstall', '--root', root], config).status).toBe(0)
+        expect(existsSync(workflow)).toBe(false)
+        mkdirSync(join(root, '.monows'), { recursive: true })
+      }
+      writeFileSync(workflow, 'mine, no final newline')
+      const update = run(['update', '--root', root], config)
+      expect(update.status).toBe(0)
+      expect(update.stdout).toContain('replaced       .monows/WORKFLOW.md (yours is saved; uninstall gives it back)')
+      expect(readFileSync(join(root, ORIGINAL_DIR, originalFileNames('.monows/WORKFLOW.md')[0]!), 'utf8')).toBe('mine, no final newline')
+      expect(run(['update', '--root', root], config).stdout).not.toContain('WORKFLOW.md')
+      expect(run(['uninstall', '--root', root], config).stdout).toContain('restored   .monows/WORKFLOW.md (pre-install original)')
+      expect(readFileSync(workflow, 'utf8')).toBe('mine, no final newline')
+    }
+  })
+
+  test('what update writes into a repository zhrn does not manage goes with uninstall, byte for byte', () => {
+    for (const files of [{}, { 'AGENTS.md': '# Agents\n', '.gitignore': 'dist' }, { 'AGENTS.md': 'x', '.monows/PROJECT.md': 'mine\n', '.monows/WORKFLOW.md': '' }]) {
+      const root = fixtureRoot()
+      const config = configHome()
+      mkdirSync(join(root, '.monows'))
+      for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text)
+      expect(run(['update', '--root', root], config).status).toBe(0)
+      expect(run(['uninstall', '--root', root], config).stdout).toContain('nothing else was touched')
+      expect(snapshot(root)).toEqual(new Map(Object.entries(files)))
+    }
+  })
+
+  test('a file the user adds after that update is not taken for one zhrn created', () => {
+    const root = fixtureRoot()
+    const config = configHome()
+    expect(run(['update', '--root', root], config).status).toBe(0)
+    writeFileSync(join(root, 'AGENTS.md'), '# Agents\n')
+    expect(run(['update', '--root', root], config).status).toBe(0)
+    expect(run(['uninstall', '--root', root], config).status).toBe(0)
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe('# Agents\n')
+  })
+
+  test('a WORKFLOW.md that update created goes with uninstall', () => {
+    const root = fixtureRoot()
+    const config = configHome()
+    expect(run(['update', '--root', root], config).stdout).toContain('refreshed      .monows/WORKFLOW.md\n')
+    expect(run(['uninstall', '--root', root], config).stdout).toContain('removed    .monows/WORKFLOW.md')
+    expect(existsSync(join(root, '.monows/WORKFLOW.md'))).toBe(false)
+  })
+
+  test('update refuses an unmanaged WORKFLOW.md when another original is already saved, and writes nothing', () => {
+    const root = fixtureRoot()
+    const config = configHome()
+    mkdirSync(join(root, '.monows'))
+    writeFileSync(join(root, '.monows/WORKFLOW.md'), 'first\n')
+    install(root, config)
+    unlinkSync(join(root, '.zhrn/base/manifest.json'))
+    writeFileSync(join(root, '.monows/WORKFLOW.md'), 'second\n')
+    const before = snapshot(root)
+    const update = run(['update', '--root', root, '--force'], config)
+    expect(update.status).toBe(1)
+    expect(update.stdout + update.stderr).toContain('already holds another original')
+    expect(snapshot(root)).toEqual(before)
+  })
+
   test('update leaves an identical workflow untouched and force says it rewrote it', () => {
     const root = fixtureRoot()
     const config = install(root)

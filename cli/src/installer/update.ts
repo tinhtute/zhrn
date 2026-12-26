@@ -3,9 +3,9 @@ import { join, resolve } from 'node:path'
 import { executeTransaction, type Operation } from '../transaction/plan'
 import { agentsBlockOf, AgentsMarkerError, applyAgentsBlock, canonicalAgentsBlock, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, orphanBeginLine, sha256 } from '../projection/documents'
 import { loadBaseManifest, serializeBaseManifest } from './manifest'
-import { loadOwnershipWithLegacySeed } from './ownership'
+import { KIND_FILE, loadOwnershipWithLegacySeed } from './ownership'
 import { AGENTS_TARGET, assertDistinctOriginalNames, GITIGNORE_TARGET, MANIFEST_FILE, OWNERSHIP_FILE, PROJECT_TARGET, TOOL_NAME, WORKFLOW_TARGET } from './paths'
-import { managedOriginalPaths } from './install'
+import { captureOriginalOperations, decideOrigins, hasOriginal, managedOriginalPaths, originalDestination } from './install'
 import { assertMigratable, LegacyStateError, migrateAgentsText, migrateGitignore, pruneLegacyState, relocateOperations } from './legacy'
 import { planRetirement, retiredLegacyPaths } from './retirement'
 import { register } from './registry'
@@ -123,6 +123,20 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   const currentBase = loadBaseManifest(root)
   const ledger = loadOwnershipWithLegacySeed(root, [WORKFLOW_TARGET, PROJECT_TARGET, ...retiredLegacyPaths], currentBase.files)
   const gitignoreMigrated = migrateGitignore(gitignoreCurrentText, ledger)
+  // No row for WORKFLOW.md: the files are the consumer's, so their origins and bytes are saved as install saves them.
+  const unmanaged = !currentBase.files.has(WORKFLOW_TARGET)
+  const saves: Operation[] = []
+  if (unmanaged) {
+    if (existsSync(join(root, WORKFLOW_TARGET)) && hasOriginal(root, WORKFLOW_TARGET)) {
+      output += `refused    ${WORKFLOW_TARGET}: ${TOOL_NAME} does not manage this file, and ${originalDestination(WORKFLOW_TARGET)} already holds another original. Move one of them away, then rerun. Nothing was written.\n`
+      throw new UpdateError(`${WORKFLOW_TARGET} would be lost: its original is already taken`, output)
+    }
+    ledger.remove(KIND_FILE, WORKFLOW_TARGET)
+    decideOrigins(root, ledger)
+    // Unlike install, update creates neither of these.
+    for (const path of [AGENTS_TARGET, GITIGNORE_TARGET]) if (!existsSync(join(root, path))) ledger.remove(KIND_FILE, path)
+    captureOriginalOperations(root, ledger, saves)
+  }
   // Plan hooks an earlier install wrote are refreshed like the docs; a repo without them gets none here.
   const probed = probeGit(root)
   const hooks: { wiring: GitWiring; recorded: HookHashes } | undefined = probed !== undefined && (hasRecordedHooks(ledger) ||
@@ -131,7 +145,7 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
     : undefined
   if (hooks !== undefined) recordHookHashes(ledger)
   const retirement = planRetirement(root, currentBase.files, ledger)
-  const operations: Operation[] = [...retirement.operations]
+  const operations: Operation[] = [...saves, ...retirement.operations]
   const files = new Map(retirement.baseFiles)
   const planned: Array<[string, string]> = []
 
@@ -139,7 +153,7 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   const workflowCurrent = !isSymlink(root, WORKFLOW_TARGET) && workflowBytes !== undefined && Buffer.compare(Buffer.from(workflowBytes), Buffer.from(bytes(embeddedWorkflow))) === 0
   if (!workflowCurrent) {
     operations.push(stateWrite(WORKFLOW_TARGET, embeddedWorkflow, root))
-    planned.push([WORKFLOW_TARGET, 'refreshed'])
+    planned.push(unmanaged && workflowBytes !== undefined ? [`${WORKFLOW_TARGET} (yours is saved; uninstall gives it back)`, 'replaced'] : [WORKFLOW_TARGET, 'refreshed'])
   } else if (force) {
     operations.push(stateWrite(WORKFLOW_TARGET, embeddedWorkflow, root))
     planned.push([`${WORKFLOW_TARGET} (--force; bytes unchanged)`, 'rewritten'])
@@ -150,6 +164,8 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
     operations.push({ type: 'write', path: PROJECT_TARGET, content: embeddedProjectTemplate, expectAbsent: true })
     files.set(PROJECT_TARGET, sha256(bytes(embeddedProjectTemplate)))
     planned.push([PROJECT_TARGET, 'installed'])
+  } else if (unmanaged && !files.has(PROJECT_TARGET)) {
+    files.set(PROJECT_TARGET, sha256(bytes(embeddedProjectTemplate)))
   }
 
   if (agentsCurrentText !== undefined) {
