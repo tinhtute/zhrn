@@ -8,6 +8,8 @@ phase: rules
 a: goal 1 yes agent b9cf73651c6cbb94f8e74f5eb5a7d02750fc5568 b3bf1bfd0db0
 p: rules 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/deploy-yes.test.ts	cd cli && bun run typecheck && bun test tests/formal tests/unit/plan/stop.test.ts tests/unit/plan/contract.test.ts tests/unit/plan/contract-rules.test.ts tests/unit/plan/contract-guard.test.ts tests/unit/plan/refusals.test.ts tests/unit/plan/lock.test.ts tests/unit/plan/merge.test.ts	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts	bash scripts/ci/test-formal-domain.sh --broken run-flow	bash scripts/ci/test-formal-domain.sh --record run-flow	bash scripts/ci/test-autonomous-run.sh	bash scripts/ci/test-autonomous-run.sh --selftest	cd cli && bun tests/replay/plan-history.ts	bash scripts/ci/test-plan-consumer.sh
 a: goal 2 yes agent 648fffed7028849476a39a6c572f01dde439c2b5 818f4308772c
+v: rules 1 APPROVED full independent opus 326448c710d3f5fd7712c9a3451759c08dfc990b f3ca4a4bfdc1
+close: 326448c710d3f5fd7712c9a3451759c08dfc990b
 ---
 # One deploy yes, one deploy
 
@@ -36,12 +38,29 @@ a: goal 2 yes agent 648fffed7028849476a39a6c572f01dde439c2b5 818f4308772c
 - recovery: revert the commits; no plan in this repository runs until live.
 - seams: `sinceDeploy` in `model.ts`, read by `closeProblem` and the verbs.
 - phase_slug: `rules`
-  status: active
+  status: done
   - goal: R1, R2, R3, R4, R5, R6 | depends_on: none
   - surfaces: `cli/src/plan/**`, `cli/tests/unit/plan/**`, `cli/tests/formal/{run-flow,plan-*}/**`, `cli/tests/replay/**`, `scripts/ci/test-autonomous-run.sh`, `scripts/ci/test-plan-consumer.sh`, `skills/poteto/playbooks/autonomous-run.md`, `skills/stages/handoff/references/handoff.md`, `cli/docs/CONTRACT.md`, `CHANGELOG.md`, `.claude/skills/verify-run-flow/SKILL.md` | avoided: `.monows/proof-policy.json`, `cli/src/pr/**`, `cli/tests/formal/_lib/**`
   - escalate_when: an old plan gets another answer, or an old block other bytes.
 
 ## Log
 - 2026-12-26T11:03:44Z — rules — decision — review of 648fffed asked for changes: a broken variant no longer matched the code, the recheck under the lock had no test, and gate still takes an author's verdict on a path that raises the lane; the first two are fixed, the third is listed as open and R1 says so
+- 2026-12-26T12:01:24Z — rules — decision — second review of 63c3c041 approved with four remarks on texts, settled in 326448c7, which a third pass approved; left as it is: step 7 of autonomous-run does not say to wait for a merge that deploys by itself
+- 2026-12-26T12:01:24Z — rules — decision — absorb: guard .monows/proof-policy.json
 
 ## Validation
+- 2026-12-26T12:01:18Z — phase `rules` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/plan/deploy-yes.test.ts` — exit 0
+  - `cd cli && bun run typecheck && bun test tests/formal tests/unit/plan/stop.test.ts tests/unit/plan/contract.test.ts tests/unit/plan/contract-rules.test.ts tests/unit/plan/contract-guard.test.ts tests/unit/plan/refusals.test.ts tests/unit/plan/lock.test.ts tests/unit/plan/merge.test.ts` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --broken run-flow` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --record run-flow` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --selftest` — exit 0
+  - `cd cli && bun tests/replay/plan-history.ts` — exit 0
+  - `bash scripts/ci/test-plan-consumer.sh` — exit 0
+  - scope: on target — `cli/src/plan`, its tests, models and records, two scripts, the playbook, the handoff and contract texts
+  - proof_classes: output, unit, integration, property, model
+  - requirements: R1 to R6 met
+  - rollback_point: b9cf73651c6cbb94f8e74f5eb5a7d02750fc5568
