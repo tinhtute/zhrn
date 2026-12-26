@@ -109,8 +109,25 @@ describe('zhrn pr may-merge', () => {
     expect(mayMerge(r, { statusCheckRollup: null }).stderr).toMatch(/^refused: ci: 0 succeeded/)
     expect(mayMerge(r, {}, ['7', '--plan', 'other']).stderr).toMatch(/^refused: plan: no plan other at /)
   })
+  test('a fix PR merges on the verdict and green CI, and on nothing less', () => {
+    const args = ['7', '--plan', 'alpha', '--fix']
+    const plain = (r: Repo): Repo => {
+      r.put(PLAN, r.read().replace('p: build 1 ' + ALL, 'p: build 1 output').replaceAll(pHash(ALL, CHECK), pHash('output', CHECK)))
+      r.commit()
+      return r
+    }
+    const r = plain(judged())
+    expect(mayMerge(r).stderr).toMatch(/^refused: app verify: .*\nrefused: formal checks: .*\n$/)
+    expect(mayMerge(r, {}, args)).toMatchObject({ rc: 0, stdout: r.git('rev-parse', 'HEAD') + '\n', stderr: '' })
+    expect(mayMerge(r, { statusCheckRollup: [] }, args).stderr).toMatch(/^refused: ci: [^\n]*\n$/)
+    r.put('app.txt', 'v2\n')
+    r.commit()
+    expect(mayMerge(r, {}, args).stderr).toMatch(/^refused: review: no independent full verdict covers this head; [^\n]*\n$/)
+    expect(mayMerge(judged('pr'), {}, args).stderr).toMatch(/^refused: until: the run goes until pr/)
+    expect(mayMerge(judged('live', yes('deploy', 'owner'), yes('accept', 'client')), {}, args).stderr).toMatch(/^refused: until: --fix is for a plan that runs until merged/)
+  })
   test('usage', () => {
     const r = judged()
-    for (const args of [[], ['7'], ['--plan', 'alpha'], ['x', '--plan', 'alpha'], ['7', '8', '--plan', 'alpha'], ['7', '--plan', '../x']]) expect(mayMerge(r, {}, args)).toMatchObject({ rc: 2, stdout: '' })
+    for (const args of [[], ['7'], ['--plan', 'alpha'], ['x', '--plan', 'alpha'], ['7', '8', '--plan', 'alpha'], ['7', '--plan', '../x'], ['7', '--fix'], ['7', '--plan', '--fix'], ['--fix', '--plan', 'alpha']]) expect(mayMerge(r, {}, args)).toMatchObject({ rc: 2, stdout: '' })
   })
 })

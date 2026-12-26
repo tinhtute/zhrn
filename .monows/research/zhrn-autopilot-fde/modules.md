@@ -158,9 +158,10 @@ A diff that changes `cli/src` and a recorded answer needs one new row here per c
 | `command:install-again` | same texts, in the manifest | #468 to #470 |
 | `command:update` | same texts, in the manifest | #468 to #470 |
 | `command:update-edited-doc` | same texts | #468 to #470 |
-| `command:pr-help` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
-| `command:pr-none` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
-| `command:pr-unknown` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
+| `command:pr-help` | the help lists `zhrn pr may-merge` and its `--fix` | the PRs of autonomous-run and fix-pr-merge |
+| `command:pr-none` | the help lists `zhrn pr may-merge` and its `--fix` | the PRs of autonomous-run and fix-pr-merge |
+| `command:pr-unknown` | the help lists `zhrn pr may-merge` and its `--fix` | the PRs of autonomous-run and fix-pr-merge |
+| `command:pr-may-merge-usage` | the usage line names `--fix` | the PR of fix-pr-merge |
 
 These rows are the only recorded answers that differ from the baseline `c06c0470`. Three more changes since then have no recorded answer: the command `zhrn teamwork` is gone (#455), the text of `zhrn runtime detect` no longer prints a kind (#455), and `zhrn plan guard` reads version 2 of the proof policy and refuses version 1 (#464). The plan replay lists two more, with their counts, in `plan-history.expected.tsv`: a plan without a block is refused, and `next` lists every phase that can run now (#468 to #470).
 
@@ -172,4 +173,4 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 |---|---|---|---|
 | `cli/src/plan/verbs.ts` | 706 | the run contract, net over `cli/src/plan`: verbs +342, model +95, contract +78, block +51, refuse +32, types +34, merge +21, index +7, migrate +22, guard +24 | the PR that moves the CLI onto packages |
 | `cli/src/installer/update.ts` | 19 | `zhrn update` saves the files of a repository zhrn does not manage, where it lost a WORKFLOW.md | the PR that moves the CLI onto packages |
-| `cli/src/pr` | 125 | `zhrn pr may-merge`, the machine check that replaces the owner's label on a run that merges | the PR that moves the CLI onto packages |
+| `cli/src/pr` | 130 | `zhrn pr may-merge`, the machine check that replaces the owner's label on a run that merges | the PR that moves the CLI onto packages |

@@ -425,7 +425,10 @@ done
 # What a run may fix beside its goal is the owner's decision: these three conditions and no others.
 run_text=$(cat "$root/skills/poteto/playbooks/autonomous-run.md")
 has "autonomous-run: a problem beside the goal is fixed only under the three conditions" "$run_text" 'Fix a problem outside the Goal only when it blocks the Goal, the fix can be undone, and the fix sits in its own PR; log it as a `decision`'
-has "autonomous-run: a fix PR the owner did not name is not merged by the run" "$run_text" "unless the owner named it, it stops at verified. The job's PR can build on it, but asks for no deploy yes and does not merge before it"
+has "autonomous-run: the job does not merge or ask for the deploy before its fix PR" "$run_text" "The job's PR can build on it, but asks for no deploy yes and does not merge before it"
+has "autonomous-run: a fix PR merges on two checks" "$run_text" 'On a run `until: merged` or `live` the coordinator merges the fix PR through step 6 with no word from the owner, on two checks: an independent full verdict and green CI at its head.'
+has "autonomous-run: a fix PR does not deploy before the yes" "$run_text" "or when a merge to the base deploys by itself, because that would come before the deploy yes"
+has "autonomous-run: the deploy question waits for the fix PR" "$run_text" "With the verdict pushed and no fix PR still open, ask for deploy"
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
