@@ -140,6 +140,8 @@ export interface RuleEnv {
   activeCopy: boolean
   /** Steps that undo the diff, for a block over an old plan; else the plan is stashed. */
   undo?: string | undefined
+  /** The step that takes this file out again when it is a copy. */
+  drop?: string
   say(text: string): void
   /** True when no default branch resolved, so a lane below high-risk was judged high-risk (fail closed). */
   noDefaultBranch?: boolean
@@ -658,9 +660,9 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     // close reads active plans only, so a plan already moved goes back first.
     const active = ACTIVE_PLANS_DIR + '/' + slug + '.md'
     const close = 'zhrn plan close --plan ' + slug
-    const steps = env.activeCopy ? [close] : ['mkdir -p ' + ACTIVE_PLANS_DIR, 'git mv ' + env.path + ' ' + active, close, 'git mv ' + active + ' ' + env.path]
-    if (endLine(next) === null) refusals.push({ field: 'close', rule: 'a plan under completed/ needs a close or abandon line', next: steps.join(', then ') })
-    if (env.activeCopy) {
+    const back = env.activeCopy ? [env.drop ?? undo] : ['mkdir -p ' + ACTIVE_PLANS_DIR, 'git mv ' + env.path + ' ' + active]
+    if (endLine(next) === null) refusals.push({ field: 'close', rule: 'a plan under completed/ needs a close or abandon line', next: [...back, close, 'mkdir -p ' + COMPLETED_PLANS_DIR, 'git mv ' + active + ' ' + env.path].join(', then ') })
+    else if (env.activeCopy) {
       refusals.push({ field: 'path', rule: 'the plan exists under active/ and completed/; ending a plan moves it, never copies it', next: 'git rm --cached ' + ACTIVE_PLANS_DIR + '/' + slug + '.md' })
     }
   }
@@ -1134,9 +1136,10 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       refusals.push({ field: slug + ' block', rule: 'the plan was deleted; its committed lines are append-only', next: 'git checkout HEAD -- ' + path })
     }
   }
+  const dropped = (path: string): string => (staged ? restore(path) : 'git rm -q ' + path)
   /** Steps that put an old plan back as the base holds it, then migrate it where migrate can read it. fix: a step for the owner between the two; null: it has a block. */
   const back = async (plan: ChangedPlan, fix: string | null = ''): Promise<string> => {
-    const drop = staged ? restore(plan.path) : 'git rm -q ' + plan.path
+    const drop = dropped(plan.path)
     const was = (await oldPlace(deps, base, plan))?.path
     if (was === undefined) return drop
     // git stash does not touch what a range already holds as commits.
@@ -1277,6 +1280,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       parents: sides,
       activeCopy: false,
       undo: gainsBlock ? await back(plan) : undefined,
+      drop: dropped(plan.path),
       say: ctx.stdout,
       proofPolicy: () => policyNeed,
       diffPaths: (from, to) => {

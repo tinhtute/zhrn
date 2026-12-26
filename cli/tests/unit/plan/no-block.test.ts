@@ -1,6 +1,6 @@
 // R6: the guard refuses a commit that adds or edits a plan without a block.
 import { afterAll, describe, expect, test } from 'bun:test'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { migrate } from '../../../src/plan/migrate'
 import { removeTempDirs } from '../../helpers'
@@ -260,7 +260,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
       expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(1)
     }
     const said = '- outcome: x\n- lane: high-risk is for payments'
-    for (const text of ['# alpha\n\n## Goal\n' + said + '\n', bare('normal # as agreed').replace('- outcome: x', said).replace('status', '# lane: tiny|normal|high-risk\nstatus'), ...['', '\n'].map((first) => first + bare('normal').replace('# alpha\n', '# alpha\n- lane: high-risk is for payments\n\n---\n')), bare('normal\xc2\xa0'), bare('')]) {
+    for (const text of ['# alpha\n\n## Goal\n' + said + '\n', bare('normal # as agreed').replace('- outcome: x', said).replace('status', '# lane: tiny|normal|high-risk\nstatus'), ...['', '\n'].map((first) => first + bare('normal').replace('# alpha\n', '# alpha\n- lane: high-risk is for payments\n\n---\n')), bare('normal\xc2\xa0'), bare(''), bare('**normal**.'), bare('normal').replace('lane:', '**Lane:**')]) {
       const r = withOld()
       writeFileSync(join(r.dir, PLAN), text, 'latin1')
       r.commit()
@@ -428,23 +428,28 @@ describe('the printed steps lead out of a refusal', () => {
       }
     })
   }
-  for (const lane of ['normal', 'high-risk']) {
-    test('a ' + lane + ' plan migrated, gated and moved to completed/ before it was closed', async () => {
-      for (const range of [false, true]) {
+  for (const [lane, how] of [['normal', 'moved'], ['high-risk', 'moved'], ['normal', 'copied'], ['high-risk', 'copied']] as const) {
+    test('a ' + lane + ' plan migrated, gated and ' + how + ' to completed/ before it was closed', async () => {
+      for (const [range, held] of [[false, false], [true, false], [false, true], [true, true]]) {
         const r = withOld(old('`test -f app.txt`').replace('lane: normal', 'lane: ' + lane))
-        const base = r.git('rev-parse', 'HEAD')
+        let base = r.git('rev-parse', 'HEAD')
         expect((await r.verb('migrate')).code).toBe(0)
         const [mode, judge, model] = lane === 'normal' ? ['gate', 'same-session', 'm'] : ['full', 'independent', 'opus']
         expect((await r.verb('gate', 'build', '--verdict', 'APPROVED', '--mode', mode, '--judge', judge, '--judge-model', model)).code).toBe(0)
         r.git('add', PLAN)
+        if (held) base = r.commit()
         mkdirSync(join(r.dir, '.monows/plans/completed'), { recursive: true })
-        r.git('mv', PLAN, DONE)
+        if (how === 'moved') Bun.spawnSync(['git', 'mv', PLAN, DONE], { cwd: r.dir })
+        else Bun.spawnSync(['cp', PLAN, DONE], { cwd: r.dir })
+        r.git('add', '-A')
+        if (how === 'moved') rmSync(join(r.dir, '.monows/plans/active'), { recursive: true, force: true })
         if (range) r.commit()
         const guard = (): Promise<Result> => (range ? r.guard('--range', base + '..HEAD', '--no-proofs') : r.guard('--staged'))
         const refused = await guard()
         const line = refused.err.split('\n').find((l) => l.startsWith('refused: alpha close: ')) ?? 'no close refusal: ' + refused.err
         await follow(r, { ...refused, err: line + '\n' })
         if (range) r.commit()
+        expect(refused.err).not.toContain('git rm --cached')
         expect((await guard()).err).not.toContain('alpha close: ')
         expect(r.git('ls-files', '.monows/plans')).toBe(DONE)
         expect(r.read(DONE)).toMatch(/^close: /m)

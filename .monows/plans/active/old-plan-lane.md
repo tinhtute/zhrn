@@ -8,11 +8,12 @@ phase: fix
 a: goal 1 yes agent a71a7fdd7949783cf99ed2ebb7314d5d085aedac 660af7d13c33
 p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun test tests/unit/plan/refusals.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh
 a: goal 2 yes agent ba98b124a645a1ba628b5b76fa9f0b0702898da7 6d58be458537
+a: goal 3 yes agent ca2a157f86c080c5caa0973d4bde8a739c3e2a09 25bec1b9957f
 ---
 # old-plan-lane
 
 ## Goal
-- outcome: an old plan without a block keeps its lane when it gets one, and every command a refusal prints for an old plan leads out of that refusal.
+- outcome: an old plan without a block keeps its lane when it gets one, and the refusals about its missing block, its lane or a block that does not fit the old text print commands that lead out.
 - success_signal: on a throwaway repository the printed commands, run as printed, end in an accepted commit, and an old high-risk plan never ends up in a lower lane.
 - actors: owners and agents that upgrade a repository from 0.49.0 to 0.50.0.
 - authority: the owner's request of 2026-12-26 to fix the two defects the review of the whole chain found before 0.50.0 is published.
@@ -25,6 +26,7 @@ a: goal 2 yes agent ba98b124a645a1ba628b5b76fa9f0b0702898da7 6d58be458537
 - non-goals:
   - NG1: publishing 0.50.0.
   - NG2: the other remarks of that review.
+  - NG3: the `next` of rules every plan shares, judge, proof and policy rules among them, on a plan already closed and moved to completed/: they print the same text as on master.
 
 ## Phases and Verification
 - approach: one lane rule in the guard for every block added over an old plan, the same check in `new`, and hints built from the plan's own header. Rejected: letting closed old plans change without a block, because R6 of run-contract forbids it; and sending a changed closed plan through migrate and close, because `close` refused 25 of 34 real old plans tried.
@@ -46,6 +48,7 @@ a: goal 2 yes agent ba98b124a645a1ba628b5b76fa9f0b0702898da7 6d58be458537
 - 2026-12-26T06:26:00Z — fix — done — review 2 asked for changes (0c4bbc63): a comment in the frontmatter hid the lane; fixed with its three small findings, the two-commit limit is written down; 19 planted breaks caught
 - 2026-12-26T06:50:13Z — fix — done — review 3 asked for changes (ba98b124): undo steps for a plan migrate can read were a stash that a range ignores; now every refusal over an old plan prints the working steps; its three minor findings are fixed too
 - 2026-12-26T07:13:15Z — fix — done — review 4 asked for changes (a1d655e8): the close refusal of a plan already in completed/ named a command that reads active plans only; fixed for every plan, with its two minor findings; 27 planted breaks caught
+- 2026-12-26T07:27:44Z — fix — done — review 5 asked for changes (ca2a157f): steps for a plan copied to completed/, bold lane values; the shared gate hints on a closed plan are the same as on master and are now a non-goal (NG3)
 
 ## Validation
 
