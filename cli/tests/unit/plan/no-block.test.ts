@@ -1,5 +1,7 @@
 // R6: the guard refuses a commit that adds or edits a plan without a block.
 import { afterAll, describe, expect, test } from 'bun:test'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { migrate } from '../../../src/plan/migrate'
 import { removeTempDirs } from '../../helpers'
 import { PLAN, planText, repo, SHA, type Repo, type Result } from './contract-fixture'
@@ -231,7 +233,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
       expect(r.read()).toEndWith(bare(lane))
     })
   }
-  const lower: [string, string][] = [['high-risk', 'normal'], ['high-risk', 'tiny'], ['normal', 'tiny'], ['High-Risk', 'normal'], ['high-risk # payments', 'normal']]
+  const lower: [string, string][] = [['high-risk', 'normal'], ['high-risk', 'tiny'], ['normal', 'tiny'], ['High-Risk', 'normal'], ['high-risk # payments', 'normal'], ['standard', 'normal']]
   for (const [was, now] of lower) {
     test('refuses ' + now + ' over lane: ' + was + ', from the verb and by hand', async () => {
       const r = withOld(bare(was))
@@ -247,6 +249,43 @@ describe('an old plan keeps its lane when it gets a block', () => {
       expect(result.err).toStartWith('refused: alpha lane: ')
     })
   }
+  test('reads a header migrate cannot read', async () => {
+    const plain = bare('high-risk')
+    const loose = [plain.replaceAll('\n', '\r\n'), '\xef\xbb\xbf' + plain, plain.replace('lane:', 'Lane :'), plain.replace('lane:', '  lane:'), plain.replace('\n---\n#', '\n#'), '\n' + plain, plain.replace('lane:', 'lane: tiny\nlane:'), plain.replace('high-risk', '"high-risk"')]
+    for (const text of loose) {
+      const r = withOld()
+      writeFileSync(join(r.dir, PLAN), text, 'latin1')
+      r.commit()
+      expect(next(await r.verb('migrate'))).toBe('zhrn plan new alpha --lane high-risk')
+      expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(1)
+    }
+    const r = withOld('# alpha\n\n## Goal\n- outcome: x\n- lane: high-risk is for payments\n')
+    expect(next(await r.verb('migrate'))).toBe('zhrn plan new alpha --lane normal')
+  })
+  test('migrate offers only the lanes the guard accepts', async () => {
+    const r = withOld(old().replace('lane: normal', 'lane: standard'))
+    expect((await r.verb('migrate')).err).toContain('needs lane: high-risk;')
+    r.put(PLAN, old().replace('lane: normal\n', ''))
+    expect((await r.verb('migrate')).err).toContain('needs lane: tiny|normal|high-risk;')
+  })
+  test('refuses to lower the draft of an old plan in a later commit', async () => {
+    const r = withOld(bare('high-risk'))
+    await r.verb('new', 'alpha', '--lane', 'high-risk')
+    r.commit()
+    const draft = r.read()
+    const phase = ['--phase', 'main', '--classes', 'output,unit,integration', '--proof', 'test -f app.txt']
+    const lowered = await r.verb('new', 'alpha', '--lane', 'normal', ...phase)
+    expect(lowered.err).toStartWith('refused: --lane: ')
+    expect((await zhrn(r, next(lowered))).code).toBe(0)
+    r.put(PLAN, draft.replace('lane: high-risk', 'lane: normal'))
+    const result = await r.guard()
+    expect(result.err).toStartWith('refused: alpha lane: ')
+    expect(next(result)).toBe('git stash push -u -- ' + PLAN)
+    r.put(PLAN, draft)
+    expect((await r.verb('new', 'alpha', '--lane', 'high-risk', ...phase)).code).toBe(0)
+    r.git('add', PLAN)
+    expect(await r.guard()).toMatchObject({ code: 0 })
+  })
   test('refuses it when the same commit edits the old header, with phases and without', async () => {
     const phases = (lane: string, check: string): string => old(check).replace('lane: normal', 'lane: ' + lane)
     for (const [before, after] of [[bare('high-risk'), planText(['lane: normal'], bare('normal'))], [phases('high-risk', 'see the script'), migrate(phases('normal', '`test -f app.txt`'))]] as const) {
@@ -277,12 +316,14 @@ describe('an old plan keeps its lane when it gets a block', () => {
 
 describe('the printed steps lead out of a refusal', () => {
   const closed = (): string => old('`test -f app.txt`', 'APPROVED').replace('status: active', 'status: completed')
-  /** Runs the steps of a refusal as printed. */
+  /** Runs the steps of a refusal as printed, and those of a verb that refuses on the way. */
   async function follow(r: Repo, refused: Result): Promise<void> {
     expect(refused.code).toBe(1)
     for (const step of next(refused).split(', then ')) {
-      if (step.startsWith('zhrn ')) expect((await zhrn(r, step)).code).toBe(0)
-      else expect(Bun.spawnSync(step.split(' '), { cwd: r.dir }).exitCode).toBe(0)
+      if (step.startsWith('zhrn ')) {
+        const result = await zhrn(r, step)
+        if (result.code !== 0) await follow(r, result)
+      } else expect([step, Bun.spawnSync(step.split(' '), { cwd: r.dir }).exitCode]).toEqual([step, 0])
     }
     r.git('add', '-A')
   }
@@ -315,12 +356,45 @@ describe('the printed steps lead out of a refusal', () => {
       }
     })
   }
-  test('a lower lane written by hand', async () => {
-    const r = withOld(old().replace('lane: normal', 'lane: high-risk'))
-    r.put(PLAN, migrate(r.read()).replace('lane: high-risk', 'lane: tiny'))
+  const BETA = '.monows/plans/active/beta.md'
+  const long = (lane: string): string => bare(lane).replace('## Log', Array.from({ length: 20 }, (_, i) => '- fact ' + i).join('\n') + '\n\n## Log')
+  const places: [string, string, string, boolean][] = [['in active/', PLAN, PLAN, false], ['in completed/', DONE, DONE, false], ['moved to completed/', PLAN, DONE, false], ['renamed', PLAN, BETA, false], ['reopened', DONE, PLAN, false], ['copied to completed/', PLAN, DONE, true]]
+  for (const [name, from, to, copy] of places) {
+    for (const phases of [false, true]) {
+      test('a lower lane written by hand on a plan ' + name + (phases ? ', with a phase' : ''), async () => {
+        const was = phases ? long('high-risk').replace('## Log', '## Phases\n- phase_slug: `build`\n\n## Log') : long('high-risk')
+        for (const range of [false, true]) {
+          const r = withOld(was, from)
+          const base = r.git('rev-parse', 'HEAD')
+          const guard = (): Promise<Result> => (range ? r.guard('--range', base + '..HEAD', '--no-proofs') : r.guard())
+          if (from !== to && !copy) r.git('rm', '-q', from)
+          r.put(to, planText(['lane: normal'], was))
+          if (range) r.commit()
+          const refused = await guard()
+          if (phases) {
+            // migrate cannot read this plan before the owner fixes it, so only the undo runs here.
+            expect(refused.err).toContain('a block was added over an old-shape plan')
+            const [undo = '', fix] = refused.err.split(', fix the old plan by hand')
+            expect(fix).toBe(from === PLAN ? ', then zhrn plan migrate --plan alpha\n' : undefined)
+            await follow(r, { ...refused, err: fix === undefined ? undo : undo + '\n' })
+          } else {
+            expect(refused.err).toStartWith('refused: ' + (to === BETA ? 'beta' : 'alpha') + ' lane: ')
+            await follow(r, refused)
+          }
+          if (range && r.git('status', '--porcelain') !== '') r.commit()
+          expect(await guard()).toMatchObject({ code: 0, err: '' })
+          expect(r.git('ls-files', '.monows/plans')).toBe(from)
+          expect(r.read(from)).toBe(from === PLAN && !phases ? planText(['lane: high-risk'], was) : was)
+        }
+      })
+    }
+  }
+  test('an old plan copied to completed/', async () => {
+    const r = withOld(old('`test -f app.txt`'))
+    r.put(DONE, old('`test -f app.txt`'))
     await follow(r, await r.guard())
-    expect(LANE.exec(r.read())?.[1]).toBe('high-risk')
     expect(await r.guard()).toEqual(ACCEPTED)
+    expect(r.git('ls-files', '.monows/plans')).toBe(PLAN)
   })
   test('an active old plan is sent to migrate', async () => {
     const r = repo()

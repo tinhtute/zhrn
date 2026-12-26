@@ -40,6 +40,7 @@ p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.tes
 ## Log
 - 2026-12-26T05:54:31Z — fix — start — the 12 new tests failed on a71a7fdd before the change
 - 2026-12-26T05:54:31Z — fix — decision — a changed closed plan goes back to what it was: close refused 25 of 34 real old plans after migrate
+- 2026-12-26T06:09:40Z — fix — done — review 1 asked for changes (285abf4d), its five findings are fixed: undo steps for moved and closed plans, drafts of old plans keep the lane, loose header reading, offered lanes, copies
 
 ## Validation
 

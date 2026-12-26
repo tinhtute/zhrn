@@ -25,7 +25,7 @@
 // pass --no-proofs, and only for a ref proven not to be the default.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, resolve as resolvePath } from 'node:path'
+import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { globMatches, pathLists } from '../paths'
 import { baseFromLog, secondLogLine } from './baseline'
 import { currentProofSet, endLine, isEndLine, lastVLine, proofSetHash, recordTopic, serializeRecord } from './block'
@@ -740,18 +740,18 @@ async function readBlob(deps: GuardDeps, rev: string, path: string, encoding: 'u
   return result.code === 0 ? (encoding === 'utf8' ? result.stdout : Buffer.from(result.stdout).toString(encoding)) : null
 }
 
-/** The plan's text on the old side: same path, else its rename source, else its active/ predecessor. */
-async function readOld(deps: GuardDeps, base: string, plan: ChangedPlan, encoding: 'utf8' | 'latin1' = 'utf8'): Promise<string | null> {
-  const same = await readBlob(deps, base, plan.path, encoding)
-  if (same !== null) return same
-  if (plan.from !== null) {
-    const source = await readBlob(deps, base, plan.from, encoding)
-    if (source !== null) return source
-  }
-  if (plan.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
-    return readBlob(deps, base, ACTIVE_PLANS_DIR + '/' + plan.path.slice(COMPLETED_PLANS_DIR.length + 1), encoding)
+/** The plan on the old side: same path, else its rename source, else its active/ predecessor. */
+async function oldPlace(deps: GuardDeps, base: string, plan: ChangedPlan, encoding: 'utf8' | 'latin1' = 'utf8'): Promise<{ path: string; text: string } | null> {
+  const active = plan.path.startsWith(COMPLETED_PLANS_DIR + '/') ? ACTIVE_PLANS_DIR + plan.path.slice(COMPLETED_PLANS_DIR.length) : null
+  for (const path of [plan.path, plan.from, active]) {
+    const text = path === null ? null : await readBlob(deps, base, path, encoding)
+    if (path !== null && text !== null) return { path, text }
   }
   return null
+}
+
+async function readOld(deps: GuardDeps, base: string, plan: ChangedPlan, encoding: 'utf8' | 'latin1' = 'utf8'): Promise<string | null> {
+  return (await oldPlace(deps, base, plan, encoding))?.text ?? null
 }
 
 /**
@@ -1128,8 +1128,16 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       refusals.push({ field: slug + ' block', rule: 'the plan was deleted; its committed lines are append-only', next: 'git checkout HEAD -- ' + path })
     }
   }
-  /** Undoes a change to a plan: a range holds commits, which git stash does not touch. */
-  const back = (path: string): string => (staged ? restore(path) : 'git checkout ' + base + ' -- ' + path)
+  /** Steps that put an old plan back as the base holds it, then migrate it where migrate can read it. fix: a step for the owner between the two; null: it has a block. */
+  const back = async (plan: ChangedPlan, fix: string | null = ''): Promise<string> => {
+    const was = (await oldPlace(deps, base, plan))?.path ?? plan.path
+    // git stash does not touch what a range already holds as commits.
+    const undo = staged ? restore(was) : 'git checkout ' + base + ' -- ' + was
+    const steps = was === plan.path ? [undo]
+      : (await readBlob(deps, head, was)) !== null ? [staged ? restore(plan.path) : 'git rm -q ' + plan.path]
+      : ['mkdir -p ' + dirname(was), 'git mv ' + plan.path + ' ' + was, undo]
+    return steps.join(', then ') + (fix !== null && was.startsWith(ACTIVE_PLANS_DIR + '/') ? fix + ', then zhrn plan migrate --plan ' + slugOf(was) : '')
+  }
   for (const plan of plans) {
     const slug = slugOf(plan.path)
     if (plan.special) {
@@ -1182,15 +1190,24 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
           refusals.push({
             field: slug + ' block',
             rule: 'a block was added over an old-shape plan that zhrn plan migrate refuses (' + e.message + ')',
-            next: restore(plan.path) + ', fix the old plan by hand, then zhrn plan migrate --plan ' + slug,
+            next: await back(plan, ', fix the old plan by hand'),
           })
           continue
         }
         // Migrated from a changed body, or a new block: checkBlock cannot see the lane of the old header.
         if (lowersLane(shown(oldText), parsed.plan.block.lane)) {
-          refusals.push({ field: slug + ' lane', rule: 'the old header says lane ' + oldLane(shown(oldText)) + ', the block says ' + parsed.plan.block.lane, next: back(plan.path) + ', then zhrn plan migrate --plan ' + slug })
+          refusals.push({ field: slug + ' lane', rule: 'the old header counts as lane ' + oldLane(shown(oldText)) + ', the block says ' + parsed.plan.block.lane, next: await back(plan) })
           continue
         }
+      }
+    }
+    // The draft zhrn plan new wrote over an old plan still opens its text with the old header.
+    if (oldPlan !== null && oldPlan.ok && oldText !== null && parsed.ok && oldPlan.plan.block.lane !== parsed.plan.block.lane && oldPlan.plan.block.phases.length === 0) {
+      const { lowersLane, oldLane } = await import('./migrate')
+      const header = shown(oldText.slice(oldPlan.plan.end))
+      if (lowersLane(header, parsed.plan.block.lane)) {
+        refusals.push({ field: slug + ' lane', rule: 'the old header counts as lane ' + oldLane(header) + ', the block says ' + parsed.plan.block.lane, next: await back(plan, null) })
+        continue
       }
     }
     const known = new Set<string>()
@@ -1219,11 +1236,12 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         // MERGE: a plan a parent already holds, byte for byte, is not changed by this commit.
         let held = false
         for (const parent of mergeParents()) held ||= (await readBlob(deps, parent, plan.path, 'latin1')) === text
-        // migrate works on active plans only. A closed plan is left as it was; one that is new here goes back to active/.
+        // migrate reads active plans only: a closed plan is left as it was, one that is new here goes back to active/.
+        const active = ACTIVE_PLANS_DIR + '/' + slug + '.md'
         const migrate = 'zhrn plan migrate --plan ' + slug
-        const next = plan.path.startsWith(ACTIVE_PLANS_DIR + '/') ? migrate
-          : plan.status === 'M' ? back(plan.path)
-          : 'mkdir -p ' + ACTIVE_PLANS_DIR + ', then git mv ' + plan.path + ' ' + ACTIVE_PLANS_DIR + '/' + slug + '.md, then ' + migrate
+        const next = plan.path === active ? migrate
+          : plan.status === 'M' || (await readBlob(deps, head, active)) !== null ? await back(plan)
+          : 'mkdir -p ' + ACTIVE_PLANS_DIR + ', then git mv ' + plan.path + ' ' + active + ', then ' + migrate
         if (!held) refusals.push({ field: slug + ' block', rule: 'a plan without a zhrn-plan block cannot be added or changed', next })
       }
       continue

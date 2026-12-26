@@ -142,10 +142,17 @@ function entryProofs(subs: string[]): string[] {
   return subs.map((sub) => sub.match(/^\s{2,}- `([^`]+)`/)).filter((match) => match !== null).map((match) => match[1] as string)
 }
 
-/** The lane an old header names; one zhrn does not know counts as high-risk, none is null. */
+/**
+ * The lane an old plan names above its first heading, null when none; one zhrn does not know counts as high-risk.
+ * Read more loosely than migrate reads a header (case, quotes, comments, CRLF, no closing line): the highest counts.
+ */
 export function oldLane(text: string): Lane | null {
-  const lane = readOld(text).lane
-  return lane === null || lane === '' || (LANES as readonly string[]).includes(lane) ? ((lane || null) as Lane | null) : 'high-risk'
+  const top = `\n${text}`.split('\n#')[0] as string
+  const ranks = [...top.matchAll(/^\W*lane\s*:[ \t]*(\S.*)$/gim)].map((match) => {
+    const rank = LANES.indexOf((match[1] as string).replace(/\s#.*/, '').replace(/["'\s]/g, '').toLowerCase() as Lane)
+    return rank === -1 ? LANES.length - 1 : rank
+  })
+  return LANES[Math.max(...ranks)] ?? null
 }
 
 /** A block over old text may raise its lane, never lower it. */
@@ -169,7 +176,7 @@ export function planMigration(text: string): Migration {
   const issues: string[] = []
   const lane = old.lane
   if (lane === null || !(LANES as readonly string[]).includes(lane)) {
-    throw new MigrateError('lane', `old frontmatter needs lane: ${LANES.join('|')}`)
+    throw new MigrateError('lane', `old frontmatter needs lane: ${LANES.slice(LANES.indexOf(oldLane(text) ?? 'tiny')).join('|')}`)
   }
   const laneValue = lane as Lane
   if (old.phases.length === 0) throw new MigrateError('phase', 'no - phase_slug: line')

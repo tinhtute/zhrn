@@ -592,6 +592,9 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
   const root = findRoot(ctx.cwd)
   const path = root === null ? null : planPath(root, slug)
   const target: Selected | null = root === null || path === null ? null : { root, slug, path, p: '' }
+  const keepsLane = (old: string, next = `zhrn plan new ${slug} --lane ${oldLane(old)}`): void => {
+    if (lane !== null && lowersLane(old, lane)) throw new Refused(REFUSALS.laneLowered(oldLane(old) as Lane, next))
+  }
   /** The plan these phases go into: one with a block and no phases yet, or null when there is no block. */
   const draft = (): Loaded | null => {
     if (target === null || !existsSync(target.path)) return null
@@ -599,7 +602,7 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
     const existing = readPlan(text)
     if (!existing.ok) {
       if (existing.reason === 'absent') {
-        if (lane !== null && lowersLane(text, lane)) throw new Refused(REFUSALS.laneLowered(oldLane(text) as Lane, slug))
+        keepsLane(text)
         return null
       }
       throw new Refused(existing.reason === 'malformed' ? REFUSALS.planExists(slug) : unreadable(target, ctx, existing))
@@ -607,6 +610,7 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
     const { block } = existing.plan
     if (phases.length === 0 || block.phases.length > 0 || endLine(block) !== null) throw new Refused(REFUSALS.planExists(slug))
     if (block.contract !== null && lane !== null && lane !== block.lane) throw new Refused(REFUSALS.laneLocked(block.lane, planFlag(slug)))
+    keepsLane(text.slice(existing.plan.end), `zhrn plan next${planFlag(slug)}`)
     return { ...target, ...existing.plan, text }
   }
   if (lane === null && (phases.length === 0 || draft() === null)) throw new Usage('--lane is required')

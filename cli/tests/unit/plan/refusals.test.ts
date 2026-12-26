@@ -39,7 +39,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   headUnresolved: () => REFUSALS.headUnresolved(),
   alreadyMigrated: () => REFUSALS.alreadyMigrated(p),
   notMigratable: () => REFUSALS.notMigratable('p.proofs', 'phase merge-migrate has no backticked proof', 'post-cutover-hardening', null),
-  laneLowered: () => REFUSALS.laneLowered('high-risk', 'post-cutover-hardening'),
+  laneLowered: () => REFUSALS.laneLowered('high-risk', 'zhrn plan new post-cutover-hardening --lane high-risk'),
   afterCycle: () => REFUSALS.afterCycle(ph, `zhrn plan new post-cutover-hardening ... --phase ${ph} ...`),
   goalUnfit: () => REFUSALS.goalUnfit('line 12: R1 has no acceptance command in backticks', p),
   lockUsage: () => REFUSALS.lockUsage('--until', 'missing, one of verified pr merged live', p),

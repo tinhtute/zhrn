@@ -98,7 +98,7 @@ export const REFUSALS = {
   // lane: given for a plan with nothing to migrate, which new turns into a draft. Any other plan is fixed by hand first.
   notMigratable: (field: string, rule: string, slug: string, lane: string | null): Refusal =>
     fit(refusal(field, rule, lane === null ? `zhrn plan migrate --plan ${slug}` : `zhrn plan new ${slug} --lane ${lane}`)),
-  laneLowered: (lane: string, slug: string): Refusal => refusal('--lane', `the old header of the plan says lane ${lane}`, `zhrn plan new ${slug} --lane ${lane}`),
+  laneLowered: (lane: string, next: string): Refusal => refusal('--lane', `the old header of the plan counts as lane ${lane}`, next),
   afterCycle: (phase: string, retry: string): Refusal => fit(refusal('after', `after: lines form a cycle through ${phase}`, retry)),
   // ── Run contract. rule in goalUnfit and closeEarly comes from contract.ts. ──
   goalUnfit: (rule: string, p: string): Refusal => fit(refusal('Goal', rule, `zhrn plan next${p}`)),
