@@ -422,5 +422,8 @@ for f in skills/stages/work/references/operator-rules.md skills/stages/work/refe
 	if grep -qE 'BLOCKED \((spec \| premise \| scope \| )?environment\)' "$root/$f"; then ok "BLOCKED (environment) is a reason in $f"; else bad "BLOCKED (environment) is missing from $f"; fi
 done
 
+# What a run may fix beside its goal is the owner's decision: these three conditions and no others.
+has "autonomous-run: a problem beside the goal is fixed only under the three conditions" "$(cat "$root/skills/poteto/playbooks/autonomous-run.md")" "Fix a problem outside the Goal only when it blocks the Goal, the fix can be undone, and the fix sits in its own PR"
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

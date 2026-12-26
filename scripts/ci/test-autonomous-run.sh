@@ -240,6 +240,11 @@ mode_live() {
   play Deploy || die "a commit that already runs was not just checked: $(cat "$OUT")"
   [ "$(grep '^a: live ' "$plan_file" | tail -1 | cut -d' ' -f4)" = yes ] || die "no live yes after the second check"
   zhrn plan close || die "the run does not close after a live yes"
+  # The check fails on a commit that already ran: the version before it is not known, so nothing was rolled back.
+  ship_ready
+  sh deploy.sh "$sha"
+  live_check='exit 1' rollback=true
+  play Deploy && die "a bad version that already ran passed" || [ $? = 3 ] || die "a bad version still runs and reads as rolled back: $(cat "$OUT")"
   ship_ready
   live_check='exit 1'
   if play Deploy; then die "a bad deploy passed"; fi
@@ -356,6 +361,7 @@ approved@skills/poteto/playbooks/autonomous-run.md@ --onto "origin/$base"@
 live@skills/poteto/playbooks/autonomous-run.md@"$live_check" || back@"$live_check" || exit 1
 live@skills/poteto/playbooks/autonomous-run.md@"$deploy" || back@"$deploy" || exit 1
 live@skills/poteto/playbooks/autonomous-run.md@[ "$now" = "$before" ] && @
+live@skills/poteto/playbooks/autonomous-run.md@ && [ "$now" != "$sha" ]@
 live@skills/poteto/playbooks/autonomous-run.md@sh -c "$rollback" && now@sh -c "$rollback"; now
 live@skills/poteto/playbooks/autonomous-run.md@  4) ;;@  4) exit 1 ;;
 limit@skills/poteto/playbooks/autonomous-run.md@[ -r "$plan_file" ] || exit 1@
