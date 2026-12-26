@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/check/proof.ts` | none: parse is unexported getopts glue already pinned by proof.test.ts; the rest spawns sh per command, so its inputs are processes, not values | none: no state beyond one child process | none: as quint |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/check/proof.ts` | none: parse is unexported getopts glue already pinned by proof.test.ts; the rest spawns sh per command, so its inputs are processes, not values | none: no state beyond one child process |
 
 ## Results
 

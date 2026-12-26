@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/check/formal.ts` | fits: classify is a pure function of one finished run and the declared violation signal | none: the outcome is a pure function of one run; the timer/close/error race has a done guard and nothing a model adds | none: as quint; the real gap (timeout sends SIGTERM only) is liveness under a child that ignores TERM, shown by a direct repro below |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/check/formal.ts` | fits: classify is a pure function of one finished run and the declared violation signal | none: the outcome is a pure function of one run; the timer/close/error race has a done guard and nothing a model adds; the real gap (timeout sends SIGTERM only) is liveness under a child that ignores TERM, shown by a direct repro below |
 
 ## Results
 

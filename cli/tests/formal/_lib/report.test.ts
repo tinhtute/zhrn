@@ -21,20 +21,20 @@ describe('checkReport', () => {
   })
 
   test('a fits cell without its Results row fails', () => {
-    expect(checkReport(read('fits-no-result.md'), src)).toEqual(['cli/src/plan/merge.ts quint fits but has no Results row'])
+    expect(checkReport(read('fits-no-result.md'), src)).toEqual(['cli/src/plan/merge.ts tla-ts fits but has no Results row'])
   })
 
   test('a Results row for a none cell fails', () => {
-    const text = `${read('pass.md')}| \`cli/src/cli.ts\` | quint | hand model | 1s | yes | none |\n`
-    expect(checkReport(text, src)).toEqual(['Results row for cli/src/cli.ts quint, whose Triage cell is none'])
+    const text = `${read('pass.md')}| \`cli/src/cli.ts\` | tla-ts | hand model | 1s | yes | none |\n`
+    expect(checkReport(text, src)).toEqual(['Results row for cli/src/cli.ts tla-ts, whose Triage cell is none'])
   })
 
   test('a row for a file outside cli/src, a bad cell and a bad ci value fail', () => {
     const text = read('pass.md')
-      .replace('| none: data | none: data | none: data |', '| none: data | maybe | none: data |')
+      .replace('| none: data | none: data |', '| none: data | maybe |')
       .replace('| 0.1s | yes |', '| 0.1s | sometimes |')
     expect(checkReport(text, src.slice(0, 2))).toEqual([
-      'Triage cli/src/runtime/runtimes.json quint: cell must be "fits: <why>" or "none: <why>", got "maybe"',
+      'Triage cli/src/runtime/runtimes.json tla-ts: cell must be "fits: <why>" or "none: <why>", got "maybe"',
       'Triage row for cli/src/runtime/runtimes.json, which is not under cli/src',
       'Results cli/src/plan/merge.ts fast-check: ci must be yes or local-only, got "sometimes"',
     ])

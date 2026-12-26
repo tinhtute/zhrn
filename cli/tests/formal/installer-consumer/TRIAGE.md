@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/installer/consumer.ts` | fits: the .gitattributes line goes in and out byte for byte through the real transaction engine, and every written hook is recognised | none: the hook and merge-driver wiring are git calls with no state of their own beyond the ledger rows uninstall already models | none: the code is git and file-system I/O end to end; an extracted copy would be all stubs |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/installer/consumer.ts` | fits: the .gitattributes line goes in and out byte for byte through the real transaction engine, and every written hook is recognised | none: the code is git and file-system I/O end to end; an extracted copy would be all stubs |
 
 ## Results
 

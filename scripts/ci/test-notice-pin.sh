@@ -37,6 +37,7 @@ skills/stages/work/references/work-swarm.md|skills/stages/work/references/work-s
 skills/poteto/playbooks/autopilot.md|autopilot.md
 skills/tools/create-verify/SKILL.md|skills/tools/create-verify
 skills/tools/create-verify/references/feature-map.md|references/feature-map.md
+skills/tools/create-formal-verification-skill/SKILL.md|skills/tools/create-formal-verification-skill
 skills/tools/onboard/SKILL.md|skills/tools/onboard
 .claude/skills/verify-zhrn/SKILL.md|.claude/skills/verify-zhrn
 skills/stages/check/references/check-exercise.md|skills/stages/check/references/check-exercise.md'

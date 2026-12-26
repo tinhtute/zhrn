@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Skill `create-formal-verification-skill` binds one code area to checks that pass on the real code and fail on a broken copy: the checks, a `verify-<domain>` skill, a rule file and a `.monows/proof-policy.json` domain. `onboard` offers it. In this repository the installer is the first such area, and CI runs its checks (`scripts/ci/test-formal-domain.sh`); the formal pilot no longer uses Quint.
+
 ### Removed
 - `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. Trust level L5 and the `sub-lead` agent go with it; the `teamwork` playbook stays, rebuilt on the Supervisor, Lead, Peer (SLP) roles, and `autopilot` and `swarm` stay. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
 - `models.json` no longer has `judgeProfiles`, and the check skill no longer documents `judge_profile:`.

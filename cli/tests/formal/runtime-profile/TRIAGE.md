@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/runtime/profile.ts` | fits: parseProfiles is a pure validator over JSON | none: a validator with no state | none: a validator over unbounded JSON input with no state machine; fast-check samples valid and defective files on the real code |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/runtime/profile.ts` | fits: parseProfiles is a pure validator over JSON | none: a validator over unbounded JSON input with no state machine; fast-check samples valid and defective files on the real code |
 
 ## Results
 

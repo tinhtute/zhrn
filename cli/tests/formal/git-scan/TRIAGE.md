@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/git/scan.ts` | none: every exported function spawns git or xargs on a real index; the one pure rule (RISKY_FILE) is not exported | none: no state machine; a scan is one grep over the index | none: the code is process calls (spawnSync of git and xargs), which TLA-ts cannot run |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/git/scan.ts` | none: every exported function spawns git or xargs on a real index; the one pure rule (RISKY_FILE) is not exported | none: the code is process calls (spawnSync of git and xargs), which TLA-ts cannot run |
 
 ## Results
 

@@ -11,7 +11,7 @@ pass covers. Invest in them in this order; a rule sits on the highest rung
 that can hold it:
 
 1. **Proof** — every input is covered by construction or by derivation. Example: the codebase shape (the plan state is one frontmatter block with one spelling, `cli/src/plan/block.ts`, so no second state store exists to drift) and the typecheck in `bash scripts/ci/test-zhrn-ts.sh`; a static check that reads its whole scope, such as `bash scripts/ci/validate-skills.sh`, sits here too.
-2. **Model** — every state of a bounded model is explored. Example: `cli/tests/formal/plan-guard/repeat.tla` (`bash scripts/ci/test-formal-pilot.sh`, [local]); a TLA-ts or Quint model runs through `zhrn check formal`.
+2. **Model** — every state of a bounded model is explored. Example: `cli/tests/formal/plan-guard/repeat.tla` (`bash scripts/ci/test-formal-pilot.sh`, [local]); a TLA-ts model runs through `zhrn check formal`.
 3. **Property** — a stated property holds over many generated inputs. Example: `cli/tests/formal/plan-guard/lane.fc.ts` (same script, [local]); a fast-check property runs through `zhrn check formal`.
 4. **Example** — named cases pass. Example: `cli/tests/unit/plan/guard.test.ts`, the SELF-GRANT cases in `bash scripts/ci/test-guards.sh`, and the replayed goldens in `(cd cli && bun tests/replay/risk-history.ts)`, which replay `zhrn check risk` against real history.
 5. **Judge** — a reviewer's verdict covers no input mechanically. Example: the `judge: independent` label with a `judge_model` from the `models.json` `judges` allowlist; the label is declared, not proven.

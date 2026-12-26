@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/refuse.ts` | fits: fit() clips a refusal to a 160-byte line, a byte bound a generator can push | none: formatting only, no state | none: formatting only, no state |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/refuse.ts` | fits: fit() clips a refusal to a 160-byte line, a byte bound a generator can push | none: formatting only, no state |
 
 ## Results
 

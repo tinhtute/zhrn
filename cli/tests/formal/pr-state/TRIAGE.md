@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/pr/state.ts` | fits: rollup, jqCompare, stateRow and formatRow are pure over one gh payload | none: a stateless fold over one payload, not a state machine; there are no transitions to simulate | none: stateless, and jqCompare needs Buffer.compare, which TLA-ts does not load; fast-check covers the fold on the real code |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/pr/state.ts` | fits: rollup, jqCompare, stateRow and formatRow are pure over one gh payload | none: stateless, and jqCompare needs Buffer.compare, which TLA-ts does not load; fast-check covers the fold on the real code |
 
 ## Results
 

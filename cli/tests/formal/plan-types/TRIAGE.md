@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/types.ts` | none: types and constants only | none: no logic | none: no logic |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/types.ts` | none: types and constants only | none: no logic |
 
 ## Results
 

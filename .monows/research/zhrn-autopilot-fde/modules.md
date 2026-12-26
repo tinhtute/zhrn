@@ -116,7 +116,8 @@ Why each rewrite:
 | `scripts/ci/test-agent-models.sh` | Refuses an agent whose model differs from its tier in models.json, or that has no row there. | `scripts/ci/test-agent-models.sh` | keep |
 | `scripts/ci/test-behaviour-list.sh` | Checks this file, the frozen answers and the size of `cli/src`; `--all` runs the whole list. | `scripts/ci/test-behaviour-list.sh` with `--table-selftest`, `--frozen-selftest` and `--size-selftest` | keep |
 | `scripts/ci/test-brief-card.sh` | Checks the brief card, and that a card missing a rule is refused. | `scripts/ci/test-brief-card.sh` | keep |
-| `scripts/ci/test-formal-pilot.sh` | Runs every formal check and its broken variant, and checks the triage report. | `scripts/ci/test-formal-pilot.sh` | keep |
+| `scripts/ci/test-formal-domain.sh` | Checks one formal domain of the proof policy: its checks pass on the real code, fail on a broken scratch copy, and the policy, the verify skill and the rule file name the same globs and commands. | `scripts/ci/test-formal-domain.sh` with `--clean`, `--broken` and `--record` | keep |
+| `scripts/ci/test-formal-pilot.sh` | Runs every formal check and its broken variant, or only the modules `--only` names, and checks the triage report. | `scripts/ci/test-formal-pilot.sh` | keep |
 | `scripts/ci/test-guards.sh` | Tests the installed git hooks in throwaway repositories: secrets, hollow tests, skills, delegation to the plan guard. | `scripts/ci/test-guards.sh` | keep |
 | `scripts/ci/test-install-zhrn.sh` | Tests the release installer against stub downloads, refusals included. | `scripts/ci/test-install-zhrn.sh` | keep |
 | `scripts/ci/test-notice-pin.sh` | Refuses an adapted file without its commit, version, licence and copyright in the notice. | `scripts/ci/test-notice-pin.sh` | keep |

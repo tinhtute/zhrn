@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/gitread.ts` | fits: the git binary is an exact oracle for mergeBase, readAt and resolve on generated repositories | none: git is the oracle; a model would only restate paint-down | none: git is the oracle; a model would only restate paint-down |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/gitread.ts` | fits: the git binary is an exact oracle for mergeBase, readAt and resolve on generated repositories | none: git is the oracle; a model would only restate paint-down |
 
 ## Results
 

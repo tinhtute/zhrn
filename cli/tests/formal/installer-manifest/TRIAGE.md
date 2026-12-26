@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/installer/manifest.ts` | fits: a JSON codec with a round-trip and canonical-order law, plus refusal of any garbage | none: a single call with no state between calls; nothing for a model to step through | none: a single call with no state between calls; nothing for a model to step through |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/installer/manifest.ts` | fits: a JSON codec with a round-trip and canonical-order law, plus refusal of any garbage | none: a single call with no state between calls; nothing for a model to step through |
 
 ## Results
 

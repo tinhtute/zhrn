@@ -13,8 +13,6 @@ cli/tests/formal/
     merge.props.ts       fast-check properties, shared by the pass and broken runners
     merge.fc.ts          fast-check, pass
     merge_broken.fc.ts   fast-check, broken
-    merge.qnt            Quint, pass
-    merge_broken.qnt     Quint, broken
     merge.tlats          TLA-ts, pass
     merge_broken.tlats   TLA-ts, broken
     TRIAGE.md            the module's triage fragment (see below)
@@ -30,7 +28,7 @@ cli/tests/formal/
 
 ## Tools
 
-The pilot uses only cli devDependencies: `fast-check`, `@informalsystems/quint` and `tla`. It runs under `bun --bun`, with no JVM and no network.
+The pilot uses only cli devDependencies: `fast-check` and `tla`. It runs under `bun --bun`, with no JVM and no network.
 
 ### fast-check: `*.fc.ts` (real code, sampled)
 
@@ -44,17 +42,6 @@ The pilot uses only cli devDependencies: `fast-check`, `@informalsystems/quint` 
 - Add a non-vacuity property that counts how many inputs reach the interesting outcomes, as `nonVacuous` does in `plan-merge`.
 
 `bun test` runs these files only if you name them for it. It discovers only `*.test.*`, `*_test.*`, `*.spec.*` and `*_spec.*`, so `*.fc.ts` stays out of the default suite. That matters most for `*_broken.fc.ts`, which must fail. `bun run typecheck` still covers every `.ts` file under `tests/`.
-
-### Quint: `*.qnt` (hand model, simulated)
-
-- A hand model of the module's rules. It is not the real code.
-- Fixed names: `init` (the initial action), `step` (the step action) and `inv` (the invariant). Do not name an action `next`, and do not redefine any other Quint built-in such as `keys` or `union`, because that is parse error QNT101.
-- Put the run size in the pass file: `// @quint --max-samples=2000 --max-steps=12`.
-- The broken file holds only directives: `// @base <stem>.qnt` and `// @mutate ["from", "to"]` (a JSON pair; `from` must occur once in the base text).
-- The script assembles the model into a temp dir with `bun --bun _lib/assemble.ts <file> <dir>`, then runs `quint run --backend=typescript --init=init --step=step --invariant=inv --seed=$FORMAL_SEED <@quint flags> <file>`.
-- `--backend=typescript` is pinned because the default Rust backend downloads a binary.
-- Exit codes: 0 pass; 1 with `[violation]` in the output is a violation. Exit 1 without `[violation]` is a parse or spec error, so the script matches the text.
-- To check that a model is not vacuous, run it once with a witness invariant that must fail, such as `--invariant='not(closed)'`.
 
 ### TLA-ts: `*.tlats` (extracted real code, exhaustive) or `*.tla` + `*.cfg` (hand spec)
 
@@ -82,7 +69,7 @@ The pilot uses only cli devDependencies: `fast-check`, `@informalsystems/quint` 
 `scripts/ci/test-formal-pilot.sh` finds checks with this rule:
 
 ```
-find cli/tests/formal -mindepth 2 -maxdepth 2 -type f \( -name '*.fc.ts' -o -name '*.qnt' -o -name '*.tlats' -o -name '*.tla' \) -not -path 'cli/tests/formal/_lib/*'
+find cli/tests/formal -mindepth 2 -maxdepth 2 -type f \( -name '*.fc.ts' -o -name '*.tlats' -o -name '*.tla' \) -not -path 'cli/tests/formal/_lib/*'
 ```
 
 - To add a module, add a directory with paired files. Nothing else needs to be registered.
@@ -93,7 +80,7 @@ find cli/tests/formal -mindepth 2 -maxdepth 2 -type f \( -name '*.fc.ts' -o -nam
 
 To mark a check local-only, put `// @local-only <reason>` in it. A broken file inherits the line through `@base`; for a `.fc.ts` pair, write the line in both files.
 
-The script prints `SKIP … local-only: <reason>` and runs the check only when `FORMAL_LOCAL=1`. The reason must name what CI cannot do, such as a run longer than the budget or a tool that needs a download. No pilot check is local-only: all twelve run in about 16 s.
+The script prints `SKIP … local-only: <reason>` and runs the check only when `FORMAL_LOCAL=1`. The reason must name what CI cannot do, such as a run longer than the budget or a tool that needs a download. No pilot check is local-only: the whole run takes about a minute.
 
 ## Triage fragments
 
@@ -102,16 +89,15 @@ Each wave-2 module writes `cli/tests/formal/<module>/TRIAGE.md`. The fragment ho
 ```markdown
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/merge.ts` | fits: pure block union | fits: union rules | fits: mergeBlocks extracts cleanly |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/merge.ts` | fits: pure block union | fits: mergeBlocks extracts cleanly |
 
 ## Results
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
 | `cli/src/plan/merge.ts` | fast-check | real code, sampled 200 runs | 0.2s | yes | refusal-order (repro below) |
-| `cli/src/plan/merge.ts` | quint | hand model, simulated 2000 x 8 steps | 1.2s | yes | none |
 | `cli/src/plan/merge.ts` | tla-ts | extracted real code, exhaustive over 3 records | 6.2s | yes | none |
 ```
 
@@ -131,7 +117,6 @@ Wave 1 calls each tool directly and checks its exit code. Once `zhrn check forma
 | tool | pass | broken |
 |------|------|--------|
 | fast-check | `zhrn check formal --expect pass -- bun --bun <file>` | `zhrn check formal --expect violation --violation-exit 10 -- bun --bun <file>` |
-| Quint | `zhrn check formal --expect pass -- bun --bun quint run --backend=typescript … <file>` | `… --expect violation --violation-match '\[violation\]' -- …` (exit 1 is shared with parse errors) |
 | TLA-ts | `zhrn check formal --expect pass -- bun --bun tla <stem>.tla.ts` | `… --expect violation --violation-exit 12 -- …` |
 
 The wrapper's exit codes match the ones used here: 0 pass, 10 violation, 20 inconclusive, 30 tool missing, 40 spec error, 2 usage.

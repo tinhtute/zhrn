@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/check/panel.ts` | fits: pyLoads(pyDumps(v)) must round-trip every Python-shaped value | none: a byte-parity port of pure Python functions, no state or concurrency | none: as quint |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/check/panel.ts` | fits: pyLoads(pyDumps(v)) must round-trip every Python-shaped value | none: a byte-parity port of pure Python functions, no state or concurrency |
 
 ## Results
 

@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/runtime/cli.ts` | none: argv parsing and printing over detect(), which runtime-detect checks | none: no state | none: no state; writes to process.stdout |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/runtime/cli.ts` | none: argv parsing and printing over detect(), which runtime-detect checks | none: no state; writes to process.stdout |
 
 ## Results
 

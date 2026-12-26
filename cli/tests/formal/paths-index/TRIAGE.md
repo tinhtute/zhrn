@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/paths/index.ts` | fits: oracle-free glob laws and pathLists against a reference line parser | none: glob matching is a string function; quint has no string operations to model it | none: as quint; TLA+ strings are opaque sequences, nothing gained over generated input |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/paths/index.ts` | fits: oracle-free glob laws and pathLists against a reference line parser | none: glob matching is a string function and TLA+ strings are opaque sequences, nothing gained over generated input |
 
 ## Results
 

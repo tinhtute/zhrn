@@ -2,9 +2,9 @@
 
 ## Triage
 
-| file | fast-check | quint | tla-ts |
-|------|------------|-------|--------|
-| `cli/src/plan/trailer.ts` | fits: prepareMessage and checkMessage are pure string functions with an idempotence contract | none: pure string functions; phaseDone is modelled in plan-guard | none: pure string functions; phaseDone is modelled in plan-guard |
+| file | fast-check | tla-ts |
+|------|------------|--------|
+| `cli/src/plan/trailer.ts` | fits: prepareMessage and checkMessage are pure string functions with an idempotence contract | none: pure string functions; phaseDone is modelled in plan-guard |
 
 ## Results
 
