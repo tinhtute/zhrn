@@ -138,6 +138,8 @@ export interface RuleEnv {
   parents?: Set<string>[]
   /** completed/<slug>.md while active/<slug>.md still exists: a copy, not a move. */
   activeCopy: boolean
+  /** Steps that undo the diff, for a block over an old plan; else the plan is stashed. */
+  undo?: string | undefined
   say(text: string): void
   /** True when no default branch resolved, so a lane below high-risk was judged high-risk (fail closed). */
   noDefaultBranch?: boolean
@@ -450,7 +452,7 @@ function contractRefusals(plan: Plan): Refusal[] {
 export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = ''): Refusal[] {
   const refusals: Refusal[] = []
   const slug = slugOf(env.path)
-  const undo = restore(env.path)
+  const undo = env.undo ?? restore(env.path)
   const oldLines = new Set<string>()
   const read = text === '' ? null : readPlan(text)
   const plan = read !== null && read.ok ? read.plan : null
@@ -1166,7 +1168,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       const body = text.slice(parsed.plan.end)
       const lost = lostHistory(oldText, body)
       if (lost !== null) {
-        refusals.push({ field: slug + ' block', rule: 'a migration keeps every old Validation, blocked and decision entry (append-only); gone or rewritten: ' + shown(lost).slice(0, 120), next: restore(plan.path) })
+        refusals.push({ field: slug + ' block', rule: 'a migration keeps every old Validation, blocked and decision entry (append-only); gone or rewritten: ' + shown(lost).slice(0, 120), next: await back(plan) })
         continue
       }
       try {
@@ -1178,7 +1180,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         const before = new Set(readBody(oldText, 0).validation().map((entry) => entry.raw))
         const forged = readBody(body, 0).validation().find((entry) => !before.has(entry.raw))
         if (forged !== undefined) {
-          refusals.push({ field: slug + ' block', rule: 'the fix of an old plan adds a Validation entry: ' + shown(firstLine(forged.raw)).slice(0, 120), next: restore(plan.path) })
+          refusals.push({ field: slug + ' block', rule: 'the fix of an old plan adds a Validation entry: ' + shown(firstLine(forged.raw)).slice(0, 120), next: await back(plan) })
           continue
         }
         try {
@@ -1231,7 +1233,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     }
     if (!parsed.ok) {
       if (parsed.reason === 'malformed') {
-        refusals.push({ field: slug + ' ' + parsed.field, rule: 'line ' + parsed.line + ': ' + shown(parsed.rule), next: restore(plan.path) })
+        refusals.push({ field: slug + ' ' + parsed.field, rule: 'line ' + parsed.line + ': ' + shown(parsed.rule), next: oldPlan !== null && !oldPlan.ok && oldPlan.reason === 'absent' ? await back(plan) : restore(plan.path) })
       } else if (oldBlock !== null) {
         refusals.push({ field: slug + ' block', rule: 'the zhrn-plan block was removed', next: restore(plan.path) })
       } else {
@@ -1270,6 +1272,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       known,
       parents: sides,
       activeCopy: false,
+      undo: gainsBlock ? await back(plan) : undefined,
       say: ctx.stdout,
       proofPolicy: () => policyNeed,
       diffPaths: (from, to) => {

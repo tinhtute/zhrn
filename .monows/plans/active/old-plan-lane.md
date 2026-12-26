@@ -7,6 +7,7 @@ roles: owner owner
 phase: fix
 a: goal 1 yes agent a71a7fdd7949783cf99ed2ebb7314d5d085aedac 660af7d13c33
 p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun test tests/unit/plan/refusals.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh
+a: goal 2 yes agent ba98b124a645a1ba628b5b76fa9f0b0702898da7 6d58be458537
 ---
 # old-plan-lane
 
@@ -17,7 +18,7 @@ p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.tes
 - authority: the owner's request of 2026-12-26 to fix the two defects the review of the whole chain found before 0.50.0 is published.
 - assumptions: a header lane zhrn does not know counts as high-risk; R6 of run-contract stays, so a closed old plan still needs a block when it is changed.
 - requirements:
-  - R1: the guard and `zhrn plan new` refuse a block whose lane is lower than the lane in the old header, also when the same commit edits that header; a higher lane is accepted | acceptance: `cd cli && bun test tests/unit/plan/no-block.test.ts` | source: defect 1
+  - R1: the guard and `zhrn plan new` refuse a block whose lane is lower than the lane in the old header, also when the same commit edits that header; a higher lane is accepted for a plan without phases, and migrate keeps the lane of the others | acceptance: `cd cli && bun test tests/unit/plan/no-block.test.ts` | source: defect 1
   - R2: the command `zhrn plan migrate` prints when it refuses a plan without phases keeps the plan's lane and is accepted by the guard; for a plan with phases it names migrate, after the fix | acceptance: `cd cli && bun test tests/unit/plan/no-block.test.ts` and `cd cli && bun test tests/unit/plan/refusals.test.ts` | source: defect 1
   - R3: the guard's refusal of an old plan in completed/ prints steps that work: a changed one goes back to what it was, an added or moved one becomes an active plan that migrate can read | acceptance: `cd cli && bun test tests/unit/plan/no-block.test.ts` | source: defect 2
   - R4: every other answer stays | acceptance: `bash scripts/ci/test-behaviour-list.sh` and `bash scripts/ci/test-plan-guard.sh` | source: the rewrite's rule of same behaviour
@@ -43,6 +44,7 @@ p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.tes
 - 2026-12-26T05:54:31Z — fix — decision — a changed closed plan goes back to what it was: close refused 25 of 34 real old plans after migrate
 - 2026-12-26T06:09:40Z — fix — done — review 1 asked for changes (285abf4d), its five findings are fixed: undo steps for moved and closed plans, drafts of old plans keep the lane, loose header reading, offered lanes, copies
 - 2026-12-26T06:26:00Z — fix — done — review 2 asked for changes (0c4bbc63): a comment in the frontmatter hid the lane; fixed with its three small findings, the two-commit limit is written down; 19 planted breaks caught
+- 2026-12-26T06:50:13Z — fix — done — review 3 asked for changes (ba98b124): undo steps for a plan migrate can read were a stash that a range ignores; now every refusal over an old plan prints the working steps; its three minor findings are fixed too
 
 ## Validation
 

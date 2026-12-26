@@ -148,10 +148,8 @@ function entryProofs(subs: string[]): string[] {
  */
 export function oldLane(text: string): Lane | null {
   const top = /^\W*?---[ \t]*\r?\n([^]*?\r?\n)---[ \t]*(?:\r?\n|$)/.exec(text)?.[1] ?? (`\n${text}`.split('\n##')[0] as string)
-  const ranks = [...top.matchAll(/^[^\w#]*lane\W*:[ \t]*(\S.*)$/gim)].map((match) => {
-    const rank = LANES.indexOf((match[1] as string).replace(/\s#.*/, '').replace(/["'\s]/g, '').toLowerCase() as Lane)
-    return rank === -1 ? LANES.length - 1 : rank
-  })
+  const values = [...top.matchAll(/^[^\w#]*lane\W*?:(.*)$/gim)].map((match) => (match[1] as string).replace(/\s#.*/, '').replace(/[^\w-]/g, '').toLowerCase())
+  const ranks = values.filter((value) => value !== '').map((value) => ((LANES as readonly string[]).includes(value) ? LANES.indexOf(value as Lane) : LANES.length - 1))
   return LANES[Math.max(...ranks)] ?? null
 }
 
