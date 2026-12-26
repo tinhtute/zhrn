@@ -17,7 +17,7 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
 - `zhrn plan abandon --reason '<why>'` ends a plan the owner drops, whatever its phases say. The plan then moves to `completed/` and no verb writes to it again. 0.49.0 refuses a plan with that line ([#449](https://github.com/tinhtute/zhrn/pull/449)).
 
 ### Removed
-- `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. Trust level L5 and the `sub-lead` agent go with it; the `teamwork` playbook stays, rebuilt on the Supervisor, Lead, Peer (SLP) roles, and `autopilot` and `swarm` stay. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
+- **Breaking:** `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. Trust level L5 and the `sub-lead` agent go with it; the `teamwork` playbook stays, rebuilt on the Supervisor, Lead, Peer (SLP) roles, and `autopilot` and `swarm` stay. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
 - `models.json` no longer has `judgeProfiles`, and the check skill no longer documents `judge_profile:`. `zhrn plan guard` no longer reads that line: a repository whose own `models.json` lists `judgeProfiles` gets no refusal for a profile outside the list.
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 
@@ -27,9 +27,11 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
 - `zhrn plan next` lists every phase that can run now (`a open, b open; next: ...`), also when another phase is blocked. With one such phase the line is unchanged.
 - The skills lock every new plan with a run contract, and `handoff` describes the deploy, accept and live steps.
 - **Breaking:** `.monows/proof-policy.json` is version 2: `{"version":2,"domains":[{"name","globs","class","checks"}]}`. On a path a domain matches, an approving gate needs the domain's class and each of its `checks` byte for byte, so a `zhrn check formal` wrapper around another command no longer satisfies it. Dropping or lowering a domain, glob, class or check needs an owner decision line naming that part, and so does deleting a version 1 file or replacing it with an empty `domains` list. A version 1 file replaced by a version 2 file with at least one domain needs no owner line, even if some old globs are gone. `zhrn plan guard` refuses a version 1 file with the edit that converts it. No policy file still means no requirement.
-- `zhrn runtime detect` drops the `kind` field: the text output no longer prints `(code)` or `(profile)` after the profile name, and `--json` has no `kind`. The pi, rex and herdr operations name the commands to run instead of the removed adapters.
+- **Breaking:** `zhrn runtime detect` drops the `kind` field: the text output no longer prints `(code)` or `(profile)` after the profile name, and `--json` has no `kind`. The pi, rex and herdr operations name the commands to run instead of the removed adapters.
 - Every plan verb and the guard refuse a plan whose `zhrn-plan:` format version they do not know, instead of reading it as an old plan.
 - `zhrn plan baseline` refuses a closed or abandoned plan, and the guard refuses a hand-resolved merge that drops the other side's `close:` or `abandon:` line ([#449](https://github.com/tinhtute/zhrn/pull/449)).
+- `zhrn plan guard` is stricter on two points in plans written by hand: the first empty or wrong judge line of a Validation entry decides, with no second try, and the `zhrn plan base` line must be a whole line ([#467](https://github.com/tinhtute/zhrn/pull/467)).
+- A worker agent settles an open choice itself when it can be undone inside its scope and changes no acceptance line or public behavior; before, it stopped for each one ([#453](https://github.com/tinhtute/zhrn/pull/453)).
 - Release binaries are built with `--splitting`, so a command loads only its own code ([#454](https://github.com/tinhtute/zhrn/pull/454)).
 - `scripts/reinstall-all.sh` reports an agent this repository dropped that is still installed.
 
