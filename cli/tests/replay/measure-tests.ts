@@ -150,8 +150,8 @@ async function run(root: string, suite: Suite, only?: string): Promise<Outcome> 
 }
 
 const unescapeXml = (s: string): string => s.replace(/&(lt|gt|quot|apos|amp);/g, (_, e: string) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[e]!)
-/** `describe test`, the string bun's -t matches. */
-const name = (suite: string, test: string): string => [...unescapeXml(suite).split(' > ').filter((s) => s !== ''), unescapeXml(test)].join(' ')
+/** `describe test`, the string bun's -t matches; the report names the inner describe first. */
+const name = (suite: string, test: string): string => [...unescapeXml(suite).split(' > ').filter((s) => s !== '').reverse(), unescapeXml(test)].join(' ')
 
 // ── Scratch copies ────────────────────────────────────────────────────────────
 
@@ -193,12 +193,20 @@ async function each<T>(root: string, items: T[], job: (copy: string, item: T) =>
   }
 }
 
+/** The breaks of each file as last read, by id: finding them again for every plant costs more than the test run. */
+const known = new Map<string, { text: string; breaks: Map<string, string> }>()
+function brokenText(b: Break, text: string): string | undefined {
+  let held = known.get(b.file)
+  if (held?.text !== text) known.set(b.file, (held = { text, breaks: new Map(breaksOf(b.file, text).map((x) => [idOf(x), x.broken])) }))
+  return held.breaks.get(idOf(b))
+}
+
 async function planted<T>(copy: string, b: Break, job: () => Promise<T>): Promise<T> {
   const path = join(copy, b.file)
   const text = readFileSync(path, 'utf8')
-  const found = breaksOf(b.file, text).find((x) => idOf(x) === idOf(b))
-  if (!found) throw new Error(`no such break any more: ${idOf(b)}; measure again`)
-  writeFileSync(path, found.broken)
+  const broken = brokenText(b, text)
+  if (broken === undefined) throw new Error(`no such break any more: ${idOf(b)}; measure again`)
+  writeFileSync(path, broken)
   try {
     return await job()
   } finally {
@@ -333,7 +341,7 @@ async function selfTest(): Promise<number> {
     const tests = (extra: string): void =>
       writeFileSync(
         join(dir, 'cli/tests/unit/demo/sign.test.ts'),
-        `import { describe, expect, test } from 'bun:test'\nimport { sign } from '../../../src/demo/sign'\ndescribe('sign', () => {\n  test('minus', () => expect(sign(-1)).toBe('minus'))\n  test('plus & more', () => expect(sign(1)).toBe('plus'))\n  test('blind', () => expect(typeof sign(1)).toBe('string'))\n${extra}})\n`,
+        `import { describe, expect, test } from 'bun:test'\nimport { sign } from '../../../src/demo/sign'\ndescribe('sign', () => {\n  describe('nested', () => { test('minus', () => expect(sign(-3)).toBe('minus')) })\n  test('minus', () => expect(sign(-1)).toBe('minus'))\n  test('plus & more', () => expect(sign(1)).toBe('plus'))\n  test('blind', () => expect(typeof sign(1)).toBe('string'))\n${extra}})\n`,
       )
     tests("  test('minus again', () => expect(sign(-2)).toBe('minus'))\n")
     sh(['git', 'init', '-q', '-b', 'master'], dir)
@@ -343,7 +351,7 @@ async function selfTest(): Promise<number> {
     const breaks = sources(dir, /./)
     const rows = await measure(dir, breaks)
     const by = (op: string): string[] => rows.find((r) => r.op === op)?.failed.sort() ?? []
-    expect('an if that never holds fails the two tests that need it', by('never').join() === [t('minus'), t('minus again')].join(), rows)
+    expect('an if that never holds fails the three tests that need it', by('never').join() === [t('minus'), t('minus again'), t('nested minus')].join(), rows)
     expect('an if that always holds fails the third', by('always').join() === t('plus & more'), rows)
     expect('a test that checks nothing catches nothing', !rows.some((r) => r.failed.includes(t('blind'))), rows)
 
@@ -356,6 +364,7 @@ async function selfTest(): Promise<number> {
     await says('refused: the deleted test still runs', row({}), 'it still runs')
     tests('')
     await says('accepted: a deleted test whose break another test catches', row({}), '')
+    await says('accepted: the other test is in a nested describe', row({ by: t('nested minus') }), '')
     await says('refused: the other test does not catch the break', row({ by: t('blind') }), 'does not catch')
     await says('refused: the other test does not exist', row({ by: t('gone') }), 'does not pass')
     await says('refused: the broken line is gone', row({ code: 'if (n < 1) return' }), 'no such break any more')

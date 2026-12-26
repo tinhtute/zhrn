@@ -1,6 +1,12 @@
 ---
 zhrn-plan: 1
 lane: high-risk
+base: 3e7d0e50087b9cedea8b5b9e994fc099bb7d7fd8 rc=0
+until: merged
+roles: owner owner
+phase: cleanup
+a: goal 1 yes agent 3e7d0e50087b9cedea8b5b9e994fc099bb7d7fd8 73da702e0f40
+p: cleanup 1 output,unit,integration	bash scripts/ci/measure-tests.sh --self-test	bash scripts/ci/measure-tests.sh --covered	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-lint-tools.sh	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-guard.sh --range
 ---
 # test-cleanup
 
@@ -11,6 +17,7 @@ lane: high-risk
 - authority: the owner, 2026-12-26: "Làm tiếp plan viết lại zhrn: bước 3c (dọn test) rồi bước 8", and "Cho merge cả 4" for the merge once an independent reviewer approves and CI is green.
 - assumptions:
   - the measurement plants breaks in `if`, `&&`, `||`, `===` and `!==`; a break of another kind is not shown, so a case is deleted only when a unit test with the same subject is there to read beside it.
+  - a break that loops forever stops every suite that loads the file; the record names it and does not plant it.
   - the record holds for the commit that deletes the tests; it is a local check afterwards.
 - requirements:
   - R1: a script plants one break at a time in a scratch copy and records which unit tests and shell suites fail | acceptance: `bash scripts/ci/measure-tests.sh --self-test` | source: prs/01b-03c, PR 3c R1
@@ -28,12 +35,13 @@ lane: high-risk
 - recovery: revert the commit; the cases come back.
 - phase_slug: `cleanup`
   - goal: R1, R2, R3, R4 | depends_on: none
-  - surfaces: `scripts/ci/**`, `cli/tests/replay/**`, `cli/package.json`, `cli/bun.lock`, `cli/knip.jsonc`, `.github/workflows/cli-ci.yml`, `AGENTS.md`, `modules.md`, `CHANGELOG.md`, three scripts whose `| grep -q` shellcheck refuses | avoided: `cli/src/**`, `.monows/plans/completed/`
+  - surfaces: `scripts/ci/**`, `cli/tests/replay/**`, one assertion of `cli/tests/unit/plan/guard.test.ts`, `cli/package.json`, `cli/bun.lock`, `cli/knip.jsonc`, `.github/workflows/cli-ci.yml`, `AGENTS.md`, `modules.md`, `CHANGELOG.md`, the scripts whose `| grep -q` shellcheck refuses | avoided: `cli/src/**`, `.monows/plans/completed/`
   - escalate_when: a deleted case turns out to be the only one that catches a break.
   - tasks:
     - T1 the measurement and its record (owner: writer) — check: `bash scripts/ci/measure-tests.sh --covered` — stop_if: a break has no other test
     - T2 the three lint tools (owner: writer) — check: `bash scripts/ci/test-lint-tools.sh` — stop_if: a tool needs a change in `cli/src`
 
 ## Log
+- 2026-12-26T13:02:14Z — cleanup — decision — 68 repeated shell cases go; 741 breaks they caught in the modules measured so far are each caught by another test. One was not: a unit assertion was too loose (no R8 in it) and is tightened. Left alone: two unused exports, moveLegacyRegistry and MERGE_DRIVER_NAME.
 
 ## Validation
