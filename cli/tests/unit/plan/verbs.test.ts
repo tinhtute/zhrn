@@ -345,11 +345,14 @@ describe('refusals leave the file byte-identical (R6)', () => {
     await run(root, 'amend', ['build', '--classes', 'unit', '--proof', 'bun test --all'])
     await expectRefused(root, 'close', [], 'proof_hash')
   })
-  test('close high-risk: same-session judge refused (Q16)', async () => {
+  test('close high-risk: same-session judge refused (Q16), also on a line gate no longer writes', async () => {
     expect.hasAssertions()
     const root = await fresh('high-risk')
     await run(root, 'gate', GATE('build'))
-    await run(root, 'gate', GATE('ship', 'APPROVED', 'full', 'same-session'))
+    await expectRefused(root, 'gate', GATE('ship', 'APPROVED', 'full', 'same-session'), '--judge')
+    await run(root, 'gate', GATE('ship'))
+    const path = join(root, '.monows/plans/active/alpha.md')
+    writeFileSync(path, readFileSync(path, 'latin1').replace(/^(v: ship 1 APPROVED full) independent/m, '$1 same-session'), 'latin1')
     await expectRefused(root, 'close', [], 'judge')
   })
   test('close high-risk: mode gate refused', async () => {
@@ -504,7 +507,7 @@ describe('next (R3: <= 40 tokens) and status', () => {
   })
   test('a gate below the lane close rule is not done for next (agrees with close)', async () => {
     const root = await fresh('high-risk')
-    await run(root, 'gate', GATE('build', 'APPROVED', 'gate', 'same-session'))
+    await run(root, 'gate', GATE('build', 'APPROVED', 'gate'))
     await run(root, 'gate', GATE('ship'))
     const r = await run(root, 'next', [])
     expect(r.out).toBe('build lane; next: zhrn plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>\n')

@@ -5,7 +5,7 @@
 //   lock --until U --decides R --accepts R --by R [--confirm HASH]
 //   answer goal yes|no --by R [--confirm HASH] | answer deploy|accept yes|no --by R --sha SHA
 //   answer live --sha SHA --version-cmd CMD -- <check>
-//   may-deploy --sha SHA [--onto REF] [--version-cmd CMD]
+//   may-deploy --sha SHA [--onto REF] [--version-cmd CMD] [--start]
 //   next | status
 //   gate <phase> --verdict V --mode M --judge J --judge-model ID [--sha SHA]
 //   amend <phase> --classes C --proof CMD...
@@ -16,7 +16,7 @@
 //
 // After `new` and `lock`, each writing verb appends exactly one block line through one
 // atomic rename (block.ts appendRecord, then write tmp + rename); a live recheck does so
-// twice. The body is read only for a plan with a contract, and carried over as bytes. `gate` never runs proofs: the
+// twice, and may-deploy only with --start. The body is read only for a plan with a contract, and carried over as bytes. `gate` never runs proofs: the
 // guard re-runs them (Q7). `migrate` lives in its own module and reaches
 // runVerb through the deps seam (VerbDeps.migrate).
 
@@ -38,8 +38,8 @@ import {
 import { answerProblem, changedPathsArgs, closeProblem, goalProblem, missingAcceptance, oneGoal } from './contract'
 import { createGitReader } from './gitread'
 import { lowersLane, MigrateError, noHistory, oldLane, planMigration } from './migrate'
-import { approvable, changedSinceApproval, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, type PhaseState, type Plan } from './model'
-import { formatRefusal, plain, planFlag, REFUSALS, refuse } from './refuse'
+import { approvable, changedSinceApproval, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, sinceDeploy, type PhaseState, type Plan } from './model'
+import { askCommand, formatRefusal, plain, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
 import {
   ASKS,
@@ -235,34 +235,23 @@ export function nextLine(block: Block, p: string): string {
 
 const approved = (plan: Plan, ask: Ask): boolean => answerProblem(plan, ask) === null
 
-/** The last live answer after the last deploy yes, in block order; null when there is none. */
-function liveSinceDeploy(block: Block): AnswerLine | null {
-  let live: AnswerLine | null = null
-  for (const r of block.records) {
-    if (r.kind !== 'a') continue
-    if (r.ask === 'live') live = r
-    else if (r.ask === 'deploy' && r.answer === 'yes') live = null
-  }
-  return live
-}
-
 /** next for any plan. The body is read only when the plan has a contract. */
 function planNext(plan: Loaded): string {
   const { block, slug, p } = plan
   const { contract } = block
   if (endLine(block) !== null) return nextLine(block, p)
-  if (contract !== null && !approved(plan, 'goal')) return `goal not confirmed; next: zhrn plan answer goal yes --by ${contract.decides}${p}\n`
+  if (contract !== null && !approved(plan, 'goal')) return `goal not confirmed; next: ${askCommand('goal', contract.decides, p)}\n`
   if (block.phases.length === 0) {
     return contract === null
       ? `draft; next: zhrn plan lock --until live --decides <role> --accepts <role> --by <role>${p}\n`
       : `locked; next: zhrn plan new ${slug} --phase <name> --classes unit --proof <cmd>\n`
   }
   if (contract?.until !== 'live' || openPhases(block).length > 0) return nextLine(block, p)
-  const live = liveSinceDeploy(block)
-  if (live?.answer === 'no') return `live no; next: zhrn plan answer deploy yes --by ${contract.decides} --sha <sha>${p}\n`
+  const used = sinceDeploy(block)
+  if (used?.answer === 'no') return `live no; next: ${askCommand('deploy', contract.decides, p)}\n`
   const ask = !approved(plan, 'deploy') ? 'deploy' : !approved(plan, 'accept') ? 'accept' : null
-  if (ask !== null) return `waiting for deploy and accept; next: zhrn plan answer ${ask} yes --by ${ask === 'deploy' ? contract.decides : contract.accepts} --sha <sha>${p}\n`
-  if (live === null || !approved(plan, 'live')) return `waiting for live; next: zhrn plan may-deploy --sha <sha> --version-cmd <cmd>${p}\n`
+  if (ask !== null) return `waiting for deploy and accept; next: ${askCommand(ask, ask === 'deploy' ? contract.decides : contract.accepts, p)}\n`
+  if (used?.ask !== 'live' || !approved(plan, 'live')) return `waiting for live; next: zhrn plan may-deploy --sha <sha> --version-cmd <cmd> --start${p}\n`
   return nextLine(block, p)
 }
 
@@ -678,6 +667,8 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   const { name: phase, after, set, status } = phaseOf(plan, positional[0], 'gate')
   if (block.base === null) return refuse(ctx, REFUSALS.noBase(p))
   if (status === 'blocked') return refuse(ctx, REFUSALS.phaseBlocked(phase, p))
+  // The guard refuses these two for good (H3, R3), and a pushed line cannot be taken back.
+  if (judge === 'same-session' && (mode === 'full' || block.lane === 'high-risk')) return refuse(ctx, REFUSALS.ownJudge(mode === 'full' ? 'mode full' : 'lane high-risk', p))
   const dep = after.find((d) => !phaseDone(block, d))
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))
   if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))
@@ -700,16 +691,22 @@ function verbAmend(plan: Loaded, rest: string[], ctx: PlanContext): number {
   return append(plan, set)
 }
 
+/** Refuses while a phase is not judged on its current proofs, in the way its lane asks. */
+function refuseUnjudged(plan: Loaded): void {
+  const { block, p } = plan
+  refuseNoPhases(plan)
+  for (const { name, status } of plan.phases()) {
+    if (status === 'stale') throw new Refused(REFUSALS.staleApproval(name, p))
+    if (status !== 'done') throw new Refused(REFUSALS.notApproved(name, p))
+    if (!laneOk(block, name)) throw new Refused(block.lane === 'high-risk' ? REFUSALS.highRiskClose(name, p) : REFUSALS.normalCloseMode(name, p))
+  }
+}
+
 async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   if (rest.length > 0) throw new Usage('zhrn plan close takes no arguments besides --plan')
   const { block, p } = plan
   refuseEnded(block, p)
-  refuseNoPhases(plan)
-  for (const { name, status } of plan.phases()) {
-    if (status === 'stale') return refuse(ctx, REFUSALS.staleApproval(name, p))
-    if (status !== 'done') return refuse(ctx, REFUSALS.notApproved(name, p))
-    if (!laneOk(block, name)) return refuse(ctx, block.lane === 'high-risk' ? REFUSALS.highRiskClose(name, p) : REFUSALS.normalCloseMode(name, p))
-  }
+  refuseUnjudged(plan)
   const missing = missingAcceptance(plan)
   if (missing !== null) return refuse(ctx, REFUSALS.noAcceptance(missing.id, `zhrn plan amend <phase> --classes <c> --proof <cmd>${p}`))
   const problem = closeProblem(plan, plan.slug, diffOf(plan.root, deps))
@@ -886,16 +883,23 @@ async function verbAnswer(plan: Loaded, rest: string[], args: string[], ctx: Pla
   return append(plan, answerLine(block, asked, said, by, await commitId(plan, deps, 'answer', sha), hash))
 }
 
-/** Refuses unless sha is what deploy and accept approved, apart from the plan file (R11). */
+/** Refuses unless every phase is judged and sha is what deploy and accept approved, apart from the plan file (R11). */
 function refuseUnapproved(plan: Loaded, sha: string, deps: VerbDeps): void {
   const { block, p, slug, root } = plan
   refuseEnded(block, p)
   const contract = contractOf(plan)
   if (contract.until !== 'live') throw new Refused(REFUSALS.notAsked('deploy', contract.until, p))
+  refuseUnjudged(plan)
   for (const ask of ['goal', 'deploy', 'accept'] as const) if (!approved(plan, ask)) throw new Refused(REFUSALS.noApproval(ask, p))
   const changed = changedSinceApproval(plan, slug, sha, diffOf(root, deps))
   if (changed === null) throw new Refused(REFUSALS.commitUnresolved('--sha', `${sha.slice(0, 7)} or an approved commit`))
   if (changed.length > 0) throw new Refused(REFUSALS.changedSince(changed, contract.decides, p))
+}
+
+/** Refuses while the last live check since the deploy yes is a failed one: no retry clears it, the owner does. */
+function refuseLiveNo(plan: Loaded): void {
+  const used = sinceDeploy(plan.block)
+  if (used?.answer === 'no') throw new Refused(REFUSALS.liveNo(used.sha, contractOf(plan).decides, plan.p))
 }
 
 /** What the version command prints, or a refusal when it fails. */
@@ -905,15 +909,27 @@ async function runningVersion(plan: Loaded, cmd: string, ctx: PlanContext, deps:
   return out.replace(/\n+$/, '')
 }
 
-/** may-deploy: reads only. Exit 0: sha may be deployed; ALREADY_RUNNING: it is deployed, check it. */
-async function verbMayDeploy(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
-  const { positional, flags } = parseFlags(rest, ['--sha', '--onto', '--version-cmd'])
-  if (positional.length > 0) throw new Usage('zhrn plan may-deploy --sha <sha> [--onto <ref>] [--version-cmd <cmd>]')
+/**
+ * may-deploy. Exit 0: sha may be deployed, once per deploy yes; ALREADY_RUNNING: it is deployed, check it. It only
+ * reads, unless --start says that the deploy begins now: then the yes is used up before the deploy runs, so that one
+ * that fails, or a session that dies in it, leaves its line. The lock is not held while the version command runs.
+ */
+async function verbMayDeploy(sel: Selected, rest: string[], args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
+  const starts = rest.includes('--start')
+  const { positional, flags } = parseFlags(rest.filter((a) => a !== '--start'), ['--sha', '--onto', '--version-cmd'])
+  if (positional.length > 0) throw new Usage('zhrn plan may-deploy --sha <sha> [--onto <ref>] [--version-cmd <cmd>] [--start]')
   const sha = shaFlag(flags)
-  const { block, p } = plan
-  refuseUnapproved(plan, sha, deps)
-  const live = liveSinceDeploy(block)
-  if (live?.answer === 'no') return refuse(ctx, REFUSALS.liveNo(live.sha, contractOf(plan).decides, p))
+  const ready = (): Loaded => {
+    const plan = read(sel, ctx)
+    refuseUnapproved(plan, sha, deps)
+    refuseLiveNo(plan)
+    return plan
+  }
+  const refuseUsed = (plan: Loaded): void => {
+    const used = sinceDeploy(plan.block)
+    if (used !== null) throw new Refused(REFUSALS.deployUsed(used.ask === 'live' ? 'live' : 'deploying', used.sha, contractOf(plan).decides, plan.p))
+  }
+  const plan = ready()
   const onto = flags.get('--onto')?.[0]
   if (onto !== undefined) {
     const within = (deps.isAncestor ?? gitIsAncestor)(plan.root, onto, sha)
@@ -922,17 +938,24 @@ async function verbMayDeploy(plan: Loaded, rest: string[], ctx: PlanContext, dep
   }
   const cmd = flags.get('--version-cmd')?.[0]
   if (cmd !== undefined && (await runningVersion(plan, cmd, ctx, deps)) === sha) {
-    ctx.stdout(`${sha.slice(0, 7)} already running; next: zhrn plan answer live --sha <sha> --version-cmd <cmd>${p} -- <check>\n`)
+    ctx.stdout(`${sha.slice(0, 7)} already running; next: zhrn plan answer live --sha <sha> --version-cmd <cmd>${plan.p} -- <check>\n`)
     return ALREADY_RUNNING
   }
-  return EXIT.OK
+  refuseUsed(plan)
+  if (!starts) return EXIT.OK
+  return locked(sel, ctx, deps, ['may-deploy', args], async () => {
+    const now = ready()
+    refuseUsed(now)
+    return append(now, answerLine(now.block, 'deploying', 'yes', 'agent', await commitId(now, deps, 'may-deploy', sha), hashNow(now)))
+  })
 }
 
 /**
  * answer live: runs the check on the running commit and writes the line from its exit
  * code. The lock is not held while the commands run, so the plan is read again before
- * each write. A recheck over a standing yes writes a no first: a crash in the middle
- * leaves no yes that nothing backs.
+ * each write. A recheck over a yes that still backs a close writes a no first: a crash in the middle
+ * leaves no yes that nothing backs. A pass counts only when the version is still sha
+ * after the check and no other deploy or live answer came in between.
  */
 async function verbLive(sel: Selected, rest: string[], tail: string[] | null, args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   const { positional, flags } = parseFlags(rest, ['--sha', '--version-cmd'])
@@ -946,18 +969,27 @@ async function verbLive(sel: Selected, rest: string[], tail: string[] | null, ar
     return plan
   }
   const line = async (plan: Loaded, answer: 'yes' | 'no'): Promise<AnswerLine> => answerLine(plan.block, 'live', answer, 'agent', await commitId(plan, deps, 'answer', sha), hashNow(plan))
+  const turns = ({ block }: Loaded): number => block.records.filter((r) => r.kind === 'a' && (r.ask === 'deploy' || r.ask === 'deploying' || r.ask === 'live')).length
   const plan = ready()
+  refuseLiveNo(plan)
   await commitId(plan, deps, 'answer', sha)
   const running = await runningVersion(plan, versionCmd, ctx, deps)
   if (running !== sha) return refuse(ctx, REFUSALS.versionCmd(`it prints ${plain(running.slice(0, 60)) || 'nothing'}, not ${sha}`, sel.p))
+  let begun = 0
   await locked(sel, ctx, deps, ['answer', args], async () => {
     const now = ready()
-    return lastAnswer(now.block, 'live')?.answer === 'yes' ? append(now, await line(now, 'no')) : EXIT.OK
+    refuseLiveNo(now)
+    const again = sinceDeploy(now.block)?.ask === 'live'
+    begun = turns(now) + (again ? 1 : 0)
+    return again ? append(now, await line(now, 'no')) : EXIT.OK
   })
   const rc = await deps.runProof(check, sel.root, ctx.env)
+  const after = rc === 0 ? await (deps.runVersion ?? runVersionCommand)(versionCmd, sel.root, ctx.env) : null
+  const moved = after !== null && (after.code !== 0 || after.out.replace(/\n+$/, '') !== sha)
   return locked(sel, ctx, deps, ['answer', args], async () => {
-    if (rc === 0) {
+    if (rc === 0 && !moved) {
       const now = ready()
+      if (turns(now) !== begun) return refuse(ctx, REFUSALS.liveCrossed(now.p))
       return append(now, await line(now, 'yes'))
     }
     // A failed check is recorded whatever happened to the approvals meanwhile.
@@ -967,7 +999,7 @@ async function verbLive(sel: Selected, rest: string[], tail: string[] | null, ar
     if (rc === 127 && logInsertion(now.text, now.end) !== null && secondLogLine(now.text) === null) {
       writeLog(now, 'plan — blocked — environment: the live check exited 127, a command it needs is missing', REFUSALS.noLog(now.p), { ...now.block, records: [...now.block.records, no] })
     } else append(now, no)
-    return refuse(ctx, REFUSALS.checkFailed(rc, now.p))
+    return refuse(ctx, moved ? REFUSALS.versionMoved(now.p) : REFUSALS.checkFailed(rc, now.p))
   })
 }
 
@@ -1122,6 +1154,7 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
     const { sel, rest } = selected
     if (verb === 'answer' && rest[0] === 'live') return await verbLive(sel, rest.slice(1), dash === -1 ? null : args.slice(dash + 1), args, ctx, deps)
     if (dash !== -1) throw new Usage(ANSWER_USAGE)
+    if (verb === 'may-deploy') return await verbMayDeploy(sel, rest, args, ctx, deps)
     if (verb === 'migrate') {
       const migrate = deps.migrate as NonNullable<VerbDeps['migrate']>
       return await locked(sel, ctx, deps, [verb, args], () => runMigrate(sel, rest, ctx, migrate))
@@ -1157,8 +1190,6 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
           return await verbLock(plan, rest, args, ctx, deps)
         case 'answer':
           return await verbAnswer(plan, rest, args, ctx, deps)
-        case 'may-deploy':
-          return await verbMayDeploy(plan, rest, ctx, deps)
       }
       return usage(ctx, `unknown plan verb ${verb}`)
     }

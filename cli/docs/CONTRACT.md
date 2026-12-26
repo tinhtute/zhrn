@@ -54,7 +54,7 @@ A plan's block may hold a run contract. It adds lines to format version 1; every
 ```text
 until: verified|pr|merged|live
 roles: <decides> <accepts>
-a: goal|deploy|accept|live <seq> yes|no <role> <commit id> <hash>
+a: goal|deploy|accept|deploying|live <seq> yes|no <role> <commit id> <hash>
 ```
 
 `<hash>` is the first 12 hex characters of the SHA-256 of the `until` and `roles` lines and the `## Goal` text, so an answer counts only for the Goal it was given for.
@@ -62,8 +62,10 @@ a: goal|deploy|accept|live <seq> yes|no <role> <commit id> <hash>
 - `new <slug> --lane <lane>` without a phase writes a draft. `new <slug> --phase ...` adds every phase to a draft or a locked plan, once.
 - `lock` writes `until`, `roles` and the first goal yes to a draft that has no phases. Without `--confirm <hash>` it prints the Goal, a `proof R<n>: <command>` line per acceptance command and the hash, writes nothing and exits 1. It refuses a Goal without a requirement line, a requirement without a backticked acceptance command, a leftover `<...>`, and `--by agent` without an `assumptions:` line. `answer goal` confirms a changed Goal the same way.
 - With phases, every acceptance command must be, byte for byte, a proof in a current proof set: `new`, `amend` and `close` refuse without it.
-- `until: live` alone adds stops. `close` then needs a deploy yes from the first role, an accept yes from the second, and a last live answer that is a yes, all for the current Goal, and nothing but the plan's own file may differ between the approved commits and the live one. `agent` cannot answer deploy or accept.
-- `may-deploy` reads only and holds a commit to the same rule before a deploy; `--onto <ref>` also refuses a commit that lacks `<ref>`. `answer live` runs the check itself and writes its result: nobody types that answer through the CLI. zhrn runs no deploy and no rollback, and cannot stop a deploy that does not ask.
+- `until: live` alone adds stops. `close` then needs a deploy yes from the first role, an accept yes from the second, and a last live answer that is a yes and came after the last deploy yes, all for the current Goal, and nothing but the plan's own file may differ between the approved commits and the live one. `agent` cannot answer deploy or accept.
+- `may-deploy` holds a commit to the same rule before a deploy, and refuses while a phase is not judged; `--onto <ref>` also refuses a commit that lacks `<ref>`. One deploy yes covers one deploy: `may-deploy --start`, asked right before the deploy, writes `a: deploying`, and from then on, or from a live answer on, every `may-deploy` refuses until a new deploy yes, unless `--version-cmd` prints that very commit (exit 4). Without `--start` it reads only.
+- `answer live` runs the check itself and writes its result: nobody types that answer through the CLI. The version command has to print the commit before and after the check. A no stands until a new deploy yes: a retry is refused. zhrn runs no deploy and no rollback, and cannot stop a deploy that does not ask.
+- What zhrn prints never holds an answer for a person: a `next:` that needs one shows `<yes|no>`.
 - `until: pr` and `until: merged` are recorded, not checked.
 
 **Answers are declared, not proven.** `--by` names a role; nothing proves who ran the command, and an `a:` line can be typed into the file by hand. An agent can write the owner's deploy yes. The line is visible in the diff; nothing else catches it.

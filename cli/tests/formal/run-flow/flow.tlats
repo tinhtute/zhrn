@@ -8,15 +8,15 @@
 // does not load in TLA-ts), and git is a table: commits 0 and 1 hold the same code and differ in the
 // plan file, as the head of the pull request and its clean merge do; commit 2 holds other code.
 // Bound: one phase, judged or not (stale proofs are left to flow.fc.ts), one edit of the Goal, three commits, one live check at a time, any number of answers.
-// Only the last line of each ask is kept, and whether live or deploy came last: the rules read nothing
-// else (lastAnswer takes the last line; liveSinceDeploy is asked only once the last deploy answer is a
-// yes). A no carries commit 0 and Goal 0, which no rule reads. 4191 states in about 15 s.
+// Only the last line of each ask is kept, and what came after the last deploy answer: the rules read
+// nothing else (lastAnswer takes the last line; sinceDeploy is asked only once the last deploy answer is
+// a yes). A no and a deploying line carry commit 0 and Goal 0, which no rule reads. 6375 states in about 25 s.
 // @any Block BlockRecord Phase ProofSet VLine EndLine AnswerLine Contract Goal Plan Ask Verdict
 // @decl src/plan/types.ts END_WORD ACTIVE_PLANS_DIR COMPLETED_PLANS_DIR
 // @decl src/plan/block.ts proofPayload currentProofSet lastVLine isEndLine endLine
-// @decl src/plan/model.ts approvable phaseDone lastAnswer answered mayAnswer changedSinceApproval
+// @decl src/plan/model.ts approvable phaseDone lastAnswer answered mayAnswer changedSinceApproval sinceDeploy
 // @decl src/plan/contract.ts answerProblem closeProblem
-// @decl src/plan/verbs.ts approved liveSinceDeploy
+// @decl src/plan/verbs.ts approved
 
 const proofSetHash = (set: any) => proofPayload(set)
 const contractHash = (_contract: any, goal: any) => `${goal.version}`
@@ -39,42 +39,57 @@ let goalLine: any = line('goal', true, 'owner', 0, 0)
 let deployLine: any = null
 let acceptLine: any = null
 let liveLine: any = null
-let liveIsLast = false
-// The live check in progress: its commit, or -1.
+// What came last after the last deploy answer: nothing, a deploy that may-deploy --start let go, or a live line.
+let used: 'nothing' | 'deploying' | 'live' = 'nothing'
+// The live check in progress: its commit, or -1; and whether a deploy or live answer came in since it began (verbLive counts them).
 let checking = -1
+let crossed = false
 // What really happened, as the people and the machines know it; the rules never read it.
 let running = -1
 let ownerSaid = NEVER
 let clientSaid = NEVER
 let passed = NEVER
+// The last deploy yes let a deploy go; a live check failed after it.
+let spent = false
 let failed = false
 let badDeploy = false
 
 const records = (): any[] =>
-  [PROOFS, goalLine, acceptLine, ...(liveIsLast ? [deployLine, liveLine] : [liveLine, deployLine]), ended ? { kind: 'close', sha: 0 } : null].filter((r) => r !== null)
+  [PROOFS, goalLine, acceptLine, ...(used === 'live' ? [deployLine, liveLine] : [liveLine, deployLine]), used === 'deploying' ? line('deploying', true, 'agent', 0, 0) : null, ended ? { kind: 'close', sha: 0 } : null].filter((r) => r !== null)
 const plan = (): any => ({ block: { version: 1, lane: 'tiny', base: null, contract: CONTRACT, phases: PHASES, records: records() }, goal: () => ({ version: goal, second: null }) })
 const open = () => endLine(plan().block) === null
 const writeLive = (yes: boolean, c: number) => {
   liveLine = line('live', yes, 'agent', c, goal)
-  liveIsLast = true
+  used = 'live'
+}
+const writeDeploy = (yes: boolean, by: any, c: number) => {
+  deployLine = line('deploy', yes, by, c, goal)
+  used = 'nothing'
+  crossed = checking !== -1
 }
 const sameCode = (a: number, b: number) => a >= 0 && b >= 0 && CODE[a] === CODE[b]
 /** Both people said yes to this code, for the Goal as it is now. */
 const peopleWant = (c: number) => ownerSaid.goal === goal && clientSaid.goal === goal && sameCode(ownerSaid.commit, c) && sameCode(clientSaid.commit, c)
 
-/** refuseUnapproved: goal, deploy and accept are current, and the code is the approved one. */
-const unapproved = (c: any) =>
-  !open() || !(['goal', 'deploy', 'accept'] as any[]).every((ask) => approved(plan(), ask)) || changedSinceApproval(plan(), 'demo', c, diff)?.length !== 0
+const judgedPlan = (judged: boolean) => {
+  const now = plan().block
+  return { ...now, records: judged ? [...now.records, JUDGED] : now.records }
+}
+/** refuseUnapproved: the phase is judged, goal, deploy and accept are current, and the code is the approved one. No other rule reads the gate line, so whether the phase is judged is drawn at each step and not a step of its own. */
+const unapproved = (c: any, judged: boolean) =>
+  !open() || !phaseDone(judgedPlan(judged), 'build') || !(['goal', 'deploy', 'accept'] as any[]).every((ask) => approved(plan(), ask)) || changedSinceApproval(plan(), 'demo', c, diff)?.length !== 0
 
 export const editGoal = () => { if (open()) goal = 1 }
 export const answerGoal = () => { if (open()) goalLine = line('goal', true, 'owner', 0, goal) }
 /** People answer about the head of the pull request (0) or about other code (2). */
 export const ownerAnswers = (yes: boolean, c: 0 | 2) => {
   if (!open()) return
-  deployLine = line('deploy', yes, 'owner', c, goal)
-  liveIsLast = false
+  writeDeploy(yes, 'owner', c)
   ownerSaid = yes ? { commit: c, goal } : NEVER
-  if (yes) failed = false
+  if (!yes) return
+  spent = false
+  failed = false
+  passed = NEVER
 }
 export const clientAnswers = (yes: boolean, c: 0 | 2) => {
   if (!open()) return
@@ -85,44 +100,50 @@ export const clientAnswers = (yes: boolean, c: 0 | 2) => {
 export const typedForAnother = (ask: 'deploy' | 'accept', by: 'owner' | 'client' | 'agent') => {
   if (!open() || by === (ask === 'deploy' ? 'owner' : 'client') || !mayAnswer(CONTRACT, ask, by)) return
   if (ask === 'accept') acceptLine = line('accept', true, by, 0, goal)
-  else {
-    deployLine = line('deploy', true, by, 0, goal)
-    liveIsLast = false
-  }
+  else writeDeploy(true, by, 0)
 }
-/** may-deploy exits 0 for the clean merge (1), or for a merge that brought other code (2), and the agent deploys it. */
-export const deploy = (c: 1 | 2) => {
-  if (running === c || unapproved(c) || liveSinceDeploy(plan().block)?.answer === 'no') return
-  badDeploy = badDeploy || !peopleWant(c) || failed
-  running = c
+/** may-deploy --start exits 0 for the clean merge (1), or for a merge that brought other code (2), and the agent deploys it; the deploy lands or fails. */
+export const deploy = (c: 1 | 2, judged: boolean, lands: boolean) => {
+  if (running === c || unapproved(c, judged) || sinceDeploy(plan().block) !== null) return
+  used = 'deploying'
+  crossed = checking !== -1
+  badDeploy = badDeploy || !judged || !peopleWant(c) || failed || spent
+  spent = true
+  passed = NEVER
+  if (lands) running = c
 }
-/** The version command prints the commit; a recheck over a standing yes writes a no first. */
-export const startLive = (c: 1 | 2) => {
-  if (checking !== -1 || running !== c || unapproved(c)) return
-  if (lastAnswer(plan().block, 'live')?.answer === 'yes') writeLive(false, c)
+/** The version command prints the commit; a recheck over a yes that still backs a close writes a no first. */
+export const startLive = (c: 1 | 2, judged: boolean) => {
+  if (checking !== -1 || running !== c || unapproved(c, judged) || sinceDeploy(plan().block)?.answer === 'no') return
+  if (sinceDeploy(plan().block)?.ask === 'live') writeLive(false, c)
   checking = c
+  crossed = false
 }
-/** The check ends: a pass writes its yes only while the approvals still stand, a failure always writes its no. */
-export const finishLive = (ok: boolean) => {
+/** The check ends, and the version is read again after a pass: a pass writes its yes only while the approvals still stand and nothing crossed it, any other end writes a no. */
+export const finishLive = (ok: boolean, judged: boolean) => {
   if (checking === -1) return
-  if (open() && (!ok || !unapproved(checking))) writeLive(ok, checking)
-  passed = ok ? { commit: checking, goal } : NEVER
-  failed = !ok
+  const good = ok && running === checking
+  if (open() && (!good || (!unapproved(checking, judged) && !crossed))) writeLive(good, checking)
+  passed = ok && running === checking && !crossed && !failed ? { commit: checking, goal } : NEVER
+  failed = failed || !ok || running !== checking
   checking = -1
 }
-export const rollBack = () => { if (failed) running = -1 }
-/** No other rule reads the gate line, so whether the phase is judged is drawn here and not as a step of its own. */
+/** The check is killed: no line, and nothing passed. */
+export const crash = () => {
+  checking = -1
+  crossed = false
+}
+/** Another version runs from now on, at any time: a roll back, or a deploy that never asked. */
+export const elsewhere = () => { running = -1 }
 export const close = (judged: boolean) => {
-  const now = plan()
-  const block = { ...now.block, records: judged ? [...now.block.records, JUDGED] : now.block.records }
-  if (!open() || !phaseDone(block, 'build') || closeProblem(now, 'demo', diff) !== null) return
+  if (!open() || !phaseDone(judgedPlan(judged), 'build') || closeProblem(plan(), 'demo', diff) !== null) return
   ended = true
   gated = judged
 }
 
-/** No commit but the approved one is deployed, and none while the last live check is a failed one and no deploy yes came after it. */
+/** No commit but the approved one is deployed, of a judged plan, once for each deploy yes, and none after a failed live check until the next yes. */
 export const onlyApprovedDeployed = () => !badDeploy
-/** Nothing closes before a check of the live version passed, on the code both people approved and for the Goal as it is now. */
-export const closedAfterLiveCheck = () => !ended || (passed.goal === goal && peopleWant(passed.commit))
+/** Nothing closes before a check of the live version passed: after the last deploy yes and the last deploy, with no failed one since that yes, on the code both people approved and for the Goal as it is now. */
+export const closedAfterLiveCheck = () => !ended || (!failed && passed.goal === goal && peopleWant(passed.commit))
 /** Nothing closes with a phase nobody gated. */
 export const closedAfterGate = () => !ended || gated

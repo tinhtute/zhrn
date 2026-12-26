@@ -20,12 +20,12 @@ Rules for the whole run:
 2. `work full` — iterate until the exit condition holds. A failed check → [§ Retry](#retry), then fix and rerun.
 3. `git` — open the PR, get CI green, answer review threads ([babysit.md](babysit.md) order and triage). Bring the base into the branch before the next step, so the commit that is judged is the one that lands.
 4. `check full` — a `verifier` that wrote none of it judges the head: it reruns the gates, exercises the change on the real surface and reads the diff, not the report. The proof set holds the app verify (class `integration`: the project's `verify-<app>` skill driving the real app) and the formal checks of the code it touches (`property`, `model` or `proof`). `REQUEST_CHANGES` → step 2. For `merged` and `live` the verdict is `--mode full --judge independent` on every lane, `normal` too. No verifier can be started → stop here and report; never record your own review as one, because the guard refuses the line and a pushed line cannot be taken back. Commit the verdict, push it, then `handoff` ends a run `until: verified` or `pr`.
-5. `live` only: **the one stop.** With the verdict pushed, ask for deploy and accept in one visit, per `handoff.md` § Runs Until Live step 1: the PR's head SHA (the judged commit plus this plan's own commits; say both), what the deploy changes, the rollback command. That yes covers the merge too. Record what was said, commit the plan file alone, push. `zhrn plan next` prints the command that records an answer: it is for after they gave one, not a step to run. The owner is not there → write the question as the plan's `exact_next_action`, leave the run at this step and report.
+5. `live` only: **the one stop.** With the verdict pushed, ask for deploy and accept in one visit, per `handoff.md` § Runs Until Live step 1: the PR's head SHA (the judged commit plus this plan's own commits; say both), what the deploy changes, the rollback command. That yes covers the merge too. Record what was said, commit the plan file alone, push. `zhrn plan next` prints the command that records an answer, with `<yes|no>` open: it is for after they gave one, not a step to run. The owner is not there → write the question as the plan's `exact_next_action`, leave the run at this step and report.
 6. `git` — merge, one PR at a time, bottom of a stack first. This replaces the `owner-reviewed` label of Land, not its other conditions. Any refusal → fix what it names, or leave the PR to the owner; never merge around it.
    - Fetch the base. `live` → `zhrn plan may-deploy --sha <head> --onto origin/<base>` has to pass. Otherwise bring the base in when its changes can affect the patch: a conflict, a file both sides changed, a change to which checks run. A base brought in goes back to step 4.
    - No unresolved review thread. `zhrn check risk origin/<base> <head>`: a `tests` hit, or no answer, leaves the PR to the owner. CI does not run `zhrn plan guard --range` here → run it on `origin/<base>..<head>` yourself.
    - [§ Merge](#merge) prints the head SHA. Run [ship.md § Merge command](ship.md#merge-command) with that SHA and no `--delete-branch`: the approved commit has to stay until the plan is closed.
-7. `live` only: [§ Deploy](#deploy) with the merged commit. Exit 0 → `handoff` closes the plan. Exit 1 → the version from before still runs: report what failed. It printed `rolled back` → ask for a new yes before the next deploy; else nothing was deployed, so fix what it names and run it again on the same yes, unless `zhrn` refuses that. Exit 3 → tell the owner at once, with what it printed.
+7. `live` only: [§ Deploy](#deploy) with the merged commit. Exit 0 → `handoff` closes the plan. Exit 1 → the version from before still runs: report what failed. It printed `rolled back` → ask for a new yes before the next deploy, because one yes covers one deploy, whether it worked or not; else nothing was deployed, so fix what it names and run it again on the same yes, unless `zhrn` refuses that. Exit 3 → tell the owner at once, with what it printed.
 
 ## Queue of PRs
 A queue needs a mode, declared before spawning. The grant covers only the PRs the owner named; any other PR, or one the owner keeps, stops at verified, and a request to state the plan is not a go.
@@ -78,7 +78,7 @@ back() {
 }
 git fetch -q origin "$base" || exit 1
 before=$(sh -c "$version_cmd") || exit 1
-zhrn plan may-deploy --plan "$slug" --sha "$sha" --onto "origin/$base" --version-cmd "$version_cmd"
+zhrn plan may-deploy --plan "$slug" --sha "$sha" --onto "origin/$base" --version-cmd "$version_cmd" --start
 case $? in
   0) sh -c "$deploy" || back ;;
   4) ;;
@@ -91,8 +91,7 @@ zhrn plan answer live --plan "$slug" --sha "$sha" --version-cmd "$version_cmd" -
 - The deploy yes is a line an agent could type itself. It shows in the PR; nothing else catches it. The same holds for `judge: independent`.
 - `zhrn pr may-merge` decides, it does not enforce. GitHub blocks a merge only where a required check does; elsewhere the run relies on the coordinator asking.
 - App verify and formal checks are read from the classes of the judged proof set. The guard in the hook and in CI reruns those proofs; `may-merge` does not.
-- A deploy whose live check never ran, because the deploy or the version command failed, leaves no record. Only this text asks for the new yes then.
-- After a live yes, `zhrn plan close` does not ask for a check of a second deploy. Deploying again → a new yes, then the whole of [§ Deploy](#deploy), before the close.
+- `zhrn` counts only a deploy that asked `may-deploy --start`, as [§ Deploy](#deploy) does. One run any other way leaves no record.
 - An unattended run cannot log in, grant a permission or do the customer's side. It reports those with the exact command.
 
 Reply: how far the run got against `until`; the exit condition and its last result; each PR with its link, live `gh` state and verdict SHA; what was merged and deployed, and the live check; retries, decisions, stand-ins used and follow-ups; and the one thing waiting on the owner, with its command.

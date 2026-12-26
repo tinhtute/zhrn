@@ -49,6 +49,11 @@ function some(items: string[], n: number, sep: string): string {
   return shown.join(sep)
 }
 
+/** The command that records what a person said. It leaves the answer open: a printed yes would be one that nobody gave. */
+export function askCommand(ask: 'goal' | 'deploy' | 'accept', by: string, p: string): string {
+  return `zhrn plan answer ${ask} <yes|no> --by ${by}${ask === 'goal' ? '' : ' --sha <sha>'}${p}`
+}
+
 /** Print one refusal on stderr and return the refusal exit code. */
 export function refuse(ctx: PlanContext, r: Refusal): number {
   ctx.stderr(formatRefusal(r))
@@ -87,6 +92,7 @@ export const REFUSALS = {
   ended: (end: EndLine, p: string): Refusal => refusal(end.kind, `plan ${END_WORD[end.kind]} at ${end.sha.slice(0, 7)}`, `zhrn plan status${p}`),
   afterNotApproved: (phase: string, dep: string, p: string): Refusal => refusal('after', `phase ${phase} needs an APPROVED v line on ${dep}`, `zhrn plan next${p}`),
   phaseBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is BLOCKED`, `zhrn plan unblock ${phase}${p}`),
+  ownJudge: (what: string, p: string): Refusal => refusal('--judge', `${what} needs an independent judge`, `zhrn plan next${p}`),
   phaseNotBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is not BLOCKED`, `zhrn plan next${p}`),
   notApproved: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} has no current APPROVED v line`, `zhrn plan next${p}`),
   staleApproval: (phase: string, p: string): Refusal => refusal('proof_hash', `phase ${phase} was amended after its APPROVED v line`, `zhrn plan next${p}`),
@@ -119,12 +125,16 @@ export const REFUSALS = {
   mayNotAnswer: (ask: string, by: string, who: string, p: string): Refusal => fit(refusal('--by', `${ask} is answered by ${who}, not ${by}`, `zhrn plan next${p}`)),
   notAsked: (ask: string, until: string, p: string): Refusal => refusal(ask, `a run until ${until} has no ${ask} answer`, `zhrn plan next${p}`),
   noApproval: (ask: string, p: string): Refusal => refusal(ask, `no current yes to ${ask}`, `zhrn plan next${p}`),
-  liveNo: (sha: string, by: string, p: string): Refusal => refusal('live', `the check of ${sha.slice(0, 7)} said no`, `zhrn plan answer deploy yes --by ${by} --sha <sha>${p}`),
+  liveNo: (sha: string, by: string, p: string): Refusal => fit(refusal('live', `the check of ${sha.slice(0, 7)} said no`, askCommand('deploy', by, p))),
+  // One deploy yes, one deploy: what the last one was used for.
+  deployUsed: (used: 'deploying' | 'live', sha: string, by: string, p: string): Refusal => fit(refusal('deploy', used === 'live' ? `${sha.slice(0, 7)} was checked live on the last deploy yes` : `a deploy of ${sha.slice(0, 7)} was started on the last deploy yes`, askCommand('deploy', by, p))),
   commitUnresolved: (field: string, rev: string): Refusal => fit(refusal(field, `git cannot resolve ${plain(rev)}`, 'git fetch')),
-  changedSince: (paths: string[], by: string, p: string): Refusal => fit(refusal('--sha', `changed after the approval: ${some(paths.map(plain), 2, ', ')}`, `zhrn plan answer deploy yes --by ${by} --sha <sha>${p}`)),
+  changedSince: (paths: string[], by: string, p: string): Refusal => fit(refusal('--sha', `changed after the approval: ${some(paths.map(plain), 2, ', ')}`, askCommand('deploy', by, p))),
   notOnto: (ref: string, sha: string): Refusal => fit(refusal('--onto', `${plain(ref)} is not in ${sha.slice(0, 7)}, approve a commit that has it`, `git merge ${shellQuote(ref)}`)),
   versionCmd: (rule: string, p: string): Refusal => fit(refusal('--version-cmd', rule, `zhrn plan may-deploy --sha <sha>${p}`)),
   checkFailed: (rc: number, p: string): Refusal => refusal('live', `the check exited ${rc}, no is recorded, roll the deploy back`, `zhrn plan next${p}`),
+  liveCrossed: (p: string): Refusal => refusal('live', 'another deploy or live answer was written during the check', `zhrn plan next${p}`),
+  versionMoved: (p: string): Refusal => refusal('live', 'the running version changed during the check, no is recorded', `zhrn plan next${p}`),
   // The Goal's command is not repeated: it can be longer than the line.
   noAcceptance: (id: string, retry: string): Refusal => fit(refusal('acceptance', `no --proof is exactly the acceptance command of ${id}`, retry)),
   closeEarly: (rule: string, p: string): Refusal => fit(refusal('contract', rule, `zhrn plan next${p}`)),

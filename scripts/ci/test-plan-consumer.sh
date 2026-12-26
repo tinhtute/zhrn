@@ -227,6 +227,12 @@ expect_out 'changed after the approval: extra.txt' "a commit nobody approved"
 step 1 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f no-such-file'
 grep -q "^a: live 1 no agent $SHIPPED " "$RUN" || die "a failed live check wrote no 'no'"
 step 1 zhrn plan close --plan ship
+step 1 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f README.md'
+expect_out 'said no' "a retry after a failed live check"
+step 0 zhrn plan answer deploy yes --plan ship --by owner --sha "$APPROVED"
+step 0 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --start
+step 1 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --start
+expect_out 'was started on the last deploy yes' "a second deploy on one yes"
 step 0 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f README.md'
 step 0 zhrn plan close --plan ship
 mkdir -p .monows/plans/completed

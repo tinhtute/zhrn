@@ -163,6 +163,16 @@ describe('closeProblem', () => {
       expect(closeProblem(run(...others, a(ask, 1, 'yes', by, SHA, 'f'.repeat(12))), 'alpha', same)).toMatch(/not for the Goal as it is now/)
     })
   }
+  test('the live yes has to come after the last deploy yes and after the last deploy', () => {
+    const again = a('deploy', 2, 'yes', 'owner')
+    const deploying = a('deploying', 1, 'yes', 'agent', SHA2)
+    const why = 'no live check after the last deploy yes'
+    expect(closeProblem(run(...all, again), 'alpha', same)).toBe(why)
+    expect(closeProblem(run(...all, deploying), 'alpha', same)).toBe(why)
+    expect(closeProblem(run(GOAL_YES, LIVE, DEPLOY, ACCEPT), 'alpha', same)).toBe(why)
+    expect(closeProblem(run(GOAL_YES, DEPLOY, ACCEPT, deploying, LIVE), 'alpha', same)).toBeNull()
+    expect(closeProblem(run(...all, again, a('live', 2, 'yes', 'agent', SHA2)), 'alpha', same)).toBeNull()
+  })
   test('until verified, pr or merged needs only the Goal', () => {
     for (const until of ['verified', 'pr', 'merged']) {
       const yes = a('goal', 1, 'yes', 'owner', SHA, wantHash(GOAL, until))

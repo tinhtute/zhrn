@@ -192,9 +192,9 @@ describe('R1: reading answers', () => {
   })
   test('mayAnswer: the owner decides, the client accepts, the command alone answers live', () => {
     const who = (contract: Contract) => ASKS.map((ask) => ['owner', 'client', 'agent'].filter((by) => mayAnswer(contract, ask, by)))
-    expect(who(C)).toEqual([['owner', 'agent'], ['owner'], ['client'], ['agent']])
+    expect(who(C)).toEqual([['owner', 'agent'], ['owner'], ['client'], ['agent'], ['agent']])
     // Below until: live there is no deploy to approve or to check.
-    expect(who({ ...C, until: 'merged' })).toEqual([['owner', 'agent'], [], ['client'], []])
+    expect(who({ ...C, until: 'merged' })).toEqual([['owner', 'agent'], [], ['client'], [], []])
   })
 })
 
