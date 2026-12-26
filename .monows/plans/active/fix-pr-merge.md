@@ -8,6 +8,7 @@ phase: rule
 a: goal 1 yes agent 3844527627198205095d00e06114dce5b8787149 d85ccf01b31d
 p: rule 1 output,unit,integration,property	cd cli && bun test tests/unit/pr/may-merge.test.ts -t 'fix PR'	cd cli && bun --bun tests/formal/pr-may-merge/may-merge.fc.ts && grep -q 'fix' tests/formal/pr-may-merge/may-merge.props.ts	grep -q 'a fix PR' scripts/ci/test-autonomous-run.sh && bash scripts/ci/test-autonomous-run.sh --merge && bash scripts/ci/test-autonomous-run.sh --selftest	grep -q 'autonomous-run: a fix PR merges on two checks' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh
 v: rule 1 APPROVED full independent opus 14247ed3e05dea7626352cfc883b3b7012305e78 6d37a0d69283
+close: a9812c4f1607d553a5005f974e3e7f41cc6e396b
 ---
 # fix-pr-merge
 
