@@ -7,6 +7,8 @@ roles: owner owner
 phase: domain
 a: goal 1 yes agent d80008f779508e5935b6fb0e518a5760938eb4b0 209345810a51
 p: domain 1 output,unit,integration,property,model	bash scripts/ci/test-formal-domain.sh --clean run-flow	bash scripts/ci/test-formal-domain.sh --broken run-flow	bash scripts/ci/test-formal-domain.sh --record run-flow	bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun run typecheck && bun test tests/formal tests/unit/plan/policy.test.ts tests/unit/plan/stop.test.ts)
+v: domain 1 APPROVED full independent opus 35c9aef38e6273aa9f3f552e92a26018822348d0 e83707f63586
+close: 35c9aef38e6273aa9f3f552e92a26018822348d0
 ---
 # Run-flow domain: formal checks for a run from its approvals to its close
 
@@ -33,7 +35,7 @@ p: domain 1 output,unit,integration,property,model	bash scripts/ci/test-formal-d
 - recovery: revert the commits; deleting the policy entry then needs an owner decision line in a plan.
 - seams: `runVerbWith` with its injected dependencies; the exported and local rules of `contract.ts`, `model.ts`, `block.ts` and `verbs.ts` by name.
 - phase_slug: `domain`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: `cli/tests/formal/run-flow/**`, `cli/tests/formal/plan-contract/TRIAGE.md`, `cli/tests/formal/plan-verbs/TRIAGE.md`, `.claude/skills/verify-run-flow/**`, `.claude/rules/run-flow.md`, `.monows/proof-policy.json`, `.monows/research/tla-ts/README.md`, `AGENTS.md`, `.github/workflows/cli-ci.yml` | avoided: `cli/src/**`, `cli/tests/formal/_lib/**`, `scripts/**`
   - escalate_when: a promise of `run-contract` R5 or R11 fails on the real code.
@@ -44,12 +46,27 @@ Once this is on `master`, a plan that changes `cli/src/plan` needs the class `mo
 
 ## Log
 - 2026-12-26T08:56:59Z — domain — decision — review of ed41d24d asked for one change: a live no stops may-deploy only until a check passes, so the promise is worded that way and retry-clears-no and version-read-once join the listed gaps; the properties also check exit 4, a crashed check, another plan's file and an edited Goal
+- 2026-12-26T09:25:15Z — domain — decision — absorb: guard .monows/proof-policy.json
 
 ## Validation
+- 2026-12-26T09:25:15Z — phase `domain` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/test-formal-domain.sh --clean run-flow` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --broken run-flow` — exit 0
+  - `bash scripts/ci/test-formal-domain.sh --record run-flow` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh --check-report && (cd cli && bun run typecheck && bun test tests/formal tests/unit/plan/policy.test.ts tests/unit/plan/stop.test.ts)` — exit 0
+  - scope: on target — model, properties, records and CI of one formal domain; nothing under `cli/src`, `cli/tests/formal/_lib` or `scripts`
+  - proof_classes: output, unit, integration, property, model
+  - requirements: R1 to R4 met
+  - rollback_point: d80008f779508e5935b6fb0e518a5760938eb4b0
+  - requests: (1) minor, `.claude/skills/verify-run-flow/SKILL.md:47` — a crashed recheck after a new deploy yes, and a failed check whose approval was taken back meanwhile, are not sampled often enough to catch a break; fixed scenarios would (2) minor, `cli/tests/formal/run-flow/flow.props.ts:83,108` — `crossed` never resets, so after a crash or an answer during a check a wrong refusal goes unseen for the rest of that run (3) minor, `.claude/skills/verify-run-flow/SKILL.md:57` — `may-deploy --onto` and a failing version command are not run there; `stop.test.ts` covers them
+  - proof_gaps: five gaps in `cli/src/plan` are listed in `cli/tests/formal/run-flow/TRIAGE.md` and not fixed (NG1); the steps of the model are hand-written; judge independence is declared, not proven
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 35c9aef38e6273aa9f3f552e92a26018822348d0
 
 ## Current State and Next Action
-- active_phase: domain
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
 - open_items: none
-- exact_next_action: work full phase domain
+- exact_next_action: none (closed; the PR waits for the owner)
