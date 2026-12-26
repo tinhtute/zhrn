@@ -9,6 +9,7 @@ a: goal 1 yes agent a71a7fdd7949783cf99ed2ebb7314d5d085aedac 660af7d13c33
 p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.test.ts	cd cli && bun test tests/unit/plan/refusals.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh
 a: goal 2 yes agent ba98b124a645a1ba628b5b76fa9f0b0702898da7 6d58be458537
 a: goal 3 yes agent ca2a157f86c080c5caa0973d4bde8a739c3e2a09 25bec1b9957f
+v: fix 1 APPROVE_WITH_REQUESTS full independent opus 10b48f75bf3df4cdfc0e44d774d91994c68117da 85ee457ce5fc
 ---
 # old-plan-lane
 
@@ -34,7 +35,7 @@ a: goal 3 yes agent ca2a157f86c080c5caa0973d4bde8a739c3e2a09 25bec1b9957f
 - limits: a staged guard sees one commit, so an old header edited under a draft in one commit and the lane lowered in the next pass there; the range guard in CI compares with the merge base and refuses it within one PR. Deleting a plan and adding it again has the same limit for every plan.
 - recovery: revert the commit.
 - phase_slug: `fix`
-  status: in-progress
+  status: done
   - goal: R1, R2, R3, R4 | depends_on: none
   - surfaces: `cli/src/plan/{guard,migrate,refuse,verbs}.ts`, their unit tests, the history replay's list, `cli/docs/CONTRACT.md`, `CHANGELOG.md`, the size row | avoided: everything else
   - escalate_when: the replay shows a new difference on past commits.
@@ -51,10 +52,23 @@ a: goal 3 yes agent ca2a157f86c080c5caa0973d4bde8a739c3e2a09 25bec1b9957f
 - 2026-12-26T07:27:44Z — fix — done — review 5 asked for changes (ca2a157f): steps for a plan copied to completed/, bold lane values; the shared gate hints on a closed plan are the same as on master and are now a non-goal (NG3)
 
 ## Validation
+- 2026-12-26T07:42:08Z — phase `fix` — verdict: APPROVE_WITH_REQUESTS — mode: full
+  - `cd cli && bun test tests/unit/plan/no-block.test.ts` — exit 0
+  - `cd cli && bun test tests/unit/plan/refusals.test.ts` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - result: APPROVE_WITH_REQUESTS by an independent Opus verifier at 10b48f75, the sixth review; reviews 1 to 5 asked for changes and each finding was fixed and confirmed by the next
+  - evidence: 196 cases of a wrong or missing block over an old high-risk plan (9 kinds, 7 places, staged and range) with no lane dropped and the printed steps ending accepted; 288 answers on plans with a block changed no exit code; 14 of 14 planted breaks caught
+  - unit: 1546 pass, 1 fail as an unprivileged user (`a signal to zhrn is forwarded`, also red on master on this machine); CI runs it on the pushed commit
+  - remaining minors: the printed close steps need a `git add` before the commit, as every zhrn verb does; an old header with two lane lines on a plan with phases migrates with the last one
+  - proof_classes: output, unit, integration
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 10b48f75bf3df4cdfc0e44d774d91994c68117da
 
 ## Current State and Next Action
 - active_phase: fix
 - lifecycle_status: in-progress
 - blockers: none
-- open_items: none
-- exact_next_action: work full phase fix
+- open_items: close the plan
+- exact_next_action: zhrn plan close --plan old-plan-lane
