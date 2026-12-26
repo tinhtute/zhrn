@@ -45,6 +45,7 @@ a: goal 2 yes agent ba98b124a645a1ba628b5b76fa9f0b0702898da7 6d58be458537
 - 2026-12-26T06:09:40Z — fix — done — review 1 asked for changes (285abf4d), its five findings are fixed: undo steps for moved and closed plans, drafts of old plans keep the lane, loose header reading, offered lanes, copies
 - 2026-12-26T06:26:00Z — fix — done — review 2 asked for changes (0c4bbc63): a comment in the frontmatter hid the lane; fixed with its three small findings, the two-commit limit is written down; 19 planted breaks caught
 - 2026-12-26T06:50:13Z — fix — done — review 3 asked for changes (ba98b124): undo steps for a plan migrate can read were a stash that a range ignores; now every refusal over an old plan prints the working steps; its three minor findings are fixed too
+- 2026-12-26T07:13:15Z — fix — done — review 4 asked for changes (a1d655e8): the close refusal of a plan already in completed/ named a command that reads active plans only; fixed for every plan, with its two minor findings; 27 planted breaks caught
 
 ## Validation
 

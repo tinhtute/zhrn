@@ -655,7 +655,11 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   }
 
   if (env.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
-    if (endLine(next) === null) refusals.push({ field: 'close', rule: 'a plan under completed/ needs a close or abandon line', next: 'zhrn plan close --plan ' + slug })
+    // close reads active plans only, so a plan already moved goes back first.
+    const active = ACTIVE_PLANS_DIR + '/' + slug + '.md'
+    const close = 'zhrn plan close --plan ' + slug
+    const steps = env.activeCopy ? [close] : ['mkdir -p ' + ACTIVE_PLANS_DIR, 'git mv ' + env.path + ' ' + active, close, 'git mv ' + active + ' ' + env.path]
+    if (endLine(next) === null) refusals.push({ field: 'close', rule: 'a plan under completed/ needs a close or abandon line', next: steps.join(', then ') })
     if (env.activeCopy) {
       refusals.push({ field: 'path', rule: 'the plan exists under active/ and completed/; ending a plan moves it, never copies it', next: 'git rm --cached ' + ACTIVE_PLANS_DIR + '/' + slug + '.md' })
     }
