@@ -6,7 +6,7 @@
 #   --quiet        nothing waits for a person between the goal answer and that stop (R2)
 #   --environment  a check command that exits 127 is recorded as a broken environment (R3)
 #   --approved     only the approved commit is deployed; the plan file alone may differ (R7)
-#   --merge        zhrn pr may-merge: all four checks present, then each one missing (R8)
+#   --merge        zhrn pr may-merge: all four checks present, then each one missing; a fix PR needs two (R8)
 #   --limit        a failed check is rerun at most twice per unit, then the run stops (R9)
 #   --live         a failed live check rolls back and records no, a passing one records yes (R10)
 #   --selftest     each mode fails on a copy with its rule broken
@@ -79,7 +79,7 @@ CFG
 
 # The names the playbook's blocks read.
 export slug=demo base=main pr=7 unit=main plan_file=.monows/plans/active/demo.md
-export MARKER='' FAKE_PR='' sha='' deploy='' rollback='' version_cmd='' live_check=''
+export MARKER='' FAKE_PR='' fix='' sha='' deploy='' rollback='' version_cmd='' live_check=''
 CLASSES=output,unit,integration,property
 
 next() { zhrn plan next | tee -a "$R/next.log"; }
@@ -341,7 +341,20 @@ mode_merge() {
   zhrn plan gate docs --verdict REQUEST_CHANGES --mode full --judge independent --judge-model opus --sha "$(git rev-parse HEAD)"
   zhrn plan block docs; zhrn plan unblock docs; commit 'send docs back' >/dev/null
   rollup "$green"; refused 'a phase that was sent back' review
-  ok "allowed with all four, refused without any one of them"
+  # A fix PR has its own plan and needs the verdict and green CI.
+  fix=1
+  job output; allowed 'a fix PR with a verdict and green CI'
+  rollup "$red"; refused 'a fix PR with red CI' ci
+  echo 'ready, and more' >app.txt
+  commit 'change the app after the verdict' >/dev/null
+  rollup "$green"; refused 'a fix PR changed after the verdict' review
+  job output
+  sed -i.bak 's/ full independent / full same-session /' "$plan_file"
+  rm "$plan_file.bak"
+  commit 'judge the fix myself' >/dev/null
+  rollup "$green"; refused 'a fix PR its author judged' review
+  start live; iterate; gate; approve "$(git rev-parse HEAD)"; rollup "$green"; refused 'a fix PR on a run that deploys' until
+  ok "allowed with all four, or two for a fix PR, refused without any one of them"
 }
 
 # broken NAME FILE FROM TO DIR: the mode NAME must fail on a copy of the tree in DIR with FROM in FILE turned into TO.
@@ -392,6 +405,11 @@ merge@cli/src/pr/may-merge.ts@n.fail > 0 ||@
 merge@cli/src/pr/may-merge.ts@|| n.pending > 0@
 merge@cli/src/pr/may-merge.ts@!classes.includes('integration')@false
 merge@cli/src/pr/may-merge.ts@!classes.some(@false && classes.some(
+merge@cli/src/pr/may-merge.ts@if (fix && contract?.until === 'live')@if (false)
+merge@cli/src/pr/may-merge.ts@judged.length === 0 || fix)@judged.length === 0)
+merge@cli/src/pr/may-merge.ts@judged.length === 0) lacks@judged.length === 0 && !fix) lacks
+merge@skills/poteto/playbooks/autonomous-run.md@${fix:+--fix}@--fix
+merge@skills/poteto/playbooks/autonomous-run.md@ ${fix:+--fix}@
 BREAKS
   for job in $(jobs -p); do wait "$job" || failed=1; done
   return $failed

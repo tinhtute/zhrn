@@ -10,4 +10,4 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/pr/may-merge.ts` | fast-check | real code, sampled 200 runs (2000 per mutant): nothing is missing exactly when an independent full verdict stands on the head with an app verify and a formal check, on a run that goes to a merge, non-vacuous; the CI count and the gh read are outside it | 0.18s | yes | none |
+| `cli/src/pr/may-merge.ts` | fast-check | real code, sampled 200 runs (2000 per mutant): nothing is missing exactly when an independent full verdict stands on the head with an app verify and a formal check, on a run that goes to a merge, or for a fix PR when that verdict stands on a run until merged, non-vacuous; the CI count and the gh read are outside it | 0.18s | yes | none |

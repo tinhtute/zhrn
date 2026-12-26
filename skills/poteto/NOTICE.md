@@ -46,7 +46,7 @@ Kinds:
 | playbook `ship` | `shipping` | rename | ours lands one PR behind a risk verdict; theirs lands a verified stack bottom-up | `e83c556` 2026-10-23 |
 | playbook `pause` | `pause-safely` | rename | shorter | `13b36da` 2026-11-09 |
 | playbook `swarm` | skill `swarm` | rewrite | a playbook over `work-swarm.md` that runs on `work full`; theirs is one skill | `5ce7106` 2026-11-13 |
-| playbook `autonomous-run` | `autonomous-run`, `autopilot-full`, `autopilot-stack` | split | one file for a single job and a queue of PRs (our `autopilot` until 2026-12-26); how far it goes and whether it merges is the plan's `until`, and a merge needs four machine checks | `autopilot` in `f5fdfd7` 2026-11-09 |
+| playbook `autonomous-run` | `autonomous-run`, `autopilot-full`, `autopilot-stack` | split | one file for a single job and a queue of PRs (our `autopilot` until 2026-12-26); how far it goes and whether it merges is the plan's `until`, and a merge needs four machine checks, two for the PR of a fix the run needed | `autopilot` in `f5fdfd7` 2026-11-09 |
 | playbook `teamwork` | playbook `orchestrate` | rename | ours keeps the multi-day program mode under a teamwork name and is rebuilt on the SLP roles (Supervisor, Lead, Peer) of [this article](https://vhlam.com/article/agent-orchestration-multi-agent-slp), in our own words; theirs deleted that playbook in `2f87c85` | `a9b811f` 2026-12-08 |
 | skill `ambition` | `sharpen` | rename | adds lenses and a prompt linter | `0974b3e` 2026-10-30 |
 | skill `technical-writing` | `unslop`, `technical-writing` | split | covers only research drafts and changelogs; shares the name of their broader skill, so installing pstack beside it collides | `32b85fe` 2026-11-16 |

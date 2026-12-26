@@ -15,4 +15,8 @@ await mainMutants<typeof MayMerge>('src/pr/may-merge.ts', [
   ["(['goal', 'deploy', 'accept'] as const)", "(['goal', 'accept'] as const)"],
   ['diff)?.length !== 0', 'diff) === undefined'],
   ['if (problem !== null)', 'if (false)'],
+  ["last?.mode === 'full'", "last !== null && (fix || last?.mode === 'full')"],
+  ["if (fix && contract?.until === 'live')", 'if (false)'],
+  ['judged.length === 0 || fix', 'judged.length === 0'],
+  ['if (judged.length === 0 || fix) return missing', 'if (fix) return []'],
 ], mayMergeProps, 2000)

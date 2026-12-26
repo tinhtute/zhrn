@@ -3,7 +3,7 @@
 ## Sub-features
 - `zhrn pr state PR [PR...]`: one `gh pr view PR --json number,state,headRefOid,statusCheckRollup,updatedAt` per argument, run in parallel. Each PR prints one tab-separated row: `NUMBER STATE HEAD_SHA PASS FAIL PENDING UPDATED_AT`, or `ARG ERROR MESSAGE`. Each check counts once, by its latest run.
 
-- `zhrn pr may-merge PR --plan SLUG`: prints the head's commit id (rc 0) when the plan at that head goes to a merge and holds an independent full verdict on it, CI is green and the judged proofs hold the app verify and the formal checks; else one `refused:` line per missing check (rc 1).
+- `zhrn pr may-merge PR --plan SLUG [--fix]`: prints the head's commit id (rc 0) when the plan at that head goes to a merge and holds an independent full verdict on it, CI is green and the judged proofs hold the app verify and the formal checks; else one `refused:` line per missing check (rc 1). `--fix`, for the PR of a fix a run needed, leaves out the last two and refuses a plan `until: live`.
 
 ## How to get to it (user POV)
 The autonomous-run playbook polls open PRs with it to decide whether to wait, fix or land.
