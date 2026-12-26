@@ -7,6 +7,7 @@ roles: owner owner
 phase: run
 a: goal 1 yes agent 505c3a7a6bd809f033402926622d93d5be35e58c 71884b1d63d0
 p: run 1 output,unit,integration,property	bash scripts/ci/test-autonomous-run.sh --stop	bash scripts/ci/test-autonomous-run.sh --quiet	bash scripts/ci/test-autonomous-run.sh --environment	test -z "$(git grep -l 'autopilot[.]md' -- skills agents .claude scripts/ci/test-notice-pin.sh)"	grep -q 'autonomous-run.md' skills/poteto/SKILL.md && grep -q 'autonomous-run' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh	grep -q 'BLOCKED (environment)' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh	bash scripts/ci/test-autonomous-run.sh --approved	bash scripts/ci/test-autonomous-run.sh --merge	bash scripts/ci/test-autonomous-run.sh --limit	bash scripts/ci/test-autonomous-run.sh --live	bash scripts/ci/test-autonomous-run.sh --selftest	cd cli && bun run typecheck && bun test tests/unit/pr	bash scripts/ci/test-formal-pilot.sh --only 'pr-*'	bash scripts/ci/test-formal-pilot.sh --check-report	bash scripts/ci/test-behaviour-list.sh
+v: run 1 APPROVED full independent opus 25733a5faccda093a9f6a911b77b620ee68d1033 02dd8bdad423
 ---
 # autonomous-run
 
@@ -63,6 +64,31 @@ p: run 1 output,unit,integration,property	bash scripts/ci/test-autonomous-run.sh
 - 2026-12-26T09:35:11Z — run — decision — second review, of f1c82eb7: REQUEST_CHANGES, 1 major (a rollback that takes the service down read like one that worked), 3 minor; fixed
 
 ## Validation
+- 2026-12-26T09:41:43Z — phase `run` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/test-autonomous-run.sh --stop` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --quiet` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --environment` — exit 0
+  - `test -z "$(git grep -l 'autopilot[.]md' -- skills agents .claude scripts/ci/test-notice-pin.sh)"` — exit 0
+  - `grep -q 'autonomous-run.md' skills/poteto/SKILL.md && grep -q 'autonomous-run' scripts/ci/test-notice-pin.sh && bash scripts/ci/test-notice-pin.sh` — exit 0
+  - `grep -q 'BLOCKED (environment)' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --approved` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --merge` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --limit` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --live` — exit 0
+  - `bash scripts/ci/test-autonomous-run.sh --selftest` — exit 0
+  - `cd cli && bun run typecheck && bun test tests/unit/pr` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh --only 'pr-*'` — exit 0
+  - `bash scripts/ci/test-formal-pilot.sh --check-report` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - scope: on target — the playbook, `zhrn pr may-merge`, the scratch job and the texts that named the old rules
+  - proof_classes: output, unit, integration, property
+  - requirements: R1 to R11 met
+  - rollback_point: 91df6e9b
+  - requests: M1 minor scripts/ci/test-autonomous-run.sh:358 no test breaks the `[ "$now" != "$sha" ]` guard of the Deploy block; the guard itself is right
+  - proof_gaps: the test shows what zhrn decides, not that an agent obeys (one live run on a scratch repository stopped once and wrote no answer); no real deploy; whether GitHub fills reviewDecision without required reviews; judge independence is declared, not proven
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 25733a5faccda093a9f6a911b77b620ee68d1033
 
 ## Current State and Next Action
 - active_phase: run
