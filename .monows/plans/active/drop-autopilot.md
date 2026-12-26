@@ -8,6 +8,7 @@ phase: drop
 a: goal 1 yes agent b9cf73651c6cbb94f8e74f5eb5a7d02750fc5568 1d5915ef9fe3
 p: drop 1 output,unit,integration	test ! -e skills/poteto/playbooks/autopilot.md && test -z "$(git grep -l 'autopilot[.]md' -- skills agents scripts)"	grep -q '"autopilot".*playbooks/autonomous-run.md' skills/poteto/SKILL.md && bash scripts/ci/test-notice-pin.sh	grep -q 'autonomous-run: a problem beside the goal' scripts/ci/test-skill-scripts.sh && bash scripts/ci/test-skill-scripts.sh	bash scripts/ci/test-autonomous-run.sh --live && bash scripts/ci/test-autonomous-run.sh --selftest
 v: drop 1 APPROVED full independent opus 79a30b580f47f05e5bca8f9bb6520bf6c3a79a85 e0fde88bd5d2
+close: 71bd52f9faeb90987691ad75bc817a5c9e28b9ca
 ---
 # drop-autopilot
 
