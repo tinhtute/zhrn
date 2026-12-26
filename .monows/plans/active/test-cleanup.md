@@ -43,5 +43,6 @@ p: cleanup 1 output,unit,integration	bash scripts/ci/measure-tests.sh --self-tes
 
 ## Log
 - 2026-12-26T13:02:14Z — cleanup — decision — 68 repeated shell cases go; 741 breaks they caught in the modules measured so far are each caught by another test. One was not: a unit assertion was too loose (no R8 in it) and is tightened. Left alone: two unused exports, moveLegacyRegistry and MERGE_DRIVER_NAME.
+- 2026-12-26T14:10:23Z — cleanup — decision — The record holds 775 breaks, not 741: the last modules were measured after that line. Nine breaks are named in it and not planted (five loop forever, four remove zhrn plan guard itself). The nested run of test-guards.sh skips FIXTURE-ENV, which the outer run does. After review the formal pilot runs in full there again.
 
 ## Validation

@@ -890,13 +890,12 @@ fi
 
 # FIXTURE-ENV: a fixture script re-run as a proof inherits the hook's GIT_DIR
 # and GIT_INDEX_FILE. Its throwaway repositories must not reach the caller's.
-# Of the formal pilot only check-risk runs: its fixtures are the ones that move the caller's
-# HEAD when the script keeps GIT_DIR, and CI job formal-domain runs the rest. NEST skips
-# this block, since each script here gets a GIT_DIR of its own.
+# The formal pilot runs in full: seven of its modules have no other CI run. NEST skips this
+# block, since each script here gets a GIT_DIR of its own.
 if [ -z "${ZHRN_GUARDS_NESTED:-}" ]; then
 fe=$(mktemp -d)
 fe_state() { git -C "$fe/caller" for-each-ref --format='%(refname) %(objectname)'; git -C "$fe/caller" symbolic-ref HEAD; git -C "$fe/caller" config --get core.bare; git -C "$fe/caller" ls-files -s; }
-for s in test-agent-models.sh test-plan-merge.sh test-plan-consumer.sh "test-formal-pilot.sh --only check-risk" "bench-plan.sh --check effort" "bench-plan.sh --check tokens" bun-check-git-pr; do
+for s in test-agent-models.sh test-plan-merge.sh test-plan-consumer.sh test-formal-pilot.sh "bench-plan.sh --check effort" "bench-plan.sh --check tokens" bun-check-git-pr; do
 	rm -rf "$fe/caller" && git init -q -b master "$fe/caller" &&
 		git -C "$fe/caller" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m init
 	fe_before=$(fe_state)

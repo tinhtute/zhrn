@@ -166,7 +166,7 @@ function copyOf(root: string, dir: string): string {
   const to = join(dir, 'repo')
   sh(['git', 'clone', '-q', '--shared', root, to], dir)
   for (const f of sh(['git', 'ls-files', '-zcodm', '--exclude-standard'], root).split('\0')) {
-    if (f === '') continue
+    if (f === '' || f === 'cli/node_modules') continue
     if (existsSync(join(root, f))) {
       mkdirSync(dirname(join(to, f)), { recursive: true })
       cpSync(join(root, f), join(to, f))
@@ -309,7 +309,10 @@ function record(): Covered[] {
   for (const line of readFileSync(RECORD, 'utf8').split('\n')) {
     if (line === '' || line.startsWith('#')) continue
     const [ids, by, file, op, nth, code] = line.split('\t') as [string, string, ...(string | undefined)[]]
-    if (file === undefined) deleted.set(ids, by)
+    if (file === undefined) {
+      if (deleted.has(ids)) throw new Error(`number ${ids} names two deleted tests`)
+      deleted.set(ids, by)
+    }
     else for (const id of ids.split(',')) rows.push({ deleted: deleted.get(id) ?? '', by, file, op: op!, nth: Number(nth), code: code! })
   }
   for (const d of deleted.values()) if (!rows.some((r) => r.deleted === d)) throw new Error(`${d}: no row names a test that covers it`)

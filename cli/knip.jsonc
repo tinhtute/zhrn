@@ -5,6 +5,7 @@
   "ignoreExportsUsedInFile": true,
   // Run by path from scripts/ci/test-formal-pilot.sh.
   "ignoreDependencies": ["tla"],
+  // These hold for the whole file: a new unused export in one of them is not reported.
   "ignoreIssues": {
     // Names the types of the CLI's contract; MERGE_DRIVER_NAME here has no reader.
     "src/plan/types.ts": ["exports", "types"],

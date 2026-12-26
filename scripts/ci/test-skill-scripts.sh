@@ -52,6 +52,15 @@ run bash "$fetch"
 if [ "$rc" -ne 0 ]; then ok "fetch usage: no URL (rc=$rc)"; else bad "fetch accepted no URL"; fi
 case "$out" in *Usage*) ok "fetch usage message printed" ;; *) bad "fetch usage message missing: $out" ;; esac
 
+# fetch.sh against stubs: a challenge page longer than a pipe buffer is rejected too.
+mkdir -p "$tmp/stub"
+printf '#!/bin/sh\nexit 1\n' > "$tmp/stub/python3"
+printf '#!/bin/sh\n' > "$tmp/stub/sleep"
+printf '#!/bin/sh\necho "Just a moment..."\nseq 60000\n' > "$tmp/stub/curl"
+chmod +x "$tmp/stub/"*
+run env PATH="$tmp/stub:$PATH" bash "$fetch" --use-proxy https://example.com
+expect "fetch rejects a long bot-challenge page" 1
+
 # session-digest.py
 run python3 -I "$digest" "$fx/session.jsonl"
 expect "session-digest hit: fixture log" 0
