@@ -28,7 +28,7 @@ Ask the user only through the agent's question tool (Claude Code `AskUserQuestio
 | Learn from recent sessions, retrospective | [playbooks/retro.md](playbooks/retro.md) |
 | One in-session wave of parallel sub-agents, swarm | [playbooks/swarm.md](playbooks/swarm.md) |
 | Multi-day program of many units or PRs, "teamwork", "slp" | [playbooks/teamwork.md](playbooks/teamwork.md) |
-| Carry a queue of PRs to verified (merge only in `full`), "autopilot" | [playbooks/autopilot.md](playbooks/autopilot.md) |
+| Run a job, or a queue of PRs, on its own until verified, merged or live, "autopilot", "autonomous run" | [playbooks/autonomous-run.md](playbooks/autonomous-run.md) |
 | Write or repair a brief, prompt or task description before a plan locks | [references/brief.md](references/brief.md): a card, not a playbook; apply it, no todo list |
 
 Read the matched playbook. Open a todo list whose first items are its steps copied verbatim, in order. A step you choose not to do stays in the list as `skip: <reason>`; never drop it silently. No playbook fits → say so and ask which one applies.

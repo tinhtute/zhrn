@@ -72,7 +72,8 @@ Why each rewrite:
 | `cli/src/plan/trailer.ts` | Writes and checks the `Plan:` commit trailer and the conventional subject. An answer is named after its ask, a plan without phases "goal". | `cli/tests/unit/plan/trailer.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/types.ts` | Holds the allowed lanes, verdicts, modes, judges, proof classes, run ends and asks. | `cli/tests/unit/plan/block.test.ts`, `cli/tests/unit/plan/contract.test.ts`, `cli/tests/replay/plan-history.ts` | keep |
 | `cli/src/plan/verbs.ts` | Runs each plan verb: new, next, status, gate, amend, close, abandon, block, unblock, migrate, base, log, baseline, lock, answer, may-deploy. Writes atomically under a lock and only after every check passes. Next lists every phase that can run now. The live answer comes from the check it runs. | `cli/tests/unit/plan/verbs.test.ts`, `cli/tests/unit/plan/lock.test.ts`, `cli/tests/unit/plan/stop.test.ts`, `cli/tests/replay/commands.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | keep |
-| `cli/src/pr/index.ts` | Sends `zhrn pr` to state. Unknown name: usage, exit 2. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/pr/index.ts` | Sends `zhrn pr` to state and may-merge. Unknown name: usage, exit 2. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
+| `cli/src/pr/may-merge.ts` | Prints the head of a pull request an agent may merge without the owner's label, else one refusal per missing check. | `scripts/ci/test-autonomous-run.sh`, `cli/tests/unit/pr/may-merge.test.ts` | keep |
 | `cli/src/pr/state.ts` | Prints one row per pull request, in argument order, with its check counts. One failed read gives an ERROR row and exit 1. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/projection/documents.ts` | Replaces only the marked AGENTS.md block, refuses an unclosed marker, and embeds the workflow byte for byte. | `cli/tests/unit/projection/documents.test.ts`, `cli/tests/unit/docs/agents-mirror.test.ts` | keep |
 | `cli/src/routes.ts` | Lists the installer verbs, so help and dispatch agree. | `cli/tests/unit/cli.test.ts` | keep |
@@ -115,6 +116,7 @@ Why each rewrite:
 | `scripts/ci/fixtures/writing-rules/good-pr-body.md` | Input: text that follows the rules; accepted. | `scripts/ci/test-writing-rules.sh` | keep |
 | `scripts/ci/plan-invariants.tsv` | Holds the 55 plan rules, each with the proof that shows it. | `scripts/ci/test-plan-invariants.sh`, `cli/tests/unit/ci/plan-invariants.test.ts` | keep |
 | `scripts/ci/test-agent-models.sh` | Refuses an agent whose model differs from its tier in models.json, or that has no row there. | `scripts/ci/test-agent-models.sh` | keep |
+| `scripts/ci/test-autonomous-run.sh` | A scratch run stops once before a fake deploy, deploys only the approved commit, merges only on four checks and rolls back; each rule is also broken once. | `scripts/ci/test-autonomous-run.sh` with `--selftest` | keep |
 | `scripts/ci/test-behaviour-list.sh` | Checks this file, the frozen answers and the size of `cli/src`; `--all` runs the whole list. | `scripts/ci/test-behaviour-list.sh` with `--table-selftest`, `--frozen-selftest` and `--size-selftest` | keep |
 | `scripts/ci/test-brief-card.sh` | Checks the brief card, and that a card missing a rule is refused. | `scripts/ci/test-brief-card.sh` | keep |
 | `scripts/ci/test-formal-domain.sh` | Checks one formal domain of the proof policy: its checks pass on the real code, fail on a broken scratch copy, and the policy, the verify skill and the rule file name the same globs and commands. | `scripts/ci/test-formal-domain.sh` with `--clean`, `--broken` and `--record` | keep |
@@ -158,6 +160,9 @@ A diff that changes `cli/src` and a recorded answer needs one new row here per c
 | `command:update-edited-doc` | same texts | #468 to #470 |
 
 These rows are the only recorded answers that differ from the baseline `c06c0470`. Three more changes since then have no recorded answer: the command `zhrn teamwork` is gone (#455), the text of `zhrn runtime detect` no longer prints a kind (#455), and `zhrn plan guard` reads version 2 of the proof policy and refuses version 1 (#464). The plan replay lists two more, with their counts, in `plan-history.expected.tsv`: a plan without a block is refused, and `next` lists every phase that can run now (#468 to #470).
+| `command:pr-help` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
+| `command:pr-none` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
+| `command:pr-unknown` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
 
 ## Size overruns
 
@@ -167,3 +172,4 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 |---|---|---|---|
 | `cli/src/plan/verbs.ts` | 706 | the run contract, net over `cli/src/plan`: verbs +342, model +95, contract +78, block +51, refuse +32, types +34, merge +21, index +7, migrate +22, guard +24 | the PR that moves the CLI onto packages |
 | `cli/src/installer/update.ts` | 19 | `zhrn update` saves the files of a repository zhrn does not manage, where it lost a WORKFLOW.md | the PR that moves the CLI onto packages |
+| `cli/src/pr` | 115 | `zhrn pr may-merge`, the machine check that replaces the owner's label on a run that merges | the PR that moves the CLI onto packages |

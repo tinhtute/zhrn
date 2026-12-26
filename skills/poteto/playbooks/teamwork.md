@@ -1,7 +1,7 @@
 # Playbook: teamwork (SLP)
 Also called SLP: Supervisor, Lead, Peer. "teamwork" and "slp" both start this playbook.
 
-A standing program: multi-day, many PRs, few owner turns. One in-session wave is [swarm](swarm.md); a queue of PRs is [autopilot](autopilot.md); work one agent finishes in the session is not a program. The brief template, retry by cause and lease rules live in the `work` skill's `work-swarm.md`; follow them there.
+A standing program: multi-day, many PRs, few owner turns. One in-session wave is [swarm](swarm.md); one job or a queue of PRs that runs on its own is [autonomous-run](autonomous-run.md); work one agent finishes in the session is not a program. The brief template, retry by cause and lease rules live in the `work` skill's `work-swarm.md`; follow them there.
 
 | Role | Owns | Never |
 |---|---|---|
@@ -27,7 +27,7 @@ Rules for the whole run:
 - **Peer is one role, the brief sets the job:** build (`engineer`, `worker`), review (`verifier`, fresh context) or design advice (read-only).
 - **Brief the outcome, not the answer:** mark each constraint `owner` or `design choice`. Evidence can reopen a design choice; only the owner drops an owner constraint.
 - **A finding can change the plan:** a Peer that finds a wrong premise, before or during the work, stops there, keeps its branch and reports `BLOCKED (spec | premise | scope)` with evidence and one alternative, unless the operator rules let it finish another way inside its scope (`PASS (DESIGN deviation)`). The Lead answers the same Peer, then tells every Peer the decision affects. No evidence, no objection; having none is fine.
-- **One writer per scope**, in its own worktree. Review only a fixed head SHA; a new push needs a new verdict, except a clean rebase the `git patch-id` rule in [autopilot.md](autopilot.md) carries it across.
+- **One writer per scope**, in its own worktree. Review only a fixed head SHA; a new push needs a new verdict, except a clean rebase the `git patch-id` rule in [autonomous-run.md](autonomous-run.md) carries it across.
 - **What the request covers:** the Lead pushing the Log, and each Peer that builds pushing its own branch and opening its PR. Merging goes only through Land.
 - **Wait for events:** act when a Peer reports, a PR changes or a stuck-after time passes. Wait on the host profile's `pr_wait` op, and use its `tick` op only for the stuck-after time. Do not log a check that found nothing.
 - **The plan `## Log` is the only memory:** the Lead alone writes and pushes it, when a unit starts, reports, changes the plan, lands or is blocked. Each entry names the Peer, branch and head SHA, and carries what `work-swarm.md` asks of a spawn, retry or first publication (`published` or `unpublished`, stuck-after time). A fresh Lead resumes from the Log and git.

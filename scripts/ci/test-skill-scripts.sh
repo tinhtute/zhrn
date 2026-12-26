@@ -417,5 +417,10 @@ has "ship.md gives the squash revert line" "$ship_text" '`git revert <merged SHA
 	same "create-formal: asks for no JVM" "$(grep -rlwiE 'java|tla2tools' "$formal" | wc -l | tr -d ' ')" 0
 }
 
+# A writer whose environment is broken has a reason of its own to report.
+for f in skills/stages/work/references/operator-rules.md skills/stages/work/references/work-swarm.md agents/engineer.md agents/worker.md skills/poteto/playbooks/autonomous-run.md; do
+	if grep -qE 'BLOCKED \((spec \| premise \| scope \| )?environment\)' "$root/$f"; then ok "BLOCKED (environment) is a reason in $f"; else bad "BLOCKED (environment) is missing from $f"; fi
+done
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

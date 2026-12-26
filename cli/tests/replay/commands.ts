@@ -260,6 +260,8 @@ const CASES: Case[] = [
   { id: 'pr-state', command: 'pr state', kind: 'success', before: REPO, argv: ['pr', 'state', '1', '2'] },
   { id: 'pr-state-error', command: 'pr state', kind: 'refusal', before: REPO, argv: ['pr', 'state', '1', '99'] },
   { id: 'pr-state-usage', command: 'pr state', kind: 'usage', before: REPO, argv: ['pr', 'state'] },
+  { id: 'pr-may-merge-refused', command: 'pr may-merge', kind: 'refusal', before: REPO, argv: ['pr', 'may-merge', '99', '--plan', 'demo'] },
+  { id: 'pr-may-merge-usage', command: 'pr may-merge', kind: 'usage', before: REPO, argv: ['pr', 'may-merge', '1'] },
 
   { id: 'runtime-help', command: 'runtime', kind: 'success', argv: ['runtime', '--help'] },
   { id: 'runtime-none', command: 'runtime', kind: 'usage', argv: ['runtime'] },
@@ -276,6 +278,7 @@ const CANNOT: Record<string, string> = {
   'check refusal': 'only its commands refuse',
   'git refusal': 'only its commands refuse',
   'pr refusal': 'only its commands refuse',
+  'pr may-merge success': 'it needs a gated plan at the head of the pull request; scripts/ci/test-autonomous-run.sh --merge builds one',
   'runtime refusal': 'only its commands refuse',
   'check panel refusal': 'a bad report degrades the panel at exit 0; it never refuses',
   'git group refusal': 'it lists the staged files and judges nothing',

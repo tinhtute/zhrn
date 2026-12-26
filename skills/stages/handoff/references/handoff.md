@@ -38,6 +38,6 @@ Only for a plan locked `--until live`, once every phase is done. `zhrn plan next
    - Exit 1 → do not deploy. Another file changed, or the Goal did → ask again on the new commit.
    - Exit 4 → that commit is already running; go to step 4.
    Keep the approved commit in the repository until the plan is closed: merge with a merge commit, or after a squash or rebase merge keep the PR's branch. The close PR is refused in a clone that lacks that commit.
-3. **Deploy** — on the owner's explicit request. `zhrn` runs no deploy and no rollback, and it cannot stop one that skips step 2.
+3. **Deploy** — on the owner's explicit request; the deploy yes of step 1 is one, for the commit it names. `zhrn` runs no deploy and no rollback, and it cannot stop one that skips step 2.
 4. **Check the live version** — `zhrn plan answer live --sha <deployed commit> --version-cmd '<cmd>' -- '<check>'`. It refuses unless the version command prints exactly that full SHA, runs the check, and writes yes or no from its exit code; nobody types this answer. No (exit 1, and the `no` is written) → roll back; the plan stays open, and the next deploy needs a new deploy yes.
 5. **Close** — steps 5–7, on a small follow-up branch whose commits hold only the plan. `zhrn plan close` compares the commit on the live line with the approved ones, not HEAD, so other merges in between do not matter.
