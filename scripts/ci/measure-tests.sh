@@ -4,8 +4,8 @@
 # Usage:
 #   bash scripts/ci/measure-tests.sh --covered     every break a deleted test caught is still caught, by the test
 #                                                  that cli/tests/replay/test-cleanup.tsv names for it. Only the
-#                                                 listed breaks and names are checked: not that the list is whole,
-#                                                 nor, for test-guards.sh, that a label built in a loop is gone
+#                                                  listed breaks and names are checked: not that the list is whole,
+#                                                  nor, for test-guards.sh, that a label built in a loop is gone
 #   bash scripts/ci/measure-tests.sh --self-test   the measurement on a small tree with known answers
 #   bash scripts/ci/measure-tests.sh --out FILE [--module REGEX] [--every N]
 #                                                  plant one break at a time, or every Nth, in the files that match;
