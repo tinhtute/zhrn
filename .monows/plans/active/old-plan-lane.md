@@ -28,6 +28,7 @@ p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.tes
 ## Phases and Verification
 - approach: one lane rule in the guard for every block added over an old plan, the same check in `new`, and hints built from the plan's own header. Rejected: letting closed old plans change without a block, because R6 of run-contract forbids it; and sending a changed closed plan through migrate and close, because `close` refused 25 of 34 real old plans tried.
 - risks: a plan whose header lane is misspelled now asks for high-risk → the refusal names the header.
+- limits: a staged guard sees one commit, so an old header edited under a draft in one commit and the lane lowered in the next pass there; the range guard in CI compares with the merge base and refuses it within one PR. Deleting a plan and adding it again has the same limit for every plan.
 - recovery: revert the commit.
 - phase_slug: `fix`
   status: in-progress
@@ -41,6 +42,7 @@ p: fix 1 output,unit,integration	cd cli && bun test tests/unit/plan/no-block.tes
 - 2026-12-26T05:54:31Z — fix — start — the 12 new tests failed on a71a7fdd before the change
 - 2026-12-26T05:54:31Z — fix — decision — a changed closed plan goes back to what it was: close refused 25 of 34 real old plans after migrate
 - 2026-12-26T06:09:40Z — fix — done — review 1 asked for changes (285abf4d), its five findings are fixed: undo steps for moved and closed plans, drafts of old plans keep the lane, loose header reading, offered lanes, copies
+- 2026-12-26T06:26:00Z — fix — done — review 2 asked for changes (0c4bbc63): a comment in the frontmatter hid the lane; fixed with its three small findings, the two-commit limit is written down; 19 planted breaks caught
 
 ## Validation
 

@@ -143,12 +143,12 @@ function entryProofs(subs: string[]): string[] {
 }
 
 /**
- * The lane an old plan names above its first heading, null when none; one zhrn does not know counts as high-risk.
- * Read more loosely than migrate reads a header (case, quotes, comments, CRLF, no closing line): the highest counts.
+ * The lane an old plan names in its frontmatter, or above its first section without a closed one; null when none; one zhrn does not know counts as high-risk.
+ * Read more loosely than migrate reads a header (case, quotes, comments, CRLF): the highest counts.
  */
 export function oldLane(text: string): Lane | null {
-  const top = `\n${text}`.split('\n#')[0] as string
-  const ranks = [...top.matchAll(/^\W*lane\s*:[ \t]*(\S.*)$/gim)].map((match) => {
+  const top = /^\W*?---[ \t]*\r?\n([^]*?\r?\n)---[ \t]*(?:\r?\n|$)/.exec(text)?.[1] ?? (`\n${text}`.split('\n##')[0] as string)
+  const ranks = [...top.matchAll(/^[^\w#]*lane\W*:[ \t]*(\S.*)$/gim)].map((match) => {
     const rank = LANES.indexOf((match[1] as string).replace(/\s#.*/, '').replace(/["'\s]/g, '').toLowerCase() as Lane)
     return rank === -1 ? LANES.length - 1 : rank
   })

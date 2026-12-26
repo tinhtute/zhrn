@@ -1130,11 +1130,13 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
   }
   /** Steps that put an old plan back as the base holds it, then migrate it where migrate can read it. fix: a step for the owner between the two; null: it has a block. */
   const back = async (plan: ChangedPlan, fix: string | null = ''): Promise<string> => {
-    const was = (await oldPlace(deps, base, plan))?.path ?? plan.path
+    const drop = staged ? restore(plan.path) : 'git rm -q ' + plan.path
+    const was = (await oldPlace(deps, base, plan))?.path
+    if (was === undefined) return drop
     // git stash does not touch what a range already holds as commits.
     const undo = staged ? restore(was) : 'git checkout ' + base + ' -- ' + was
     const steps = was === plan.path ? [undo]
-      : (await readBlob(deps, head, was)) !== null ? [staged ? restore(plan.path) : 'git rm -q ' + plan.path]
+      : (await readBlob(deps, head, was)) !== null ? [drop]
       : ['mkdir -p ' + dirname(was), 'git mv ' + plan.path + ' ' + was, undo]
     return steps.join(', then ') + (fix !== null && was.startsWith(ACTIVE_PLANS_DIR + '/') ? fix + ', then zhrn plan migrate --plan ' + slugOf(was) : '')
   }

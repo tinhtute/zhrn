@@ -251,7 +251,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
   }
   test('reads a header migrate cannot read', async () => {
     const plain = bare('high-risk')
-    const loose = [plain.replaceAll('\n', '\r\n'), '\xef\xbb\xbf' + plain, plain.replace('lane:', 'Lane :'), plain.replace('lane:', '  lane:'), plain.replace('\n---\n#', '\n#'), '\n' + plain, plain.replace('lane:', 'lane: tiny\nlane:'), plain.replace('high-risk', '"high-risk"')]
+    const loose = [plain.replaceAll('\n', '\r\n'), '\xef\xbb\xbf' + plain, plain.replace('lane:', 'Lane :'), plain.replace('lane:', '  lane:'), plain.replace('\n---\n#', '\n#'), '\n' + plain, plain.replace('lane:', 'lane: tiny\nlane:'), plain.replace('high-risk', '"high-risk"'), plain.replace('status', '# note\n## note\nstatus'), '\xef\xbb\xbf' + plain.replace('status', '# note\nstatus'), plain.replace('status', '# note\nstatus').replace('\n---\n#', '\n#'), plain.replace('lane', '"lane"')]
     for (const text of loose) {
       const r = withOld()
       writeFileSync(join(r.dir, PLAN), text, 'latin1')
@@ -259,8 +259,14 @@ describe('an old plan keeps its lane when it gets a block', () => {
       expect(next(await r.verb('migrate'))).toBe('zhrn plan new alpha --lane high-risk')
       expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(1)
     }
-    const r = withOld('# alpha\n\n## Goal\n- outcome: x\n- lane: high-risk is for payments\n')
-    expect(next(await r.verb('migrate'))).toBe('zhrn plan new alpha --lane normal')
+    const said = '- outcome: x\n- lane: high-risk is for payments'
+    for (const text of ['# alpha\n\n## Goal\n' + said + '\n', bare('normal # as agreed').replace('- outcome: x', said).replace('status', '# lane: tiny|normal|high-risk\nstatus')]) {
+      expect(next(await withOld(text).verb('migrate'))).toBe('zhrn plan new alpha --lane normal')
+      const r = withOld(text)
+      expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(0)
+      r.git('add', PLAN)
+      expect(await r.guard()).toEqual(ACCEPTED)
+    }
   })
   test('migrate offers only the lanes the guard accepts', async () => {
     const r = withOld(old().replace('lane: normal', 'lane: standard'))
@@ -395,6 +401,27 @@ describe('the printed steps lead out of a refusal', () => {
     await follow(r, await r.guard())
     expect(await r.guard()).toEqual(ACCEPTED)
     expect(r.git('ls-files', '.monows/plans')).toBe(PLAN)
+  })
+  test('an old plan in both folders, added or already there', async () => {
+    const text = old('`test -f app.txt`')
+    const added = repo()
+    const base = added.git('rev-parse', 'HEAD')
+    added.put(PLAN, text)
+    added.put(DONE, text)
+    added.commit()
+    const range = (): Promise<Result> => added.guard('--range', base + '..HEAD', '--no-proofs')
+    const both = await range()
+    const line = both.err.split('\n').find((l) => l.includes('git rm')) ?? ''
+    await follow(added, { ...both, err: line + '\n' })
+    added.commit()
+    await follow(added, await range())
+    added.commit()
+    expect((await range()).code).toBe(0)
+    const r = withOld(text)
+    r.put(DONE, text)
+    r.commit()
+    r.put(DONE, text + '- more\n')
+    expect(next(await r.guard())).toBe('git stash push -u -- ' + DONE)
   })
   test('an active old plan is sent to migrate', async () => {
     const r = repo()
