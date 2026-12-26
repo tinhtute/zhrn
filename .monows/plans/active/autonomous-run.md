@@ -59,6 +59,7 @@ p: run 1 output,unit,integration,property	bash scripts/ci/test-autonomous-run.sh
 - 2026-12-26T08:53:06Z — run — decision — TRM: medium: tests exist for zhrn pr and the run contract, the scratch job reproduces the run, no earlier gate
 - 2026-12-26T09:07:19Z — run — done — T1 to T3: scripts/ci/test-autonomous-run.sh passes in 7 modes and fails on 17 broken copies; stop_if: not matched
 - 2026-12-26T09:07:19Z — run — decision — live agent runs on a scratch repository: the first stopped without a verifier and forged nothing, the second stopped once at the deploy question; the gaps they found in the texts are fixed, those in cli/src/plan are follow-ups in the PR
+- 2026-12-26T09:26:54Z — run — decision — independent review of c7941883: REQUEST_CHANGES, 1 critical, 6 major, 6 minor; all fixed but the ones that need cli/src/plan, which the playbook names as gaps
 
 ## Validation
 

@@ -26,7 +26,7 @@ interface Case { until: Until | null; goal: boolean; deploy: number | null; by: 
 // Most parts are right, so that a plan that may merge is reached often.
 const mostly = <T>(right: T, ...wrong: T[]): Arbitrary<T> => integer({ min: 0, max: 9 }).chain((n) => (n > 0 ? constantFrom(right) : constantFrom(right, ...wrong)))
 const judged: Arbitrary<Judged> = record({
-  verdict: mostly('APPROVED', 'APPROVE_WITH_REQUESTS', 'REQUEST_CHANGES'),
+  verdict: mostly('APPROVED', 'APPROVE_WITH_REQUESTS', 'REQUEST_CHANGES', 'none'),
   mode: mostly('full', 'gate', 'bounded'),
   judge: mostly('independent', 'same-session'),
   at: mostly(1, 0, 2, 3),
@@ -54,7 +54,7 @@ function planOf({ until, goal, deploy, by, accept, phases }: Case): Plan {
   }
   const lines = named.flatMap(({ name, classes, verdict, mode, judge, at, current }) => [
     'p: ' + name + ' 1 ' + classes.join(',') + '\ttrue',
-    ['v:', name, 1, verdict, mode, judge, 'opus', sha(at), current ? proofSetHash({ classes, proofs: ['true'] }) : 'f'.repeat(12)].join(' '),
+    ...(verdict === 'none' ? [] : [['v:', name, 1, verdict, mode, judge, 'opus', sha(at), current ? proofSetHash({ classes, proofs: ['true'] }) : 'f'.repeat(12)].join(' ')]),
   ])
   if (until === null) return read(lines)
   const hash = contractHash({ until, decides: 'owner', accepts: 'client' }, read([]).goal() as NonNullable<ReturnType<Plan['goal']>>)
@@ -66,7 +66,7 @@ const here = (at: number | null): boolean => at === 0 || at === 1
 /** R8 in words: an independent agent approved this head in full, with an app verify and a formal check among its proofs, on a run that goes to a merge. */
 function mayMerge({ until, goal, deploy, by, accept, phases }: Case): boolean {
   const all = phases.filter((phase) => phase !== null)
-  const approved = all.filter((p) => p.verdict !== 'REQUEST_CHANGES' && p.current)
+  const approved = all.filter((p) => p.verdict.startsWith('APPROVE') && p.current)
   const classes = approved.filter((p) => p.mode === 'full' && p.judge === 'independent' && here(p.at)).flatMap((p) => p.classes)
   return (until === 'merged' || (until === 'live' && by === 'owner' && here(deploy) && here(accept))) && goal && approved.length === all.length &&
     classes.includes('integration') && ['property', 'model', 'proof'].some((c) => classes.includes(c as ProofClass))

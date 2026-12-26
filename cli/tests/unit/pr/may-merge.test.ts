@@ -28,7 +28,7 @@ const yes = (ask: string, by: string): string => 'a: ' + ask + ' 1 yes ' + by + 
 function mayMerge(r: Repo, pr: object | string = {}, args = ['7', '--plan', 'alpha']) {
   const bin = join(r.dir, '.git', 'fake')
   mkdirSync(bin, { recursive: true })
-  const body = typeof pr === 'string' ? pr : JSON.stringify({ number: 7, state: 'OPEN', isDraft: false, headRefOid: r.git('rev-parse', 'HEAD'), statusCheckRollup: GREEN, ...pr })
+  const body = typeof pr === 'string' ? pr : JSON.stringify({ number: 7, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', reviewDecision: '', headRefOid: r.git('rev-parse', 'HEAD'), statusCheckRollup: GREEN, ...pr })
   writeFileSync(join(bin, 'body'), body)
   writeFileSync(join(bin, 'gh'), '#!/bin/sh\ncat "' + join(bin, 'body') + '"\n')
   chmodSync(join(bin, 'gh'), 0o755)
@@ -75,12 +75,38 @@ describe('zhrn pr may-merge', () => {
     writeFileSync(join(r.dir, PLAN), judged('merged').read())
     expect(mayMerge(r).stderr).toMatch(/^refused: until: /)
   })
+  test('the plan is read at the PR head, not at the local HEAD', () => {
+    const r = judged('pr')
+    const head = r.git('rev-parse', 'HEAD')
+    r.put(PLAN, judged('merged').read())
+    r.commit()
+    expect(mayMerge(r, { headRefOid: head }).stderr).toMatch(/^refused: until: /)
+  })
+  test('another plan changed after the verdict is a change', () => {
+    const r = judged()
+    r.put('.monows/plans/active/beta.md', '# beta\n')
+    r.commit()
+    expect(mayMerge(r).stderr).toMatch(/^refused: review: no independent full verdict covers this head/)
+  })
+  test('CI that did not run, or still runs behind an older pass, is not green', () => {
+    const r = judged()
+    const run = (more: object) => ({ ...GREEN[0], ...more })
+    for (const checks of [[run({ conclusion: 'SKIPPED' }), run({ name: 'b', conclusion: 'NEUTRAL' })], [run({ status: 'COMPLETED' }), run({ status: 'QUEUED', conclusion: '', startedAt: null })], [1], [null]]) {
+      expect(mayMerge(r, { statusCheckRollup: checks })).toMatchObject({ rc: 1, stderr: expect.stringMatching(/^refused: ci: [^\n]*\n$/) })
+    }
+    expect(mayMerge(r, { statusCheckRollup: [run({}), run({ name: 'b', conclusion: 'SKIPPED' })] }).rc).toBe(0)
+  })
+  test('a person who asked for changes on GitHub, and a conflict, stop it', () => {
+    const r = judged()
+    expect(mayMerge(r, { reviewDecision: 'CHANGES_REQUESTED' }).stderr).toMatch(/^refused: review: a reviewer on GitHub/)
+    for (const mergeable of ['CONFLICTING', 'UNKNOWN', undefined]) expect(mayMerge(r, { mergeable }).stderr).toMatch(/^refused: pr: GitHub does not call it mergeable/)
+  })
   test('a PR that is closed, a draft, unreadable or not fetched is refused', () => {
     const r = judged()
     for (const pr of [{ state: 'MERGED' }, { isDraft: true }, { isDraft: undefined }]) expect(mayMerge(r, pr).stderr).toMatch(/^refused: pr: it is not open/)
     for (const pr of ['', 'null', '[]', '"x"', { headRefOid: 'abc' }]) expect(mayMerge(r, pr)).toMatchObject({ rc: 1, stdout: '' })
     expect(mayMerge(r, { headRefOid: SHA }).stderr).toMatch(/does not have its head/)
-    expect(mayMerge(r, { statusCheckRollup: null }).stderr).toMatch(/^refused: ci: 0 passed/)
+    expect(mayMerge(r, { statusCheckRollup: null }).stderr).toMatch(/^refused: ci: 0 succeeded/)
     expect(mayMerge(r, {}, ['7', '--plan', 'other']).stderr).toMatch(/^refused: plan: no plan other at /)
   })
   test('usage', () => {

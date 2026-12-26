@@ -1,8 +1,8 @@
 // `zhrn pr may-merge PR --plan SLUG`: may an agent merge this pull request without the owner's label?
 //
 // Four checks, all at the PR's head, and one that is missing counts as failed:
-//   review         the phase's standing verdict is an independent full one, and only the plan's own file changed since
-//   ci             at least one check on the PR, every one passed
+//   review         every phase of the plan is approved, one by an independent full verdict with only the plan's own file changed since
+//   ci             at least one check on the PR succeeded, and none failed or still runs
 //   app verify     that phase's proof set lists the class integration
 //   formal checks  it also lists property, model or proof
 // The plan must also ask for it: its contract runs until merged or live, on a confirmed Goal, and until live needs the
@@ -16,12 +16,12 @@
 import { answerProblem, changedPathsArgs } from '../plan/contract'
 import { changedSinceApproval, readPlan, type Plan } from '../plan/model'
 import { formatRefusal, plain } from '../plan/refuse'
-import { SLUG_RE, takePlanFlag } from '../plan/select'
+import { takePlanFlag } from '../plan/select'
 import { ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR, FULL_SHA, type Refusal } from '../plan/types'
 import { ghView, oneLine, rollup } from './state'
 
 export const MAY_MERGE_USAGE = 'usage: zhrn pr may-merge PR --plan SLUG\n'
-const FIELDS = 'number,state,isDraft,headRefOid,statusCheckRollup'
+const FIELDS = 'number,state,isDraft,mergeable,reviewDecision,headRefOid,statusCheckRollup'
 
 type Diff = (from: string, to: string) => string[] | null
 
@@ -51,7 +51,7 @@ export function planShortfall(plan: Plan, slug: string, head: string, diff: Diff
   const own = [ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR].map((dir) => `${dir}/${slug}.md`)
   const judged = plan.phases().filter(({ last }) =>
     last?.mode === 'full' && last.judge === 'independent' && diff(last.judgedSha as string, head)?.every((path) => own.includes(path)) === true)
-  const open = plan.phases().find(({ status }) => status === 'blocked' || status === 'changes' || status === 'stale')
+  const open = plan.phases().find(({ status }) => status !== 'done')
   if (open !== undefined) lacks('review', `phase ${open.name} is not approved (${open.status})`, 'zhrn plan status')
   else if (judged.length === 0) lacks('review', 'no independent full verdict covers this head', 'zhrn plan status')
   if (judged.length === 0) return missing
@@ -59,6 +59,14 @@ export function planShortfall(plan: Plan, slug: string, head: string, diff: Diff
   if (!classes.includes('integration')) lacks('app verify', 'the judged proofs list no class integration', 'zhrn plan amend')
   if (!classes.some((c) => c === 'property' || c === 'model' || c === 'proof')) lacks('formal checks', 'the judged proofs list no class property, model or proof', 'zhrn plan amend')
   return missing
+}
+
+/** The checks counted by their latest run. A skipped or neutral one is no success, and one that has not finished is pending whatever its start time says. */
+function ciOf(checks: unknown): { pass: number; fail: number; pending: number } {
+  if (!Array.isArray(checks) || !checks.every((c) => typeof c === 'object' && c !== null)) return { pass: 0, fail: 0, pending: 0 }
+  const { fail, pending } = rollup(checks)
+  const { pass } = rollup(checks.map((c) => (c.conclusion === 'SKIPPED' || c.conclusion === 'NEUTRAL' ? { ...c, conclusion: 'FAILURE' } : c)))
+  return { pass, fail, pending: Math.max(pending, checks.filter((c) => (c.status ?? 'COMPLETED') !== 'COMPLETED').length) }
 }
 
 function planAt(head: string, slug: string): Plan | string {
@@ -98,8 +106,10 @@ export async function runMayMerge(argv: string[]): Promise<number> {
   if (git(['cat-file', '-e', `${sha}^{commit}`]) === null) return refuse([{ field: 'pr', rule: `this repository does not have its head ${sha.slice(0, 7)}`, next: `git fetch origin ${sha}` }])
 
   const missing: Refusal[] = []
-  const n = Array.isArray(checks) ? rollup(checks) : { pass: 0, fail: 0, pending: 0 }
-  if (n.pass === 0 || n.fail > 0 || n.pending > 0) missing.push({ field: 'ci', rule: `${n.pass} passed, ${n.fail} failed, ${n.pending} pending`, next: `gh pr checks ${pr} --watch` })
+  if (data['mergeable'] !== 'MERGEABLE') missing.push({ field: 'pr', rule: 'GitHub does not call it mergeable', next: `gh pr view ${pr}` })
+  if (data['reviewDecision'] === 'CHANGES_REQUESTED') missing.push({ field: 'review', rule: 'a reviewer on GitHub asked for changes', next: `gh pr view ${pr}` })
+  const n = ciOf(checks)
+  if (n.pass === 0 || n.fail > 0 || n.pending > 0) missing.push({ field: 'ci', rule: `${n.pass} succeeded, ${n.fail} failed, ${n.pending} pending`, next: `gh pr checks ${pr} --watch` })
   const plan = planAt(sha, flag.plan)
   if (typeof plan === 'string') missing.push({ field: 'plan', rule: plan, next: 'zhrn plan status' })
   else missing.push(...planShortfall(plan, flag.plan, sha, diff))

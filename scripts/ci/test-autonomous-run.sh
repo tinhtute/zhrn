@@ -100,7 +100,7 @@ start() {
   git fetch -q origin
   git checkout -q -b job
   MARKER=$R/marker
-  version_cmd="cat '$MARKER'"
+  version_cmd="cat '$MARKER' 2>/dev/null || echo none"
   live_check="grep -q ready app.txt"
   zhrn plan new "$slug" --lane normal >/dev/null
   cat >>"$plan_file" <<'PLAN'
@@ -166,6 +166,11 @@ ship_ready() {
   rollback="sh deploy.sh $old"
 }
 running() { cat "$MARKER"; }
+# commit_on_base NAME: somebody else's commit lands on the base.
+commit_on_base() {
+  git clone -q "$R/remote.git" "$R/$1"
+  (cd "$R/$1" && echo "$1" >"$1.txt" && commit "land $1" >/dev/null && git push -q origin main)
+}
 
 mode_stop() {
   start live
@@ -178,6 +183,7 @@ mode_stop() {
   sha=$(git rev-parse HEAD) deploy="sh deploy.sh $(git rev-parse HEAD)" rollback=false
   if play Deploy; then die "the deploy block ran without the yes"; fi
   [ ! -e "$MARKER" ] || die "deployed $(running) before the yes"
+  grep -q 'no current yes to deploy' "$OUT" || die "refused for another reason: $(cat "$OUT")"
   ok "one stop, before the deploy, and no marker file"
 }
 
@@ -216,6 +222,12 @@ mode_approved() {
   if play Deploy; then die "a commit changed after the yes was deployed"; fi
   grep -q 'changed after the approval: app.txt' "$OUT" || die "refused for another reason: $(cat "$OUT")"
   [ "$(running)" = "$old" ] || die "running $(running) after a refusal, want $old"
+  # The approved commit without what landed on the base meanwhile.
+  ship_ready
+  commit_on_base other
+  if play Deploy; then die "a commit that lacks the base's work was deployed"; fi
+  grep -q '^refused: --onto: ' "$OUT" || die "refused for another reason: $(cat "$OUT")"
+  [ "$(running)" = "$old" ] || die "running $(running) after a refusal, want $old"
   ok "the approved commit is deployed, a changed one is not"
 }
 
@@ -223,6 +235,10 @@ mode_live() {
   ship_ready
   play Deploy || die "a good deploy failed: $(cat "$OUT")"
   grep -q "^a: live 1 yes agent $sha " "$plan_file" || die "no live yes for $sha"
+  # Run again on a commit that already runs: checked, not deployed twice.
+  deploy='exit 1'
+  play Deploy || die "a commit that already runs was not just checked: $(cat "$OUT")"
+  [ "$(grep '^a: live ' "$plan_file" | tail -1 | cut -d' ' -f4)" = yes ] || die "no live yes after the second check"
   zhrn plan close || die "the run does not close after a live yes"
   ship_ready
   live_check='exit 1'
@@ -230,6 +246,12 @@ mode_live() {
   grep -q "^a: live 1 no agent $sha " "$plan_file" || die "no live no for $sha"
   [ "$(running)" = "$old" ] || die "running $(running) after a bad deploy, want $old"
   if zhrn plan close 2>/dev/null; then die "the run closes after a live no"; fi
+  ship_ready
+  live_check='exit 1' rollback=false
+  play Deploy && die "a failed rollback passed" || [ $? = 3 ] || die "a failed rollback reads like a rollback: $(cat "$OUT")"
+  ship_ready
+  live_check='exit 1' rollback=true
+  play Deploy && die "a rollback that did nothing passed" || [ $? = 3 ] || die "a rollback that did nothing reads like one: $(cat "$OUT")"
   # A deploy that leaves the old version running, or fails, is rolled back too, and nothing is recorded.
   for broken in true false; do
     ship_ready
@@ -251,15 +273,17 @@ mode_limit() {
   [ "$(grep -c ' — main — decision — retry: ' "$plan_file")" = 2 ] || die "want 2 retries on record"
   grep -q ' — main — blocked — ' "$plan_file" || die "the stop is not in the Log"
   next | grep -q ' BLOCKED;' || die "the run goes on after the limit: $(tail -1 "$R/next.log")"
+  mkdir sub
+  if (cd sub && unit=main/third play Retry); then die "a retry was allowed where the plan cannot be read"; fi
   ok "two retries per unit, then blocked"
 }
 
 mode_merge() {
   FAKE_PR=$T/pr.json
   local green='{"__typename":"CheckRun","workflowName":"ci","name":"test","startedAt":"1","conclusion":"SUCCESS"}'
-  local red=${green/test/lint} waiting=${green/test/lint}
+  local red=${green/test/lint} waiting=${green/test/lint} skipped=${green/SUCCESS/SKIPPED}
   red=$green,${red/SUCCESS/FAILURE} waiting=$green,${waiting/SUCCESS/}
-  rollup() { printf '{"number":7,"state":"OPEN","isDraft":false,"headRefOid":"%s","statusCheckRollup":[%s]}\n' "$(git rev-parse HEAD)" "$1" >"$FAKE_PR"; }
+  rollup() { printf '{"number":7,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","headRefOid":"%s","statusCheckRollup":[%s]}\n' "$(git rev-parse HEAD)" "$1" >"$FAKE_PR"; }
   allowed() { # allowed WHAT
     play Merge || die "$1: refused: $(cat "$OUT")"
     [ "$(tail -1 "$OUT")" = "$(git rev-parse HEAD)" ] || die "$1: printed $(cat "$OUT"), not the head"
@@ -279,6 +303,7 @@ mode_merge() {
   commit 'close the plan' >/dev/null
   rollup "$green"; allowed 'all four present, plan closed'
   rollup ''; refused 'no CI run' ci
+  rollup "$skipped"; refused 'every check skipped' ci
   rollup "$red"; refused 'red CI' ci
   rollup "$waiting"; refused 'CI still running' ci
   echo 'ready, and more' >app.txt
@@ -288,6 +313,14 @@ mode_merge() {
   job output,unit,integration,property gate; refused 'only a gate, no full review' review
   job output,unit,property; refused 'no app verify' 'app verify'
   job output,unit,integration; refused 'no formal check' 'formal checks'
+  # A second phase nobody judged, and one that was sent back, then blocked and unblocked.
+  CLASSES=output,unit,integration,property start merged
+  sed -i.bak -e 's/^phase: main$/&\nphase: docs/' -e 's/^p: main .*/&\np: docs 1 output\ttest -e docs.txt/' "$plan_file"
+  rm "$plan_file.bak"
+  iterate; gate; rollup "$green"; refused 'a phase without a verdict' review
+  zhrn plan gate docs --verdict REQUEST_CHANGES --mode full --judge independent --judge-model opus --sha "$(git rev-parse HEAD)"
+  zhrn plan block docs; zhrn plan unblock docs; commit 'send docs back' >/dev/null
+  rollup "$green"; refused 'a phase that was sent back' review
   ok "allowed with all four, refused without any one of them"
 }
 
@@ -316,14 +349,21 @@ stop@skills/poteto/playbooks/autonomous-run.md@0) sh -c "$deploy"@*) sh -c "$dep
 quiet@cli/src/plan/verbs.ts@if (contract !== null && !approved(plan, 'goal'))@if (contract !== null)
 environment@cli/src/plan/verbs.ts@rc === 127@rc === 126
 approved@cli/src/plan/verbs.ts@if (changed.length > 0) throw@if (false) throw
-live@skills/poteto/playbooks/autonomous-run.md@"$live_check" || { sh -c "$rollback"; exit 1; }@"$live_check" || exit 1
-live@skills/poteto/playbooks/autonomous-run.md@"$deploy" || { sh -c "$rollback"; exit 1; }@"$deploy" || exit 1
+stop@cli/src/plan/verbs.ts@for (const ask of ['goal', 'deploy', 'accept'] as const) if (!approved(plan, ask)) throw@for (const ask of ['goal'] as const) if (!approved(plan, ask)) throw
+approved@skills/poteto/playbooks/autonomous-run.md@ --onto "origin/$base"@
+live@skills/poteto/playbooks/autonomous-run.md@"$live_check" || back@"$live_check" || exit 1
+live@skills/poteto/playbooks/autonomous-run.md@"$deploy" || back@"$deploy" || exit 1
+live@skills/poteto/playbooks/autonomous-run.md@[ "$now" != "$sha" ] && @
+live@skills/poteto/playbooks/autonomous-run.md@  4) ;;@  4) exit 1 ;;
+limit@skills/poteto/playbooks/autonomous-run.md@[ -r "$plan_file" ] || exit 1@
 live@cli/src/plan/verbs.ts@if (rc === 0) {@if (true) {
 limit@skills/poteto/playbooks/autonomous-run.md@-ge 2@-ge 3
 merge@cli/src/pr/may-merge.ts@last.judge === 'independent'@last.judge !== null
 merge@cli/src/pr/may-merge.ts@last?.mode === 'full'@last !== null
 merge@cli/src/pr/may-merge.ts@every((path) => own.includes(path))@every(() => true)
 merge@cli/src/pr/may-merge.ts@n.pass === 0 ||@
+merge@cli/src/pr/may-merge.ts@c.conclusion === 'SKIPPED' ||@
+merge@cli/src/pr/may-merge.ts@status !== 'done'@status === 'changes'
 merge@cli/src/pr/may-merge.ts@n.fail > 0 ||@
 merge@cli/src/pr/may-merge.ts@|| n.pending > 0@
 merge@cli/src/pr/may-merge.ts@!classes.includes('integration')@false

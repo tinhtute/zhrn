@@ -8,6 +8,7 @@ await mainMutants<typeof MayMerge>('src/pr/may-merge.ts', [
   ["last.judge === 'independent'", 'last.judge !== null'],
   ['every((path) => own.includes(path))', 'every(() => true)'],
   ['if (open !== undefined)', 'if (false)'],
+  ["status !== 'done'", "status === 'changes'"],
   ["!classes.includes('integration')", 'false'],
   ['if (!classes.some(', 'if (false && classes.some('],
   ["contract?.until !== 'merged' && contract?.until !== 'live'", 'contract === null'],

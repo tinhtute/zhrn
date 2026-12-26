@@ -158,11 +158,11 @@ A diff that changes `cli/src` and a recorded answer needs one new row here per c
 | `command:install-again` | same texts, in the manifest | #468 to #470 |
 | `command:update` | same texts, in the manifest | #468 to #470 |
 | `command:update-edited-doc` | same texts | #468 to #470 |
-
-These rows are the only recorded answers that differ from the baseline `c06c0470`. Three more changes since then have no recorded answer: the command `zhrn teamwork` is gone (#455), the text of `zhrn runtime detect` no longer prints a kind (#455), and `zhrn plan guard` reads version 2 of the proof policy and refuses version 1 (#464). The plan replay lists two more, with their counts, in `plan-history.expected.tsv`: a plan without a block is refused, and `next` lists every phase that can run now (#468 to #470).
 | `command:pr-help` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
 | `command:pr-none` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
 | `command:pr-unknown` | the help lists `zhrn pr may-merge` | the PR of autonomous-run |
+
+These rows are the only recorded answers that differ from the baseline `c06c0470`. Three more changes since then have no recorded answer: the command `zhrn teamwork` is gone (#455), the text of `zhrn runtime detect` no longer prints a kind (#455), and `zhrn plan guard` reads version 2 of the proof policy and refuses version 1 (#464). The plan replay lists two more, with their counts, in `plan-history.expected.tsv`: a plan without a block is refused, and `next` lists every phase that can run now (#468 to #470).
 
 ## Size overruns
 
