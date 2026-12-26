@@ -7,10 +7,10 @@
 // Substitutions: contractHash is the Goal version, proofSetHash the real proofPayload (node:crypto
 // does not load in TLA-ts), and git is a table: commits 0 and 1 hold the same code and differ in the
 // plan file, as the head of the pull request and its clean merge do; commit 2 holds other code.
-// Bound: one phase, one edit of the Goal, three commits, one live check at a time, any number of answers.
+// Bound: one phase, judged or not (stale proofs are left to flow.fc.ts), one edit of the Goal, three commits, one live check at a time, any number of answers.
 // Only the last line of each ask is kept, and whether live or deploy came last: the rules read nothing
 // else (lastAnswer takes the last line; liveSinceDeploy is asked only once the last deploy answer is a
-// yes). A no carries commit 0 and Goal 0, which no rule reads. 3495 states in about 14 s.
+// yes). A no carries commit 0 and Goal 0, which no rule reads. 4191 states in about 15 s.
 // @any Block BlockRecord Phase ProofSet VLine EndLine AnswerLine Contract Goal Plan Ask Verdict
 // @decl src/plan/types.ts END_WORD ACTIVE_PLANS_DIR COMPLETED_PLANS_DIR
 // @decl src/plan/block.ts proofPayload currentProofSet lastVLine isEndLine endLine
@@ -46,7 +46,7 @@ let checking = -1
 let running = -1
 let ownerSaid = NEVER
 let clientSaid = NEVER
-let passed = -1
+let passed = NEVER
 let failed = false
 let badDeploy = false
 
@@ -106,7 +106,7 @@ export const startLive = (c: 1 | 2) => {
 export const finishLive = (ok: boolean) => {
   if (checking === -1) return
   if (open() && (!ok || !unapproved(checking))) writeLive(ok, checking)
-  passed = ok ? checking : -1
+  passed = ok ? { commit: checking, goal } : NEVER
   failed = !ok
   checking = -1
 }
@@ -120,9 +120,9 @@ export const close = (judged: boolean) => {
   gated = judged
 }
 
-/** No commit but the approved one is deployed, and none after a failed check without a new deploy yes. */
+/** No commit but the approved one is deployed, and none while the last live check is a failed one and no deploy yes came after it. */
 export const onlyApprovedDeployed = () => !badDeploy
-/** Nothing closes before a check of the live version passed on the code both people approved. */
-export const closedAfterLiveCheck = () => !ended || (passed !== -1 && peopleWant(passed))
+/** Nothing closes before a check of the live version passed, on the code both people approved and for the Goal as it is now. */
+export const closedAfterLiveCheck = () => !ended || (passed.goal === goal && peopleWant(passed.commit))
 /** Nothing closes with a phase nobody gated. */
 export const closedAfterGate = () => !ended || gated

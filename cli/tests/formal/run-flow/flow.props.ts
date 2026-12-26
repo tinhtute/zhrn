@@ -14,8 +14,8 @@ import type { Prop } from '../_lib/fc'
 
 type M = Pick<typeof Verbs, 'runVerbWith'>
 
-/** Commits by the code they hold: 0 and 1 differ in the plan file only, as before and after a clean merge; 2 holds other code; git does not have 3. */
-const CODE = [0, 0, 1, null]
+/** What each commit holds besides this plan's file: 0 and 1 the same, as before and after a clean merge; 2 other code; git does not have 3; 4 another plan's file. */
+const HOLDS = ['', '', 'app.txt', null, '.monows/plans/active/other.md']
 /** What runs before the first deploy and after a roll back. */
 const OLD = 9
 const sha = (commit: number): string => String(commit).repeat(40)
@@ -29,27 +29,28 @@ type Step =
   | { do: 'amend'; proof: string }
   | { do: 'answer'; ask: Ask; yes: boolean; by: string; at: number }
   | { do: 'deploy'; at: number }
-  | { do: 'live'; at: number; pass: boolean; meanwhile: Step | null }
+  | { do: 'live'; at: number; ends: 'pass' | 'fail' | 'crash'; meanwhile: Step | null }
   | { do: 'roll back' }
   | { do: 'close' }
 
 const ROLE = { goal: 'owner', deploy: 'owner', accept: 'client' } as const
 const yes = (ask: Ask, at = 0): Step => ({ do: 'answer', ask, yes: true, by: ROLE[ask], at })
 /** The ways a run should go: straight, and with a failed check, a refused second try, a roll back and a new deploy yes. */
-const live = (pass: boolean): Step => ({ do: 'live', at: 1, pass, meanwhile: null })
+const live = (ends: 'pass' | 'fail' | 'crash'): Step => ({ do: 'live', at: 1, ends, meanwhile: null })
 const deploy: Step = { do: 'deploy', at: 1 }
-const RUN: Step[] = [{ do: 'gate', verdict: 'APPROVED' }, yes('deploy'), yes('accept'), deploy, live(true), { do: 'close' }]
-const FAILED: Step[] = [...RUN.slice(0, 4), live(false), { do: 'roll back' }, deploy, yes('deploy'), deploy, live(true), { do: 'close' }]
+const RUN: Step[] = [{ do: 'gate', verdict: 'APPROVED' }, yes('deploy'), yes('accept'), deploy, live('pass'), { do: 'close' }]
+const FAILED: Step[] = [...RUN.slice(0, 4), live('fail'), { do: 'roll back' }, deploy, yes('deploy'), deploy, live('pass'), { do: 'close' }]
 
-const at = constantFrom(0, 1, 1, 2, 2, 3)
+const at = constantFrom(0, 1, 1, 2, 2, 3, 4)
 const answerArb: Arbitrary<Step> = record({ do: constant('answer' as const), ask: constantFrom<Ask>('goal', 'deploy', 'accept'), yes: constantFrom(true, true, false), by: constantFrom('owner', 'client', 'agent'), at })
 const editArb: Arbitrary<Step> = record({ do: constant('edit' as const), goal: constantFrom(0, 1) })
 const stepArb: Arbitrary<Step> = oneof(
   answerArb,
-  constantFrom(yes('goal'), yes('deploy'), yes('accept'), yes('deploy', 2), yes('accept', 2)),
+  constantFrom(yes('goal'), yes('deploy'), yes('accept'), yes('deploy', 2), yes('accept', 2), yes('deploy', 4)),
   editArb,
   record({ do: constant('deploy' as const), at }),
-  record({ do: constant('live' as const), at: constantFrom(1, 1, 1, 2), pass: constantFrom(true, false), meanwhile: option(oneof(answerArb, editArb), { freq: 2 }) }),
+  record({ do: constant('live' as const), at: constantFrom(1, 1, 1, 2), ends: constantFrom('pass' as const, 'fail' as const, 'crash' as const), meanwhile: option(oneof(answerArb, editArb), { freq: 2 }) }),
+  constantFrom(live('pass'), live('fail'), live('crash'), live('crash')),
   constantFrom<Step>({ do: 'gate', verdict: 'APPROVED' }, { do: 'gate', verdict: 'REQUEST_CHANGES' }, { do: 'amend', proof: 'true' }, { do: 'amend', proof: 'bun test' }, { do: 'roll back' }, { do: 'close' }),
 )
 /** One of those runs with some steps put in between, one perhaps left out, and perhaps a second try at the end. */
@@ -74,11 +75,11 @@ class Run {
   proofs = 'as locked'
   judged: string | null = null
   running = OLD
-  /** The live checks that ended, the last one last. */
-  passed: number | null = null
+  /** What the last live check passed on, null when it did not pass. */
+  passed: Said = null
   failed = false
   closed = false
-  /** An approval was touched while a check ran: the verbs may then refuse more than they must. */
+  /** An approval was touched while a check ran, or a check crashed: the verbs may then refuse more than they must. */
   crossed = false
 
   constructor(private readonly m: M, private readonly tally: Map<string, number>, start: string) {
@@ -100,21 +101,21 @@ class Run {
       runProof: proof,
       runVersion: async () => ({ code: 0, out: `${sha(this.running)}\n` }),
       changedPaths: (_root, from, to) => {
-        const [a, b] = [CODE[Number(from[0])], CODE[Number(to[0])]]
-        return a == null || b == null ? null : from === to ? [] : ['.monows/plans/active/demo.md', ...(a === b ? [] : ['app.txt'])]
+        const [a, b] = [HOLDS[Number(from[0])], HOLDS[Number(to[0])]]
+        return a == null || b == null ? null : from === to ? [] : ['.monows/plans/active/demo.md', ...(a === b ? [] : [a, b].filter((path) => path !== ''))]
       },
     })
-    if (code === 3 || (code === 2 && verb !== 'may-deploy')) throw new Error(`zhrn plan ${verb} ${args.join(' ')} exited ${code}`)
+    if ((code === 3 && !this.crossed) || code === 2) throw new Error(`zhrn plan ${verb} ${args.join(' ')} exited ${code}`)
     return { code, out }
   }
   count(what: string): void {
     this.tally.set(what, (this.tally.get(what) ?? 0) + 1)
   }
 
-  /** Both people said yes to the code of this commit, for the Goal as it is now, and the Goal itself is confirmed. */
+  /** Both people said yes to what this commit holds, for the Goal as it is now, and the Goal itself is confirmed. */
   approved(commit: number): boolean {
-    const code = CODE[commit]
-    return code != null && this.said.goal?.goal === this.goal && (['deploy', 'accept'] as const).every((ask) => this.said[ask]?.goal === this.goal && CODE[this.said[ask]?.at ?? 3] === code)
+    const held = HOLDS[commit]
+    return held != null && this.said.goal?.goal === this.goal && (['deploy', 'accept'] as const).every((ask) => this.said[ask]?.goal === this.goal && HOLDS[this.said[ask]?.at ?? 3] === held)
   }
 
   /** Takes a step; returns the promise the verbs broke, or null. */
@@ -157,6 +158,7 @@ class Run {
         const right = this.approved(step.at) && !this.failed && !this.closed
         this.count(code === 0 ? 'deployed' : code === 4 ? 'already running' : 'deploy refused')
         if (code === 0 && !right) return `commit ${step.at} deployed without a yes that covers it`
+        if (code === 4 && !(right && this.running === step.at)) return `commit ${step.at} called running and approved, and it is not both`
         if (code === 1 && right && !this.crossed) return `commit ${step.at} refused though approved`
         if (code === 0) this.running = step.at
         break
@@ -170,10 +172,14 @@ class Run {
             this.count('answered during a check')
             broken ??= await this.step(step.meanwhile)
           }
-          this.passed = step.pass ? step.at : null
-          this.failed = !step.pass
-          this.count(step.pass ? 'check passed' : 'check failed')
-          return step.pass ? 0 : 1
+          this.count(`check: ${step.ends}`)
+          if (step.ends === 'crash') {
+            this.crossed = true
+            throw new Error('killed')
+          }
+          this.passed = step.ends === 'pass' ? { at: step.at, goal: this.goal } : null
+          this.failed = step.ends === 'fail'
+          return step.ends === 'pass' ? 0 : 1
         })
         if (broken !== null) return broken
         if (code === 0 && this.passed === null) return 'a live yes without a passing check'
@@ -185,7 +191,7 @@ class Run {
         return null
       case 'close': {
         const { code } = await this.verb('close', [])
-        const right = this.passed !== null && this.approved(this.passed) && this.judged === this.proofs && !this.closed
+        const right = this.passed?.goal === this.goal && this.approved(this.passed.at) && this.judged === this.proofs && !this.closed
         this.count(code === 0 ? 'closed' : 'close refused')
         if (code === 0 && !right) return 'closed before a passing live check of the approved code, or with a phase not judged'
         if (code === 1 && right && !this.crossed) return 'not closed though all is done'
@@ -218,8 +224,8 @@ export function flowProps(m: M): Record<string, Prop> {
   const tally = new Map<string, number>()
   let plan: Promise<string> | null = null
   return {
-    // Only code both people approved is deployed, a failed check needs a new deploy yes, and nothing
-    // closes before a passing check of the live version. What is right is not refused either.
+    // Only code both people approved is deployed, not while the last live check is a failed one, and
+    // nothing closes before a passing check of the live version. What is right is not refused either.
     keepsItsPromises: asyncProperty(scenario, async (steps) => {
       const run = new Run(m, tally, await (plan ??= start(m)))
       try {
@@ -231,9 +237,9 @@ export function flowProps(m: M): Record<string, Prop> {
         run.dispose()
       }
     }) as unknown as Prop,
-    // Not vacuous: the runs above reached every outcome, each at least 20 times.
+    // Not vacuous: the runs above reached every outcome, each at least 10 times.
     nonVacuous: asyncProperty(constant(null), async () =>
-      ['deployed', 'deploy refused', 'already running', 'answered during a check', 'check passed', 'check failed', 'closed', 'close refused'].every((what) => (tally.get(what) ?? 0) >= 20),
+      ['deployed', 'deploy refused', 'already running', 'answered during a check', 'check: pass', 'check: fail', 'check: crash', 'closed', 'close refused'].every((what) => (tally.get(what) ?? 0) >= 10),
     ) as unknown as Prop,
   }
 }

@@ -43,6 +43,7 @@ p: domain 1 output,unit,integration,property,model	bash scripts/ci/test-formal-d
 Once this is on `master`, a plan that changes `cli/src/plan` needs the class `model` and the two commands of this domain. #481 changes those files under a plan that was closed without them, so it goes first.
 
 ## Log
+- 2026-12-26T08:56:59Z — domain — decision — review of ed41d24d asked for one change: a live no stops may-deploy only until a check passes, so the promise is worded that way and retry-clears-no and version-read-once join the listed gaps; the properties also check exit 4, a crashed check, another plan's file and an edited Goal
 
 ## Validation
 

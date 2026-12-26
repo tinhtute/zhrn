@@ -39,11 +39,12 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 
 | Behavior | Check |
 |---|---|
-| `may-deploy` lets only approved code through, and nothing after a failed live check until the owner says yes to a deploy again | `run-flow/flow.tlats` (`onlyApprovedDeployed`), `run-flow/flow.fc.ts` |
-| a plan closes only after a live check passed on code that is still approved | `run-flow/flow.tlats` (`closedAfterLiveCheck`), `run-flow/flow.fc.ts` |
-| a plan closes only when its phase was judged on its current proofs | `run-flow/flow.tlats` (`closedAfterGate`), `run-flow/flow.fc.ts` |
+| `may-deploy` lets only approved code through, and nothing while a live no stands: until the owner says yes to a deploy again, or a later check passes | `run-flow/flow.tlats` (`onlyApprovedDeployed`), `run-flow/flow.fc.ts` |
+| a plan closes only after a live check passed, for the Goal as it is now, on code that is still approved | `run-flow/flow.tlats` (`closedAfterLiveCheck`), `run-flow/flow.fc.ts` |
+| a plan closes only when its phase was judged | `run-flow/flow.tlats` (`closedAfterGate`), `run-flow/flow.fc.ts` |
+| that judgment is on the phase's current proofs | `run-flow/flow.fc.ts` |
 | nobody answers for another role | `run-flow/flow.tlats` (`typedForAnother`), `run-flow/flow.fc.ts` |
-| a live yes needs a passing check on the version that runs, and approvals that still stand when the check ends | `run-flow/flow.fc.ts` |
+| a live yes needs a passing check on the version that runs, and approvals that still stand when the check ends; a recheck that crashes leaves no old yes behind | `run-flow/flow.fc.ts` |
 | an approved deploy and a finished run are not refused | `run-flow/flow.fc.ts` |
 | block, contract, guard lane, merge, migration, model, trailer and the other verbs keep their own rules | the `plan-*` modules, one `TRIAGE.md` each |
 
@@ -53,12 +54,14 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 
 - **The steps of `flow.tlats` are hand-written:** `deploy`, `startLive`, `finishLive` and `close` restate the order in which `verbs.ts` asks its rules, and stay green when the code changes there. `flow.fc.ts` covers that order on sampled runs. After a change to `refuseUnapproved`, `verbMayDeploy`, `verbLive` or `verbClose`, compare the four by hand.
 - Bound of the model: one phase, one edit of the Goal, three commits, one live check at a time.
-- In `flow.fc.ts`, git, the version command and the live check are faked. `cli/tests/unit/plan/stop.test.ts` runs them against a real repository.
+- `flow.fc.ts` has one plan with one phase, and samples: most of its runs are the right run with up to five steps put in. In it, git, the version command and the live check are faked. `cli/tests/unit/plan/stop.test.ts` runs them against a real repository.
 - An answer is a declaration: neither check, nor zhrn, knows who typed it. zhrn cannot stop a deploy that does not ask `may-deploy`.
 - The guard on a hand-edited plan is not part of the run here; `plan-contract` checks the close rule it shares with `zhrn plan close`.
 
 Open gaps in the code, with repros in `cli/tests/formal/run-flow/TRIAGE.md`. The checks stay green with them there:
-- `redeploy-unchecked`: after a live yes, a new deploy yes lets the plan close without a new live check.
+- `redeploy-unchecked`: after a live yes, the code can be deployed again and the plan closed without a new live check, even after a new deploy yes.
+- `retry-clears-no`: after a failed live check, a passing retry by the agent lets it deploy and close without a new deploy yes.
+- `version-read-once`: a version that changes while the live check runs still gets the yes.
 - `gate-not-asked`: `may-deploy` exits 0 while a phase is not judged; the close is still refused.
 - `stale-gate`: code changed after the last gate can be deployed and closed once both people approve it.
 
