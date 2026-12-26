@@ -18,6 +18,22 @@
         "bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents",
         "bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts"
       ]
+    },
+    {
+      "name": "risk",
+      "globs": [
+        "cli/src/check/risk.ts",
+        "cli/src/paths/**",
+        "cli/tests/formal/check-risk/**",
+        "cli/tests/formal/paths-index/**",
+        "cli/tests/formal/_lib/**",
+        "scripts/ci/test-formal-pilot.sh"
+      ],
+      "class": "property",
+      "checks": [
+        "bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index",
+        "bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts"
+      ]
     }
   ]
 }

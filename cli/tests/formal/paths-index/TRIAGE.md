@@ -10,7 +10,7 @@
 
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
-| `cli/src/paths/index.ts` | fast-check | real code, sampled 2000 runs over a 16-character glob alphabet: an escaped path matches itself and only itself (case-sensitive), `*` matches all, `dir/*` iff the path starts with `dir/`, pathLists matches a reference parser | 0.1s | yes | none |
+| `cli/src/paths/index.ts` | fast-check | real code, sampled 2000 runs over a 16-character glob alphabet: an escaped path matches itself and only itself (case-sensitive), `*` matches all, `dir/*` and `dir/**` iff the path starts with `dir/`, the libc-dependent constructs it names are refused, pathLists matches a reference parser | 0.3s | yes | none |
 
 Not in CI, on purpose: a differential against bash `[[ p == $g ]]`. On this machine,
 200 000 random pairs over the full glob alphabet (brackets, classes, extglob, escapes)

@@ -15,7 +15,9 @@ on:
       - "README.md"
       - ".monows/proof-policy.json"
       - ".claude/rules/installer.md"
+      - ".claude/rules/risk.md"
       - ".claude/skills/verify-installer/**"
+      - ".claude/skills/verify-risk/**"
       - ".github/workflows/**"
       - ".github/dependabot.yml"
   pull_request:
@@ -112,9 +114,13 @@ jobs:
         run: bash scripts/ci/test-guards.sh
 
   formal-domain:
-    # The installer domain of .monows/proof-policy.json: its formal checks pass on the
-    # real code, fail on a scratch copy with a broken uninstall, and its records agree.
+    # Each domain of .monows/proof-policy.json: its formal checks pass on the real code,
+    # fail on a scratch copy with one broken promise, and its records agree.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [installer, risk]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -127,13 +133,13 @@ jobs:
         working-directory: cli
 
       - name: Policy, verify skill and rule file agree
-        run: bash scripts/ci/test-formal-domain.sh --record installer
+        run: bash scripts/ci/test-formal-domain.sh --record ${{ matrix.domain }}
 
       - name: Checks pass on the real code
-        run: bash scripts/ci/test-formal-domain.sh --clean installer
+        run: bash scripts/ci/test-formal-domain.sh --clean ${{ matrix.domain }}
 
       - name: Checks fail on a broken copy
-        run: bash scripts/ci/test-formal-domain.sh --broken installer
+        run: bash scripts/ci/test-formal-domain.sh --broken ${{ matrix.domain }}
 
   plan-latency-report:
     # Report-only (R4 on Linux, block-verbs T5): hello-binary p95 and the
