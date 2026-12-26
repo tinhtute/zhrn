@@ -44,7 +44,7 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 | a plan closes only when its phase was judged | `run-flow/flow.tlats` (`closedAfterGate`), `run-flow/flow.fc.ts` |
 | that judgment is on the phase's current proofs | `run-flow/flow.fc.ts` |
 | nobody answers for another role | `run-flow/flow.tlats` (`typedForAnother`), `run-flow/flow.fc.ts` |
-| a live yes needs a passing check on the version that runs before and after it, approvals that still stand when the check ends, and no other deploy or live answer in between; a check that failed is not run again; a recheck that crashes leaves no old yes behind | `run-flow/flow.fc.ts` |
+| a live yes needs a passing check on the version that runs before and after it, approvals that still stand when the check ends, and no other deploy, deploy answer or live answer in between (the deploy: `deploy-yes.test.ts`); a check that failed is not run again; a recheck that crashes leaves no old yes behind | `run-flow/flow.fc.ts` |
 | an approved deploy and a finished run are not refused | `run-flow/flow.fc.ts` |
 | block, contract, guard lane, merge, migration, model, trailer and the other verbs keep their own rules | the `plan-*` modules, one `TRIAGE.md` each |
 
@@ -58,7 +58,8 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 - An answer is a declaration: neither check, nor zhrn, knows who typed it. zhrn cannot stop a deploy that does not ask `may-deploy --start`, and records none.
 - The guard on a hand-edited plan is not part of the run here; `plan-contract` checks the close rule it shares with `zhrn plan close`.
 
-Open gap in the code (`cli/tests/formal/run-flow/TRIAGE.md`). The checks stay green with it there:
+Open gaps in the code (`cli/tests/formal/run-flow/TRIAGE.md`). The checks stay green with them there:
+- `raised-lane-gate`: on a path that raises the lane, `gate` still takes a same-session verdict that the guard refuses for good.
 - `stale-gate`: code changed after the last gate can be deployed and closed once both people approve it.
 
 ## When a check fails

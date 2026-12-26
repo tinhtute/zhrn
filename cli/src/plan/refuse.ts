@@ -134,7 +134,7 @@ export const REFUSALS = {
   versionCmd: (rule: string, p: string): Refusal => fit(refusal('--version-cmd', rule, `zhrn plan may-deploy --sha <sha>${p}`)),
   checkFailed: (rc: number, p: string): Refusal => refusal('live', `the check exited ${rc}, no is recorded, roll the deploy back`, `zhrn plan next${p}`),
   liveCrossed: (p: string): Refusal => refusal('live', 'another deploy or live answer was written during the check', `zhrn plan next${p}`),
-  versionMoved: (p: string): Refusal => refusal('live', 'the running version changed during the check, no is recorded', `zhrn plan next${p}`),
+  versionMoved: (p: string): Refusal => refusal('live', 'after the check another version runs, or none can be read, no is recorded', `zhrn plan next${p}`),
   // The Goal's command is not repeated: it can be longer than the line.
   noAcceptance: (id: string, retry: string): Refusal => fit(refusal('acceptance', `no --proof is exactly the acceptance command of ${id}`, retry)),
   closeEarly: (rule: string, p: string): Refusal => fit(refusal('contract', rule, `zhrn plan next${p}`)),

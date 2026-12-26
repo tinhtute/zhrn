@@ -18,6 +18,9 @@ await mainMutants<typeof Verbs>(
     // One deploy yes for a second deploy, or a deploy that leaves no line.
     ['if (used !== null) throw', 'if (false) throw'],
     ["return append(now, answerLine(now.block, 'deploying', 'yes', 'agent', await commitId(now, deps, 'may-deploy', sha), hashNow(now)))", 'return EXIT.OK'],
+    // The same when another session changed the plan while the version was read.
+    ['refuseUsed(now)', ''],
+    ["const now = ready()\n    refuseUsed(now)", "const now = read(sel, ctx)\n    refuseUsed(now)"],
     // Deployed and checked with a phase not judged.
     ['refuseUnjudged(plan)\n  for (const ask', 'for (const ask'],
     // Called approved and running before anyone is asked.

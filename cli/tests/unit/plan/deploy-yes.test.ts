@@ -16,6 +16,8 @@ const live = (r: Repo, sha: string, check = CHECK, version = 'echo ' + sha): Pro
 /** may-deploy while `runs` is the running version. */
 const mayDeploy = (r: Repo, sha: string, runs = OLD, ...more: string[]): Promise<Result> => r.verb('may-deploy', '--sha', sha, '--version-cmd', 'echo ' + runs, ...more)
 const start = (r: Repo, sha: string, runs = OLD): Promise<Result> => mayDeploy(r, sha, runs, '--start')
+/** A shell command that puts a line under the accept yes, as another process does between a read and a write. */
+const insert = (line: string): string => "sed -i.bak 's/^\\(a: accept 1 .*\\)$/\\1\\n" + line + "/' " + PLAN
 const answers = (r: Repo): string[] => r.read().split('\n').filter((line) => /^a: (?!goal)/.test(line))
 const next = async (r: Repo): Promise<string> => (await r.verb('next')).out
 
@@ -55,6 +57,7 @@ describe('redeploy-unchecked: a second deploy needs its own yes and its own chec
     expect((await r.guard()).err).toContain('refused: alpha close: no live check after the last deploy yes')
     writeFileSync(join(r.dir, PLAN), open, 'latin1')
     expect(await start(r, seen)).toEqual(OK)
+    expect(await next(r)).toStartWith('waiting for live; ')
     expect(await live(r, seen)).toEqual(OK)
     expect(await r.verb('close')).toEqual(OK)
     r.git('add', PLAN)
@@ -78,14 +81,19 @@ describe('retry-clears-no: a failed live check stands until the owner says yes a
   test('a no that is written while the version is read stops the check', async () => {
     const { r, seen } = await approved()
     const no = 'a: live 1 no agent ' + seen + ' ' + H
-    const version = "sed -i.bak 's/^\\(a: accept 1 .*\\)$/\\1\\n" + no + "/' " + PLAN + ' && echo ' + seen
-    expectRefusal(await live(r, seen, 'touch ran', version), 'said no')
+    expectRefusal(await live(r, seen, 'touch ran', insert(no) + ' && echo ' + seen), 'said no')
     expect(await Bun.file(join(r.dir, 'ran')).exists()).toBe(false)
+  })
+  test('a deploy that began during the check leaves the yes unwritten', async () => {
+    const { r, seen } = await approved()
+    const began = 'a: deploying 1 yes agent ' + seen + ' ' + H
+    expectRefusal(await live(r, seen, insert(began)), 'another deploy or live answer was written during the check')
+    expect(answers(r).at(-1)).toBe(began)
   })
   test('a check that began before another one failed writes no yes', async () => {
     const { r, seen } = await approved()
     const no = 'a: live 1 no agent ' + seen + ' ' + H
-    const result = await live(r, seen, "sed -i.bak 's/^\\(a: accept 1 .*\\)$/\\1\\n" + no + "/' " + PLAN)
+    const result = await live(r, seen, insert(no))
     expectRefusal(result, 'another deploy or live answer was written during the check')
     expect(answers(r).at(-1)).toBe(no)
   })
@@ -97,7 +105,7 @@ describe('version-read-once: the version is read again after the check', () => {
       const { r, seen } = await approved()
       writeFileSync(join(r.dir, 'runs'), seen + '\n')
       const during = what === 'another version runs' ? 'echo ' + OLD + ' >runs' : 'touch gone'
-      expectRefusal(await live(r, seen, during, version), 'the running version changed during the check, no is recorded')
+      expectRefusal(await live(r, seen, during, version), 'after the check another version runs, or none can be read, no is recorded')
       expect(answers(r).at(-1)).toBe('a: live 1 no agent ' + seen + ' ' + H)
       expect((await r.verb('close')).code).toBe(1)
     })
@@ -124,7 +132,7 @@ describe('gate-not-asked: no deploy and no live check while a phase is not judge
   })
 })
 
-describe('gate-against-guard: gate writes no line the guard refuses for good', () => {
+describe('gate-against-guard: no gate by the author in mode full or on a high-risk plan', () => {
   const gate = (r: Repo, mode: string, judge: string): Promise<Result> => r.verb('gate', 'build', '--verdict', 'APPROVED', '--mode', mode, '--judge', judge, '--judge-model', 'opus')
   test('mode full by the author is refused on every lane, and any gate by the author on high-risk', async () => {
     const { r } = gated('pr')
@@ -175,8 +183,12 @@ describe('failed-deploy: a deploy that was let go uses its yes up', () => {
     // Asking alone writes nothing, however often.
     for (let i = 0; i < 2; i++) expect(await mayDeploy(r, seen)).toEqual(OK)
     expect(answers(r).length).toBe(2)
+    expect(await next(r)).toMatch(/^waiting for live; next: zhrn plan may-deploy .* --start\n$/)
+    // The line names the commit that is deployed, not HEAD.
+    r.commit()
     expect(await start(r, seen)).toEqual(OK)
     expect(answers(r).at(-1)).toBe('a: deploying 1 yes agent ' + seen + ' ' + H)
+    expect(await next(r)).toStartWith('waiting for live; ')
     // The deploy command failed: the old version still runs.
     await refused(r, () => mayDeploy(r, seen), 'a deploy of ' + seen.slice(0, 7) + ' was started on the last deploy yes')
     await refused(r, () => start(r, seen), 'was started on the last deploy yes')
@@ -201,6 +213,16 @@ describe('failed-deploy: a deploy that was let go uses its yes up', () => {
     expect((await start(r, seen, seen)).code).toBe(4)
     expect((await r.verb('may-deploy', '--sha', seen, '--version-cmd', 'exit 9', '--start')).err).toMatch(REFUSAL)
     expect(r.read()).toBe(before)
+  })
+  test('two that start at once on one yes: the second is refused', async () => {
+    for (const [line, why] of [['a: deploying 1 yes agent', 'was started on the last deploy yes'], ['a: accept 2 no client', 'no current yes to accept']] as const) {
+      const { r, seen } = await approved()
+      const other = line + ' ' + seen + ' ' + H
+      // The other process writes while this one reads the running version.
+      expectRefusal(await r.verb('may-deploy', '--sha', seen, '--version-cmd', insert(other) + ' && echo ' + OLD, '--start'), why)
+      expect(answers(r).at(-1)).toBe(other)
+      expect(answers(r).length).toBe(3)
+    }
   })
   test('nobody types it', async () => {
     const { r, seen } = await approved()

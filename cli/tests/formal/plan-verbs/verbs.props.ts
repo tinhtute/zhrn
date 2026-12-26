@@ -7,7 +7,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { array, asyncProperty, constant, constantFrom, oneof, record, type Arbitrary } from 'fast-check'
+import { array, asyncProperty, constant, constantFrom, oneof, record, tuple, type Arbitrary } from 'fast-check'
 import { endLine, parseBlock } from '../../../src/plan/block'
 import { phaseDone } from '../../../src/plan/model'
 import type * as Verbs from '../../../src/plan/verbs'
@@ -35,7 +35,10 @@ const cmdArb: Arbitrary<Cmd> = oneof(
   { weight: 1, arbitrary: constant<Cmd>({ verb: 'abandon', args: ['--reason', 'owner dropped it'] }) },
 )
 
-const scenario = record({ lane: constantFrom(...LANES), cmds: array(cmdArb, { minLength: 1, maxLength: 14 }) })
+/** Both phases approved in any mode and by any judge, then a close: a phase the lane does not take is the common case here, not a rare one. */
+const nearClose = tuple(...['build', 'ship'].map((phase) => record({ mode: constantFrom(...MODES), judge: constantFrom(...JUDGES) }).map(({ mode, judge }): Cmd => ({ verb: 'gate', args: [phase, '--verdict', 'APPROVED', '--mode', mode, '--judge', judge, '--judge-model', 'opus'] }))))
+  .map((gates): Cmd[] => [...gates, { verb: 'close', args: [] }])
+const scenario = record({ lane: constantFrom(...LANES), cmds: oneof({ weight: 2, arbitrary: array(cmdArb, { minLength: 1, maxLength: 14 }) }, { weight: 1, arbitrary: nearClose }) })
 
 class Plan {
   readonly root = mkdtempSync(join(tmpdir(), 'zhrn-formal-verbs-'))

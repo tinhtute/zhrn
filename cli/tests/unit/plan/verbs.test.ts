@@ -345,7 +345,7 @@ describe('refusals leave the file byte-identical (R6)', () => {
     await run(root, 'amend', ['build', '--classes', 'unit', '--proof', 'bun test --all'])
     await expectRefused(root, 'close', [], 'proof_hash')
   })
-  test('close high-risk: same-session judge refused (Q16), also on a line gate no longer writes', async () => {
+  test('close high-risk: same-session judge refused (Q16)', async () => {
     expect.hasAssertions()
     const root = await fresh('high-risk')
     await run(root, 'gate', GATE('build'))

@@ -31,7 +31,7 @@ type Step =
   | { do: 'amend'; proof: string }
   | { do: 'answer'; ask: Ask; yes: boolean; by: string; at: number }
   | { do: 'ask'; at: number }
-  | { do: 'deploy'; at: number; lands: boolean }
+  | { do: 'deploy'; at: number; lands: boolean; meanwhile?: Step }
   | { do: 'live'; at: number; ends: Ends; meanwhile: Step | null }
   | { do: 'roll back' }
   | { do: 'close' }
@@ -41,6 +41,8 @@ const yes = (ask: Ask, at = 0): Step => ({ do: 'answer', ask, yes: true, by: ROL
 const live = (ends: Ends): Step => ({ do: 'live', at: 1, ends, meanwhile: null })
 const deploy: Step = { do: 'deploy', at: 1, lands: true }
 const close: Step = { do: 'close' }
+/** The client takes the accept yes back. */
+const takenBack: Step = { do: 'answer', ask: 'accept', yes: false, by: 'client', at: 0 }
 /** The ways a run should go: straight; with a check that failed or saw another version, a refused retry, a roll back and a new deploy yes; with a recheck that was killed; with a second deploy; with a deploy that failed. */
 const RUN: Step[] = [{ do: 'gate', verdict: 'APPROVED' }, yes('deploy'), yes('accept'), deploy, live('pass'), close]
 const CHECKED_AGAIN: Step[] = [yes('deploy'), deploy, live('pass'), close]
@@ -63,7 +65,9 @@ const stepArb: Arbitrary<Step> = oneof(
   record({ do: constant('deploy' as const), at, lands: constantFrom(true, true, false) }),
   record({ do: constant('ask' as const), at }),
   record({ do: constant('live' as const), at: constantFrom(1, 1, 1, 2), ends: constantFrom<Ends>('pass', 'pass', 'fail', 'crash', 'moved'), meanwhile: option(oneof(answerArb, constantFrom(yes('deploy')), editArb), { freq: 2 }) }),
-  constantFrom<Step>(...[{ ...yes('accept'), yes: false }, { do: 'edit' as const, goal: 1 }, yes('deploy')].map((meanwhile) => ({ do: 'live' as const, at: 1, ends: 'pass' as const, meanwhile: meanwhile as Step }))),
+  constantFrom<Step>(...[takenBack, { do: 'edit' as const, goal: 1 }, yes('deploy')].map((meanwhile) => ({ do: 'live' as const, at: 1, ends: 'pass' as const, meanwhile: meanwhile as Step }))),
+  // While the version command runs: another session starts the same deploy, or the client takes the yes back.
+  constantFrom<Step>({ ...deploy, meanwhile: deploy }, { ...deploy, meanwhile: takenBack }),
   constantFrom(live('pass'), live('fail'), live('crash'), live('crash'), live('moved')),
   constantFrom<Step>({ do: 'gate', verdict: 'APPROVED' }, { do: 'gate', verdict: 'REQUEST_CHANGES' }, { do: 'amend', proof: 'true' }, { do: 'amend', proof: 'bun test' }, { do: 'roll back' }, { do: 'close' }),
 )
@@ -114,13 +118,17 @@ class Run {
   text(): string {
     return readFileSync(this.path, 'latin1')
   }
-  async verb(verb: VerbName, args: string[], proof: VerbDeps['runProof'] = async () => 0): Promise<{ code: number; out: string }> {
+  async verb(verb: VerbName, args: string[], proof: VerbDeps['runProof'] = async () => 0, meanwhile = async (): Promise<void> => {}): Promise<{ code: number; out: string }> {
     let out = ''
     const ctx: PlanContext = { cwd: this.root, env: {}, stdout: (t) => (out += t), stderr: () => {} }
     const code = await this.m.runVerbWith(verb, args, ctx, {
       resolveHead: async () => sha(1),
       runProof: proof,
-      runVersion: async () => ({ code: 0, out: `${sha(this.running)}\n` }),
+      runVersion: async () => {
+        const out = `${sha(this.running)}\n`
+        await meanwhile()
+        return { code: 0, out }
+      },
       changedPaths: (_root, from, to) => {
         const [a, b] = [HOLDS[Number(from[0])], HOLDS[Number(to[0])]]
         return a == null || b == null ? null : from === to ? [] : ['.monows/plans/active/demo.md', ...(a === b ? [] : [a, b].filter((path) => path !== ''))]
@@ -181,9 +189,16 @@ class Run {
       }
       case 'ask':
       case 'deploy': {
-        const { code } = await this.verb('may-deploy', ['--sha', sha(step.at), '--version-cmd', 'version', ...(step.do === 'deploy' ? ['--start'] : [])])
+        const ran = this.running
+        const { code } = await this.verb('may-deploy', ['--sha', sha(step.at), '--version-cmd', 'version', ...(step.do === 'deploy' ? ['--start'] : [])], undefined, async () => {
+          if (step.do !== 'deploy' || step.meanwhile === undefined || step.at === this.running) return
+          this.crossed = true
+          this.count('changed while the version was read')
+          broken ??= await this.step(step.meanwhile)
+        })
+        if (broken !== null) return broken
         const covered = this.approved(step.at) && !this.failed && !this.closed
-        const runs = this.running === step.at
+        const runs = ran === step.at
         const right = covered && (runs || (!this.spent && this.passed === null))
         this.count(step.do === 'ask' ? 'asked' : code === 4 ? 'already running' : code !== 0 ? 'deploy refused' : step.lands ? 'deployed' : 'deploy failed')
         if (code === 0 && (!right || runs)) return `commit ${step.at} let go without an unused yes that covers it, or though it runs`
@@ -282,7 +297,7 @@ export function flowProps(m: M): Record<string, Prop> {
     }) as unknown as Prop,
     // Not vacuous: the runs above reached every outcome, each at least 10 times.
     nonVacuous: asyncProperty(constant(null), async () =>
-      ['asked', 'deployed', 'deploy failed', 'deploy refused', 'already running', 'answered during a check', 'check: pass', 'check: fail', 'check: crash', 'check: moved', 'closed', 'close refused'].every((what) => (tally.get(what) ?? 0) >= 10),
+      ['asked', 'deployed', 'deploy failed', 'deploy refused', 'changed while the version was read', 'already running', 'answered during a check', 'check: pass', 'check: fail', 'check: crash', 'check: moved', 'closed', 'close refused'].every((what) => (tally.get(what) ?? 0) >= 10),
     ) as unknown as Prop,
   }
 }

@@ -667,7 +667,7 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   const { name: phase, after, set, status } = phaseOf(plan, positional[0], 'gate')
   if (block.base === null) return refuse(ctx, REFUSALS.noBase(p))
   if (status === 'blocked') return refuse(ctx, REFUSALS.phaseBlocked(phase, p))
-  // The guard refuses these two for good (H3, R3), and a pushed line cannot be taken back.
+  // The guard refuses these two for good (H3, R3), and a pushed line cannot be taken back. It also raises the lane by path, which this verb does not see.
   if (judge === 'same-session' && (mode === 'full' || block.lane === 'high-risk')) return refuse(ctx, REFUSALS.ownJudge(mode === 'full' ? 'mode full' : 'lane high-risk', p))
   const dep = after.find((d) => !phaseDone(block, d))
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))

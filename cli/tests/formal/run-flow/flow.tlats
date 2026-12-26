@@ -10,7 +10,7 @@
 // Bound: one phase, judged or not (stale proofs are left to flow.fc.ts), one edit of the Goal, three commits, one live check at a time, any number of answers.
 // Only the last line of each ask is kept, and what came after the last deploy answer: the rules read
 // nothing else (lastAnswer takes the last line; sinceDeploy is asked only once the last deploy answer is
-// a yes). A no and a deploying line carry commit 0 and Goal 0, which no rule reads. 6375 states in about 25 s.
+// a yes). A no and a deploying line carry commit 0 and Goal 0, which no rule reads. 9979 states in about 25 s.
 // @any Block BlockRecord Phase ProofSet VLine EndLine AnswerLine Contract Goal Plan Ask Verdict
 // @decl src/plan/types.ts END_WORD ACTIVE_PLANS_DIR COMPLETED_PLANS_DIR
 // @decl src/plan/block.ts proofPayload currentProofSet lastVLine isEndLine endLine

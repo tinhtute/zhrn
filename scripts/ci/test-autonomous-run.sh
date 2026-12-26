@@ -246,6 +246,11 @@ mode_live() {
   grep -q "^a: live 1 no agent $sha " "$plan_file" || die "no live no for $sha"
   [ "$(running)" = "$old" ] || die "running $(running) after a bad deploy, want $old"
   if zhrn plan close 2>/dev/null; then die "the run closes after a live no"; fi
+  # The check fails on a commit that already ran: the version before it is not known, so nothing was rolled back.
+  ship_ready
+  sh deploy.sh "$sha"
+  live_check='exit 1' rollback=true
+  play Deploy && die "a bad version that already ran passed" || [ $? = 3 ] || die "a bad version still runs and reads as rolled back: $(cat "$OUT")"
   # A rollback that fails, does nothing, takes the service down, or restores it but reports a failure.
   # shellcheck disable=SC2016 # the rollback reads MARKER itself
   for broken in false true 'rm "$MARKER"' 'printf "%s\n" "$old" >"$MARKER"; exit 1'; do
@@ -369,6 +374,7 @@ approved@skills/poteto/playbooks/autonomous-run.md@ --onto "origin/$base"@
 live@skills/poteto/playbooks/autonomous-run.md@"$live_check" || back@"$live_check" || exit 1
 live@skills/poteto/playbooks/autonomous-run.md@"$deploy" || back@"$deploy" || exit 1
 live@skills/poteto/playbooks/autonomous-run.md@[ "$now" = "$before" ] && @
+live@skills/poteto/playbooks/autonomous-run.md@ && [ "$now" != "$sha" ]@
 live@skills/poteto/playbooks/autonomous-run.md@sh -c "$rollback" && now@sh -c "$rollback"; now
 live@skills/poteto/playbooks/autonomous-run.md@  4) ;;@  4) exit 1 ;;
 limit@skills/poteto/playbooks/autonomous-run.md@[ -r "$plan_file" ] || exit 1@
