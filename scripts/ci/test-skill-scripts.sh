@@ -425,7 +425,15 @@ done
 # What a run may fix beside its goal is the owner's decision: these three conditions and no others.
 run_text=$(cat "$root/skills/poteto/playbooks/autonomous-run.md")
 has "autonomous-run: a problem beside the goal is fixed only under the three conditions" "$run_text" 'Fix a problem outside the Goal only when it blocks the Goal, the fix can be undone, and the fix sits in its own PR; log it as a `decision`'
-has "autonomous-run: a fix PR the owner did not name is not merged by the run" "$run_text" "unless the owner named it, it stops at verified. The job's PR can build on it, but asks for no deploy yes and does not merge before it"
+has "autonomous-run: the job does not merge or ask for the deploy before its fix PR" "$run_text" "The job's PR can build on it, but asks for no deploy yes and does not merge before it"
+has "autonomous-run: a fix PR merges on two checks" "$run_text" 'On a run `until: merged` or `live` the fix'\''s plan goes `until: merged`, and the coordinator merges the fix PR through step 6 with no word from the owner, on two checks: an independent full verdict and green CI at its head.'
+has "autonomous-run: a fix PR does not deploy before the yes" "$run_text" "or when a merge to the base deploys by itself, because that would come before the deploy yes"
+has "autonomous-run: a fix PR is judged on its own" "$run_text" "That PR gets its own plan and its own step 4, whose proof set needs neither the app verify nor a formal check, unless its lane"
+has "autonomous-run: only these PRs are merged" "$run_text" "and only the job's own PR, PRs the owner named and a fix PR under *Stay in scope*."
+has "autonomous-run: two checks are for a fix PR alone" "$run_text" 'For every other PR leave `fix` empty.'
+has "autonomous-run: a merge that deploys is asked about first" "$run_text" "find out whether a merge to the base deploys by itself, and write the answer under the assumptions; not known → treat it as yes. Yes → a merge is a deploy, so the run goes \`until: live\`, or \`until: pr\` and the owner merges."
+has "autonomous-run: a run that stops earlier merges no fix PR" "$run_text" 'On a run that stops earlier the fix'\''s plan goes `until: pr`, and the owner gets both PRs.'
+has "autonomous-run: the deploy question waits for the fix PR" "$run_text" "With the verdict pushed and no fix PR still open, ask for deploy"
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

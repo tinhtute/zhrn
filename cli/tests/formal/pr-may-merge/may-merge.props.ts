@@ -21,7 +21,7 @@ const diff = (from: string, to: string): string[] | null => {
 }
 
 interface Judged { verdict: string; mode: string; judge: string; at: number; current: boolean; classes: ProofClass[] }
-interface Case { until: Until | null; goal: boolean; deploy: number | null; by: string; accept: number | null; phases: [Judged, Judged | null] }
+interface Case { fix: boolean; until: Until | null; goal: boolean; deploy: number | null; by: string; accept: number | null; phases: [Judged, Judged | null] }
 
 // Most parts are right, so that a plan that may merge is reached often.
 const mostly = <T>(right: T, ...wrong: T[]): Arbitrary<T> => integer({ min: 0, max: 9 }).chain((n) => (n > 0 ? constantFrom(right) : constantFrom(right, ...wrong)))
@@ -34,6 +34,7 @@ const judged: Arbitrary<Judged> = record({
   classes: integer({ min: 0, max: 2 }).chain((n) => (n > 0 ? constantFrom<ProofClass[]>(['output', 'integration', 'property']) : subarray([...PROOF_CLASSES], { minLength: 1 }))),
 })
 const caseArb: Arbitrary<Case> = record({
+  fix: constantFrom(false, false, true),
   until: constantFrom<Until | null>('merged', 'merged', 'live', 'live', null, ...UNTIL),
   goal: mostly(true, false),
   deploy: mostly<number | null>(1, 0, 2, 3, null),
@@ -63,25 +64,27 @@ function planOf({ until, goal, deploy, by, accept, phases }: Case): Plan {
 }
 
 const here = (at: number | null): boolean => at === 0 || at === 1
-/** R8 in words: an independent agent approved this head in full, with an app verify and a formal check among its proofs, on a run that goes to a merge. */
-function mayMerge({ until, goal, deploy, by, accept, phases }: Case): boolean {
+/** The rule in words. A fix PR: the plan runs until merged and an independent agent approved this head in full. Any other: an independent agent approved this head in full, with an app verify and a formal check among its proofs, on a run that goes to a merge. */
+function mayMerge({ fix, until, goal, deploy, by, accept, phases }: Case): boolean {
   const all = phases.filter((phase) => phase !== null)
   const approved = all.filter((p) => p.verdict.startsWith('APPROVE') && p.current)
-  const classes = approved.filter((p) => p.mode === 'full' && p.judge === 'independent' && here(p.at)).flatMap((p) => p.classes)
+  const full = approved.filter((p) => p.mode === 'full' && p.judge === 'independent' && here(p.at))
+  const classes = full.flatMap((p) => p.classes)
+  if (fix) return until === 'merged' && goal && approved.length === all.length && full.length > 0
   return (until === 'merged' || (until === 'live' && by === 'owner' && here(deploy) && here(accept))) && goal && approved.length === all.length &&
     classes.includes('integration') && ['property', 'model', 'proof'].some((c) => classes.includes(c as ProofClass))
 }
 
 export const mayMergeProps = (m: M): Record<string, Prop> => {
-  const missing = (c: Case): string[] => m.planShortfall(planOf(c), 'demo', sha(0), diff).map(({ field }) => field)
+  const missing = (c: Case): string[] => m.planShortfall(planOf(c), 'demo', sha(0), diff, c.fix).map(({ field }) => field)
   return {
     // Nothing is missing exactly when every check stands.
     allowedOnlyWithAll: property(caseArb, (c) => (missing(c).length === 0) === mayMerge(c)),
-    // Both answers are reached often, for both ends of a run.
+    // Both answers are reached often, for both ends of a run and for a fix PR.
     nonVacuous: asyncProperty(constantFrom(0), async () => {
-      const cases = await sample(caseArb, { numRuns: 400, seed: SEED })
-      return (['merged', 'live'] as const).every((until) => {
-        const own = cases.filter((c) => c.until === until)
+      const cases = await sample(caseArb, { numRuns: 800, seed: SEED })
+      return ([['merged', false], ['live', false], ['merged', true]] as const).every(([until, fix]) => {
+        const own = cases.filter((c) => c.until === until && c.fix === fix)
         const allowed = own.filter(mayMerge).length
         return allowed >= 15 && own.length - allowed >= 15
       })

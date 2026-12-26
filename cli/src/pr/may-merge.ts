@@ -1,4 +1,4 @@
-// `zhrn pr may-merge PR --plan SLUG`: may an agent merge this pull request without the owner's label?
+// `zhrn pr may-merge PR --plan SLUG [--fix]`: may an agent merge this pull request without the owner's label?
 //
 // Four checks, all at the PR's head, and one that is missing counts as failed:
 //   review         every phase of the plan is approved, one by an independent full verdict with only the plan's own file changed since
@@ -7,6 +7,7 @@
 //   formal checks  it also lists property, model or proof
 // The plan must also ask for it: its contract runs until merged or live, on a confirmed Goal, and until live needs the
 // deploy and accept yes on this commit. The plan is read at the head, not from the working tree.
+// --fix: the PR of a fix that a running job needed. The owner lets it merge on review and ci alone; its plan runs until merged.
 //
 // Reads only. Prints the head's commit id for `gh pr merge --match-head-commit`. It cannot tell who wrote a verdict or
 // an answer, and the proofs themselves are rerun by `zhrn plan guard` in the hook and in CI, not here.
@@ -20,7 +21,7 @@ import { takePlanFlag } from '../plan/select'
 import { ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR, FULL_SHA, type Refusal } from '../plan/types'
 import { ghView, oneLine, rollup } from './state'
 
-export const MAY_MERGE_USAGE = 'usage: zhrn pr may-merge PR --plan SLUG\n'
+export const MAY_MERGE_USAGE = 'usage: zhrn pr may-merge PR --plan SLUG [--fix]\n'
 const FIELDS = 'number,state,isDraft,mergeable,reviewDecision,headRefOid,statusCheckRollup'
 
 type Diff = (from: string, to: string) => string[] | null
@@ -32,12 +33,14 @@ function git(args: string[]): string | null {
 const diff: Diff = (from, to) => git(changedPathsArgs(from, to))?.split('\0').filter((path) => path !== '') ?? null
 
 /** What the plan at `head` lacks for a merge without the owner's label. */
-export function planShortfall(plan: Plan, slug: string, head: string, diff: Diff): Refusal[] {
+export function planShortfall(plan: Plan, slug: string, head: string, diff: Diff, fix = false): Refusal[] {
   const { contract, records } = plan.block
   const missing: Refusal[] = []
   const lacks = (field: string, rule: string, next: string): void => void missing.push({ field, rule, next: `${next} --plan ${slug}` })
   if (records.some((r) => r.kind === 'abandon')) lacks('plan', 'it was abandoned', 'zhrn plan status')
-  if (contract?.until !== 'merged' && contract?.until !== 'live') {
+  if (fix && contract?.until === 'live') {
+    lacks('until', '--fix is for a plan that runs until merged, a deploy needs all four checks', 'zhrn plan status')
+  } else if (contract?.until !== 'merged' && contract?.until !== 'live') {
     lacks('until', contract === null ? 'the plan has no run contract' : `the run goes until ${contract.until}, not to a merge`, 'ask the owner to merge, then zhrn plan status')
   } else {
     for (const ask of contract.until === 'live' ? (['goal', 'deploy', 'accept'] as const) : (['goal'] as const)) {
@@ -54,7 +57,7 @@ export function planShortfall(plan: Plan, slug: string, head: string, diff: Diff
   const open = plan.phases().find(({ status }) => status !== 'done')
   if (open !== undefined) lacks('review', `phase ${open.name} is not approved (${open.status})`, 'zhrn plan status')
   else if (judged.length === 0) lacks('review', 'no independent full verdict covers this head', 'zhrn plan status')
-  if (judged.length === 0) return missing
+  if (judged.length === 0 || fix) return missing
   const classes = judged.flatMap(({ set }) => set?.classes ?? [])
   if (!classes.includes('integration')) lacks('app verify', 'the judged proofs list no class integration', 'zhrn plan amend')
   if (!classes.some((c) => c === 'property' || c === 'model' || c === 'proof')) lacks('formal checks', 'the judged proofs list no class property, model or proof', 'zhrn plan amend')
@@ -80,7 +83,8 @@ function planAt(head: string, slug: string): Plan | string {
 }
 
 export async function runMayMerge(argv: string[]): Promise<number> {
-  const flag = takePlanFlag(argv)
+  const fix = argv.includes('--fix')
+  const flag = takePlanFlag(argv.filter((arg) => arg !== '--fix'))
   const [pr, ...more] = flag.ok ? flag.rest : []
   if (!flag.ok || flag.plan === null || pr === undefined || !/^[1-9]\d*$/.test(pr) || more.length > 0) {
     process.stderr.write(MAY_MERGE_USAGE)
@@ -112,7 +116,7 @@ export async function runMayMerge(argv: string[]): Promise<number> {
   if (n.pass === 0 || n.fail > 0 || n.pending > 0) missing.push({ field: 'ci', rule: `${n.pass} succeeded, ${n.fail} failed, ${n.pending} pending`, next: `gh pr checks ${pr} --watch` })
   const plan = planAt(sha, flag.plan)
   if (typeof plan === 'string') missing.push({ field: 'plan', rule: plan, next: 'zhrn plan status' })
-  else missing.push(...planShortfall(plan, flag.plan, sha, diff))
+  else missing.push(...planShortfall(plan, flag.plan, sha, diff, fix))
   if (missing.length > 0) return refuse(missing)
   process.stdout.write(`${sha}\n`)
   return 0
