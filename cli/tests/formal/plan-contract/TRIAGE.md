@@ -11,7 +11,7 @@
 | file | tool | coverage | runtime | ci | bugs |
 |------|------|----------|---------|----|------|
 | `cli/src/plan/contract.ts` | fast-check | real code, sampled 2000 runs over 0 to 10 answers (missing, no, another role, another Goal, another or an unknown commit, a deploy or a deploy yes after the live line): closesOnlyApproved agrees with the reference, non-vacuous; 8 mutants caught | 2.2s | yes | none |
-| `cli/src/plan/contract.ts` | tla-ts | run-flow/flow.tlats: extracted real rules inside hand-written verbs, contractHash and proofSetHash without sha256, exhaustive over one phase, one Goal edit and three commits, 8311 states: only approved code of a judged plan is deployed, once per deploy yes and never after a failed check, no close before a live check passed after that yes or without a gate | 25s | yes | redeploy-unchecked (fixed) |
+| `cli/src/plan/contract.ts` | tla-ts | run-flow/flow.tlats: extracted real rules inside hand-written verbs, contractHash and proofSetHash without sha256, exhaustive over one phase, one Goal edit and three commits, 7859 states: only approved code of a judged plan is deployed, once per deploy yes and never after a failed check, no close before a live check passed after that yes or without a gate | 25s | yes | redeploy-unchecked (fixed) |
 
 The list of changed paths comes from git, through the caller, and is not part of this module: `contract-guard.test.ts` ("refuses a live commit that differs from the approved one
 outside the plan") and `stop.test.ts` (R11) hold it against a real repository.

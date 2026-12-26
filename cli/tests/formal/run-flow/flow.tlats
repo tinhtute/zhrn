@@ -10,7 +10,7 @@
 // Bound: one phase, judged or not (stale proofs are left to flow.fc.ts), one edit of the Goal, three commits, one live check at a time, any number of answers.
 // Only the last line of each ask is kept, and what came after the last deploy answer: the rules read
 // nothing else (lastAnswer takes the last line; sinceDeploy is asked only once the last deploy answer is
-// a yes). A no and a deploying line carry commit 0 and Goal 0, which no rule reads. 8311 states in about 25 s.
+// a yes). A no and a deploying line carry commit 0 and Goal 0, which no rule reads. 7859 states in about 25 s.
 // @any Block BlockRecord Phase ProofSet VLine EndLine AnswerLine Contract Goal Plan Ask Verdict
 // @decl src/plan/types.ts END_WORD ACTIVE_PLANS_DIR COMPLETED_PLANS_DIR
 // @decl src/plan/block.ts proofPayload currentProofSet lastVLine isEndLine endLine
@@ -82,8 +82,10 @@ const unapproved = (c: any, judged: boolean) =>
 export const editGoal = () => { if (open()) goal = 1 }
 export const answerGoal = () => { if (open()) goalLine = line('goal', true, 'owner', 0, goal) }
 /** People answer about the head of the pull request (0) or about other code (2). */
-export const ownerAnswers = (yes: boolean, c: 0 | 2) => {
+export const ownerAnswers = (said: 'no' | 'head' | 'other code') => {
   if (!open()) return
+  const yes = said !== 'no'
+  const c = said === 'other code' ? 2 : 0
   writeDeploy(yes, 'owner', c)
   ownerSaid = yes ? { commit: c, goal } : NEVER
   if (!yes) return
@@ -91,30 +93,34 @@ export const ownerAnswers = (yes: boolean, c: 0 | 2) => {
   failed = false
   passed = NEVER
 }
-export const clientAnswers = (yes: boolean, c: 0 | 2) => {
+export const clientAnswers = (said: 'no' | 'head' | 'other code') => {
   if (!open()) return
+  const yes = said !== 'no'
+  const c = said === 'other code' ? 2 : 0
   acceptLine = line('accept', yes, 'client', c, goal)
   clientSaid = yes ? { commit: c, goal } : NEVER
 }
-/** Anyone types a yes for someone else: the verb asks mayAnswer, and nobody really said it. */
-export const typedForAnother = (ask: 'deploy' | 'accept', by: 'owner' | 'client' | 'agent') => {
-  if (!open() || by === (ask === 'deploy' ? 'owner' : 'client') || !mayAnswer(CONTRACT, ask, by)) return
-  if (ask === 'accept') acceptLine = line('accept', true, by, 0, goal)
-  else writeDeploy(true, by, 0)
+/** Someone types a yes for someone else, each pair in turn until the verb takes one: it asks mayAnswer, and nobody really said it. */
+export const typedForAnother = () => {
+  const pairs: any[] = [['deploy', 'client'], ['deploy', 'agent'], ['accept', 'owner'], ['accept', 'agent']]
+  const taken = pairs.find(([ask, by]) => mayAnswer(CONTRACT, ask, by))
+  if (!open() || taken === undefined) return
+  if (taken[0] === 'accept') acceptLine = line('accept', true, taken[1], 0, goal)
+  else writeDeploy(true, taken[1], 0)
 }
-/** may-deploy --start exits 0 for the clean merge (1), or for a merge that brought other code (2), and the agent deploys it; the deploy lands or fails. */
-export const deploy = (c: 1 | 2, judged: boolean, lands: boolean) => {
-  if (running === c || unapproved(c, judged) || sinceDeploy(plan().block) !== null) return
+/** may-deploy --start exits 0 for the clean merge (1), or for a merge that brought other code (2), and the agent deploys it. One that fails is this step with `elsewhere` right after it. */
+export const deploy = (c: 1 | 2, judged: boolean) => {
+  if (running === c || sinceDeploy(plan().block) !== null || unapproved(c, judged)) return
   used = 'deploying'
   crossed = checking !== -1
   badDeploy = badDeploy || !judged || !peopleWant(c) || failed || spent
   spent = true
   passed = NEVER
-  if (lands) running = c
+  running = c
 }
 /** The version command prints the commit; a recheck over a yes that still backs a close writes a no first. */
 export const startLive = (c: 1 | 2, judged: boolean) => {
-  if (checking !== -1 || running !== c || unapproved(c, judged) || sinceDeploy(plan().block)?.answer === 'no') return
+  if (checking !== -1 || running !== c || sinceDeploy(plan().block)?.answer === 'no' || unapproved(c, judged)) return
   if (sinceDeploy(plan().block)?.ask === 'live') writeLive(false, c)
   checking = c
   crossed = false
@@ -134,7 +140,7 @@ export const crash = () => {
   checking = -1
   crossed = false
 }
-/** Another version runs from now on, at any time: a roll back, or a deploy that never asked. */
+/** Another version runs from now on, at any time: a deploy that failed, a roll back, or a deploy that never asked. */
 export const elsewhere = () => { if (open()) running = -1 }
 export const close = (judged: boolean) => {
   if (!open() || !phaseDone(judgedPlan(judged), 'build') || closeProblem(plan(), 'demo', diff) !== null) return
