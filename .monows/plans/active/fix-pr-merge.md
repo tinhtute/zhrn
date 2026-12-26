@@ -42,5 +42,6 @@ p: rule 1 output,unit,integration,property	cd cli && bun test tests/unit/pr/may-
 
 ## Log
 - 2026-12-26T10:41:23Z — rule — decision — independent review of bf2f2fd6: APPROVED, 6 minor (texts and tests); fixed, so the new head is judged again
+- 2026-12-26T10:48:04Z — rule — decision — second review, of 3b943f20: APPROVED, 5 minor; fixed, among them a run until merged on a base that deploys by itself; the last delta is judged again
 
 ## Validation
