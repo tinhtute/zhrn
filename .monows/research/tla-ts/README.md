@@ -2,7 +2,7 @@
 
 Plan `formal-gate`, R10 and R11, measured 2026-12-21. Every file that `git ls-files cli/src` lists has one Triage row; every `fits` cell has one Results row and a check under `cli/tests/formal/<module>/` with a broken variant that must fail. Conventions: `cli/tests/formal/_lib/CONVENTIONS.md`. Each module's `TRIAGE.md` holds the reasoning and the repro commands this note cites.
 
-Run: `bash scripts/ci/test-formal-pilot.sh` (92 checks as expected, 0 local-only; re-run 2026-12-26 in `run-flow-domain`: fast-check 162.45 s, TLA-ts 40.32 s, total 204.64 s on 4 shared cores with a slow git, against the 240 s budget), and `bash scripts/ci/test-formal-pilot.sh --check-report` for this note. `cli-ci.yml`, job `formal-domain`, runs the `installer-*`, `transaction-plan`, `projection-documents`, `check-risk`, `paths-index`, `run-flow` and `plan-*` modules; no workflow runs the rest or the report check yet (`[local]` in `AGENTS.md`). `ci: yes` in the Results table means a check can run in CI (it is not `local-only`), not that a workflow runs it.
+Run: `bash scripts/ci/test-formal-pilot.sh` (94 checks as expected, 0 local-only; re-run 2026-12-26 in `one-deploy-yes`: fast-check 182.02 s, TLA-ts 52.69 s, total 236.95 s on 4 shared cores with a slow git, against the 240 s budget), and `bash scripts/ci/test-formal-pilot.sh --check-report` for this note. `cli-ci.yml`, job `formal-domain`, runs the `installer-*`, `transaction-plan`, `projection-documents`, `check-risk`, `paths-index`, `run-flow` and `plan-*` modules; no workflow runs the rest or the report check yet (`[local]` in `AGENTS.md`). `ci: yes` in the Results table means a check can run in CI (it is not `local-only`), not that a workflow runs it.
 
 ## Verdict per tool
 
