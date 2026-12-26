@@ -177,7 +177,7 @@ mode_stop() {
   iterate
   gate
   local waits
-  next | grep -q '^waiting for deploy and accept' || die "the run does not stop before the deploy: $(tail -1 "$R/next.log")"
+  grep -q '^waiting for deploy and accept' <<<"$(next)" || die "the run does not stop before the deploy: $(tail -1 "$R/next.log")"
   waits=$(grep -cE '^(goal not confirmed|waiting for deploy and accept)| BLOCKED;' "$R/next.log" || true)
   [ "$waits" = 1 ] || die "$waits stops recorded, want 1"
   sha=$(git rev-parse HEAD) deploy="sh deploy.sh $(git rev-parse HEAD)" rollback=false
@@ -279,7 +279,7 @@ mode_limit() {
   if play Retry; then die "a third retry was allowed"; fi
   [ "$(grep -c ' — main — decision — retry: ' "$plan_file")" = 2 ] || die "want 2 retries on record"
   grep -q ' — main — blocked — ' "$plan_file" || die "the stop is not in the Log"
-  next | grep -q ' BLOCKED;' || die "the run goes on after the limit: $(tail -1 "$R/next.log")"
+  grep -q ' BLOCKED;' <<<"$(next)" || die "the run goes on after the limit: $(tail -1 "$R/next.log")"
   mkdir sub
   if (cd sub && unit=main/third play Retry); then die "a retry was allowed where the plan cannot be read"; fi
   ok "two retries per unit, then blocked"

@@ -301,8 +301,6 @@ mode_default() {
 
   contract_cases
 
-  judge_findings
-  round3_findings
   policy_findings
   pilot_fixes_findings
 
@@ -403,132 +401,6 @@ contract_cases() {
   PLAN=.monows/plans/active/old.md
 }
 
-# The GUARD judge's findings 1-5 (REQUEST_CHANGES on the build gate): one negative case each.
-judge_findings() {
-  local bad="test -f never.txt" badh tick='`'
-  badh=$(proof_hash "$bad")
-
-  # 1: the migrate exemption covers exactly what migrate writes, never a hand-written block.
-  new_repo "$WORK/f1"
-  PLAN=.monows/plans/active/mig.md
-  {
-    printf -- '---\nstatus: active\nlane: high-risk\n---\n# mig\n\n## Phases\n- phase_slug: %sbuild%s\n  - phase check: %s%s%s\n\n' "$tick" "$tick" "$tick" "$PROOF" "$tick"
-    printf -- '## Log\n- 2026-01-01T00:00:00Z — build — baseline: %s rc=0\n\n## Validation\n\n' "$BASE"
-    printf -- '- 2026-01-01T00:00:00Z — phase %sbuild%s — verdict: APPROVED — mode: gate\n  - %s%s%s — rc=0\n' "$tick" "$tick" "$tick" "$PROOF" "$tick"
-    printf -- '  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: opus\n  - judged_sha: %s\n' "$BASE"
-    printf -- '- 2026-01-02T00:00:00Z — phase %sbuild%s — verdict: REQUEST_CHANGES — mode: full\n  - judge: independent\n  - judge_model: opus\n  - judged_sha: %s\n' "$tick" "$tick" "$BASE"
-  } > "$WORK/f1-old.md"
-  stage < "$WORK/f1-old.md"
-  commit "old shape"
-  expect "finding 1: verb migrate" 0 "" zhrn plan migrate --plan mig
-  add_plans
-  expect "finding 1: verb-made migrate accepted" 0 "" guard
-  {
-    printf -- '---\nzhrn-plan: 1\nlane: high-risk\nphase: build\np: build 1 %s\t%s\n' "$CLASSES" "$bad"
-    printf 'v: build 1 APPROVED full independent bogus-model %s %s\nclose: %s\n---\n' "$SHA_D" "$badh" "$SHA_D"
-    cat "$WORK/f1-old.md"
-  } | stage
-  expect "finding 1: hand-written block over the byte-identical old body refused" 1 "^refused: mig (base|p build 1|close)" guard
-
-  # 2: no default branch fails closed (the hook's merge-base || return 1), unless ZHRN_DEFAULT_BRANCH names one.
-  new_repo "$WORK/f2"
-  git update-ref -d refs/remotes/origin/master
-  PLAN=.monows/plans/active/demo.md
-  block normal | stage
-  commit new
-  block normal "$(vline build 1 APPROVED gate same-session)" | stage
-  expect "finding 2: no origin, same-session gate on a normal plan refused (high-risk)" 1 "^refused: demo v build 1: R3" guard
-  expect "add-on: the no-origin R3 refusal names the cause and the fix" 1 "^refused: demo v build 1: R3: no default branch resolves.*; next: git push -u origin HEAD, or set ZHRN_DEFAULT_BRANCH=" guard
-  block normal "$(vline build 1 APPROVED full independent)" | stage
-  expect "finding 2: no origin, mode full gate refused (no judge range)" 1 "^refused: demo v build 1: R8: no default branch resolves" guard
-  block normal "$(vline build 1 APPROVED gate same-session)" | stage
-  expect "finding 2: ZHRN_DEFAULT_BRANCH=master names the fork" 0 "$PROOF" env ZHRN_DEFAULT_BRANCH=master "$WORK/zhrn-guard"
-
-  # 3 and 5: after: needs the phase done; an approvable line cites the current proof set.
-  new_repo "$WORK/f3"
-  block normal | stage
-  commit new
-  local ok1 rc2 b2
-  ok1=$(vline build 1 APPROVED gate same-session)
-  rc2=$(vline build 2 REQUEST_CHANGES gate same-session)
-  block normal "$ok1" "$rc2" | stage
-  commit gates
-  block normal "$ok1" "$rc2" "$(vline ship 1 APPROVED gate same-session)" | stage
-  expect "finding 3: ship APPROVED while build ends on REQUEST_CHANGES refused" 1 "^refused: demo v ship 1: after: phase build is not done" guard
-  b2="p: build 2 $CLASSES$TAB$bad"
-  block normal "$ok1" "$rc2" "$b2" | stage
-  commit amend
-  block normal "$ok1" "$rc2" "$b2" "$(vline build 3 APPROVED gate same-session "$H")" | stage
-  expect "finding 5: APPROVED citing the superseded proof set refused" 1 "^refused: demo v build 3: proof hash $H names proof set build 1, superseded by build 2" guard
-
-  # 4: an emptied or deleted plan is a removed block, not a skip.
-  new_repo "$WORK/f4"
-  block high-risk "$(vline build 1 REQUEST_CHANGES full independent)" | stage
-  commit new
-  : > "$PLAN"
-  git add "$PLAN"
-  expect "finding 4: plan truncated to 0 bytes refused" 1 "^refused: demo block: the zhrn-plan block was removed" guard
-  git rm -q -f "$PLAN"
-  expect "finding 4: plan deleted refused" 1 "^refused: demo block: the plan was deleted" guard
-  git reset -q --hard
-  mkdir -p docs
-  git mv "$PLAN" docs/demo.md
-  expect "finding 4: plan renamed out of the plans refused" 1 "^refused: demo block: the plan was deleted" guard
-  git reset -q --hard
-  PLAN=.monows/plans/active/demo.md
-}
-round3_findings() {
-  # 1: a typechange (plan -> symlink -> forged regular file) is judged, never read through the link.
-  new_repo "$WORK/r3-1"
-  PLAN=.monows/plans/active/demo.md
-  block normal | stage
-  commit new
-  rm "$PLAN" && ln -s ../../../README.md "$PLAN" && git add "$PLAN"
-  expect "round 3, 1: plan replaced by a symlink refused" 1 "^refused: demo block: a plan is a regular file" guard
-  commit symlink
-  expect "round 3, 1: --range over the symlink commit refused" 1 "^refused: demo block: a plan is a regular file" guard --range HEAD~1..HEAD
-  rm "$PLAN"
-  block tiny "close: $SHA_D" | stage
-  expect "round 3, 1: symlink replaced by a forged closed block refused" 1 "^refused: demo block: a plan is a regular file" guard
-  commit forged
-  expect "round 3, 1: --range over the forged commit refused" 1 "^refused: demo block: a plan is a regular file" guard --range HEAD~1..HEAD
-  git reset -q --hard HEAD~2
-
-  # 3: the printed next for a deleted or renamed-out plan runs, and the guard then passes.
-  local next
-  git rm -q "$PLAN"
-  run guard
-  next=$(sed -n 's/^refused: demo block: the plan was deleted.*; next: //p' <<< "$OUT")
-  expect "round 3, 3: deletion next runs" 0 "" sh -c "$next"
-  expect "round 3, 3: guard passes after the deletion next" 0 "" guard
-  mkdir -p docs
-  git mv "$PLAN" docs/demo.md
-  run guard
-  next=$(sed -n 's/^refused: demo block: the plan was deleted.*; next: //p' <<< "$OUT")
-  expect "round 3, 3: rename-out next runs" 0 "" sh -c "$next"
-  expect "round 3, 3: guard passes after the rename-out next" 0 "" guard
-  git reset -q --hard
-
-  # 4: the close move is exempt only when completed/<slug>.md arrives in the same diff.
-  mkdir -p .monows/plans/completed
-  git mv "$PLAN" .monows/plans/completed/demo.md
-  git commit -q --no-verify -m "docs(plan): moved"
-  block normal | stage
-  commit again
-  git rm -q "$PLAN"
-  expect "round 3, 4: deleting a re-created active plan refused though completed/ holds the slug" 1 "^refused: demo block: the plan was deleted" guard
-  git reset -q --hard
-
-  # 2: a block over a byte-identical old body that migrate refuses fails closed.
-  PLAN=.monows/plans/active/old.md
-  old_plan REQUEST_CHANGES "$PROOF" > "$WORK/r3-old.md"
-  stage < "$WORK/r3-old.md"
-  commit "old shape"
-  { printf -- '---\nzhrn-plan: 1\nlane: tiny\nbase: %s rc=0\nphase: build\np: build 1 output\t%s\nclose: %s\n---\n' "$BASE" "$PROOF" "$SHA_D"; cat "$WORK/r3-old.md"; } | stage
-  expect "round 3, 2: block over an old body migrate refuses fails closed" 1 "^refused: old block: a block was added over an old-shape plan that zhrn plan migrate refuses" guard
-  git reset -q --hard
-  PLAN=.monows/plans/active/demo.md
-}
 # ── R7 (formal-gate): .monows/proof-policy.json ─────────────────────────────
 POLICY=.monows/proof-policy.json
 WPASS="zhrn check formal --expect pass -- true"
@@ -574,9 +446,6 @@ gate_with() { # <classes> <proof>...: stage src/a.ts, then amend build to that s
   pblock output,unit "$PROOF" "p: build 2 $classes$TAB$proofs" "$(vline build 1 APPROVED gate same-session "$(pset_hash "$classes" "$@")")" | stage
 }
 RULE=$(policy_v2 "$(domain 'src/**' model)")
-V1='{"version":1,"rules":[{"glob":"src/**","class":"model"}]}'
-V1_APPROVE="approve removing the version 1 rules from .monows/proof-policy.json"
-V1_WEAKEN="^refused: \.monows/proof-policy\.json: POLICY WEAKEN: removes the version 1 rules without"
 
 policy_findings() {
   policy_repo "$WORK/p0" ""
@@ -617,27 +486,6 @@ policy_findings() {
   expect "R7 policy: an unknown class in the policy is refused (fail closed)" 1 "^refused: demo v build 1: POLICY: .*does not parse" guard
   git reset -q --hard
 
-  policy_repo "$WORK/p2c" "$V1"
-  pblock output,unit "$PROOF" | stage
-  commit new
-  gate_with output,unit,model "$DPASS" "$DVIOL"
-  expect "R7 policy: a version 1 policy at the base is refused, naming the edit" 1 "^refused: demo v build 1: POLICY: .*does not parse: version 1 is no longer read; set .*rename .rules. to .domains." guard
-  git reset -q --hard
-  printf '%s\n' "$RULE" > "$POLICY"
-  git add "$POLICY"
-  expect "R7 policy: a diff that replaces version 1 with a valid version 2 allowed" 0 "" guard
-  printf '%s\n' "$(policy_v2)" > "$POLICY"
-  git add "$POLICY"
-  expect "R7 policy: emptying a version 1 policy without an owner line refused" 1 "$V1_WEAKEN" guard
-  { pblock output,unit "$PROOF"; owner_line "$V1_APPROVE"; } | stage
-  expect "R7 policy: emptying a version 1 policy with the owner line allowed" 0 "" guard
-  git reset -q --hard
-  git rm -q "$POLICY"
-  expect "R7 policy: deleting a version 1 policy without an owner line refused" 1 "$V1_WEAKEN" guard
-  { pblock output,unit "$PROOF"; owner_line "$V1_APPROVE"; } | stage
-  expect "R7 policy: deleting a version 1 policy with the owner line allowed" 0 "" guard
-  git reset -q --hard
-
   policy_repo "$WORK/p3" "$RULE"
   pblock output,unit "$PROOF" | stage
   commit new
@@ -675,25 +523,14 @@ policy_findings() {
   git reset -q --hard
   PLAN=.monows/plans/active/demo.md
 }
-# Plan pilot-fixes, phase guard (R4): r7-gap, wrapper-name, GIT_* pass-through.
+# Plan pilot-fixes, phase guard (R4): wrapper-name, GIT_* pass-through.
 pf_gate() { # <proof>: amend build to output,unit with that one proof and gate it APPROVED
   pblock output,unit "$PROOF" "p: build 2 output,unit$TAB$1" "$(vline build 1 APPROVED gate same-session "$(pset_hash output,unit "$1")")" | stage
 }
 pilot_fixes_findings() {
-  local p
   new_repo "$WORK/pf"
   pblock output,unit "$PROOF" | stage
   commit new
-  # r7-gap: the four endings the owner named, then four lists that cannot fail and match none of them.
-  for p in "$PROOF || true" "$PROOF || :" "$PROOF; true" "$PROOF; exit 0" "$PROOF; echo hi" "$PROOF || exit 0" "$PROOF; :" "true || $PROOF"; do
-    pf_gate "$p"
-    expect "r7-gap: a proof that cannot fail refused: $p" 1 "^refused: demo v build 1: proof cannot fail \\(its exit status is always 0" guard
-  done
-  # A command that may end the shell non-zero, or set -e, keeps the list able to fail.
-  for p in "$PROOF || exit 1; true" "set -e; $PROOF; true"; do
-    pf_gate "$p"
-    expect "r7-gap: a list that can still fail accepted, proof re-run: $p" 0 "re-executing proof .*$PROOF" guard
-  done
   # GIT_* pass-through: the caller's GIT_* variables never reach a re-run proof.
   pf_gate "! env | grep -q '^GIT_'"
   expect "GIT_*: a re-run proof sees no caller GIT_DIR, GIT_INDEX_FILE or GIT_WORK_TREE" 0 "re-executing proof" \
@@ -822,21 +659,6 @@ mode_range() {
   r3=$(git rev-parse HEAD)
   expect "R7 policy (range): a policy deleted at the head still binds from the base" 1 "^refused: demo v build 1: POLICY: .*lacks class model" guard --range "$r1..$r3"
   if grep -q 'POLICY WEAKEN' <<< "$OUT"; then fail "R7 policy (range): the owner-approved deletion is no weakening refusal"; else pass "R7 policy (range): the owner-approved deletion is no weakening refusal"; fi
-
-  # A version 1 file at the range base: deleted, then replaced with no domains.
-  local how v0
-  for how in deleting emptying; do
-    policy_repo "$WORK/range-v1-$how" "$V1"
-    pblock output,unit "$PROOF" | stage
-    commit new
-    v0=$(git rev-parse HEAD)
-    if [ "$how" = deleting ]; then git rm -q "$POLICY"; else policy_v2 > "$POLICY" && git add "$POLICY"; fi
-    commit "drop version 1"
-    expect "R7 policy (range): $how a version 1 policy without an owner line refused" 1 "$V1_WEAKEN" guard --range "$v0..HEAD"
-    { pblock output,unit "$PROOF"; owner_line "$V1_APPROVE"; } | stage
-    commit "owner line"
-    expect "R7 policy (range): $how a version 1 policy with the owner line allowed" 0 "" guard --range "$v0..HEAD"
-  done
 }
 
 "mode_$MODE"

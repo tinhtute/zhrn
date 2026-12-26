@@ -40,7 +40,7 @@ for a in $listed; do
   else
     # readOnly membership is pinned both ways: an agent that says it is
     # read-only, or whose allowlist has no edit tool, must be listed.
-    if printf '%s' "$desc" | grep -qi 'read-only'; then echo "$a: description says read-only, but models.json readOnly omits it"; fail=1; fi
+    if grep -qi 'read-only' <<<"$desc"; then echo "$a: description says read-only, but models.json readOnly omits it"; fail=1; fi
     if [ -n "$tools" ] && [ "$edits" -eq 0 ]; then echo "$a: tools allow no edit, but models.json readOnly omits it: $tools"; fail=1; fi
   fi
 done

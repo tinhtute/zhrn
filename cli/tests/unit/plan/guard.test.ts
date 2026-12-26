@@ -1421,7 +1421,7 @@ describe('runGuard', () => {
     expect(r3).toBe('refused: demo v build 1: R3: no default branch resolves, so the lane is judged high-risk; next: git push -u origin HEAD, or set ZHRN_DEFAULT_BRANCH=<branch>')
     expect(Buffer.byteLength(r3 ?? '')).toBeLessThanOrEqual(160)
     r.plan(planText(...HEAD, ...OKP, 'v: build 1 APPROVED full independent opus ' + r.git('rev-parse', 'HEAD') + ' ' + HOK))
-    expect((await r.guard('--staged')).err).toContain('no default branch resolves')
+    expect((await r.guard('--staged')).err).toContain('refused: demo v build 1: R8: no default branch resolves')
     r.plan(planText(...HEAD, ...OKP, 'v: build 1 APPROVED gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + HOK))
     r.env['ZHRN_DEFAULT_BRANCH'] = 'master'
     expect((await r.guard('--staged')).code).toBe(0)

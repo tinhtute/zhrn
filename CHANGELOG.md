@@ -38,6 +38,7 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
 - `scripts/reinstall-all.sh` reports an agent this repository dropped that is still installed.
 
 ### Fixed
+- The `read` skill's `fetch.sh` recognises a login or bot-check page that is longer than a pipe holds (64 KB); before, it could take one for the article.
 - `zhrn plan guard` prints steps that work for a plan moved or copied to `completed/` before `zhrn plan close`; before, it named a command that reads `active/` only.
 - `zhrn update` no longer loses a `.monows/WORKFLOW.md` it does not manage, in a repository without an install or after an uninstall gave the file back. It saves the original as `zhrn install` does, so `zhrn uninstall` restores it, and refuses when that would overwrite the file while another original is already saved ([#478](https://github.com/tinhtute/zhrn/pull/478)).
 

@@ -278,7 +278,7 @@ if [ -d "$TEST_DIR" ]; then
     # Run tests if available
     if command -v pytest &> /dev/null && ls "$TEST_DIR"/*.py &> /dev/null 2>&1; then
       echo "  🔄 Running pytest..."
-      if pytest "$TEST_DIR" --quiet --tb=no 2>&1 | grep -q "passed"; then
+      if pytest_output=$(pytest "$TEST_DIR" --quiet --tb=no 2>&1) && grep -q "passed" <<<"$pytest_output"; then
         echo "  ✅ Tests pass"
         TESTS_PASS=true
 

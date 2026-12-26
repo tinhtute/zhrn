@@ -1,0 +1,20 @@
+{
+  // Unused files, exports and dependencies, run by scripts/ci/test-lint-tools.sh. A hit is reviewed before anything is deleted.
+  "entry": ["src/cli.ts", "scripts/*.ts", "tests/**/*.test.ts", "tests/**/*.fc.ts", "tests/formal/_lib/{assemble,report}.ts", "tests/replay/*.ts"],
+  "project": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
+  "ignoreExportsUsedInFile": true,
+  // Run by path from scripts/ci/test-formal-pilot.sh.
+  "ignoreDependencies": ["tla"],
+  "ignoreIssues": {
+    // Names the types of the CLI's contract; MERGE_DRIVER_NAME here has no reader.
+    "src/plan/types.ts": ["exports", "types"],
+    // Re-exports, so that this module stays the surface of `zhrn check formal`.
+    "src/check/formal.ts": ["exports", "types"],
+    // moveLegacyRegistry has no caller.
+    "src/installer/registry.ts": ["exports"],
+    // REGISTRY_DIR is TOOL_NAME on purpose.
+    "src/installer/paths.ts": ["duplicates"],
+    // completeProps is run by hand, from the command in TRIAGE.md beside it.
+    "tests/formal/plan-guard/trivial.props.ts": ["exports"]
+  }
+}

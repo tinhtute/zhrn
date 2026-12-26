@@ -165,7 +165,7 @@ RUN=.monows/plans/active/ship.md
 run_commit() {
 	step 0 git add -A .monows/plans
 	step 0 git commit -q -m "$2"
-	git log -1 --format=%B | grep -qxF "Plan: ship phase: $1" || die "the commit '$2' has no trailer for $1"
+	grep -qxF "Plan: ship phase: $1" <<<"$(git log -1 --format=%B)" || die "the commit '$2' has no trailer for $1"
 }
 
 section "contract: draft, then lock"

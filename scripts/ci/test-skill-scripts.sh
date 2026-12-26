@@ -85,7 +85,7 @@ run python3 -I "$digest" --signals "$tmp/clean.jsonl"
 expect "session-digest --signals miss: clean log exits 0" 0
 if [ -z "$out" ]; then ok "session-digest --signals clean log prints nothing"; else bad "session-digest --signals clean output: $out"; fi
 run python3 -I "$digest" "$tmp/signals.jsonl"
-if printf '%s\n' "$out" | grep -q '^signal: '; then bad "session-digest default mode printed a signal line: $out"; else ok "session-digest default mode prints no signal lines"; fi
+if grep -q '^signal: ' <<<"$out"; then bad "session-digest default mode printed a signal line: $out"; else ok "session-digest default mode prints no signal lines"; fi
 # --since: only records at or after the timestamp count toward any signal
 tut() { printf '{"type":"assistant","timestamp":"%s","message":{"content":[{"type":"tool_use","id":"%s","name":"Bash","input":{"command":"%s"}}]}}\n' "$1" "$2" "$3"; }
 trest() { printf '{"type":"user","timestamp":"%s","message":{"content":[{"type":"tool_result","tool_use_id":"%s","content":"%s","is_error":%s}]}}\n' "$1" "$2" "$3" "$4"; }

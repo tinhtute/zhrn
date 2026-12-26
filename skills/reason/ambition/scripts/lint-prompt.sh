@@ -32,10 +32,10 @@ need Pass "the judge result that counts as success"
 need Fail "the judge result that counts as failure"
 
 raw=$(slot Raw)
-[ -z "$raw" ] || printf '%s' "$raw" | grep -Eq '[/.`]|https?:|SELECT|select ' ||
+[ -z "$raw" ] || grep -Eq '[/.`]|https?:|SELECT|select ' <<<"$raw" ||
 	fails+=("Raw: vague (name a path, URL, table or command)")
 pass=$(slot Pass)
-[ -z "$pass" ] || printf '%s' "$pass" | grep -Eq '[0-9]|exit|green|reproduc|match' ||
+[ -z "$pass" ] || grep -Eq '[0-9]|exit|green|reproduc|match' <<<"$pass" ||
 	fails+=("Pass: vague (state a number, exit code or reproduction)")
 
 case "$lens" in
@@ -48,7 +48,7 @@ range)
 	;;
 esac
 
-if printf '%s' "$text" | grep -Eiq '\b(act|write|pretend) (like|as) (a|an)\b'; then
+if grep -Eiq '\b(act|write|pretend) (like|as) (a|an)\b' <<<"$text"; then
 	fails+=("Role-play: ask what the field does, not to write like it")
 fi
 

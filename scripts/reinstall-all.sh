@@ -114,7 +114,7 @@ retired_dirs() {
   for entry in "${RETIRED_SKILLS[@]}"; do
     name="${entry%%=*}" marker="${entry#*=}"
     for dir in "$CLAUDE_DIR/skills/$name" "$AGENTS_SKILLS_DIR/$name"; do
-      grep '^description:' "$dir/SKILL.md" 2>/dev/null | grep -qF -- "$marker" || continue
+      grep -qF -- "$marker" < <(grep '^description:' "$dir/SKILL.md" 2>/dev/null) || continue
       real="$(cd "$dir" 2>/dev/null && pwd -P)" || real=""
       if [ -L "$dir" ]; then
         echo "$dir"
