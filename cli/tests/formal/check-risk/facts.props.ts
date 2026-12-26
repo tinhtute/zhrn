@@ -1,5 +1,5 @@
 // fast-check properties of the facts cli/src/check/risk.ts prints: the three rows that send a
-// change to a person. Each case is a two-commit temp git repo; the expected facts come from the
+// change to a person. Each case is a temp git repo; the expected facts come from the
 // generated edits and the words of `zhrn check risk --help`, never from risk.ts's own rules.
 // Coverage: property, sampled, real code. The version-bump exemption has its own file, risk.props.ts.
 
@@ -14,7 +14,7 @@ import type { Prop } from '../_lib/fc'
 type RiskModule = Pick<typeof Risk, 'riskFacts'>
 
 type Row = { excluded?: 'doc' | 'test' | 'other'; ci?: true; manifest?: true; builtIn?: true }
-/** What the help text says of each path a case may change. gen/** is linguist-generated on the base. */
+/** What the help text says of each path a generated change may touch. gen/** is linguist-generated on the base. */
 const FILES: Record<string, Row> = {
   '.circleci/config.yml': { ci: true },
   '.github/dependabot.yml': { ci: true },
@@ -35,11 +35,24 @@ const FILES: Record<string, Row> = {
   'src/gate/rule.ts': {},
   'tests/run.sh': { excluded: 'test' },
 }
-const row = (path: string): Row => (path === 'AGENTS.md' ? { excluded: 'doc', builtIn: true } : (FILES[path] ?? {}))
+/** One path for each other name the help text lists, and the manifests of the languages risk.ts knows. */
+const NAMES: Record<string, Row> = {
+  ...Object.fromEntries(['a.md', 'docs/a.txt', 'x/docs/a.txt'].map((p) => [p, { excluded: 'doc' }])),
+  ...Object.fromEntries(
+    ['test/a.sh', 'spec/a.sh', '__tests__/a.ts', 'x/tests/a.sh', 'x/test/a.sh', 'x/spec/a.sh', 'x/__tests__/a.ts',
+      'a_test.go', 'test_a.py', 'a.test.ts', 'a_spec.rb', 'a.spec.ts', 'ATest.java'].map((p) => [p, { excluded: 'test' }]),
+  ),
+  ...Object.fromEntries(['a.generated.ts'].map((p) => [p, { excluded: 'other' }])),
+  ...Object.fromEntries(
+    ['go.mod', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements-dev.txt', 'Pipfile', 'Gemfile', 'a.gemspec',
+      'pom.xml', 'build.gradle.kts', 'composer.json', 'x/Cargo.toml'].map((p) => [p, { manifest: true }]),
+  ),
+}
+const row = (path: string): Row => (path === 'AGENTS.md' ? { excluded: 'doc', builtIn: true } : (FILES[path] ?? NAMES[path] ?? {}))
 
 // How a line can start: the skip markers the help text lists, and assertion or test-case lines of five languages.
 const PLAIN = 'let v = '
-const SKIPS = ['#[ignore', '@skip', "it.skip('x', f) // ", '@pytest.mark.skip', 't.Skip(', 'xit(', 'xdescribe(', 'test.todo(', 'it.failing(', 'describe.skipIf(']
+const SKIPS = ['#[ignore', '@skip', "it.skip('x', f) // ", '@pytest.mark.skip', 't.Skip(', 'xit(', 'xdescribe(', 'test.todo(', 'it.todoIf(', 'describe.skipIf(', 'test.if(', 'it.failing(', 'describe.failingIf(']
 const ASSERTS = ['expect(1).toBe(1) // ', "test('x', f) // ", 'assert!(', '#[test] ', 'assert x ', 'self.assertEqual(', 'def test_', 't.Errorf(', 'func Test']
 const isSkip = (line: string): boolean => SKIPS.some((s) => line.startsWith(s))
 const isAssert = (line: string): boolean => ASSERTS.some((s) => line.startsWith(s))
@@ -164,16 +177,25 @@ function actual(m: RiskModule, change: Change): Facts {
   }
 }
 
+/** Fixed changes that hold every name and every line start: all paths added, all deleted, and each path whose fact is one flag for the whole change alone. */
+function everyName(): Change[] {
+  const starts = [...SKIPS, ...ASSERTS]
+  const rows = Object.entries({ ...FILES, ...NAMES })
+  const change = (paths: string[], op: 'add' | 'delete'): Change => ({ always: ['src/gate/**'], exempt: [], edits: paths.map((path) => ({ path, op, old: starts, now: starts, lines: 0 })), trick: 'none' })
+  const all = rows.map(([path]) => path)
+  return [change(all, 'add'), change(all, 'delete'), ...rows.filter(([, r]) => r.ci === true || r.manifest === true).map(([path]) => change([path], 'add'))]
+}
+
 export function factsProps(m: RiskModule, changes = changeArb): Record<string, Prop> {
   // Every property draws the same changes from the fixed seed, so each repository is built once.
   const seen = new Map<string, Facts>()
-  const same = (pick: (f: Facts) => unknown) =>
-    property(changes, (change) => {
-      const key = JSON.stringify(change)
-      const facts = seen.get(key) ?? actual(m, change)
-      seen.set(key, facts)
-      return JSON.stringify(pick(facts)) === JSON.stringify(pick(expected(change)))
-    })
+  const agrees = (change: Change, pick: (f: Facts) => unknown): boolean => {
+    const key = JSON.stringify(change)
+    const facts = seen.get(key) ?? actual(m, change)
+    seen.set(key, facts)
+    return JSON.stringify(pick(facts)) === JSON.stringify(pick(expected(change)))
+  }
+  const same = (pick: (f: Facts) => unknown) => property(changes, (change) => agrees(change, pick))
   return {
     // A changed path the base's AGENTS.md guards, CI config, a manifest or a lockfile is always shown;
     // only the base can exempt a path, and never AGENTS.md or the proof policy.
@@ -191,6 +213,11 @@ export function factsProps(m: RiskModule, changes = changeArb): Record<string, P
         [400, 401].every((n) => cases.some((c) => c.facts.counted_lines === n)) &&
         ['dropLists', 'exemptAll', 'hideDiff'].every((t) => cases.some((c) => c.trick === t && c.facts.always_review_hits.some((p) => row(p).builtIn !== true)))
       )
+    }),
+    // No name and no skip spelling is left to chance: fixed changes hold them all.
+    everyNameShows: property(constant(null), () => {
+      const wrong = everyName().find((change) => !agrees(change, (f) => f))
+      if (wrong !== undefined) throw new Error(`wrong facts for ${wrong.edits.map((e) => `${e.op} ${e.path}`).join(', ')}`)
     }),
   }
 }

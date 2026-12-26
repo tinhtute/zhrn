@@ -18,6 +18,8 @@ const MUTANTS: [caughtBy: string, mutation: Mutation][] = [
   ['guardedPathsShow', ['if (isExempt(p)) return', 'if (isExempt(p) || generated.has(p)) return']],
   // 401 lines pass.
   ['everyLineCounts', ['counted > SIZE_LIMIT', 'counted > SIZE_LIMIT + 1']],
+  // One kind of test directory is not known.
+  ['everyNameShows', ["'spec/*', ", '']],
   // One removed assertion goes unreported.
   ['weakerTestsShow', ['if (aDel > aAdd) asserts', 'if (aDel > aAdd + 1) asserts']],
   // A deleted test file goes unreported.

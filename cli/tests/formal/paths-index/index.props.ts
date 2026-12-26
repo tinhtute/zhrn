@@ -32,7 +32,7 @@ const lineArb = record({
   cr: constantFrom('', '', '\r'),
 }).map(({ key, indent, items, cr }) => ({ key, indent, items, text: `${indent}- ${key} paths: ${items.join(',')}${cr}` }))
 
-// Constructs whose meaning depends on the machine's libc: a class of equals, an unknown class, a named range end.
+// The libc-dependent constructs the matcher refuses: an equivalence class, an unknown class name, a named range end.
 const libcArb = constantFrom('[[=a=]]', '[[:nope:]]', '[[.a.]-z]', '[a-[.z.]]', '[!a[.-.]-z]')
 
 /** Whether matching throws the refusal, so that no caller can read it as "this path is not listed". */
@@ -55,7 +55,7 @@ export function indexProps(m: PathsModule): Record<string, Prop> {
       const p = under ? `${d}/${parts.join('/')}` : other
       return ['*', '**'].every((star) => m.globMatches(`${escape(d)}/${star}`, p) === p.startsWith(`${d}/`))
     }),
-    // A glob whose answer depends on the machine is refused, wherever the construct stands.
+    // Each of them is refused wherever it stands in the glob.
     refusesLibc: property(seg, libcArb, seg, pathArb, (before, libc, after, p) => refuses(m, `${before}${libc}${after}`, p)),
     // pathLists reads exactly the column-0 lines with a known key, each item without backticks or blanks.
     pathLists: property(array(lineArb, { maxLength: 5 }), (lines) => {

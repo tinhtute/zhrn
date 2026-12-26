@@ -30,7 +30,7 @@ p: domain 2 output,unit,integration,property	bash scripts/ci/test-formal-domain.
 
 ## Phases and Verification
 - approach: the expected facts of a generated change are computed from its edits and the help text, and compared with what the real `riskFacts` prints in a throwaway repository. Rejected: comparing with the retired shell script, which would freeze its behaviour, not the promise; a model, since the facts are a pure function of one diff.
-- risks: the expected facts could repeat a mistake of the code → they use no rule of `risk.ts`, and seven broken copies of `risk.ts` must each be caught by the property named beside it; generated changes could miss the interesting cases → `nonVacuous` counts them among the changes that ran.
+- risks: the expected facts could repeat a mistake of the code → they use no rule of `risk.ts`, and eight broken copies of `risk.ts` must each be caught by the property named beside it; generated changes could miss the interesting cases → `nonVacuous` counts them among the changes that ran.
 - constraints: `--broken` changes a scratch copy only.
 - recovery: revert the commits; deleting the policy entry then needs an owner decision line in a plan.
 - seams: `riskFacts`, `runRisk`, `globMatches` and `pathLists`, all exported today.
@@ -46,6 +46,7 @@ Draft PR #474 changes `cli/src/paths/index.ts` and `cli/tests/formal/paths-index
 
 ## Log
 - 2026-12-26T07:27:51Z — domain — decision — review of 52811d23 asked for five changes: the generator gains generated guarded paths, every CI and lockfile name, all skip spellings and a base that moved on; the version bump is checked beside other edits; verify-risk no longer claims more than the checks prove
+- 2026-12-26T07:48:29Z — domain — decision — review of 10587f71 asked for one change: fixed cases now hold every path name of the help text, every manifest name and every skip spelling, so that dropping any one is caught
 
 ## Validation
 

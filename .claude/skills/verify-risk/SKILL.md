@@ -44,6 +44,7 @@ The source of each promise is the text of `zhrn check risk --help` and `skills/s
 | a change cannot excuse itself: its own `AGENTS.md` and `.gitattributes` decide nothing | `check-risk/facts.fc.ts` (all three, with the tricks `dropLists`, `exemptAll`, `hideDiff`) |
 | every changed line is counted or its file is listed as excluded, and more than 400 counted lines is a hit | `check-risk/facts.fc.ts` (`everyLineCounts`) |
 | outside docs, each added skip marker and each assertion changed in place is shown; removed assertions are shown when the whole change removes more than it adds; a deleted test file is shown | `check-risk/facts.fc.ts` (`weakerTestsShow`) |
+| every kind of path the help text names (docs, tests, generated files, lockfiles, CI config), every manifest name and every skip spelling it lists is recognised | `check-risk/facts.fc.ts` (`everyNameShows`) |
 | an exempt `package.json` stays exempt only when its version goes up and no other line changes | `check-risk/risk.fc.ts` (`exemptIffUp`) |
 | a glob the matcher refuses, in either list, stops `check risk` with exit 2 and no facts once a changed path is compared with it | `check-risk/risk.fc.ts` (`refusedGlobExits2`) |
 | an equivalence class, an unknown class name and a range that ends in a named symbol are refused, never read as "not listed" | `paths-index/index.fc.ts` (`refusesLibc`) |
@@ -53,8 +54,8 @@ The source of each promise is the text of `zhrn check risk --help` and `skills/s
 ## Limits
 
 - Sampled means a fixed seed and 40 to 2000 runs, not every input. `facts.fc.ts` changes at most three files besides `AGENTS.md` and `.gitattributes`, all plain text, on a branch one commit behind its base.
-- The changed paths come from a fixed list: every CI and lockfile name of the help text except other `*.lock` files, and two of the thirteen manifest names, `package.json` and `Cargo.toml`. Dropping another manifest name from `risk.ts` passes these checks.
-- Assertion patterns are sampled with nine spellings, not all that `risk.ts` knows, and trivial assertions on a literal true not at all.
+- Each kind of path is checked with one or two names. A name or a skip spelling added to `risk.ts` later is not covered until it is added to `facts.props.ts`.
+- Assertion lines have nine spellings, not all that `risk.ts` knows, and trivial assertions on a literal true are not generated.
 - Two answers still depend on the machine or on Unicode tables and are not refused: a class such as `[:alpha:]` against a letter above ASCII, and an unclosed extended group. The step limit of a match is not checked here. `cli/tests/unit/paths/paths.test.ts` covers the first and the last.
 - A refused glob that no changed path reaches goes unnoticed: a path that an earlier glob already matches is not compared with the later ones.
 - Not covered here: binary and encoded files, text conversion, renames, mode changes, file names that decode to the same string, and a git command that fails. `cli/tests/unit/check/risk.test.ts` has an example of each.
