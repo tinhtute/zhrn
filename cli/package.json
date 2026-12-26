@@ -13,6 +13,6 @@
     "bun-types": "^1.3.13",
     "fast-check": "5.0.1",
     "tla": "0.0.23",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
