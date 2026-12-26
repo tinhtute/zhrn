@@ -3,7 +3,8 @@
 # Tab-separated:
 #   class      a short name
 #   surface    guard | block | next | status | migrate
-#   predicate  any; absent (a plan the commit or file holds has no block); block (none does)
+#   predicate  any; absent (a plan the commit or file holds has no block); block (none does);
+#              longer (block, and the old next line with more phases listed before the same command)
 #   rc         the new exit code (for block: 0 parsed, 1 not parsed, 3 threw)
 #   answer     each line the new answer adds, spelled out; <slug> is the plan's slug, <*> any text;
 #              - when the new answer only loses lines
@@ -11,3 +12,5 @@
 #   count      how many differences match
 #   reason     why it is allowed, with the PR
 #class	surface	predicate	rc	answer	lost	count	reason
+no-block	guard	absent	1	refused: <slug> block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan <slug>	any	224	a plan needs a block before it changes (run-contract R6, #468 to #470)
+ready-set	next	longer	0	<*>, <*>; next: zhrn plan gate <*> --verdict APPROVED <*>	any	30	next lists every phase that can run now (run-contract R12, #468 to #470)

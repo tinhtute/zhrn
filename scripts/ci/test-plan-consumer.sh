@@ -2,6 +2,7 @@
 # Consumer transcript for zhrn plan (plan zhrn-plan-state, R9, task consumer/T2).
 # Builds zhrn from cli/ on a bare checkout, then in a throwaway consumer repo:
 #   install -> plan new -> gate -> close, each committed through the installed hooks,
+#   a run contract from draft to closed: lock, phase, gate, answers, may-deploy, live check,
 #   a push through pre-push, the refusals without zhrn on PATH and with a too-old zhrn,
 #   high-risk plans judged against the built-in judges and a consumer models.json (R1),
 #   pre-push proofs only for the default branch (R2), the CI workflow template (R4),
@@ -11,7 +12,7 @@
 set -euo pipefail
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-	sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
 	exit 0
 fi
 
@@ -158,6 +159,81 @@ step 0 git commit -m "feat: close the demo plan"
 section "push through pre-push"
 step 0 git push -q origin HEAD:refs/heads/main
 
+# ── A run contract, until live ──────────────────────────────────────────────
+RUN=.monows/plans/active/ship.md
+# run_commit <trailer phase> <message>: commits the plan through the hooks and checks the trailer.
+run_commit() {
+	step 0 git add -A .monows/plans
+	step 0 git commit -q -m "$2"
+	git log -1 --format=%B | grep -qxF "Plan: ship phase: $1" || die "the commit '$2' has no trailer for $1"
+}
+
+section "contract: draft, then lock"
+step 0 zhrn plan new ship --lane tiny
+expect_out 'draft: ship' "new without a phase"
+cat >>"$RUN" <<'GOAL'
+
+## Goal
+- outcome: the notes are live
+- requirements:
+  - R1: the readme is there | acceptance: `<command>` | source: owner
+
+## Log
+GOAL
+run_commit goal "docs: draft the ship plan"
+LOCK=(zhrn plan lock --plan ship --until live --decides owner --accepts client --by owner)
+step 1 "${LOCK[@]}"
+expect_out 'leftover <...>' "lock refuses a placeholder"
+sed -i.bak 's/`<command>`/`test -f README.md`/' "$RUN" && rm "$RUN.bak"
+step 1 "${LOCK[@]}"
+HASH=$(sed -n 's/^hash: //p' <<<"$LAST_OUT")
+[ -n "$HASH" ] || die "lock without --confirm prints no hash"
+if grep -q '^until: ' "$RUN"; then die "lock wrote the contract without --confirm"; fi
+step 0 "${LOCK[@]}" --confirm "$HASH"
+run_commit goal "docs: lock the ship plan"
+
+section "contract: a Goal changed after the lock is refused by the hook"
+sed -i.bak 's/are live/are gone/' "$RUN" && rm "$RUN.bak"
+step 0 git add "$RUN"
+step nonzero git commit -m "docs: change the goal"
+expect_out 'differ from the contract last confirmed' "changed Goal"
+step 0 git restore --staged --worktree "$RUN"
+
+section "contract: phase and gate"
+step 1 zhrn plan new ship --phase notes --classes output --proof true
+expect_out 'acceptance command of R1' "a phase without the acceptance command"
+step 0 zhrn plan new ship --phase notes --classes output --proof 'test -f README.md'
+run_commit notes "feat: plan the ship phase"
+step 0 zhrn plan gate notes --plan ship --verdict APPROVED --mode gate --judge same-session --judge-model test-model
+run_commit notes "feat: gate the ship phase"
+step 1 zhrn plan close --plan ship
+expect_out 'the last deploy answer is not a yes' "close before the deploy yes"
+
+section "contract: deploy yes, accept yes, live check, close"
+APPROVED="$(git rev-parse HEAD)"
+step 1 zhrn plan answer deploy yes --plan ship --by agent --sha "$APPROVED"
+expect_out 'deploy is answered by owner, not agent' "agent cannot approve the deploy"
+step 0 zhrn plan answer deploy yes --plan ship --by owner --sha "$APPROVED"
+step 0 zhrn plan answer accept yes --plan ship --by client --sha "$APPROVED"
+run_commit accept "docs: approve the deploy"
+SHIPPED="$(git rev-parse HEAD)"
+step 0 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --onto origin/main
+step 4 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED"
+echo "extra" >extra.txt
+step 0 git add extra.txt
+step 0 git commit -q -m "docs: add a file nobody approved"
+step 1 zhrn plan may-deploy --plan ship --sha "$(git rev-parse HEAD)"
+expect_out 'changed after the approval: extra.txt' "a commit nobody approved"
+step 1 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f no-such-file'
+grep -q "^a: live 1 no agent $SHIPPED " "$RUN" || die "a failed live check wrote no 'no'"
+step 1 zhrn plan close --plan ship
+step 0 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f README.md'
+step 0 zhrn plan close --plan ship
+mkdir -p .monows/plans/completed
+step 0 git mv "$RUN" .monows/plans/completed/ship.md
+run_commit close "docs: close the ship plan"
+step 0 git push -q origin HEAD:refs/heads/main
+
 section "without zhrn on PATH"
 echo "notes" >notes.txt
 step 0 nozhrn git add notes.txt
@@ -302,4 +378,4 @@ step 0 zhrn uninstall
 step 0 git status --porcelain
 [ -z "$LAST_OUT" ] || die "R4: git status not clean after uninstall with an existing $CI"
 echo
-echo "PASS: consumer install, new, gate, close, push, refusals, built-in judges, pre-push proofs, CI template and uninstall"
+echo "PASS: consumer install, new, gate, close, push, a run contract from draft to live, refusals, built-in judges, pre-push proofs, CI template and uninstall"

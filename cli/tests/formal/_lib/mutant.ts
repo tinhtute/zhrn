@@ -5,7 +5,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { CLI, mutate, readSource, type Mutation } from './source'
+import { EXIT_PASS, EXIT_SPEC, EXIT_VIOLATION, runProps, type Prop } from './fc'
+import { CLI, mutate, readSource, SpecError, type Mutation } from './source'
 
 export async function mutant<T>(rel: string, mutations: readonly Mutation[]): Promise<T> {
   const srcDir = dirname(join(CLI, rel))
@@ -18,4 +19,20 @@ export async function mutant<T>(rel: string, mutations: readonly Mutation[]): Pr
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** A broken variant with several mutants: each must fail on its own, so this exits 10 only when every one does. */
+export async function mainMutants<T>(rel: string, mutations: readonly Mutation[], props: (m: T) => Record<string, Prop>, runs: number): Promise<never> {
+  try {
+    for (const mutation of mutations) {
+      if ((await runProps(props(await mutant<T>(rel, [mutation])), runs)) === EXIT_VIOLATION) continue
+      console.log(`not caught: ${mutation[0]} -> ${mutation[1]}`)
+      process.exit(EXIT_PASS)
+    }
+  } catch (error) {
+    if (!(error instanceof SpecError)) throw error
+    console.error(`spec error: ${error.message}`)
+    process.exit(EXIT_SPEC)
+  }
+  process.exit(EXIT_VIOLATION)
 }

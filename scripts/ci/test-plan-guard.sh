@@ -281,20 +281,25 @@ mode_default() {
   rm package.json
   git checkout -q HEAD -- "$PLAN"
 
-  # Old shape (R12): an unmigrated five-section plan is still guarded.
+  # R6: a plan without a block is refused until it is migrated; one already in history stops no other commit.
+  local migrate="next: zhrn plan migrate --plan old$"
   PLAN=.monows/plans/active/old.md
-  old_plan APPROVED "test -f never.txt" | stage
-  expect "old shape: APPROVED entry over a failing proof refused" 1 "^refused: old .*never.txt" guard
   old_plan REQUEST_CHANGES "$PROOF" | stage
-  expect "old shape: REQUEST_CHANGES entry accepted" 0 "" guard
+  expect "no block: a new plan refused, naming migrate" 1 "^refused: old block: .*$migrate" guard
   commit "old shape"
-  old_plan APPROVED "$PROOF" | stage
-  expect "old shape: verdict upgraded by editing refused" 1 "^refused: old Validation: " guard
-  old_plan REQUEST_CHANGES "$PROOF" | grep -v ' decision ' | stage
-  expect "old shape: Log decision entry removed refused" 1 "^refused: old Log: " guard
+  printf 'x\n' > other.txt
+  git add other.txt
+  expect "no block: a commit that leaves the old plan alone accepted" 0 "" guard
+  git rm -q -f --cached other.txt
+  { old_plan REQUEST_CHANGES "$PROOF"; echo "- more"; } | stage
+  expect "no block: an edit refused, naming migrate" 1 "^refused: old block: .*$migrate" guard
   { block normal; old_plan APPROVED "$PROOF"; } | stage
-  expect "finding 1: a block over a rewritten old body refused" 1 "^refused: old block: a block was added over a changed plan body" guard
+  expect "finding 1: a block over a rewritten old body refused" 1 "^refused: old block: a migration keeps every old Validation" guard
+  { block normal; old_plan REQUEST_CHANGES "$PROOF" | grep -v ' decision '; } | stage
+  expect "no block: a migration that drops a Log decision refused" 1 "^refused: old block: .*append-only" guard
   git checkout -q HEAD -- "$PLAN"
+
+  contract_cases
 
   judge_findings
   round3_findings
@@ -367,6 +372,36 @@ mode_default() {
   expect "base changed past the Log derivation refused" 1 "^refused: demo base: " guard
 }
 add_plans() { git add .monows/plans 2>/dev/null || true; }
+
+# The run contract (R3, R4, R5): hand-written blocks, one refused case per rule.
+contract_cases() {
+  local set="$PROOF" goal hash
+  PLAN=.monows/plans/active/run.md
+  goal="- outcome: it works
+- requirements:
+  - R1: the file is there | acceptance: \`$PROOF\` | source: owner"
+  hash=$(printf 'until: live\nroles: owner client\n%s\n' "$goal" | shasum -a 256 | cut -c1-12)
+  run_plan() { # <goal text> <extra block line>...
+    printf -- '---\nzhrn-plan: 1\nlane: normal\nbase: %s rc=0\nuntil: live\nroles: owner client\nphase: build\na: goal 1 yes owner %s %s\np: build 1 output,unit\t%s\n' "$BASE" "$BASE" "$hash" "$set"
+    printf -- '---\n# run\n\n## Goal\n%s\n\n## Log\n\n## Validation\n' "$1" | { [ $# -eq 1 ] || printf '%s\n' "${@:2}"; cat; }
+  }
+  run_plan "$goal" | stage
+  expect "contract: a confirmed plan accepted" 0 "" guard
+  commit "new run"
+  run_plan "$goal
+- non-goals: refunds" | stage
+  expect "contract R3: a Goal edit without a confirmation refused" 1 "^refused: run goal: .*zhrn plan answer goal yes" guard
+  run_plan "$goal" | sed 's/^until: live$/until: pr/' | stage
+  expect "contract R3: a changed until refused" 1 "^refused: run contract: until or roles changed" guard
+  run_plan "$goal" "$(printf 'p: build 2 output,unit\ttrue')" | stage
+  expect "contract R4: an amend that drops the acceptance command refused" 1 "^refused: run acceptance R1: " guard
+  run_plan "$goal" "a: deploy 1 yes agent $BASE $hash" | stage
+  expect "contract: a deploy answered by the agent refused" 1 "^refused: run a deploy 1: agent may not answer deploy" guard
+  run_plan "$goal" "v: build 1 APPROVED gate same-session m $(git rev-parse HEAD) $(proof_hash "$PROOF")" "close: $(git rev-parse HEAD)" | stage
+  expect "contract R5: a live run without its approvals does not close" 1 "^refused: run close: the last deploy answer is not a yes" guard
+  git checkout -q HEAD -- "$PLAN"
+  PLAN=.monows/plans/active/old.md
+}
 
 # The GUARD judge's findings 1-5 (REQUEST_CHANGES on the build gate): one negative case each.
 judge_findings() {
@@ -640,7 +675,7 @@ policy_findings() {
   git reset -q --hard
   PLAN=.monows/plans/active/demo.md
 }
-# Plan pilot-fixes, phase guard (R4): r7-gap, wrapper-name, entryPhase, GIT_* pass-through.
+# Plan pilot-fixes, phase guard (R4): r7-gap, wrapper-name, GIT_* pass-through.
 pf_gate() { # <proof>: amend build to output,unit with that one proof and gate it APPROVED
   pblock output,unit "$PROOF" "p: build 2 output,unit$TAB$1" "$(vline build 1 APPROVED gate same-session "$(pset_hash output,unit "$1")")" | stage
 }
@@ -664,13 +699,6 @@ pilot_fixes_findings() {
   expect "GIT_*: a re-run proof sees no caller GIT_DIR, GIT_INDEX_FILE or GIT_WORK_TREE" 0 "re-executing proof" \
     env GIT_DIR="$PWD/.git" GIT_INDEX_FILE="$PWD/.git/index" GIT_WORK_TREE="$PWD" GIT_ZHRN_PROBE=1 bun "$WORK/zhrn.js" plan guard
   git reset -q --hard
-
-  # entryPhase: "multiphase" names no phase, so the old-shape field falls back to the entry's head.
-  PLAN=.monows/plans/active/old2.md
-  old_plan APPROVED "test -f never.txt" | sed 's/ phase `build`/ multiphase `build`/' | stage
-  expect "entryPhase: an old-shape entry for multiphase names no phase" 1 "^refused: old2 Validation - 2026-01-01T00:00:00Z — multiphase .*never.txt" guard
-  git reset -q --hard
-  PLAN=.monows/plans/active/demo.md
 
   # wrapper-name: zhrn-<anything> is not the wrapper; zhrn-dev is.
   printf '#!/bin/sh\nexec bun "%s/zhrn.js" "$@"\n' "$WORK" > "$WORK/bin/zhrn-dev"

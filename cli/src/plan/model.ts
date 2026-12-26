@@ -4,10 +4,13 @@
 // block alone (next, status, gate, trailer) never pays for the body. It must not
 // import guard.ts: `next` would load the guard.
 //
-// Text may be UTF-8 or latin1 (one character per byte, as the verbs read it).
+// Text may be UTF-8 or latin1 (one character per byte, as the verbs read it), but
+// the contract hash covers the bytes of the file, so it needs latin1.
 
+import { createHash } from 'node:crypto'
 import { currentProofSet, lastVLine, parseBlock, proofSetHash } from './block'
-import type { Block, BlockError, Lane, ProofClass, ProofSet, Verdict, VLine } from './types'
+import { ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR } from './types'
+import type { AnswerLine, Ask, Block, BlockError, Contract, Lane, ProofClass, ProofSet, Verdict, VLine } from './types'
 
 /** `  - R1: <text> | acceptance: \`<cmd>\`; \`<cmd>\` | source: <source>` */
 export interface Requirement {
@@ -21,6 +24,10 @@ export interface Requirement {
 export interface Goal {
   /** The lines after `## Goal` up to the next `## `, trailing blank lines dropped; no final line break. */
   bytes: string
+  /** The 1-based line in the file of a second `## Goal`, in any spelling, or of a section heading that holds requirements: no reader looks into it. Null without one. */
+  second: number | null
+  /** The 1-based line in the file of the first line that looks like a requirement and is in none of `requirements`; null without one. */
+  unread: number | null
   outcome: string | null
   successSignal: string | null
   requirements: Requirement[]
@@ -114,6 +121,60 @@ export function phaseStates(block: Block): PhaseState[] {
   return block.phases.map(({ name, after }) => ({ name, after, set: currentProofSet(block, name), last: lastVLine(block, name), status: phaseStatus(block, name) }))
 }
 
+// ── Contract ────────────────────────────────────────────────────────────────
+
+/**
+ * The hash an `a` line carries: the first 12 hex characters of SHA-256 over the bytes
+ * of the until line, the roles line and every Goal line, each with its line break,
+ * trailing blank lines dropped. Throws on a Goal that was not read as latin1.
+ */
+export function contractHash(contract: Contract, goal: Goal): string {
+  if (/[^\0-\xff]/.test(goal.bytes)) throw new Error('the contract hash needs plan text read as latin1')
+  return createHash('sha256').update(`until: ${contract.until}\nroles: ${contract.decides} ${contract.accepts}\n${goal.bytes}\n`, 'latin1').digest('hex').slice(0, 12)
+}
+
+/** The answer in effect: the ask's `a` line with the highest seq, or null. */
+export function lastAnswer(block: Block, ask: Ask): AnswerLine | null {
+  let last: AnswerLine | null = null
+  for (const record of block.records) {
+    if (record.kind === 'a' && record.ask === ask && (last === null || record.seq > last.seq)) last = record
+  }
+  return last
+}
+
+/** The answer in effect is a yes to the Goal, until and roles as they are now. Always false with two `## Goal` sections. */
+export function answered(plan: Plan, ask: Ask): boolean {
+  const { contract } = plan.block
+  const goal = plan.goal()
+  const last = lastAnswer(plan.block, ask)
+  return contract !== null && goal !== null && goal.second === null && last?.answer === 'yes' && last.contractHash === contractHash(contract, goal)
+}
+
+/** Whether `by` may answer the ask. Deploy and live are asked only when until is live; `agent` alone answers live, by running the check. */
+export function mayAnswer(contract: Contract, ask: Ask, by: string): boolean {
+  if (ask === 'goal') return by === contract.decides || by === 'agent'
+  if (ask === 'accept') return by === contract.accepts
+  return contract.until === 'live' && by === (ask === 'deploy' ? contract.decides : 'agent')
+}
+
+/**
+ * The paths that differ at `sha` from the commit of the deploy yes or of the accept yes,
+ * this plan's own file left out: empty means `sha` is what was approved. Null is a refusal:
+ * one of the two is not a current yes, or `diff` returned null because git cannot
+ * resolve a commit. `diff` lists both paths of a rename.
+ */
+export function changedSinceApproval(plan: Plan, slug: string, sha: string, diff: (from: string, to: string) => string[] | null): string[] | null {
+  const own = [ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR].map((dir) => `${dir}/${slug}.md`)
+  const changed = new Set<string>()
+  for (const ask of ['deploy', 'accept'] as const) {
+    const approved = answered(plan, ask) ? lastAnswer(plan.block, ask) : null
+    const paths = approved === null ? null : diff(approved.sha, sha)
+    if (paths === null) return null
+    for (const path of paths) if (!own.includes(path)) changed.add(path)
+  }
+  return [...changed].sort()
+}
+
 // ── Body ────────────────────────────────────────────────────────────────────
 
 function once<T>(read: () => T): () => T {
@@ -141,25 +202,57 @@ function requirement(item: string): Requirement | null {
   const m = /^(R\d+):\s*(.*)$/.exec(item)
   if (m === null) return null
   const [rest = '', source = null] = (m[2] as string).split(/\s\|\s+source:\s*/)
-  const [text = '', acceptance = ''] = rest.split(/\s(?:\|\s+)?acceptance:\s*/)
-  return { id: m[1] as string, text, checks: [...acceptance.matchAll(/`([^`]+)`/g)].map((c) => c[1] as string), source }
+  const [text = '', acceptance = '', ...more] = rest.split(/\s(?:\|\s+)?acceptance:\s*/)
+  // Two parts, or an odd backtick because a split fell inside a command: which commands were meant is not known. None is given, which lock refuses.
+  const unsure = more.length > 0 || acceptance.split('`').length % 2 === 0
+  const checks = unsure ? [] : [...acceptance.matchAll(/`([^`]+)`/g)].map((c) => c[1] as string)
+  return { id: m[1] as string, text, checks, source }
 }
 
-function parseGoal(lines: string[]): Goal {
+/** How a line that a person reads as a requirement starts, in any bullet, spelling or case. */
+const LOOKS = /^[\W_]*r\d+[^:]*:/i
+/** The acceptance: parts of a line, outside its code spans. */
+const acceptances = (line: string): number => (line.replace(/`[^`]*`/g, '`').match(/\bacceptance\W{0,3}:/gi) ?? []).length
+/** A wrapped line of a requirement: indented text that starts with no bullet, number, heading, quote or next requirement. \xe2 is the first byte of a typographic bullet; with /i it would equal \xc2. */
+const WRAP = /^ {3,}(?=\S)(?!(?:[^\w\s`"'(|\x80-\xe1\xe3-\u1fff]\S{0,2}|\d+[.)])\s|[\W_]*[Rr]\d).+$/
+
+/** above: the lines of the file before the first of `lines`. */
+function parseGoal(lines: string[], second: number | null, above: number): Goal {
   // `- key: value` with `  - item` lines below it; any other line continues the one above.
   const keys = new Map<string, string[]>()
   let items: string[] = []
-  for (const line of lines) {
+  // The acceptance: parts of the open item of the requirements list; null outside the list.
+  let parts: number | null = null
+  let unread: number | null = null
+  for (const [i, line] of lines.entries()) {
+    if (line.trim() === '') continue
     const key = /^- ([\w-]+):\s*(.*)$/.exec(line)
     const item = /^ {2}- (.*)$/.exec(line)
+    let read = true
+    if (key?.[1] === 'requirements') {
+      read = key[2] === '' && !keys.has('requirements')
+      parts = 0
+    } else if (key !== null || parts === null) {
+      // Outside the list nothing may look like a requirement.
+      read = !LOOKS.test(line) && !/^[\W_]*r\d+[\W_]*:/i.test(key?.[2] ?? '') && !/\bacceptance\W{0,3}:.*\0/i.test(line.replace(/`[^`]*`/g, '\0'))
+      parts = null
+    } else {
+      // In it every line is an `  - R<n>:` item or wraps one, with one acceptance: part.
+      read = item !== null ? requirement(item[1] as string) !== null : items.length > 1 && WRAP.test(line)
+      parts = (item !== null ? 0 : parts) + acceptances(line)
+      read &&= parts <= 1
+    }
+    if (!read) unread ??= above + i + 1
     if (key !== null) keys.set(key[1] as string, (items = [key[2] as string]))
     else if (item !== null) items.push(item[1] as string)
-    else if (line.trim() !== '' && items.length > 0) items.push(`${items.pop()} ${line.trim()}`.trim())
+    else if (items.length > 0) items.push(`${items.pop()} ${line.trim()}`.trim())
   }
   const value = (key: string): string | null => keys.get(key)?.[0] || null
   const listed = (key: string): string[] => keys.get(key)?.slice(1) ?? []
   return {
     bytes: lines.join('\n').replace(/(?:\n[^\S\n]*)+$/, ''),
+    second,
+    unread,
     outcome: value('outcome'),
     successSignal: value('success_signal'),
     requirements: listed('requirements').map(requirement).filter((r) => r !== null),
@@ -192,9 +285,11 @@ export function readBody(text: string, from: number): PlanBody {
     goal: once(() => {
       const start = lines().indexOf('## Goal')
       if (start === -1) return null
+      const second = lines().findIndex((line, i) => i !== start && /^##\s+(?:(?:goal|requirement)s?\b|.*\bacceptance\W{0,3}:)/i.test(line))
+      const above = text.slice(0, from).split('\n').length
       const rest = lines().slice(start + 1)
       const end = rest.findIndex((line) => line.startsWith('## '))
-      return parseGoal(end === -1 ? rest : rest.slice(0, end))
+      return parseGoal(end === -1 ? rest : rest.slice(0, end), second === -1 ? null : above + second, above + start)
     }),
     log: once(() => {
       // Text read one character per byte spells the dash as three characters; in any other text those three are not a dash.

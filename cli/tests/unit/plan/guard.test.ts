@@ -10,7 +10,6 @@ import { migrate } from '../../../src/plan/migrate'
 import {
   BUILTIN_JUDGES,
   checkBlock,
-  checkOldShape,
   defaultGuardDeps,
   exemptGlobs,
   judgeModelAllowed,
@@ -72,8 +71,9 @@ function probe(over: Partial<RuleEnv> & { rc?: number; output?: string; raise?: 
   return { env, ran }
 }
 
+/** text as the guard reads a plan: latin1, one character per byte. */
 function rules(old: Block | null, next: Block, p: Probe = probe(), text = ''): string[] {
-  return checkBlock(old, next, p.env, text).map((r) => r.field + ': ' + r.rule)
+  return checkBlock(old, next, p.env, Buffer.from(text).toString('latin1')).map((r) => r.field + ': ' + r.rule)
 }
 
 describe('checkBlock: what a verb could have produced', () => {
@@ -511,100 +511,12 @@ describe('checkBlock: done, stale and close', () => {
 
 })
 
-// ── Old shape (R12) ─────────────────────────────────────────────────────────
+// ── Old five-section plans ──────────────────────────────────────────────────
 
 function oldPlan(lane: string, validation: string[], log: string[] = []): string {
   return ['---', 'status: active', 'lane: ' + lane, '---', '# demo', '', '## Log', ...log, '', '## Validation', '', ...validation, ''].join('\n')
 }
 const ENTRY = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: gate\n  - `bun test` — rc=0\n  - proof_classes: output, unit\n  - judge: same-session'
-
-function oldRules(before: string, after: string, p: Probe = probe()): string[] {
-  return checkOldShape(before, after, p.env).map((r) => r.field + ': ' + r.rule)
-}
-
-describe('checkOldShape: an unmigrated five-section plan is still guarded', () => {
-  test('a new approvable entry re-runs its proof commands', () => {
-    const p = probe()
-    expect(oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY]), p)).toEqual([])
-    expect(p.ran).toEqual(['bun test'])
-    expect(oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY]), probe({ rc: 2 }))).toEqual(['demo Validation build: proof exited 2: bun test'])
-  })
-
-  test('an untouched entry is not re-run', () => {
-    const p = probe({ rc: 1 })
-    expect(oldRules(oldPlan('normal', [ENTRY]), oldPlan('normal', [ENTRY]), p)).toEqual([])
-    expect(p.ran).toEqual([])
-  })
-
-  test('Validation is append-only: a rewritten verdict is refused', () => {
-    const changes = ENTRY.replace('APPROVED', 'REQUEST_CHANGES')
-    const out = oldRules(oldPlan('normal', [changes]), oldPlan('normal', [ENTRY]))
-    expect(out[0]).toContain('demo Validation: entry removed or rewritten (append-only)')
-  })
-
-  test('Log blocked and decision entries are append-only; other Log entries are free', () => {
-    const log = ['- 2026-01-01T00:00:00Z — build — decision — keep the reader', '- 2026-01-01T00:00:01Z — build — start — phase build started']
-    expect(oldRules(oldPlan('normal', [], log), oldPlan('normal', [], [log[0]!]))).toEqual([])
-    const out = oldRules(oldPlan('normal', [], log), oldPlan('normal', [], [log[1]!]))
-    expect(out[0]).toContain('demo Log: blocked or decision entry removed or rewritten')
-  })
-
-  test('an approvable entry without proof commands is refused', () => {
-    const bare = '- 2026-01-01 — phase `build` — verdict: APPROVED — mode: gate'
-    expect(oldRules(oldPlan('normal', []), oldPlan('normal', [bare]))[0]).toContain('R2: verdict APPROVED cites no proof commands')
-  })
-
-  test('R3: high-risk refuses a same-session judge', () => {
-    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [ENTRY]))[0]).toContain('R3: the lane is high-risk')
-  })
-
-  test('H3: mode full refuses a same-session judge', () => {
-    const out = oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY.replace('mode: gate', 'mode: full')]))
-    expect(out[0]).toContain('H3: mode full needs an independent judge')
-  })
-
-  test('R4: the lane proof classes must all be declared', () => {
-    const out = oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY.replace('output, unit', 'output')]))
-    expect(out[0]).toContain('R4: lane normal requires proof classes output,unit; missing unit')
-  })
-
-  test('only a line feed ends a line of an entry, and the last proof_classes: on a line counts', () => {
-    const classes = '  - proof_classes: output, unit'
-    const guarded = (line: string, p?: Probe): string[] => oldRules(oldPlan('normal', []), oldPlan('normal', [ENTRY.replace(classes, line)]), p)
-    for (const end of ['\r', '\u2028', '\u2029']) {
-      const [missing, ...more] = guarded('  - x' + end + classes)
-      expect(missing, JSON.stringify(end)).toContain('R4: lane normal requires proof classes output,unit; missing output,unit')
-      expect(more).toEqual([])
-      const p = probe()
-      expect(guarded(classes + end + '  - `bun evil`', p)).toEqual([])
-      expect(p.ran, JSON.stringify(end)).toEqual(['bun test'])
-    }
-    expect(guarded(classes + ' proof_classes: output')[0]).toContain('missing unit')
-    expect(guarded('  - proof_classes: output proof_classes: output, unit\r')).toEqual([])
-  })
-
-  test('R8: a high-risk entry must carry judge, judge_model and judged_sha', () => {
-    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration')
-    const out = oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [independent]))
-    expect(out[0]).toContain('R8: no judge_model: sub-bullet; no judged_sha: sub-bullet')
-    const named = independent + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
-    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [named]))).toEqual([])
-    const upper = 'c'.repeat(64)
-    const range: JudgeRange = { lower: 'b'.repeat(64), upper, allow: ['opus'], inRange: (sha) => sha === upper }
-    const check = (id: string) => oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [named.replace(SHA, id)]), probe({ judgeRange: () => range }))
-    expect(check(upper)).toEqual([])
-    expect(check('a'.repeat(64))[0]).toContain('is not in the range')
-  })
-
-  test('R8: an old-shape high-risk entry checks the model family and judged_sha range', () => {
-    const independent = ENTRY.replace('same-session', 'independent').replace('output, unit', 'output, unit, integration') + '\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + SHA
-    const range: JudgeRange = { lower: SHA2, upper: SHA, allow: ['opus'], inRange: (sha) => sha === SHA }
-    const badModel = independent.replace('judge_model: claude-opus-5-5', 'judge_model: claude-sonnet-5-5')
-    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [badModel]), probe({ judgeRange: () => range }))[0]).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
-    const stale = independent.replace('judged_sha: ' + SHA, 'judged_sha: ' + SHA2)
-    expect(oldRules(oldPlan('high-risk', []), oldPlan('high-risk', [stale]), probe({ judgeRange: () => range }))[0]).toContain('R8: judged sha ' + SHA2.slice(0, 12) + ' is not in the range')
-  })
-})
 
 // ── runGuard against real throwaway repositories ────────────────────────────
 
@@ -1469,48 +1381,6 @@ describe('runGuard', () => {
     expect((await r.guard()).err).toContain('refused: demo block: the zhrn-plan block was removed')
   })
 
-  test('R8 staged: an old-shape high-risk entry with an allowed judge resolves the judge range', async () => {
-    // G3 of core-plan-model: a judge_profile: line is not checked, whatever judgeProfiles lists
-    const r = repo()
-    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"],"judgeProfiles":{"capable":{"tier":"default"}}}\n')
-    r.git('add', 'models.json')
-    r.plan(oldPlan('high-risk', []))
-    r.git('commit', '-q', '-m', 'docs(plan): old shape')
-    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
-    const head = r.git('rev-parse', 'HEAD')
-    const entry = '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: claude-opus-5-5\n  - judged_sha: ' + head + '\n  - judge_profile: frontier'
-    r.plan(oldPlan('high-risk', [entry]))
-    const out = await r.guard('--staged')
-    expect(out.err).toBe('')
-    expect(out.code).toBe(0)
-  })
-
-  test('R8 staged: an old-shape high-risk entry rejects a disallowed model and an out-of-range sha', async () => {
-    const r = repo()
-    writeFileSync(join(r.dir, 'models.json'), '{"judges":["opus"]}\n')
-    r.git('add', 'models.json')
-    r.plan(oldPlan('high-risk', []))
-    r.git('commit', '-q', '-m', 'docs(plan): old shape')
-    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
-    const head = r.git('rev-parse', 'HEAD')
-    const entry = (model: string, sha: string): string => '- 2026-01-01T00:00:00Z — phase `build` — verdict: APPROVED — mode: full\n  - `test -f README.md` — rc=0\n  - proof_classes: output, unit, integration\n  - judge: independent\n  - judge_model: ' + model + '\n  - judged_sha: ' + sha
-    r.plan(oldPlan('high-risk', [entry('claude-sonnet-5-5', head)]))
-    expect((await r.guard('--staged')).err).toContain('R8: judge model claude-sonnet-5-5 is not a judge in models.json: opus')
-    r.plan(oldPlan('high-risk', [entry('claude-opus-5-5', r.git('rev-parse', 'HEAD~1'))]))
-    expect((await r.guard('--staged')).err).toContain('R8: judged sha ' + r.git('rev-parse', 'HEAD~1').slice(0, 12) + ' is not in the range')
-  })
-
-  test('an unmigrated five-section plan is still guarded through the staged path (R12)', async () => {
-    const r = repo()
-    r.plan(oldPlan('normal', [ENTRY.replace('bun test', 'test -f README.md')]))
-    expect((await r.guard()).code).toBe(0)
-    r.git('commit', '-q', '-m', 'docs(plan): old shape')
-    r.plan(oldPlan('normal', [ENTRY.replace('bun test', 'test -f README.md').replace('APPROVED', 'REQUEST_CHANGES')]))
-    const out = await r.guard()
-    expect(out.code).toBe(1)
-    expect(out.err).toContain('refused: demo Validation: entry removed or rewritten (append-only)')
-  })
-
   test('migrate in place: exactly what migrate writes is accepted without re-running old verdicts', async () => {
     const r = repo()
     const body = migrateBody(r.git('rev-parse', 'HEAD'))
@@ -1579,13 +1449,13 @@ describe('runGuard', () => {
     r.plan(oldPlan('normal', [ENTRY.replace('bun test', 'test -f README.md')]), '.monows/plans/active/old.md')
     r.git('commit', '-q', '-m', 'docs(plan): old shape')
     r.plan('', '.monows/plans/active/old.md')
-    expect((await r.guard()).err).toContain('refused: old Validation: entry removed or rewritten')
-    // A block on top of a rewritten old body would hide the rewrite from the old-shape rule.
+    expect((await r.guard()).err).toContain('refused: old block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan old')
+    // A block on top of a rewritten old body would hide the rewrite.
     const oldBody = oldPlan('normal', [ENTRY.replace('bun test', 'test -f README.md')])
     r.plan(planText(...HEAD, ...OKP).replace(/\n*$/, '\n') + oldBody.replace('APPROVED', 'REQUEST_CHANGES'), '.monows/plans/active/old.md')
     const hidden = await r.guard()
     expect(hidden.code).toBe(1)
-    expect(hidden.err).toContain('refused: old block: a block was added over a changed plan body')
+    expect(hidden.err).toContain('refused: old block: a migration keeps every old Validation, blocked and decision entry (append-only)')
   })
 
   test('round 3: typechange, unmigratable old body, runnable deletion next, close-move exemption', async () => {
@@ -1719,25 +1589,6 @@ describe('R7 proof policy', () => {
       expect(at(thrown)).toEqual([])
     }
     expect(at('cd x && ' + WV + ' && true')).toEqual(['violation'])
-  })
-
-  test('checkOldShape: an unmigrated entry the policy binds is refused with migrate as the next step', () => {
-    const out = checkOldShape(oldPlan('normal', []), oldPlan('normal', [ENTRY]), probe({ proofPolicy: () => [DOMAIN] }).env)
-    expect(out).toHaveLength(1)
-    expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' domain core; the proof set lacks class model')
-    expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
-  })
-
-  test('checkOldShape: the policy binds a plan with no lane line, or an unknown lane, and runs no proof', () => {
-    const noLane = (v: string[]): string => oldPlan('normal', v).replace('lane: normal\n', '')
-    for (const [before, after] of [[noLane([]), noLane([ENTRY])], [oldPlan('bogus', []), oldPlan('bogus', [ENTRY])]] as const) {
-      const p = probe({ proofPolicy: () => [DOMAIN] })
-      const out = checkOldShape(before, after, p.env)
-      expect(out).toHaveLength(1)
-      expect(out[0]!.rule).toContain('POLICY: changed paths match ' + POLICY_FILE + ' domain core; the proof set lacks class model')
-      expect(out[0]!.next).toBe('zhrn plan migrate --plan demo')
-      expect(p.ran).toEqual([])
-    }
   })
 
   test('checkBlock refuses an approvable gate the policy binds, names what is missing, and passes the full pair', () => {
@@ -1893,25 +1744,6 @@ describe('pilot-fixes R4: guard and wrapper gaps', () => {
     }
     // one function, not two copies: the wrapper re-exports the guard's parser
     expect(formal.parseFormalArgs).toBe(guardModule.parseFormalArgs)
-  })
-
-  test('entryWord: a judge value follows its colon after spaces or tabs only, and the first line decides', () => {
-    const full = ENTRY.replace('mode: gate', 'mode: full').replace('judge: same-session', 'judge: independent\n  - judge_model: opus\n  - judged_sha: ' + SHA)
-    const answer = (entry: string): string[] => oldRules(oldPlan('normal', []), oldPlan('normal', [entry]))
-    expect(answer(full)).toEqual([])
-    expect(answer(full.replace('judge: ', 'judge:\t `').replace('independent', 'independent`'))).toEqual([])
-    expect(answer(full.replace('judge: ', 'judge:\xa0'))).toEqual(['demo Validation build: R8: no judge: independent sub-bullet'])
-    expect(answer(full.replace('judge_model: ', 'judge_model:\xa0'))).toEqual(['demo Validation build: R8: no judge_model: sub-bullet'])
-    // G2: an empty first line decides, a later one with a value does not
-    expect(answer(full.replace('  - judged_sha:', '  - judged_sha:\n  - judged_sha:'))).toEqual(['demo Validation build: R8: no judged_sha: sub-bullet'])
-  })
-
-  test('entryPhase: an old-shape entry names its phase on a word boundary only', () => {
-    const multi = ENTRY.replace('phase `build`', 'multiphase `build`')
-    const out = oldRules(oldPlan('normal', []), oldPlan('normal', [multi]), probe({ rc: 2 }))
-    expect(out).toEqual(['demo Validation ' + multi.split('\n')[0]!.slice(0, 40) + ': proof exited 2: bun test'])
-    const ab = ENTRY.replace('phase `build`', 'phase `ab`')
-    expect(oldRules(oldPlan('normal', []), oldPlan('normal', [ab]), probe({ rc: 2 }))).toEqual(['demo Validation ab: proof exited 2: bun test'])
   })
 
   test('GIT_*: a proof the guard re-runs sees none of the caller\'s GIT_* variables', () => {

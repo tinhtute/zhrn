@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseBlock, proofSetHash } from '../../../src/plan/block'
 import { checkMessage, isConventionalSubject, prepareMessage, subjectOf, trailerLine, trailerPhase } from '../../../src/plan/trailer'
-import type { Block } from '../../../src/plan/types'
+import { ASKS, type Block } from '../../../src/plan/types'
 
 const SHA = 'a'.repeat(40)
 const H = proofSetHash({ classes: ['output'], proofs: ['bun test'] })
@@ -50,6 +50,32 @@ describe('trailer line and phase', () => {
   test('a body-only change names the first phase not done', () => {
     const lines = [...HEAD, OK('build')]
     expect(trailerPhase(block(...lines), block(...lines))).toBe('ship')
+  })
+})
+
+describe('trailer of a contract plan', () => {
+  const CONTRACT = ['until: live', 'roles: owner client']
+  const A = (ask: string, seq = 1): string => 'a: ' + ask + ' ' + seq + ' yes owner ' + SHA + ' ' + H
+  const PHASED = ['lane: normal', ...CONTRACT, ...HEAD.slice(1)]
+  for (const ask of ASKS) {
+    test('an answer names its ask: ' + ask, () => {
+      expect(trailerPhase(block(...PHASED), block(...PHASED, A(ask)))).toBe(ask)
+    })
+  }
+
+  test('a draft names "goal", on the commit that adds it and later', () => {
+    const draft = block('lane: normal')
+    expect(trailerPhase(null, draft)).toBe('goal')
+    expect(trailerPhase(draft, draft)).toBe('goal')
+    expect(trailerPhase(draft, block('lane: normal', 'abandon: ' + SHA + '\tdropped'))).toBe('abandon')
+  })
+
+  test('a lock names "goal", and the commit that adds the phases names the first one', () => {
+    const locked = block('lane: normal', ...CONTRACT, A('goal'))
+    expect(trailerPhase(block('lane: normal'), locked)).toBe('goal')
+    expect(trailerPhase(locked, locked)).toBe('goal')
+    const [p1, p2] = HEAD.slice(-2) as [string, string]
+    expect(trailerPhase(locked, block('lane: normal', ...CONTRACT, 'phase: build', 'phase: ship', A('goal'), p1, p2))).toBe('build')
   })
 })
 

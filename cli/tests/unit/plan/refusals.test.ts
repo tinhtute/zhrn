@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { formatRefusal, planFlag, REFUSALS, refuse, type RefusalName } from '../../../src/plan/refuse'
+import { formatRefusal, plain, planFlag, REFUSALS, refuse, type RefusalName } from '../../../src/plan/refuse'
 import { EXIT, type PlanContext, type Refusal } from '../../../src/plan/types'
 
 // One sample per constructor. Record<RefusalName, ...> makes tsc fail when a
@@ -7,6 +7,8 @@ import { EXIT, type PlanContext, type Refusal } from '../../../src/plan/types'
 // Worst realistic case for the 40-token cap: --plan present, the longest corpus slug, a long phase name.
 const p = planFlag('post-cutover-hardening')
 const ph = 'merge-migrate'
+/** The longest role lock takes. */
+const ROLE = 'r'.repeat(32)
 const SAMPLES: Record<RefusalName, () => Refusal> = {
   noActivePlan: () => REFUSALS.noActivePlan(),
   planAmbiguous: () => REFUSALS.planAmbiguous(['post-cutover-hardening', 'zhrn-plan-state']),
@@ -38,6 +40,24 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   alreadyMigrated: () => REFUSALS.alreadyMigrated(p),
   notMigratable: () => REFUSALS.notMigratable('p.proofs', 'phase merge-migrate has no backticked proof', 'post-cutover-hardening'),
   afterCycle: () => REFUSALS.afterCycle(ph, `zhrn plan new post-cutover-hardening ... --phase ${ph} ...`),
+  goalUnfit: () => REFUSALS.goalUnfit('line 12: R1 has no acceptance command in backticks', p),
+  lockUsage: () => REFUSALS.lockUsage('--until', 'missing, one of verified pr merged live', p),
+  alreadyLocked: () => REFUSALS.alreadyLocked(p),
+  lockAfterPhases: () => REFUSALS.lockAfterPhases(p),
+  notLocked: () => REFUSALS.notLocked(p),
+  confirmGoal: () => REFUSALS.confirmGoal(null, '0123456789ab', 'answer', ['goal', 'yes', '--by', 'owner', '--plan', 'post-cutover-hardening']),
+  mayNotAnswer: () => REFUSALS.mayNotAnswer('goal', 'client', 'owner or agent', p),
+  notAsked: () => REFUSALS.notAsked('deploy', 'verified', p),
+  noApproval: () => REFUSALS.noApproval('accept', p),
+  liveNo: () => REFUSALS.liveNo('a'.repeat(40), ROLE, p),
+  commitUnresolved: () => REFUSALS.commitUnresolved('--sha', 'a'.repeat(40)),
+  changedSince: () => REFUSALS.changedSince(['cli/src/plan/verbs.ts', 'README.md', 'a;b'], ROLE, p),
+  notOnto: () => REFUSALS.notOnto('origin/master', 'a'.repeat(40)),
+  versionCmd: () => REFUSALS.versionCmd('it exited 127, so the running commit is unknown', p),
+  checkFailed: () => REFUSALS.checkFailed(127, p),
+  noAcceptance: () => REFUSALS.noAcceptance('R12', `zhrn plan amend ${ph} --classes <c> --proof <cmd>${p}`),
+  closeEarly: () => REFUSALS.closeEarly('the plan has no phases', p),
+  laneLocked: () => REFUSALS.laneLocked('high-risk', p),
   planUnwritable: () => REFUSALS.planUnwritable('EACCES', '.monows/plans/active/post-cutover-hardening.md'),
   planLocked: () => REFUSALS.planLocked('../../../.monows/plans/active/.post-cutover-hardening.md.lock', 30, 'gate', [ph, '--verdict', 'APPROVED', '--mode', 'full', '--plan', 'post-cutover-hardening']),
 }
@@ -57,6 +77,10 @@ const WORST: [string, () => Refusal][] = [
   ['blockMalformed from 4 levels down', () => REFUSALS.blockMalformed('v.judge-model', 99999, 'x'.repeat(300), `../../../../${PATH}`)],
   ['planUnwritable from 4 levels down', () => REFUSALS.planUnwritable('EACCES', `../../../../${PATH}`)],
   ['planLocked with a 300-char proof', () => REFUSALS.planLocked(`../../../../${PATH}.lock`, 30, 'amend', [ph, '--classes', 'unit', '--proof', 'x'.repeat(300)])],
+  ['confirmGoal wrong hash', () => REFUSALS.confirmGoal('f'.repeat(12), '0123456789ab', 'answer', ['goal', 'yes', '--by', 'owner'])],
+  ['confirmGoal with long roles', () => REFUSALS.confirmGoal(null, '0123456789ab', 'lock', ['--until', 'live', '--decides', ROLE, '--accepts', ROLE, '--by', ROLE])],
+  ['versionCmd with hostile output', () => REFUSALS.versionCmd(plain('a;b\n' + 'x'.repeat(300)), p)],
+  ['commitUnresolved with a long ref', () => REFUSALS.commitUnresolved('--onto', 'x;'.repeat(200))],
   ['notMigratable long rule', () => REFUSALS.notMigratable('p.proofs', `phase ${'x'.repeat(200)} has no backticked proof`, 'post-cutover-hardening')],
 ]
 

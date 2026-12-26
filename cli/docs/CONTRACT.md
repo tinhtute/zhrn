@@ -38,7 +38,7 @@ are built with `bun build --compile`, without bytecode, and with consumer
 |---|---|
 | `install` | Projects the managed doc set (WORKFLOW, AGENTS block, PROJECT identity scaffold, ignore entries), records upstream hashes under `.zhrn/base/`, and prints a deterministic read-only brownfield report. Idempotent; exits 0. |
 | `update` | Overwrites `WORKFLOW.md`; conservatively retires allowlisted legacy procedures using recorded hashes, ownership and saved originals; writes `.monows/PROJECT.md` only when absent; replaces the marked `AGENTS.md` block unless its sha256 differs from the one recorded in `.zhrn/base/manifest.json`, in which case it prints the diff, writes nothing, and exits non-zero (`--force` replaces it). `--check [--all]` reports drift read-only and exits 1 on drift. `install`, `update` and `uninstall` migrate a pre-rename (v0.40.x) layout in the same transaction: the old state directory moves to `.zhrn/`, the old AGENTS.md markers, `.gitignore` lines and manifest key are rewritten, and the old registry folds into `$XDG_CONFIG_HOME/zhrn/repos` on the first registry write; when both state directories exist they refuse and write nothing. Other consumer files are untouched; retained retired files stop being active targets. |
-| `plan` | `zhrn plan new\|next\|gate\|amend\|close\|abandon\|block\|unblock\|status\|migrate\|base\|log\|baseline`, `guard` and `merge`: the plan state machine over the frontmatter block (`log` inserts one stamped `## Log` line and leaves the block untouched; `baseline` runs the gate commands and appends `baseline:` decision lines; `abandon --reason '<text>'` ends a plan the owner dropped, whatever its phases say, where `close` needs every phase done), dispatched from `cli/src/cli.ts` before the installer loads. `--plan <slug>` is required only when more than one plan is active. Exit 0 ok, 1 refusal (stderr `refused: <field>: <rule>; next: <command>`), 2 usage, 3 internal or git error. Commit ids in the block (`base`, the `v` judged SHA, `close`, `abandon`) are full SHA-1 (40 hex) or SHA-256 (64 hex) ids, and each must match the base's object format. |
+| `plan` | `zhrn plan new\|lock\|answer\|may-deploy\|next\|gate\|amend\|close\|abandon\|block\|unblock\|status\|migrate\|base\|log\|baseline`, `guard` and `merge`: the plan state machine over the frontmatter block (`log` inserts one stamped `## Log` line and leaves the block untouched; `baseline` runs the gate commands and appends `baseline:` decision lines; `abandon --reason '<text>'` ends a plan the owner dropped, whatever its phases say, where `close` needs every phase done; the run contract verbs are below), dispatched from `cli/src/cli.ts` before the installer loads. `--plan <slug>` is required only when more than one plan is active. Exit 0 ok, 1 refusal (stderr `refused: <field>: <rule>; next: <command>`), 2 usage, 3 internal or git error; `may-deploy` adds 4, the commit is already running. Commit ids in the block (`base`, the `v` judged SHA, the `a` answers, `close`, `abandon`) are full SHA-1 (40 hex) or SHA-256 (64 hex) ids, and each must match the base's object format. |
 | `check` | `zhrn check risk <base> <head>\|panel\|proof\|worktree`: risk facts as JSON, the check-panel merge, proof re-execution (`sh -c`, 300 s each) and a read-only verify worktree. Exit 0 ok, 1 a check failed or was refused, 2 usage or git error. |
 | `git` | `zhrn git scan\|group`: scans the staged files for secrets and risky filenames (prints `file:line`, never the value), or groups them into commit kinds. Exit: scan 0 clean, 1 hit; 2 usage or not a repository; 3 the scan could not run. |
 | `pr` | `zhrn pr state <pr>...`: one tab-separated row per PR (state, head SHA, pass/fail/pending counts by each check's latest run). Exit 0, 1 any ERROR row, 2 usage. |
@@ -46,6 +46,29 @@ are built with `bun build --compile`, without bytecode, and with consumer
 | `uninstall` | Removes managed files only. A file locally modified beyond both its base and upstream is left in place with a warning; consumer-owned bytes are never deleted (R12). |
 
 Shared flags: `--root <dir>` overrides the target repository (default: git toplevel of the working directory). The root command also registers `-v, --version`, which prints `zhrn version <v>` and exits 0.
+
+### Run contract
+
+A plan's block may hold a run contract. It adds lines to format version 1; every older block keeps its bytes.
+
+```text
+until: verified|pr|merged|live
+roles: <decides> <accepts>
+a: goal|deploy|accept|live <seq> yes|no <role> <commit id> <hash>
+```
+
+`<hash>` is the first 12 hex characters of the SHA-256 of the `until` and `roles` lines and the `## Goal` text, so an answer counts only for the Goal it was given for.
+
+- `new <slug> --lane <lane>` without a phase writes a draft. `new <slug> --phase ...` adds every phase to a draft or a locked plan, once.
+- `lock` writes `until`, `roles` and the first goal yes to a draft that has no phases. Without `--confirm <hash>` it prints the Goal, a `proof R<n>: <command>` line per acceptance command and the hash, writes nothing and exits 1. It refuses a Goal without a requirement line, a requirement without a backticked acceptance command, a leftover `<...>`, and `--by agent` without an `assumptions:` line. `answer goal` confirms a changed Goal the same way.
+- With phases, every acceptance command must be, byte for byte, a proof in a current proof set: `new`, `amend` and `close` refuse without it.
+- `until: live` alone adds stops. `close` then needs a deploy yes from the first role, an accept yes from the second, and a last live answer that is a yes, all for the current Goal, and nothing but the plan's own file may differ between the approved commits and the live one. `agent` cannot answer deploy or accept.
+- `may-deploy` reads only and holds a commit to the same rule before a deploy; `--onto <ref>` also refuses a commit that lacks `<ref>`. `answer live` runs the check itself and writes its result: nobody types that answer through the CLI. zhrn runs no deploy and no rollback, and cannot stop a deploy that does not ask.
+- `until: pr` and `until: merged` are recorded, not checked.
+
+**Answers are declared, not proven.** `--by` names a role; nothing proves who ran the command, and an `a:` line can be typed into the file by hand. An agent can write the owner's deploy yes. The line is visible in the diff; nothing else catches it.
+
+A plan without a contract behaves as before.
 
 ## Where the guarantees live now
 
@@ -62,7 +85,16 @@ reads staged bytes and trusts no marker an agent writes:
    SHA-1 or SHA-256 id in the plan base's object format).
 3. **Independent judge (full)** — a new `v` line with mode `full` and a
    `same-session` judge is rejected, on every lane.
-4. **Several active plans are allowed** — zero is a valid idle state, and a
+4. **A plan needs a block** — a commit that adds or changes a plan without a
+   `zhrn-plan` block is refused, under `active/` and `completed/`, until
+   `zhrn plan migrate` converts it. A `README.md` in either folder is not a plan.
+   Record lines (`p:`, `v:`, `a:`, `close:`, `abandon:`) are append-only; the
+   Log and Validation text is checked only while a plan is migrated.
+5. **Run contract** — the last goal answer is a yes to the Goal, `until` and
+   `roles` in the committed text, every acceptance command is a current proof,
+   each new `a:` line names a role that may give it, and a `close:` line meets
+   the rules above. An `a:` line is still declared, not proven.
+6. **Several active plans are allowed** — zero is a valid idle state, and a
    `zhrn plan` verb needs `--plan <slug>` only when more than one plan is active.
 
 Handoff absorb is playbook protocol, not a hook: close cannot `git mv`
@@ -81,7 +113,7 @@ binary. Default shape the host should own: READ files allowed; RUN TESTS
 inside a sandbox; WRITE inside the workspace; NETWORK scoped by task;
 DEPLOY and DELETE DATA require approval. zhrn authorizes only
 managed-doc `install`/`update`/`uninstall` and, via the hook, commits of
-clean Validation entries.
+plans whose new lines hold.
 
 Repository scripts:
 
@@ -92,8 +124,8 @@ Stages call `zhrn plan`, `zhrn check`, `zhrn git` and `zhrn pr`; `check` and Lan
 ## What carries the state
 
 Git-committed markdown alone: plans under `.monows/plans/{active,completed}/*.md`
-with Goal, Phases and Verification, append-only Log and Validation, and
-Current State and Next Action sections; ADRs under
+with the `zhrn-plan` block and the Goal, Phases and Verification, append-only
+Log and Validation, and Current State and Next Action sections; ADRs under
 `docs/decisions/`; session memory as plain files under `docs/memory/`
 (convention). The twelve canonical procedures live under
 `skills/stages/<stage>/references/` and are independently installed into

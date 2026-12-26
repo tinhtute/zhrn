@@ -142,6 +142,14 @@ function entryProofs(subs: string[]): string[] {
   return subs.map((sub) => sub.match(/^\s{2,}- `([^`]+)`/)).filter((match) => match !== null).map((match) => match[1] as string)
 }
 
+/** The old text holds no phase and no verdict, in any spelling, and body keeps its decision and blocked entries whole: `zhrn plan new` may write the block over it. */
+export function noHistory(text: string, body: string): boolean {
+  if (/phase_slug|verdict\W*[:|]/i.test(text) || readOld(text).entries.length > 0) return false
+  // An entry runs to the next line at the left edge. A Goal line that only speaks of a decision is no entry.
+  const entries = text.split(/\n(?=\S|\s*\n)/).filter((entry) => /^\W*(?:\d{4}-\d\d-\d\d.*\b)?(?:decision|blocked)\b/im.test(entry))
+  return entries.every((entry) => `\n${body}\n`.includes(`\n${entry.replace(/\n+$/, '')}\n`))
+}
+
 /** Builds the block from an old-shape plan. Throws MigrateError when no valid block can be built. */
 export function planMigration(text: string): Migration {
   const existing = readPlan(text)
@@ -260,7 +268,7 @@ export function planMigration(text: string): Migration {
 
   const cycle = afterCycle(phases)
   if (cycle !== null) throw new MigrateError('after', `depends_on cycle through ${cycle}`)
-  const block: Block = { version: 1, lane: laneValue, base, phases, records: [...sets.values(), ...vLines] }
+  const block: Block = { version: 1, lane: laneValue, base, contract: null, phases, records: [...sets.values(), ...vLines] }
   return { text: serializeBlock(block) + text, block, issues }
 }
 

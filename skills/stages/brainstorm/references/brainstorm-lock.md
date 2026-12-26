@@ -1,13 +1,9 @@
 # Playbook: brainstorm (lock and refine)
 Loaded by [brainstorm.md](brainstorm.md) for `lock` and `refine`.
 ## Plan Skeleton
-A lock writes exactly this shape; the pre-commit guard parses its headings and `lane:`/`phase_slug:`/`status:`/`lifecycle_status:`, so never rename them.
+`zhrn plan new {slug} --lane <lane>` writes a draft: the `zhrn-plan` block, which only `zhrn plan` writes, and a title line. Write this shape under the block, with no second frontmatter, and never rename its headings: the verbs read `## Goal` and `## Log` by name. The guard refuses to add or change a plan without a block.
 
 ```markdown
----
-status: active
-lane: normal
----
 # <Title>
 
 ## Goal
@@ -15,8 +11,9 @@ lane: normal
 - success_signal: <measurable check that proves the outcome>
 - actors: <who uses or is affected by the change>
 - authority: <owner decision, spec, or source files>
+- assumptions: <what you assumed without asking, or none>
 - requirements:
-  - R1: <falsifiable requirement> | acceptance: <how it is verified> | source: <authority>
+  - R1: <falsifiable requirement> | acceptance: `<command>` | source: <authority>
 - non-goals:
   - NG1: <explicit exclusion>
 
@@ -44,16 +41,33 @@ For `normal`, write the phase too and route straight to `work`:
   status: planned
   - goal: R1, R2 | depends_on: none
   - surfaces: <touched> | avoided: <untouched>
-  - phase check: `<each requirement's acceptance command>`
+  - phase check: `<each requirement's acceptance command, copied unchanged>`
 ```
 
 with `exact_next_action: work full phase main`. Each later section belongs to its stage. `## Log` is the sole task execution-status source. Once lock (normal) or `to-plan` (high-risk) defines phases and tasks, those definitions are immutable: a refine never alters them or resets history.
+## The Run Contract
+The lock records the Goal by its hash, how far the run goes, who decides and who accepts. A draft gets it once, before its phases. A plan whose phases came first has no contract and can never get one: it works as before, its Goal is not bound, and `close` asks only for the gates.
+
+- `--until verified|pr|merged|live`: the last state the owner asked for; the request does not say → ask. Only `live` adds stops, a deploy yes, an accept yes and a live check (`handoff.md` § Runs Until Live); nothing checks that a run reached `pr` or `merged`.
+- `--decides <role> --accepts <role>`: who says yes to the Goal and the deploy, and who accepts the result; one person may hold both (`owner owner`). A role is a lower-case word, never `agent`.
+- `--by <role>|agent`: who confirms the Goal. `agent` only when the request is clear, and the Goal then needs its `assumptions:` line. Two readings that would give different results → ask the owner first, every question in one round, and confirm with `--by <the decides role>`.
+
+`zhrn plan lock --until pr --decides owner --accepts owner --by owner` prints the Goal, the contract and their hash, writes nothing and exits 1. The `proof R<n>:` lines are the only commands that must pass before the close: one of the Goal that is missing there would never run, so fix its line first. Read what it printed, or show it to the owner and wait for the yes, then run the same command with `--confirm <hash>`. Any later byte changed in the Goal needs a new yes.
+
+`--by` is a declaration, not a proof: the CLI checks the role's name, not who typed it, so an agent can type an answer under the owner's role. The line shows in the diff. Never write a yes the owner did not give.
 ## Steps
 Before step 4 (in `brainstorm.md`) asks its boundary questions, diagnose the Goal against the `poteto` skill's brief card, `references/brief.md`: ask its diagnosis question for each missing element rather than a general clarification.
 
 5. **Slug** — short and stable. The canonical active path is `.monows/plans/active/{slug}.md`; never a second file for the same work.
 6. **Project identity** — IF `.monows/PROJECT.md` is absent → copy `cli/docs/embedded/templates/project.identity.md` (consumer repo: `zhrn install`). Answer every question; the lock never completes while a `<...>` remains.
-7. **Lock** — IF the active plan holds a `wayfinder` `## Map` whose every `Q` line is `decided` or `out-of-scope` and no `fog:` line remains → lock that file in place: keep `## Map` as the decision record, derive requirements from its decisions (`source: Q<n>`), and write the rest of the skeleton above (the lane's phase and `exact_next_action:`). Otherwise, IF a non-empty active plan already covers this work → stop and name it; a plan for other work does not block. Write the skeleton with the lane and `## Goal` filled.
-8. **Refine** — edit only `## Goal` (lane changes need approval); update `.monows/PROJECT.md` IF what the project is or how it is verified changed.
-9. **Self-review** — no `<...>` left; requirements numbered, falsifiable, each with `acceptance:` naming at least one backticked command before `| source:`; `success_signal:` checkable; Goal parts agree. The pre-commit PLAN-SHAPE guard rejects an active plan whose `## Goal` lacks `outcome:`, `success_signal:` or `authority:`, or whose `R<n>:` line has no backticked acceptance command.
-10. **Review gate** — show the plan path, the answered `.monows/PROJECT.md`, and a decision summary; wait for approval before the next stage, unless the user already asked to proceed, scope is bounded, and nothing destructive, outward-facing, or undecided remains.
+7. **Draft** — IF the active plan holds a `wayfinder` `## Map` whose every `Q` line is `decided` or `out-of-scope` and no `fog:` line remains → work in that file: keep `## Map` as the decision record, derive requirements from its decisions (`source: Q<n>`), and write the rest of the skeleton above (the lane's phase and `exact_next_action:`). Otherwise, IF a non-empty active plan already covers this work → stop and name it; a plan for other work does not block. Run `zhrn plan new {slug} --lane <lane>` (over a file with no block it adds the block and keeps the text) and write the skeleton with `## Goal` filled. Until step 11 the block's `lane:` may still change, by hand (with approval).
+8. **Refine** — edit only `## Goal`; update `.monows/PROJECT.md` IF what the project is or how it is verified changed. Lane, `until` and roles stay as locked; another lane or end → `handoff` abandons this plan and a new one starts.
+9. **Self-review** — no `<...>` left; under `requirements:` only `  - R<n>:` items, a wrapped line indented four spaces; requirements falsifiable, each with `acceptance:` naming at least one backticked command before `| source:`; `success_signal:` checkable; Goal parts agree. In `acceptance:` put nothing but commands in backticks: each span becomes a proof (`check-validation.md` § Proof re-execution contract, in the `check` skill). The lock refuses a Goal with no `R<n>:` line, an `R<n>:` with no backticked command, or a leftover `<...>`; whether `outcome:`, `success_signal:` and `authority:` are there and make sense is yours to check.
+10. **Review gate** — show the plan path, the answered `.monows/PROJECT.md`, and a decision summary; wait for approval before step 11, unless the user already asked to proceed, scope is bounded, and nothing destructive, outward-facing, or undecided remains.
+11. **Lock** — confirm the contract (§ The Run Contract). `normal` → then add the phase, each acceptance command copied unchanged into its own `--proof`; `zhrn plan new` runs them once at HEAD for `base:`, so a failure there is expected, and refuses a missing one. `high-risk` → `to-plan` adds the phases.
+
+    ```bash
+    zhrn plan new {slug} --phase main --classes output,unit --proof '<acceptance of R1>' --proof '<acceptance of R2>'
+    ```
+
+    `refine` on a locked plan → a new goal yes instead: `zhrn plan answer goal yes --by <role>|agent` prints the Goal and its hash like the lock, and `--confirm <hash>` writes the yes. A new or changed acceptance command goes into a proof in the same commit, or the guard refuses it: `zhrn plan amend <phase> --classes <c> --proof '<cmd>'...`, listing every proof the phase keeps.

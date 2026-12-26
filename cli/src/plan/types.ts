@@ -24,6 +24,14 @@ export type Mode = (typeof MODES)[number]
 export const JUDGES = ['independent', 'same-session'] as const
 export type Judge = (typeof JUDGES)[number]
 
+/** How far a run goes. */
+export const UNTIL = ['verified', 'pr', 'merged', 'live'] as const
+export type Until = (typeof UNTIL)[number]
+
+/** What an `a` line answers; `live` is the check after the deploy. */
+export const ASKS = ['goal', 'deploy', 'accept', 'live'] as const
+export type Ask = (typeof ASKS)[number]
+
 /** In canonical order: a `p` line lists its classes in this order, each once. */
 export const PROOF_CLASSES = ['output', 'unit', 'integration', 'property', 'model', 'proof'] as const
 export type ProofClass = (typeof PROOF_CLASSES)[number]
@@ -38,6 +46,13 @@ export interface Base {
   /** 40 or 64 lowercase hex characters. */
   sha: string
   rc: number
+}
+
+/** `until: <until>` and `roles: <decides> <accepts>`: the run contract. Roles, never a person; `agent` is neither. */
+export interface Contract {
+  until: Until
+  decides: string
+  accepts: string
 }
 
 /** `phase: <name>` and its optional `after: <name> <p1>,<p2>` line (Q17). */
@@ -81,6 +96,21 @@ export interface VLine {
   proofHash: string | null
 }
 
+/** `a` line: one answer to one ask of the contract. The highest seq of an ask wins. */
+export interface AnswerLine {
+  kind: 'a'
+  ask: Ask
+  /** Per ask; starts at 1. */
+  seq: number
+  answer: 'yes' | 'no'
+  /** The role that answered, or `agent`. */
+  by: string
+  /** The commit it is about; 40 or 64 lowercase hex characters. */
+  sha: string
+  /** contractHash() when the line was written. */
+  contractHash: string
+}
+
 /** `close: <sha>`: written once by `close`; a block with one is closed. */
 export interface CloseLine {
   kind: 'close'
@@ -104,7 +134,7 @@ export type EndLine = CloseLine | AbandonLine
 export const END_WORD = { close: 'closed', abandon: 'abandoned' } as const
 
 /** A line a verb appends after `new`. */
-export type BlockRecord = ProofSet | VLine | EndLine
+export type BlockRecord = ProofSet | VLine | AnswerLine | EndLine
 
 export interface Block {
   /** The `zhrn-plan: 1` marker; old-shape frontmatter has none. */
@@ -112,9 +142,10 @@ export interface Block {
   lane: Lane
   /** Null until `new` has run the proofs on HEAD. */
   base: Base | null
-  /** In declaration order. */
+  contract: Contract | null
+  /** In declaration order; empty in a draft and in a locked plan before its phases. */
   phases: Phase[]
-  /** Every `p`, `v`, `close` and `abandon` line in file order (append order, or (phase, seq) after a merge). */
+  /** Every `p`, `v`, `a`, `close` and `abandon` line in file order (append order, or (phase, seq) after a merge). */
   records: BlockRecord[]
 }
 
@@ -167,6 +198,9 @@ export const PLAN_VERBS = [
   'base',
   'baseline',
   'log',
+  'lock',
+  'answer',
+  'may-deploy',
 ] as const
 export type VerbName = (typeof PLAN_VERBS)[number]
 
@@ -174,8 +208,8 @@ export type VerbName = (typeof PLAN_VERBS)[number]
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 
-/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/abandon/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line. `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
-export const WRITING_VERBS = ['gate', 'amend', 'close', 'abandon', 'block', 'unblock', 'base', 'log'] as const
+/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/abandon/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line, lock writes the contract and its first answer, answer appends one line (a live answer takes the lock itself, around its writes). `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
+export const WRITING_VERBS = ['gate', 'amend', 'close', 'abandon', 'block', 'unblock', 'base', 'log', 'lock', 'answer'] as const
 export type WritingVerb = (typeof WRITING_VERBS)[number]
 
 export const FLAG_PLAN = '--plan'

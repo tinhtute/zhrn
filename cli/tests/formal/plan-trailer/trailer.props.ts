@@ -5,6 +5,7 @@
 import { array, constant, oneof, property, record, stringMatching, tuple } from 'fast-check'
 import type * as Trailer from '../../../src/plan/trailer'
 import type { Prop } from '../_lib/fc'
+import { answerArb, contractBlockArb } from '../plan-block/block.props'
 
 type M = Pick<typeof Trailer, 'prepareMessage' | 'checkMessage'>
 
@@ -27,5 +28,25 @@ export function trailerProps(m: M): Record<string, Prop> {
     nonVacuous: property(array(tuple(message, trailers), { minLength: 50, maxLength: 50 }), (batch) =>
       batch.some(([msg, ts]) => m.prepareMessage(msg, ts) !== msg) && batch.some(([msg, ts]) => msg.includes(SCISSORS) && m.prepareMessage(msg, ts) !== msg),
     ),
+  }
+}
+
+const open = contractBlockArb.map((b) => ({ ...b, records: b.records.filter((r) => r.kind !== 'close' && r.kind !== 'abandon') }))
+
+export function nameProps(m: Pick<typeof Trailer, 'trailerPhase'>): Record<string, Prop> {
+  return {
+    // The commit that adds an answer names its ask, with phases or without.
+    answerNamesAsk: property(open, answerArb, (b, a) => m.trailerPhase(b, { ...b, records: [...b.records, { ...a, seq: 99 }] }) === a.ask),
+    // Any other commit names "goal" exactly while the plan has no phases, and then a phase.
+    goalBeforePhases: property(open, (b) => {
+      const name = m.trailerPhase(b, b)
+      return b.phases.length === 0 ? name === 'goal' : b.phases.some((p) => p.name === name)
+    }),
+    // The commit that plans the phases of a locked plan names the first one.
+    firstPhase: property(open, (b) => {
+      const locked = { ...b, phases: [], records: b.records.filter((r) => r.kind === 'a') }
+      const planned = { ...b, records: b.records.filter((r) => r.kind !== 'v') }
+      return b.phases.length === 0 || m.trailerPhase(locked, planned) === b.phases[0]?.name
+    }),
   }
 }
