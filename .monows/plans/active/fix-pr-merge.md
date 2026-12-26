@@ -41,5 +41,6 @@ p: rule 1 output,unit,integration,property	cd cli && bun test tests/unit/pr/may-
     - T1 the flag, its tests and the texts (owner: coordinator) — check: `bash scripts/ci/test-autonomous-run.sh --merge` — stop_if: a requirement needs `cli/src/plan`
 
 ## Log
+- 2026-12-26T10:41:23Z — rule — decision — independent review of bf2f2fd6: APPROVED, 6 minor (texts and tests); fixed, so the new head is judged again
 
 ## Validation
