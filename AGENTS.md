@@ -58,8 +58,8 @@ bash scripts/ci/test-plan-consumer.sh && bash scripts/ci/test-plan-merge.sh && b
 # [local] Before/after measurement: bench-plan.sh --check covers the replay fixtures, `--check effort` and `--check tokens` build zhrn from cli/
 bash scripts/ci/bench-plan.sh --check && bash scripts/ci/bench-plan.sh --check effort && bash scripts/ci/bench-plan.sh --check tokens
 
-# [CI] Formal domains `installer` and `risk` of .monows/proof-policy.json: their checks pass, fail on a broken copy, and their records agree — .github/workflows/cli-ci.yml, job `formal-domain`
-for d in installer risk; do for m in --record --clean --broken; do bash scripts/ci/test-formal-domain.sh $m $d || break 2; done; done
+# [CI] Formal domains `installer`, `risk` and `run-flow` of .monows/proof-policy.json: their checks pass, fail on a broken copy, and their records agree — .github/workflows/cli-ci.yml, job `formal-domain`
+for d in installer risk run-flow; do for m in --record --clean --broken; do bash scripts/ci/test-formal-domain.sh $m $d || break 2; done; done
 
 # [local] Formal pilot: each fast-check and TLA-ts check under cli/tests/formal and its broken variant, within 240 s; `--check-report` checks .monows/research/tla-ts/README.md (CI runs only the modules of the formal domains)
 bash scripts/ci/test-formal-pilot.sh && bash scripts/ci/test-formal-pilot.sh --check-report

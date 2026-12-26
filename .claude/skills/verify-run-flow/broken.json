@@ -1,0 +1,6 @@
+{
+  "file": "cli/src/plan/contract.ts",
+  "from": "(['goal', 'deploy', 'accept', 'live'] as const)",
+  "to": "(['goal', 'deploy', 'accept'] as const)",
+  "shows": "run-flow/flow.tlats (violation)"
+}

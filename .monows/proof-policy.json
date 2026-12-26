@@ -34,6 +34,21 @@
         "bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index",
         "bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts"
       ]
+    },
+    {
+      "name": "run-flow",
+      "globs": [
+        "cli/src/plan/**",
+        "cli/tests/formal/run-flow/**",
+        "cli/tests/formal/plan-*/**",
+        "cli/tests/formal/_lib/**",
+        "scripts/ci/test-formal-pilot.sh"
+      ],
+      "class": "model",
+      "checks": [
+        "bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'",
+        "bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts"
+      ]
     }
   ]
 }
