@@ -92,7 +92,7 @@ zhrn plan answer live --plan "$slug" --sha "$sha" --version-cmd "$version_cmd" -
 - `zhrn pr may-merge` decides, it does not enforce. GitHub blocks a merge only where a required check does; elsewhere the run relies on the coordinator asking.
 - `--fix` is declared too: nothing checks that the PR is a fix and not the job itself. `zhrn` refuses it only on a plan `until: live`. Nothing checks either whether a merge to the base deploys by itself; the run relies on the answer from step 1.
 - App verify and formal checks are read from the classes of the judged proof set. The guard in the hook and in CI reruns those proofs; `may-merge` does not.
-- `zhrn` counts only a deploy that asked `may-deploy --start`, as [§ Deploy](#deploy) does. One run any other way leaves no record.
+- `zhrn` counts only a deploy that asked `may-deploy --start`, as [§ Deploy](#deploy) does. One run any other way leaves no record, and neither does a merge that deploys by itself: that deploy has used the yes, so ask for a new one before the next.
 - An unattended run cannot log in, grant a permission or do the customer's side. It reports those with the exact command.
 
 Reply: how far the run got against `until`; the exit condition and its last result; each PR with its link, live `gh` state and verdict SHA; what was merged and deployed, and the live check; retries, decisions, stand-ins used and follow-ups; and the one thing waiting on the owner, with its command.

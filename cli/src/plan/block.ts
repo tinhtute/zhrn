@@ -33,7 +33,7 @@
 //   <name>         [a-z0-9][a-z0-9-]*, unique among phase lines
 //                  with a contract, no phase is named after an <ask>: the commit trailer names either
 //   <seq>          1 or more, no leading zero; unique per (p|v, phase) and per (a, ask)
-//   <ask>          goal|deploy|accept|live
+//   <ask>          goal|deploy|accept|deploying|live
 //   <contract-hash>   contractHash() of model.ts when the answer was given
 //   <classes>      output|unit|integration|property|model|proof joined by ",", in that order, each once
 //   <cmd>          a proof command: printable ASCII, no tab, no leading or trailing space
