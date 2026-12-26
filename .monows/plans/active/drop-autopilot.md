@@ -40,5 +40,6 @@ p: drop 1 output,unit,integration	test ! -e skills/poteto/playbooks/autopilot.md
     - T1 delete, credit, rule and its check (owner: coordinator) — check: `bash scripts/ci/test-skill-scripts.sh` — stop_if: a live text still needs the old file
 
 ## Log
+- 2026-12-26T10:09:04Z — drop — decision — independent review of ab4025c9: REQUEST_CHANGES, 1 major (a fix PR that waits for the owner is a second stop the text denied), 4 minor; all fixed
 
 ## Validation

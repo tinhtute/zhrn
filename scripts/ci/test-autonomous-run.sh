@@ -240,17 +240,17 @@ mode_live() {
   play Deploy || die "a commit that already runs was not just checked: $(cat "$OUT")"
   [ "$(grep '^a: live ' "$plan_file" | tail -1 | cut -d' ' -f4)" = yes ] || die "no live yes after the second check"
   zhrn plan close || die "the run does not close after a live yes"
-  # The check fails on a commit that already ran: the version before it is not known, so nothing was rolled back.
-  ship_ready
-  sh deploy.sh "$sha"
-  live_check='exit 1' rollback=true
-  play Deploy && die "a bad version that already ran passed" || [ $? = 3 ] || die "a bad version still runs and reads as rolled back: $(cat "$OUT")"
   ship_ready
   live_check='exit 1'
   if play Deploy; then die "a bad deploy passed"; fi
   grep -q "^a: live 1 no agent $sha " "$plan_file" || die "no live no for $sha"
   [ "$(running)" = "$old" ] || die "running $(running) after a bad deploy, want $old"
   if zhrn plan close 2>/dev/null; then die "the run closes after a live no"; fi
+  # The check fails on a commit that already ran: the version before it is not known, so nothing was rolled back.
+  ship_ready
+  sh deploy.sh "$sha"
+  live_check='exit 1' rollback=true
+  play Deploy && die "a bad version that already ran passed" || [ $? = 3 ] || die "a bad version still runs and reads as rolled back: $(cat "$OUT")"
   # A rollback that fails, does nothing, takes the service down, or restores it but reports a failure.
   # shellcheck disable=SC2016 # the rollback reads MARKER itself
   for broken in false true 'rm "$MARKER"' 'printf "%s\n" "$old" >"$MARKER"; exit 1'; do
