@@ -39,7 +39,7 @@
 - People are still needed for logins, permissions and work on the customer's side.
 
 ## Packages instead of our own code
-Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`. **Dropped by ní on 27 Dec 2026:** `picomatch` and the lock on Effect core. zhrn keeps its own code for both, so it has two runtime dependencies, not three; `modules.md` holds the reasons. The saving estimated below did not come: `cli/src` has 11,128 lines.
+Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`. **Dropped by ní on 27 Dec 2026:** `picomatch` and the lock on Effect core. zhrn keeps its own code for both, so it has two runtime dependencies, not three; `modules.md` holds the reasons. The rewrites took out about 1,100 lines, not 1,500, and code added before them used that up: `cli/src` has 11,128 lines.
 
 | Own code | Replaced by |
 |---|---|
