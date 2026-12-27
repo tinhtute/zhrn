@@ -11,7 +11,7 @@ metadata:
 - Outcome: a rough question becomes one defensible recommendation whose weakest assumption is named.
 - Done when: the goal, constraints, chosen direction, the rejected alternative and why, the most fragile assumption, and the next step are stated; nothing load-bearing is silently assumed.
 - Evidence: repo state, docs and ADRs under `docs/decisions/`, live config values, primary-source docs, and explicit user preferences. Memory is a lead to re-verify, never evidence.
-- Writes: **none** — no code, plan, or report. Keep a result via `brainstorm lock`; an approved build goes to `to-plan` or `work`.
+- Writes: **none** — no code, plan, or report; a scratchpad prototype is none of these. Keep a result via `brainstorm lock`; an approved build goes to `to-plan` or `work`.
 
 ## Modes
 Resolve from a leading subcommand, else the request.

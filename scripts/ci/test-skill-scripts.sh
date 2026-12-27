@@ -449,10 +449,19 @@ sharpen_text=$(cat "$root/skills/reason/sharpen/SKILL.md")
 has "sharpen asks one question with two options" "$sharpen_text" 'ask one question with two options and stop until it is answered: **build A**, or **research a deeper A first**'
 has "sharpen gives no invented time" "$sharpen_text" '"no measured runs yet"'
 has "sharpen still only rewrites" "$sharpen_text" "Authorization: rewrite only."
+has "sharpen does not ask for the goal twice" "$sharpen_text" 'do not ask for the goal again'
+has "sharpen skips the question for a bounded change" "$sharpen_text" 'when the task is one bounded change, which is A'
+has "sharpen sends an unclear requirement to unclear.md" "$sharpen_text" '[references/unclear.md](references/unclear.md) first'
+has "a yes to the rewrite does not start the playbook again" "$(cat "$root/skills/poteto-mode/playbooks/sharpen.md")" 'A yes to a rewrite that exists starts at step 4.'
+has "think prototypes in the scratchpad only" "$(cat "$root/skills/reason/think/SKILL.md")" "a prototype inside the project needs the user's go-ahead"
+has "unclear.md writes nothing into the project" "$(cat "$root/skills/reason/sharpen/references/unclear.md")" 'no prototype, model or package goes into the project'
 has "sharpen: never build the deeper version unasked" "$sharpen_text" "never build the deeper version without the user's yes to the rewrite"
 brainstorm_text=$(cat "$root/skills/stages/brainstorm/references/brainstorm.md")
 has "brainstorm asks only when two readings differ" "$brainstorm_text" "Ask only when two readings of the request would give different results: every question in one round"
 has "brainstorm writes its assumptions and goes on" "$brainstorm_text" 'write what you assumed under its `assumptions:`, and go on without a question'
+lock_text=$(cat "$root/skills/stages/brainstorm/references/brainstorm-lock.md")
+has "the lock fills a missing element instead of asking" "$lock_text" 'fill a missing element yourself and write it under `assumptions:`'
+has "the lock takes build A as the yes" "$lock_text" '("build A" from `sharpen` counts)'
 has "brainstorm sends an unclear requirement to unclear.md" "$brainstorm_text" 'references/unclear.md'
 has "unclear.md asks one question per conflict, once" "$(cat "$root/skills/reason/sharpen/references/unclear.md")" "One question per conflict, all in one round"
 same "unclear.md pins the version of the checker" "$(grep -cE 'npm install tla@[0-9]+[.][0-9]+[.][0-9]+`' "$root/skills/reason/sharpen/references/unclear.md")" 1
