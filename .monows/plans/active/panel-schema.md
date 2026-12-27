@@ -1,0 +1,45 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: b59f5915ddd3aff9b1eb50e375644f85d1fdb625 rc=0
+until: merged
+roles: owner owner
+phase: schema
+a: goal 1 yes agent b59f5915ddd3aff9b1eb50e375644f85d1fdb625 b85c0086da32
+p: schema 1 output,unit,integration,property,model	cd cli && bun test tests/unit/check	cd cli && bun tests/replay/panel-base.ts 20000	bash scripts/ci/test-zhrn-ts.sh --release	bash scripts/ci/test-behaviour-list.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-panel
+---
+# panel-schema
+
+## Goal
+- outcome: `zhrn check panel` checks the shape of a reviewer report with Effect Schema instead of hand-written checks, and gives the same verdict, exit code and merged findings as before.
+- success_signal: 20,000 generated panels and the 11 recorded goldens give the old answer, except the reason texts listed in R2.
+- actors: the check skill, which merges reviewer reports with `zhrn check panel`; whoever installs a release binary.
+- authority: `.monows/research/zhrn-autopilot-fde/prs/01c-packages.md` rewrite 4 on branch `feat/full-rewrite`, which names the package, its version and the `bad report: …` texts; the owner, 2026-12-27, agreed to reuse draft #471 for it and that this PR merges once an independent reviewer approves and CI is green.
+- assumptions:
+  - the licence of `effect` goes into every release archive, because the binary bundles part of it.
+- requirements:
+  - R1: a report the schema accepts is printed as it was written, with its extra keys, key order and number spelling; only `check panel` loads Effect | acceptance: `cd cli && bun test tests/unit/check` | source: rewrite 4
+  - R2: against the version before, verdict, stdout and exit code are the same, except the reasons for a missing or non-text status, for tokens, and for a bad finding, which become `bad report: …` | acceptance: `cd cli && bun tests/replay/panel-base.ts 20000` | source: rewrite 4
+  - R3: `effect` is pinned to exactly 4.2.2, and each release archive holds its licence | acceptance: `bash scripts/ci/test-zhrn-ts.sh --release` | source: rewrite 4, runtime dependencies
+- non-goals:
+  - NG1: Effect in any other command, or anywhere in `zhrn plan`.
+  - NG2: a change of an exit code or a verdict.
+  - NG3: publishing a release.
+
+## Phases and Verification
+- approach: Schema checks the decoded values, one part at a time and in the old order, so the first reason stays the same one; the raw text of the report is what gets printed. Rejected: printing the decoded value, because that drops extra keys and changes their order.
+- at once: none; files: writer → all.
+- agent time: general-purpose, p50 22 min over 7 runs.
+- risks: a case the generator does not reach differs → the comparison also has to catch two planted faults, and the formal check of the panel runs on the real code.
+- recovery: revert the commit.
+- phase_slug: `schema`
+  - goal: R1, R2, R3 | depends_on: none
+  - surfaces: `cli/src/check/panel.ts`, `cli/package.json`, `cli/bun.lock`, `cli/NOTICE.md`, `cli/scripts/release.ts`, `cli/tests/**`, `scripts/ci/test-install-zhrn.sh`, `.monows/research/tla-ts/README.md`, `CHANGELOG.md`
+  - escalate_when: a verdict, an exit code or an unlisted reason changes.
+  - tasks:
+    - T1 check reports with Schema and ship the licence (owner: writer) — check: `cd cli && bun tests/replay/panel-base.ts 20000` — stop_if: another command loads Effect
+
+## Log
+- 2026-12-27T06:14:34Z — schema — decision — comparison with the version before, 20000 generated panels and 11 goldens: no difference outside the listed reasons, both planted faults caught. proof.test.ts now reads a killed child that nobody has collected yet as ended: as root in a container the old check failed on master too.
+
+## Validation

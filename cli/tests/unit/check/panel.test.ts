@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { panel, PyCrash, runPanel } from '../../../src/check/panel'
+import { panel, runPanel } from '../../../src/check/panel'
 import { CLI, CLI_ROOT, FIXTURES, replayEnv } from './replay'
 
 // Golden parity for `zhrn check panel` against the retired panel-merge script
@@ -117,29 +117,28 @@ describe('zhrn check panel: panel-merge golden parity', () => {
   }, 30000)
 })
 
-// The retired panel-merge fixture test asserted nothing beyond what the 11 goldens hold
-// (each of its tests was one golden). These pin the Python semantics the goldens
-// do not exercise; expected bytes were checked against the retired panel-merge script (Python 3.15).
-describe('zhrn check panel: Python semantics', () => {
-  test('tokens: a float is "tokens missing", a bool counts as an int', () => {
+// These pin what the 11 goldens do not exercise: how a report's values are judged and
+// printed. The bytes come from the retired panel-merge script, except the `bad report:` reasons.
+describe('zhrn check panel: report values', () => {
+  test('tokens: a float is a bad report, a bool counts as an integer', () => {
     const got = run([report('r1', [], { tokens: 100.0 }).replace('"tokens":100', '"tokens":100.0'), report('r2', [], { tokens: true })])
     const doc = JSON.parse(got.stdout)
-    expect(doc.rejected).toEqual([{ reviewer: 'r1', reason: 'tokens missing' }])
+    expect(doc.rejected).toEqual([{ reviewer: 'r1', reason: 'bad report: Expected bigint | boolean at ["tokens"]' }])
     expect(doc.tokens).toBe(1)
     expect(got.stderr).toBe('panel: degraded (1/2)\n')
   })
 
-  test('status reasons use Python str(): None, True, lists', () => {
+  test('a status that is not text is a bad report', () => {
     const noStatus = JSON.stringify({ reviewer: 'r1', base_sha: BASE, head_sha: HEAD, tokens: 1 })
     const got = run([noStatus, report('r2', [], { status: true }), report('r3').replace('"status":"ok"', '"status":["a", 1, null, 1.5e16, "it\'s", {"k": -0.0}]')])
     expect(JSON.parse(got.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual([
-      'status: None',
-      'status: True',
-      "status: ['a', 1, None, 1.5e+16, \"it's\", {'k': -0.0}]",
+      'bad report: Missing key at ["status"]',
+      'bad report: Expected string at ["status"]',
+      'bad report: Expected string at ["status"]',
     ])
   })
 
-  test('unreadable reports name the Python exception class', () => {
+  test('unreadable reports keep the reasons the retired script gave', () => {
     const { dir, paths } = writeReports(['{"a": 1,}', null, '\xff'.replace('\xff', ''), '[1]'])
     writeFileSync(paths[2] as string, Buffer.from([0xff, 0xfe]))
     mkdirSync(join(dir, 'sub'))
@@ -157,7 +156,7 @@ describe('zhrn check panel: Python semantics', () => {
     ])
   })
 
-  test('a BOM-prefixed report is a JSONDecodeError, as in Python', () => {
+  test('a BOM-prefixed report is a JSONDecodeError', () => {
     const got = run(['﻿' + report('r1')])
     expect(JSON.parse(got.stdout).rejected).toEqual([{ reviewer: '<DIR>/r0.json', reason: 'unavailable: JSONDecodeError' }])
   })
@@ -201,9 +200,12 @@ describe('zhrn check panel: Python semantics', () => {
   test('bad findings and findings without file or requirement are rejected', () => {
     const f = { axis: 'Spec', file: '', severity: 'major', evidence: 'e' }
     const got = run([report('r1', [{ ...f, axis: 'Other' }]), report('r2', [f]), report('r3', [{ ...f, req_id: 'R1' }])])
-    expect(JSON.parse(got.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual(['bad finding', 'finding without file or requirement'])
+    expect(JSON.parse(got.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual([
+      'bad report: Expected "Spec" | "Standards" at ["axis"] in finding 0',
+      'bad report: Expected a file, or a req_id on the Spec axis in finding 0',
+    ])
     const proto = run([report('r1', [{ ...f, req_id: 'R1', severity: 'constructor' }]), report('r2', [{ ...f, req_id: 'R1', severity: 'toString' }])])
-    expect(JSON.parse(proto.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual(['bad finding', 'bad finding'])
+    expect(JSON.parse(proto.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual(Array(2).fill('bad report: Expected "critical" | "major" | "minor" at ["severity"] in finding 0'))
   })
 
   test('ordering compares file names by code point', () => {
@@ -212,10 +214,13 @@ describe('zhrn check panel: Python semantics', () => {
     expect(JSON.parse(got.stdout).findings.map((x: { file: string }) => x.file)).toEqual(['b', '￿', '😀'])
   })
 
-  test('a finding that is not an object crashes, as the script does', () => {
-    expect(() => run([report('r1', ['x' as unknown as object])])).toThrow(PyCrash)
+  test('findings nothing can iterate or order throw, which the CLI turns into exit 3', () => {
+    expect(() => run([report('r1', ['x' as unknown as object])])).toThrow('finding 0 is not an object')
     const f = { axis: 'Standards', file: 'a', line_start: 1, line_end: 'x', severity: 'major', evidence: 'e' }
-    expect(() => run([report('r1', [f]), report('r2', [f])])).toThrow("can only concatenate str (not \"int\") to str")
+    expect(() => run([report('r1', [f]), report('r2', [f])])).toThrow('a finding has a line that is not a number')
+    const { dir, paths } = writeReports([report('r1', ['x' as unknown as object])])
+    const r = spawnSync(process.execPath, [CLI, 'check', 'panel', '--base', BASE, '--head', HEAD, '--budget', '1000', ...paths], { cwd: dir, env: replayEnv(), encoding: 'utf8' })
+    expect([r.status, r.stdout, r.stderr]).toEqual([3, '', 'error: finding 0 is not an object\n'])
   })
 })
 
@@ -275,6 +280,46 @@ describe('zhrn check panel: argparse usage errors (rc 2)', () => {
 describe('zhrn check panel stays off the plan path (R9)', () => {
   test('panel.ts imports nothing from src/plan', () => {
     const src = readFileSync(join(CLI_ROOT, 'src', 'check', 'panel.ts'), 'utf8')
-    expect(src.match(/^import .* from '([^']+)'/gm)).toEqual(["import { readFileSync } from 'node:fs'"])
+    expect(src.match(/^import .* from '([^']+)'/gm)).toEqual([
+      "import { readFileSync } from 'node:fs'",
+      "import * as Result from 'effect/Result'",
+      "import * as Schema from 'effect/Schema'",
+    ])
   })
+
+  // Breaks every bundled Effect module inside a real release-flag binary, keeping its length:
+  // a command that still works never loaded one.
+  test('in the split release build only `check panel` loads Effect', () => {
+    const env = replayEnv()
+    const printed = spawnSync(process.execPath, [join(CLI_ROOT, 'scripts', 'release.ts'), '--print-build-args'], { cwd: CLI_ROOT, env, encoding: 'utf8' })
+    expect(printed.status, printed.stderr).toBe(0)
+    const args = printed.stdout.trimEnd().split('\n')
+    expect(args).toContain('--splitting')
+    args.splice(args.indexOf('--target'), 2)
+    const dir = reportDir()
+    const binary = join(dir, 'zhrn')
+    args[args.indexOf('--outfile') + 1] = binary
+    const built = spawnSync(process.execPath, args, { cwd: CLI_ROOT, env, encoding: 'utf8' })
+    expect(built.status, built.stderr).toBe(0)
+    const zhrn = (argv: string[]) => spawnSync(binary, argv, { cwd: dir, env, encoding: 'utf8' })
+    const panelArgs = ['check', 'panel', '--base', 'a', '--head', 'b', '--budget', '5', 'absent.json']
+    expect(zhrn(panelArgs).status).toBe(0)
+
+    const bytes = readFileSync(binary)
+    const [comment, broken] = ['// node_modules/effect/', ')) node_modules/effect/']
+    let hits = 0
+    for (let at = bytes.indexOf(comment); at !== -1; at = bytes.indexOf(comment, at + 1)) {
+      bytes.write(broken, at)
+      hits++
+    }
+    expect(hits).toBeGreaterThan(0)
+    writeFileSync(binary, bytes)
+    if (process.platform === 'darwin') expect(spawnSync('codesign', ['--force', '--sign', '-', binary]).status).toBe(0)
+    expect(zhrn(panelArgs).status).not.toBe(0)
+    expect(spawnSync('git', ['init', '-q', dir], { env }).status).toBe(0)
+    for (const argv of [['--version'], ['--help'], ['plan', '--help'], ['plan', 'guard', '--staged'], ['check', '--help'], ['check', 'proof', '--', 'true']]) {
+      const r = zhrn(argv)
+      expect(r.status, `zhrn ${argv.join(' ')}: ${r.stderr}`).toBe(0)
+    }
+  }, 60_000)
 })

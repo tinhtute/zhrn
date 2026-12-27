@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -66,8 +66,19 @@ function build(asset: Asset): string {
 
   const archive = join(outputRoot, `zhrn_${asset}.tar.gz`)
   rmSync(archive, { force: true })
-  requireOk(run('tar', ['-czf', archive, '-C', binaryDir, 'zhrn']), `package ${asset}`)
+  requireOk(run('tar', ['-czf', archive, '-C', binaryDir, 'zhrn', '-C', root, 'NOTICE.md']), `package ${asset}`)
+  checkArchive(archive)
   return archive
+}
+
+/** The binary bundles MIT code, so its notice travels with it. The installer unpacks only `zhrn`. */
+function checkArchive(archive: string): void {
+  const names = run('tar', ['-tzf', archive])
+  requireOk(names, `list ${archive}`)
+  if (names.stdout !== 'zhrn\nNOTICE.md\n') throw new Error(`${archive} must hold zhrn and NOTICE.md, not ${JSON.stringify(names.stdout)}`)
+  const notice = run('tar', ['-xzOf', archive, 'NOTICE.md'])
+  requireOk(notice, `read NOTICE.md in ${archive}`)
+  if (notice.stdout !== readFileSync(join(root, 'NOTICE.md'), 'utf8')) throw new Error(`NOTICE.md in ${archive} differs from cli/NOTICE.md`)
 }
 
 function smokeLinux(binary: string): void {

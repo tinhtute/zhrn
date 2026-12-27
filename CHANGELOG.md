@@ -29,7 +29,11 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 
 ### Changed
+<<<<<<< ours
 - **Breaking:** a path glob in `AGENTS.md` or `.monows/proof-policy.json` that holds an extended glob, `!(`, `@(`, `?(`, `+(` or `*(`, is refused with a message that names it. A plain group such as `app/(group)/**` and an escaped `\@(` match as before. Replace such a glob with one glob per path in a PR of its own, before the next verdict. A proof policy that holds one counts as unreadable, so the guard does not notice a check that the replacement drops: read that diff yourself.
+=======
+- `zhrn check panel` checks a reviewer report with Effect Schema. The reason for a report with a bad status, bad tokens or a bad finding now starts with `bad report:` and names the field; verdicts and exit codes are unchanged. `effect` 4.2.2 is the first package the zhrn binary bundles, so each release archive also holds `NOTICE.md` with its licence.
+>>>>>>> theirs
 - **Breaking:** the `zhrn plan` commands and the plan guard need git 2.36 or newer, because they read the repository through one `git cat-file --batch-command` process. An older git is refused with a message that says so. A failing git, and a file whose object is lost or damaged, is now an error, never "no such file".
 - The skills name 22 of pstack's 24 principles, each once, in the step it decides; `NOTICE.md` says why two are left out. Both plan templates say which tasks run at once, who owns which files, and the agent time.
 - `sharpen` restates your task and asks one question: build it, or research a deeper version first. It skips the question when you name a lens or the task is one small change. `brainstorm` asks only when two readings of the request would give different results, all in one round, and otherwise writes its assumptions into the Goal. Requirements that may clash go through a prototype or a small model in the scratchpad and come back as a plain question. `think` builds a scratchpad prototype without asking.
