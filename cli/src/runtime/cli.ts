@@ -1,41 +1,16 @@
 import { detect, DetectError, type Detection } from './detect'
 import { RUNTIME_OPS, type RuntimeProfile } from './profile'
 
-function usage(): string {
-  return `usage: zhrn runtime detect [--json]
-
-Detects the agent host (t3, claude-code, codex, pi) and terminal (rex, herdr) from
-environment markers and prints the matched profiles' operations from runtimes.json.
-Inner hosts win when markers nest; ZHRN_HOST or ZHRN_TERMINAL names a profile to force one.
-Set them per command, never export them: every worker inherits an exported value.
-exit: 0 ok (nothing matched is not an error), 2 usage, 3 internal error
-`
-}
-
 function lines(label: string, profile: RuntimeProfile | undefined, none: string): string {
   if (profile === undefined) return `${label}: ${none}\n`
   return `${label}: ${profile.name}\n` + RUNTIME_OPS.map((op) => `  ${op}: ${profile.ops[op]}\n`).join('')
 }
 
-export function runRuntimeCli(args: string[], env: Record<string, string | undefined> = process.env): number {
-  const [command, ...rest] = args
-  if (command === '--help' || command === '-h') {
-    process.stdout.write(usage())
-    return 0
-  }
-  if (command !== 'detect') {
-    process.stderr.write(command === undefined ? usage() : `error: unknown runtime command '${command}'\n${usage()}`)
-    return 2
-  }
-  const json = rest.includes('--json')
-  const unknown = rest.find((arg) => arg !== '--json')
-  if (unknown !== undefined) {
-    process.stderr.write(`error: unknown runtime detect argument '${unknown}'\n${usage()}`)
-    return 2
-  }
+/** `zhrn runtime detect [--json]`; resolves the exit code. */
+export function runDetect(json: boolean): number {
   let found: Detection
   try {
-    found = detect(env)
+    found = detect(process.env)
   } catch (error) {
     if (!(error instanceof DetectError)) throw error
     process.stderr.write(`error: ${error.message}\n`)

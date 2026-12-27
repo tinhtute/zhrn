@@ -10,12 +10,12 @@ layer from source; `zhrn plan` keeps its state in the plan's frontmatter block o
 the implementation from Go to Rust; a later release moved the implementation
 to TypeScript/Bun without changing that surface. The installer registers exactly
 three verbs — `install`, `update`, and `uninstall` — as listed below and in
-`cli/src/routes.ts`; `plan`, `check`, `git`, `pr` and `runtime`
-are dispatched from `cli/src/cli.ts` before the installer loads, each loading
-only its own module.
+`cli/src/commands.ts`, which also declares `check`, `git`, `pr` and `runtime`; each
+command loads only its own module. `plan` and `check formal` are dispatched from
+`cli/src/cli.ts` before that file loads, and parse their own arguments.
 
 The installer commands in this contract mirror exactly what
-`cli/src/routes.ts` registers, and vice versa; the other five are dispatched separately.
+`cli/src/commands.ts` declares, and vice versa.
 
 ## How it is built
 

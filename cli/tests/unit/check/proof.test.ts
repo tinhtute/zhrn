@@ -3,22 +3,19 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_TIMEOUT } from '../../../src/check/proof'
-import { CLI_ROOT, replayEnv } from './replay'
+import { CLI, replayEnv } from './replay'
 
 // `zhrn check proof` against the retired record-check script (no goldens: parity is
 // the script's observable stdout and exit code, pinned as literals below).
 // Named differences, and the only ones allowed:
 //   1. the timeout is enforced in process, so the script's `no timeout/gtimeout`
 //      warning (stderr) never appears and a slow command is always killed (rc 124);
-//   2. the usage line and -h text name `zhrn check proof`;
-//   3. a -t value that is not a non-negative number is a usage error (rc 2).
-
-const PROOF = join(CLI_ROOT, 'src', 'check', 'proof.ts')
+//   2. usage errors and help are effect/cli's; `-t5` in one word is a usage error, and
+//      a flag counts after a command too, until `--`;
+//   3. a -t value that is not a non-negative number, or a second -t, is a usage error (rc 2).
 
 function zhrn(argv: string[], env: Record<string, string> = replayEnv()) {
-  const code = `import { runProof } from ${JSON.stringify(PROOF)}; process.exitCode = await runProof(${JSON.stringify(argv)})`
-  const r = spawnSync(process.execPath, ['-e', code], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  const r = spawnSync(process.execPath, [CLI, 'check', 'proof', ...argv], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
 }
 
@@ -82,34 +79,33 @@ describe('zhrn check proof: record-check semantics', () => {
     expect(r.stdout).not.toContain('late')
   }, 20_000)
 
-  test('-t5 form, last -t wins, and options stop at the first command', () => {
-    expect(zhrn(['-t9', '-t1', 'sleep 30']).stdout).toContain('FAIL (exit 124)')
-    const after = zhrn(['true', '-t'])
+  test('a flag counts after a command, and is a command after `--`', () => {
+    expect(zhrn(['sleep 30', '-t', '1']).stdout).toContain('FAIL (exit 124)')
+    const after = zhrn(['true', '--', '-t'])
     expect(after.stdout).toStartWith('🧪 proof: true\n✅ PASS\n🧪 proof: -t\n❌ FAIL')
     expect(after.rc).toBe(1)
   })
 
   test('the default timeout is 300 s: a command past 1 s is not killed', () => {
-    expect(DEFAULT_TIMEOUT).toBe(300)
     const r = zhrn(['--', 'sleep 2; echo done'])
     expect(r.rc).toBe(0)
     expect(r.stdout).toContain('    done\n')
-    expect(zhrn(['-h']).stdout).toContain('5-minute timeout per command')
+    expect(zhrn(['-h']).stdout).toContain('it (default: "300")')
   })
 
   test('usage errors exit 2 with the usage line on stderr', () => {
-    for (const argv of [[], ['--'], ['-t'], ['-t', '1'], ['-x', '--', 'true'], ['-t', 'abc', '--', 'true'], ['-t', '-1', 'true'], ['-t', '5s', '--', 'true'], ['-t', '1m', '--', 'true'], ['-t', '1e3', '--', 'true'], ['-t5s', '--', 'true']]) {
+    for (const argv of [[], ['--'], ['-t'], ['-t', '1'], ['-x', '--', 'true'], ['-t', 'abc', '--', 'true'], ['-t', '-1', 'true'], ['-t', '5s', '--', 'true'], ['-t', '1m', '--', 'true'], ['-t', '1e3', '--', 'true'], ['-t5', '--', 'true'], ['-t', '1', '-t', '2', '--', 'true']]) {
       const r = zhrn(argv)
       expect(r.rc, JSON.stringify(argv)).toBe(2)
       expect(r.stdout).toBe('')
-      expect(r.stderr).toBe('usage: zhrn check proof [-t seconds] -- cmd...\n')
+      expect(r.stderr).toMatch(/^error: [^]*\nusage: zhrn check proof \[flags\] <command\.\.\.>\nsee `zhrn check proof --help`\n$/)
     }
   })
 
   test('-h prints help and exits 0', () => {
     const r = zhrn(['-h'])
     expect(r.rc).toBe(0)
-    expect(r.stdout).toContain('Usage: zhrn check proof [-t SECONDS] -- "cmd1" "cmd2" ...')
+    expect(r.stdout).toContain('zhrn check proof [flags] <command...>')
   })
 
   test('-t 0 disables the timeout, and a -t past the timer range does not fire early', () => {
@@ -121,8 +117,7 @@ describe('zhrn check proof: record-check semantics', () => {
     const dir = mkdtempSync(join(tmpdir(), 'zhrn-proof-'))
     try {
       const pidFile = join(dir, 'pid')
-      const code = `import { runProof } from ${JSON.stringify(PROOF)}; process.exitCode = await runProof(['--', 'sleep 30 & echo $! > ${pidFile}; wait'])`
-      const child = spawn(process.execPath, ['-e', code], { env: replayEnv(), stdio: 'ignore' })
+      const child = spawn(process.execPath, [CLI, 'check', 'proof', '--', `sleep 30 & echo $! > ${pidFile}; wait`], { env: replayEnv(), stdio: 'ignore' })
       const until = Date.now() + 5000
       while (!existsSync(pidFile) || readFileSync(pidFile, 'utf8').trim() === '') {
         if (Date.now() > until) throw new Error('proof never started')
@@ -175,7 +170,7 @@ describe('zhrn check proof: pinned outputs of the retired record-check script', 
       1,
     ],
     [['-t', '30', '--', 'echo hi'], `🧪 proof: echo hi\n✅ PASS\n    hi\n${PASSED(1)}`, 0],
-    [['-t30', 'echo hi', 'true'], `🧪 proof: echo hi\n✅ PASS\n    hi\n🧪 proof: true\n✅ PASS\n${PASSED(2)}`, 0],
+    [['--timeout=30', 'echo hi', 'true'], `🧪 proof: echo hi\n✅ PASS\n    hi\n🧪 proof: true\n✅ PASS\n${PASSED(2)}`, 0],
     [['--', 'kill -9 $$'], `🧪 proof: kill -9 $$\n❌ FAIL (exit 137)\n    \n${FAILED(1, 1)}`, 1],
   ]
   for (const [argv, stdout, rc] of cases) {

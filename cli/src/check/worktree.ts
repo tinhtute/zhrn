@@ -11,26 +11,6 @@ import { spawnSync } from 'node:child_process'
 import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 
-export const WORKTREE_HELP = `Create a detached, read-only worktree at <sha> and print its path.
-
-Usage: zhrn check worktree <sha>
-       zhrn check worktree --remove <path>
-
-<sha> creates $TMPDIR/verify-ro.XXXXXX/tree (TMPDIR defaults to /tmp), checks
-<sha> out detached there and removes write permission from it. The siblings
-<path>/../target and <path>/../tmp stay writable, outside the tree, for
-tool-specific build output and TMPDIR.
---remove <path> undoes it: restores write access, removes the worktree and
-its verify-ro.* directory. It refuses any path that is not a verify-ro.*/tree
-linked git worktree rooted exactly at <path>. It does not check who made it: a
-hand-made worktree in that layout is removed too, with every file beside it.
-Enforcement: filesystem permissions. A non-root process cannot write inside; root can.
-
-Exit codes: 0 done; 1 unknown commit or not a linked worktree at <path>;
-2 usage error or a path outside the verify-ro.*/tree layout; a failing git or
-chmod step exits with its own code.
-`
-
 const PREFIX = 'zhrn check worktree'
 
 function run(cmd: string, args: string[], stdout: 'pipe' | 'stderr' = 'pipe'): { rc: number; out: string } {
@@ -59,7 +39,8 @@ const isDir = (p: string): boolean => {
   }
 }
 
-function remove(arg: string): number {
+/** `zhrn check worktree --remove <arg>`. */
+export function remove(arg: string): number {
   const tree = arg.endsWith('/') ? arg.slice(0, -1) : arg
   const dir = dirname(tree)
   if (!/^verify-ro\..*\/tree$/s.test(`${basename(dir)}/${basename(tree)}`)) {
@@ -86,7 +67,8 @@ function remove(arg: string): number {
   return 0
 }
 
-function create(ref: string): number {
+/** `zhrn check worktree <ref>`. */
+export function create(ref: string): number {
   const sha = run('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
   if (sha.rc !== 0) {
     process.stderr.write(`unknown commit: ${ref}\n`)
@@ -115,24 +97,4 @@ function create(ref: string): number {
   }
   process.stdout.write(`${dir}/tree\n`)
   return 0
-}
-
-/** `zhrn check worktree <argv>`; resolves the exit code. */
-export async function runWorktree(argv: string[]): Promise<number> {
-  if (argv[0] === '-h' || argv[0] === '--help') {
-    process.stdout.write(WORKTREE_HELP)
-    return 0
-  }
-  if (argv[0] === '--remove') {
-    if (argv.length !== 2) {
-      process.stderr.write(`usage: ${PREFIX} --remove <path>\n`)
-      return 2
-    }
-    return remove(argv[1] as string)
-  }
-  if (argv.length !== 1) {
-    process.stderr.write(`usage: ${PREFIX} <sha>\n`)
-    return 2
-  }
-  return create(argv[0] as string)
 }

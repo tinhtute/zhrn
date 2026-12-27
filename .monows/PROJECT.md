@@ -29,7 +29,7 @@
 - runtime shape: one Bun-compiled TypeScript binary whose entrypoint is
   `cli/src/cli.ts`, exposing install / update / uninstall, `plan` (the plan state machine), and
   the `check`, `git` and `pr` subcommands the stages call.
-- implementation layout: command metadata in `cli/src/routes.ts`, installer
+- implementation layout: command metadata in `cli/src/commands.ts`, installer
   behavior in `cli/src/installer/`, managed document projection in
   `cli/src/projection/`, and filesystem mutation through
   `cli/src/transaction/plan.ts`.

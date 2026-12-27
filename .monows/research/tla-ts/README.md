@@ -49,18 +49,18 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 |---|---|---|
 | `cli/src/check/child.ts` | none: it spawns one process per call, so its inputs are processes, not values; child.test.ts compares it with the two runners it replaced | none: no state beyond one child process |
 | `cli/src/check/formal.ts` | fits: classify is a pure function of one finished run and the declared violation signal | none: the outcome is a pure function of one run; the gap there was (a timeout sent SIGTERM only) is liveness under a child that ignores TERM, shown by a direct repro below |
-| `cli/src/check/index.ts` | none: a five-case dispatch switch that lazy-imports a module, no input space | none: no state |
 | `cli/src/check/panel.ts` | fits: printRaw then parseRaw must give back every JSON value | none: pure functions, no state or concurrency |
 | `cli/src/check/proof.ts` | none: parse is unexported getopts glue already pinned by proof.test.ts; the rest runs sh through child.ts and prints | none: no state |
 | `cli/src/check/risk.ts` | fits: the three rows that send a change to a person follow from its edits and the base's policy, and a version-only package.json change is exempt iff it bumps to a strictly later semver | none: the facts are a pure function of one git diff, no state machine |
 | `cli/src/check/worktree.ts` | none: create and remove are git and chmod side effects; the one pure part is a path-shape regex pinned by worktree.test.ts | none: git owns the worktree list, the code owns no state |
-| `cli/src/cli-installer.ts` | none: it parses process.argv and calls process.exit when imported, so no check can load it; its logic is argument dispatch to the installer modules checked elsewhere | none: argument dispatch, no state; nothing to extract but a switch on argv |
 | `cli/src/cli.ts` | none: the entry point; it dispatches argv[2] to a lazily imported module and sets the exit code | none: top-level dynamic imports and process exits |
+| `cli/src/commands.ts` | none: a declaration that effect/cli parses; each handler only calls a module checked elsewhere | none: no state |
 | `cli/src/git/group.ts` | fits: groupLines and kindOf are pure over the staged list | none: no state to explore; the rule is one pure call per stage, which fast-check samples on the real code |
-| `cli/src/git/index.ts` | none: argv dispatch to a lazily imported module; no rule of its own to check | none: a two-way dispatcher, no state |
 | `cli/src/git/scan.ts` | none: every exported function spawns git or xargs on a real index; the one pure rule (RISKY_FILE) is not exported | none: the code is process calls (spawnSync of git and xargs), which TLA-ts cannot run |
+| `cli/src/help.ts` | none: constant texts | none: constant texts |
 | `cli/src/installer/check.ts` | none: a read-only byte and heading comparison against embedded docs; its only law, equal bytes report no drift, is one example (tests/unit/installer covers the drift cases) | none: read-only; no state or transition to explore |
 | `cli/src/installer/ci-template.ts` | none: the install and uninstall operations are covered end to end by the installer-uninstall round trip (the CI template is in its generator) | fits: ciTemplateInstallOperations and ciTemplateUninstallOperations extract unchanged against stubbed disk, ledger and base |
+| `cli/src/installer/commands.ts` | none: it calls the installer modules checked elsewhere and maps an error to exit 1 | none: no state |
 | `cli/src/installer/consumer.ts` | fits: the .gitattributes line goes in and out byte for byte through the real transaction engine, and every written hook is recognised | none: the code is git and file-system I/O end to end; an extracted copy would be all stubs |
 | `cli/src/installer/install.ts` | fits: install is idempotent and composes with uninstall over generated repositories | none: installProject is one transaction plan with git and file-system reads at every step; an extracted copy would stub them all |
 | `cli/src/installer/legacy.ts` | fits: migrateAgentsText and migrateGitignore are pure rewrites with exact-bytes and idempotence laws | none: the sequences assertMigratable refuses (an old binary after migration, a half-applied rollback, a held lock) end in a refusal before any write; each is a file-system predicate over one snapshot, covered by tests/unit/installer/legacy.test.ts, and a model would restate the predicate; and relocateOperations is a list map over real directory reads an extracted copy would stub |
@@ -87,11 +87,9 @@ Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/path
 | `cli/src/plan/trailer.ts` | fits: prepareMessage and checkMessage are pure string functions with an idempotence contract; trailerPhase names a commit from two blocks | none: pure string functions; phaseDone is modelled in plan-guard |
 | `cli/src/plan/types.ts` | none: types and constants only | none: no logic |
 | `cli/src/plan/verbs.ts` | fits: runVerbWith takes injectable deps, so verb sequences run on a temp plan | fits: the block-state helpers and nextLine extract as pure functions |
-| `cli/src/pr/index.ts` | none: argv dispatch to a lazily imported module; no rule of its own to check | none: a one-command dispatcher, no state |
 | `cli/src/pr/may-merge.ts` | fits: planShortfall is a pure function of the plan at the head and of what git says two commits differ in, so it can be checked against the rule in words | none: one decision, no state |
 | `cli/src/pr/state.ts` | fits: rollup, jqCompare, stateRow and formatRow are pure over one gh payload | none: stateless, and jqCompare needs Buffer.compare, which TLA-ts does not load; fast-check covers the fold on the real code |
 | `cli/src/projection/documents.ts` | fits: applyAgentsBlock and ensureLines are pure string transforms that install and update call | none: stateless string transforms, and the module loads .md text imports and node:crypto at top level; fast-check covers update-twice on the real code |
-| `cli/src/routes.ts` | none: a constant list of three route names | none: a constant, no rule |
 | `cli/src/runtime/cli.ts` | none: argv parsing and printing over detect(), which runtime-detect checks | none: no state; writes to process.stdout |
 | `cli/src/runtime/detect.ts` | fits: detect is pure over an env map and the profile list | fits: matches, pick and detect extract cleanly; the env domain is small and finite |
 | `cli/src/runtime/profile.ts` | fits: parseProfiles is a pure validator over JSON | none: a validator over unbounded JSON input with no state machine; fast-check samples valid and defective files on the real code |

@@ -3,27 +3,25 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CLI_ROOT, replayEnv } from './replay'
+import { CLI, replayEnv } from './replay'
 
 // `zhrn check worktree` against the retired readonly-worktree script and the
 // read-only worktree fixture test-agent-models.sh once held. No goldens: parity is
 // the script's exit codes, stdout, on-disk layout and permissions, captured from it
 // before its deletion and pinned as literals below.
 // Named differences, and the only ones allowed:
-//   1. usage and refusal lines name `zhrn check worktree` where the script said $0 /
-//      its own name;
+//   1. usage errors are effect/cli's, and refusal lines name `zhrn check worktree`
+//      where the script said its own name;
 //   2. -h/--help prints help (rc 0);
 //   3. the mkdtemp failure line is zhrn's own wording (same rc 1).
 // Every fixture is a throwaway repo under a temp dir; GIT_* is stripped from every env.
 
-const WORKTREE = join(CLI_ROOT, 'src', 'check', 'worktree.ts')
 const ROOT = process.getuid?.() === 0
 
 type Run = { stdout: string; stderr: string; rc: number | null }
 
 function zhrn(argv: string[], cwd: string, tmp: string): Run {
-  const code = `import { runWorktree } from ${JSON.stringify(WORKTREE)}; process.exitCode = await runWorktree(${JSON.stringify(argv)})`
-  const r = spawnSync(process.execPath, ['-e', code], { cwd, env: replayEnv({ TMPDIR: tmp }), encoding: 'utf8' })
+  const r = spawnSync(process.execPath, [CLI, 'check', 'worktree', ...argv], { cwd, env: replayEnv({ TMPDIR: tmp }), encoding: 'utf8' })
   return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
 }
 
@@ -105,9 +103,9 @@ describe('zhrn check worktree <sha>', () => {
 
   test('a wrong argument count exits 2', () => {
     const { fx, repo } = fixture()
-    expect(zhrn([], repo, fx)).toEqual({ stdout: '', stderr: 'usage: zhrn check worktree <sha>\n', rc: 2 })
+    expect(zhrn([], repo, fx)).toMatchObject({ stdout: '', rc: 2 })
     expect(zhrn(['HEAD', 'HEAD'], repo, fx).rc).toBe(2)
-    expect(zhrn(['--remove'], repo, fx)).toEqual({ stdout: '', stderr: 'usage: zhrn check worktree --remove <path>\n', rc: 2 })
+    expect(zhrn(['--remove'], repo, fx)).toMatchObject({ stdout: '', rc: 2 })
     expect(zhrn(['--remove', 'a', 'b'], repo, fx).rc).toBe(2)
   })
 })
@@ -236,11 +234,13 @@ describe('zhrn check worktree: pinned outputs of the retired readonly-worktree s
     const link = join(fx, 'verify-ro.link')
     mkdirSync(link)
     symlinkSync(repo, join(link, 'tree'))
+    const usage = 'usage: X [flags] [<sha>]\nsee `X --help`'
     const cases: [string[], number, string][] = [
-      [[], 2, 'usage: X <sha>'],
-      [['a', 'b'], 2, 'usage: X <sha>'],
+      [[], 2, `error: give either <sha> or --remove PATH\n${usage}`],
+      [['a', 'b'], 2, `error: Unexpected positional argument: "b"\n${usage}`],
+      [['a', '--remove', 'b'], 2, `error: give either <sha> or --remove PATH\n${usage}`],
       [['nope'], 1, 'unknown commit: nope'],
-      [['--remove'], 2, 'usage: X --remove <path>'],
+      [['--remove'], 2, `error: Missing value for flag --remove. Expected: PATH\n${usage}`],
       [['--remove', repo], 2, 'not a X path: FX/r'],
       [['--remove', fake], 1, 'not a linked git worktree: FX/verify-ro.fake/tree'],
       [['--remove', join(link, 'tree')], 1, 'no worktree directory at: FX/verify-ro.link/tree'],

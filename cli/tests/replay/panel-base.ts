@@ -14,8 +14,8 @@ import { mutant } from '../formal/_lib/mutant'
 import { RESOLVED } from '../formal/check-panel/panel.props'
 import { CLI_ROOT, FIXTURES } from '../unit/check/replay'
 
-type Panel = Pick<typeof current, 'panel'>
-type Case = { texts: (string | null)[]; argv: string[] }
+type Panel = Pick<typeof current, 'mergePanel'>
+type Case = { texts: (string | null)[]; paths: string[]; opts: current.PanelOptions }
 
 const BASE = 'b59f5915ddd3aff9b1eb50e375644f85d1fdb625'
 const RUNS = Number(process.argv[2] ?? 20_000)
@@ -36,7 +36,7 @@ const text = (json: string): string => JSON.parse(json) as string
 
 function run(module: Panel, c: Case): { rc: number; stdout: string } {
   try {
-    const { rc, stdout } = module.panel(c.argv)
+    const { rc, stdout } = module.mergePanel(c.paths, c.opts)
     return { rc, stdout }
   } catch {
     return { rc: 3, stdout: '' } // cli.ts turns a throw into exit 3 with nothing on stdout
@@ -64,7 +64,7 @@ function difference(old: Panel, now: Panel, c: Case, seen: Map<string, number>):
       seen.set(key, (seen.get(key) ?? 0) + 1)
       return true
     })
-  return same ? null : `${JSON.stringify(c)}\n--- base rc=${a.rc}\n${a.stdout}--- now rc=${b.rc}\n${b.stdout}`
+  return same ? null : `${JSON.stringify(c, (_, v) => (typeof v === 'bigint' ? String(v) : v))}\n--- base rc=${a.rc}\n${a.stdout}--- now rc=${b.rc}\n${b.stdout}`
 }
 
 // ---------------------------------------------------------------- reports as text, so duplicates, order and spelling survive
@@ -138,17 +138,15 @@ const generated: Arbitrary<Case> = record({
   hash: option(constant('h')),
 }).map(({ texts, budget, hash }) => ({
   texts,
-  argv: ['--base', A, '--head', H, ...(hash === null ? [] : ['--diff-hash', hash]), '--budget', budget, ...texts.map((_, i) => join(dir, `r${i}.json`))],
+  paths: texts.map((_, i) => join(dir, `r${i}.json`)),
+  opts: { base: A, head: H, budget: BigInt(budget), ...(hash === null ? {} : { diffHash: hash }) },
 }))
 
 const cases: Case[] = readdirSync(join(FIXTURES, 'panel-merge-cases')).map((name) => {
   const c = JSON.parse(readFileSync(join(FIXTURES, 'panel-merge-cases', name), 'utf8')) as { reports: unknown[]; argv: string[] }
-  return { texts: c.reports.map((r) => (r === null ? null : JSON.stringify(r))), argv: c.argv.map((a) => a.replaceAll('<DIR>', dir)) }
+  return { texts: c.reports.map((r) => (r === null ? null : JSON.stringify(r))), paths: c.argv.slice(6).map((a) => a.replaceAll('<DIR>', dir)), opts: { base: A, head: H, budget: 1000n } }
 })
 const goldens = cases.length
-// Usage: help, then what exits 2.
-const shas = ['--base', A, '--head', H]
-for (const argv of [['--help'], [], shas, [...shas, '--budget', '1'], [...shas, '--budget', 'x', 'r.json'], [...shas, '--budget', '1', '--nope', 'r.json']]) cases.push({ texts: [], argv })
 cases.push(...await sample(generated, { numRuns: RUNS, seed: SEED }))
 
 let failed = false
@@ -175,7 +173,7 @@ try {
     console.log(at === -1 ? `NOT CAUGHT: ${from} -> ${to}` : `caught at case ${at}: ${from} -> ${to}`)
     failed ||= at === -1
   }
-  console.log(`${failed ? 'FAIL' : 'ok'}: ${goldens} goldens, ${cases.length - goldens - RUNS} usage cases and ${RUNS} generated runs, seed ${SEED}`)
+  console.log(`${failed ? 'FAIL' : 'ok'}: ${goldens} goldens and ${RUNS} generated runs, seed ${SEED}`)
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }

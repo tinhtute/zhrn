@@ -7,7 +7,7 @@ import { goldens, replay, withSandbox, zhrn } from '../git/golden'
 
 // Golden parity for `zhrn pr state` against the pr goldens in cli/tests/fixtures/pr,
 // replayed with the fake gh first on PATH. Named differences, and the only ones:
-//   1. the usage line names `zhrn pr state` (case pr-state-usage);
+//   1. a usage error is effect/cli's (case pr-state-usage);
 //   2. gh output at rc 0 that is not a JSON object gives an ERROR row with zhrn's
 //      message, where the original printed jq's error (holding a temp-file path);
 //   3. a gh that cannot start gives `gh: command not found`;
@@ -50,8 +50,7 @@ describe('zhrn pr state: golden parity', () => {
       const got = replay('pr', c, ['pr', 'state'])
       expect(got.stdout).toBe(c.stdout)
       expect(got.rc).toBe(c.rc)
-      // Named difference 1: only the usage line's program name changes.
-      expect(got.stderr).toBe(c.stderr.replace(/^usage: \S+ /, 'usage: zhrn pr state '))
+      expect(got.stderr).toBe(c.name === 'pr-state-usage' ? 'error: Missing required argument: PR\nusage: zhrn pr state [flags] <PR...>\nsee `zhrn pr state --help`\n' : c.stderr)
     }, 20000)
   }
 })
@@ -158,14 +157,14 @@ describe('zhrn pr: dispatch', () => {
       for (const flag of ['--help', '-h']) {
         const got = zhrn(['pr', flag], tmp, env)
         expect(got.rc).toBe(0)
-        expect(got.stdout).toContain('usage: zhrn pr <command>')
+        expect(got.stdout).toContain('zhrn pr <subcommand> [flags]')
       }
       const none = zhrn(['pr'], tmp, env)
       expect(none.rc).toBe(2)
-      expect(none.stderr).toContain('usage: zhrn pr <command>')
+      expect(none.stderr).toContain('zhrn pr <subcommand> [flags]')
       const bad = zhrn(['pr', 'nope'], tmp, env)
       expect(bad.rc).toBe(2)
-      expect(bad.stderr).toStartWith("zhrn pr: unknown command 'nope'\nusage: zhrn pr <command>")
+      expect(bad.stderr).toStartWith('error: Unknown subcommand "nope" for "zhrn pr"\nusage: zhrn pr <subcommand>')
     })
   })
 })
