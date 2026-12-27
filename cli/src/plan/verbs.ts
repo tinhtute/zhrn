@@ -673,7 +673,7 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   // The guard refuses these three for good (H3, R3, and R6, which raises the lane by path), and a pushed line cannot be taken back.
   if (judge === 'same-session' && (mode === 'full' || block.lane === 'high-risk')) return refuse(ctx, REFUSALS.ownJudge(mode === 'full' ? 'mode full' : 'lane high-risk', p))
   const raised = judge === 'same-session' ? await raisedBy(ctx) : null
-  if (raised !== null) return refuse(ctx, REFUSALS.ownJudge(`${plain(raised)} raises the lane to high-risk, which`, p))
+  if (raised !== null) return refuse(ctx, REFUSALS.raisedLane(raised, p))
   const dep = after.find((d) => !phaseDone(block, d))
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))
   if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))

@@ -32,18 +32,18 @@ describe('a changed path raises the lane', () => {
     const r = plan()
     r.put('core/a', 'x\n')
     r.commit()
-    expect(await raised(r)).toContain('core/a raises the lane')
+    expect(await raised(r)).toContain('high-risk for core/a;')
   })
 
   test('a staged path, a built-in path and a renamed-away path count too', async () => {
     const staged = plan()
     staged.put('core/a', 'x\n')
-    expect(await raised(staged)).toContain('core/a raises the lane')
+    expect(await raised(staged)).toContain('high-risk for core/a;')
 
     const builtIn = plan('')
     builtIn.put('package.json', '{}\n')
     builtIn.commit()
-    expect(await raised(builtIn)).toContain('package.json raises the lane')
+    expect(await raised(builtIn)).toContain('high-risk for package.json;')
 
     const moved = repo()
     moved.put('AGENTS.md', '- High-risk paths: core/**\n')
@@ -53,11 +53,40 @@ describe('a changed path raises the lane', () => {
     moved.put(PLAN, planText(['lane: normal', 'base: ' + base + ' rc=0', 'phase: build', 'p: build 1 output,unit\ttest -f app.txt']))
     moved.git('mv', 'core/a', 'plain.txt')
     moved.commit()
-    expect(await raised(moved)).toContain('core/a raises the lane')
+    expect(await raised(moved)).toContain('high-risk for core/a;')
     // The guard reads the old name as well.
     const head = moved.git('rev-parse', 'HEAD')
     moved.put(PLAN, withLine(moved.read(), 'v: build 1 APPROVED gate same-session opus ' + head + ' ' + pHash('output,unit', 'test -f app.txt')))
     expect((await moved.guard('--staged')).err).toContain('R3')
+  })
+
+  test('a path git quotes and a long path: the guard reads both, the refusal stays one short line', async () => {
+    const quoted = plan()
+    quoted.put('core/é ü.txt', 'x\n')
+    quoted.commit()
+    expect(await raised(quoted)).toContain('high-risk for core/')
+    const head = quoted.git('rev-parse', 'HEAD')
+    quoted.put(PLAN, withLine(quoted.read(), 'v: build 1 APPROVED gate same-session opus ' + head + ' ' + pHash('output,unit', 'test -f app.txt')))
+    expect((await quoted.guard('--staged')).err).toContain('R3')
+
+    const long = plan()
+    long.put('core/' + 'deep/'.repeat(30) + 'a.ts', 'x\n')
+    long.commit()
+    expect(await raised(long)).toContain('needs an independent judge')
+  })
+
+  test('an exemption only the default branch holds does not count, as for the guard', async () => {
+    const r = plan()
+    r.put('core/a', 'x\n')
+    r.commit()
+    r.git('checkout', '-q', '-b', 'other', 'origin/master')
+    r.put('AGENTS.md', '- High-risk paths: core/**\n- Review-exempt paths: core/a\n')
+    r.commit('docs: exempt')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    r.git('checkout', '-q', 'master')
+    expect(await raised(r)).toContain('high-risk for core/a;')
+    r.git('merge', '-q', '-m', 'chore: merge', 'other')
+    expect((await gate(r)).code).toBe(0)
   })
 
   test('the verbs and the guard agree: the refused line is one the guard refuses, the accepted one it takes', async () => {

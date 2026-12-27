@@ -7,6 +7,7 @@ roles: owner owner
 phase: raise
 a: goal 1 yes agent 75833dc77129a66f1c20c577d37ae9615f8ad94d 5d907ee2851b
 p: raise 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/raised-lane.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
+a: goal 2 yes agent 2a3f6874e8f1f0caa67ae20cf5601f9984486aed 2e9aa1ee6ab8
 ---
 # raised-lane-gate
 
@@ -22,12 +23,12 @@ p: raise 1 output,unit,integration,property,model	cd cli && bun test tests/unit/
   - R2: `next` suggests the judge the guard asks for | acceptance: `cd cli && bun test tests/unit/plan/raised-lane.test.ts` | source: the same
   - R3: an exempt path, an independent judge and a repository without a default branch are not refused by the new rule, and the guard keeps its answers | acceptance: `bash scripts/ci/test-behaviour-list.sh` | source: the owner's rule that a rewrite keeps every recorded answer
 - non-goals:
-  - NG1: no change to what the guard refuses, except that it now sees both names of a file renamed since the fork.
-  - NG2: a verdict written before the high-risk path arrived is still found by the guard only.
+  - NG1: no change to what the guard refuses, except for committed paths it missed: the old name of a file renamed since the fork, a name git prints quoted, and paths outside the current folder under `diff.relative`.
+  - NG2: a verdict written before the high-risk path arrived is still found by the guard only, and so is a change that is not staged yet.
 
 ## Phases and Verification
 - approach: one function in `guard.ts` finds the raising path; the guard, `gate` and `next` share it. Rejected: a second reader in `verbs.ts`, because the two would drift apart again.
-- risks: `next` and `gate` load the guard and ask git → only for a same-session verdict on a lower lane; measured with `bench-plan-latency.sh`.
+- risks: `next` and `gate` load the guard and ask git → only for a same-session verdict on a lower lane; `bench-plan-latency.sh` measures a high-risk plan only, so timed by hand on a normal lane: `next` 32 ms against 23 ms before.
 - recovery: revert the commit.
 - phase_slug: `raise`
   - goal: R1, R2, R3 | depends_on: none

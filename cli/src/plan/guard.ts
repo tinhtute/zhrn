@@ -213,8 +213,9 @@ function pathsSinceFork(deps: GuardDeps, from: string): string[] | null {
 
 /**
  * For `gate` and `next`: the path on this branch, staged ones included, that makes the guard judge a lower lane as
- * high-risk. It reads AGENTS.md at the default branch too, as CI does. Null as well when no default branch resolves:
- * the guard refuses that commit and names the cause itself.
+ * high-risk. A glob the default branch added since the fork raises it too, as the push after the merge would; an
+ * exemption counts only once this branch holds it. Null as well when no default branch resolves: the guard refuses
+ * that commit and names the cause itself.
  */
 export async function laneRaisedBy(ctx: PlanContext): Promise<string | null> {
   const deps = defaultGuardDeps(ctx)
@@ -223,7 +224,7 @@ export async function laneRaisedBy(ctx: PlanContext): Promise<string | null> {
   if (from === null || since === null) return null
   const policies: string[] = []
   for (const rev of [from, 'HEAD', INDEX]) policies.push((await readBlob(deps, rev, 'AGENTS.md')) ?? '')
-  return raisingPath([...changes(deps, 'HEAD', INDEX).paths, ...since], reviewGlobs(policies), exemptGlobs(policies)) ?? null
+  return raisingPath([...changes(deps, 'HEAD', INDEX).paths, ...since], reviewGlobs(policies), exemptGlobs(policies.slice(1))) ?? null
 }
 
 /** R8: judge_model names the model the judge ran on: a judges family such as "opus" allows opus, claude-opus and claude-opus-5-5; never claude-opus-x. */

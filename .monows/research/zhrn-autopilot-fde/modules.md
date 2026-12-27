@@ -177,6 +177,6 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 |---|---|---|---|
 | `cli/src/plan/verbs.ts` | 763 | the run contract, net over `cli/src/plan`: verbs +342, model +95, contract +78, block +51, refuse +32, types +34, merge +21, index +7, migrate +22, guard +24; then +57 for one deploy per deploy yes and the version read twice | the PR that moves the CLI onto packages |
 | `cli/src/plan/policy.ts` | 163 | the checks of a touched domain run again on every range: guard +75, policy +34; and a hand-written model is stale once its sources change: formal +30; and only code a judge saw is deployed: model +17, contract +3, refuse +1, verbs +3 | the PR that moves the CLI onto packages |
-| `cli/src/plan/guard.ts` | 33 | `gate` and `next` read the paths that raise the lane, as the guard does: guard +25, verbs +8 | the PR that moves the CLI onto packages |
+| `cli/src/plan/guard.ts` | 35 | `gate` and `next` read the paths that raise the lane, as the guard does: guard +26, verbs +8, refuse +1 | the PR that moves the CLI onto packages |
 | `cli/src/installer/update.ts` | 19 | `zhrn update` saves the files of a repository zhrn does not manage, where it lost a WORKFLOW.md | the PR that moves the CLI onto packages |
 | `cli/src/pr` | 130 | `zhrn pr may-merge`, the machine check that replaces the owner's label on a run that merges | the PR that moves the CLI onto packages |
