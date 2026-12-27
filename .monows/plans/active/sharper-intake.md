@@ -7,6 +7,7 @@ roles: owner owner
 phase: intake
 a: goal 1 yes agent 66b6d7ac2343e1fdc6aacbce12719e78af7bde49 836342f44a69
 p: intake 1 output,unit,model	bash scripts/ci/test-skill-scripts.sh	bash scripts/ci/test-formal-pilot.sh --only intake-sample	cd cli && bun test tests/unit/projection/documents.test.ts	bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-brief-card.sh
+p: intake 2 output,unit,integration,model	bash scripts/ci/test-skill-scripts.sh	bash scripts/ci/test-formal-pilot.sh --only intake-sample	cd cli && bun test tests/unit/projection/documents.test.ts	bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-brief-card.sh	bash scripts/ci/test-autonomous-run.sh
 ---
 # sharper-intake
 
@@ -42,5 +43,6 @@ p: intake 1 output,unit,model	bash scripts/ci/test-skill-scripts.sh	bash scripts
 - 2026-12-27T04:04:55Z — intake — decision — three more live runs after the review fixes: sharpen on a one-line change asked nothing; on a slow import it put the one question and stopped; with a lens named it wrote the rewrite, built nothing and said the lint had not run, because the command was not allowed there.
 - 2026-12-27T04:08:26Z — intake — decision — correction to the first entry: in the contradiction run the model was written but never ran, because installing the checker was not allowed there; the agent found the conflict by hand and asked one question. No live run shows an agent going from a checked model to the question; the commands and the sample files were run by hand and by the reviewer.
 - 2026-12-27T04:08:26Z — intake — decision — left open, both low, from the second review: build A may still meet the review gate of brainstorm-lock step 10 when the scope is not bounded; brief.md read on its own still asks one question per missing element.
+- 2026-12-27T04:09:07Z — intake — decision — proof set gains the autonomous-run test, class integration: the high-risk lane needs it, and that run locks a Goal and goes to a fake deploy.
 
 ## Validation
