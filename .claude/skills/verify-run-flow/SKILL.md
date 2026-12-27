@@ -41,6 +41,7 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 |---|---|
 | `may-deploy` lets only approved code of a judged plan through; `--start` uses the deploy yes up, also when the deploy then fails, and nothing goes after a failed live check until the owner says yes to a deploy again | `run-flow/flow.tlats` (`onlyApprovedDeployed`), `run-flow/flow.fc.ts` |
 | a plan closes only after a live check that came after the last deploy yes and the last deploy passed, with no failed one since that yes, for the Goal as it is now, on code that is still approved | `run-flow/flow.tlats` (`closedAfterLiveCheck`), `run-flow/flow.fc.ts` |
+| code nobody judged is not deployed, checked live or closed, even when both people approve it | `run-flow/flow.tlats` (`onlyApprovedDeployed`, `closedAfterGate`), `run-flow/flow.fc.ts` |
 | a plan closes only when its phase was judged | `run-flow/flow.tlats` (`closedAfterGate`), `run-flow/flow.fc.ts` |
 | that judgment is on the phase's current proofs | `run-flow/flow.fc.ts` |
 | nobody answers for another role | `run-flow/flow.tlats` (`typedForAnother`), `run-flow/flow.fc.ts` |
@@ -52,7 +53,7 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 
 ## Limits
 
-- **The steps of `flow.tlats` are hand-written:** `deploy`, `startLive`, `finishLive` and `close` restate the order in which `verbs.ts` asks its rules, and stay green when the code changes there. `flow.fc.ts` covers that order on sampled runs. After a change to `refuseUnapproved`, `verbMayDeploy`, `verbLive` or `verbClose`, compare the four by hand.
+- **The steps of `flow.tlats` are hand-written:** `deploy`, `startLive`, `finishLive` and `close` restate the order in which `verbs.ts` asks its rules, and stay green when the code changes there. `flow.fc.ts` covers that order on sampled runs. After a change to `refuseUnapproved`, `verbMayDeploy`, `verbLive` or `verbClose`, compare the four by hand. No digest reminds you (`--synced`): `verbs.ts` changes in most plan changes, so a digest over it would be renewed without a look. The same holds for `plan-guard/repeat.tla`, which restates `repeatRefusal` and `phaseDone`.
 - Bound of the model: one phase, one edit of the Goal, three commits, one live check at a time.
 - `flow.fc.ts` has one plan with one phase, and samples: most of its runs are the right run with up to five steps put in. In it, git, the version command and the live check are faked. `cli/tests/unit/plan/stop.test.ts` runs them against a real repository.
 - An answer is a declaration: neither check, nor zhrn, knows who typed it. zhrn cannot stop a deploy that does not ask `may-deploy --start`, and records none.
@@ -60,7 +61,6 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 
 Open gaps in the code (`cli/tests/formal/run-flow/TRIAGE.md`). The checks stay green with them there:
 - `raised-lane-gate`: on a path that raises the lane, `gate` still takes a same-session verdict that the guard refuses for good.
-- `stale-gate`: code changed after the last gate can be deployed and closed once both people approve it.
 
 ## When a check fails
 

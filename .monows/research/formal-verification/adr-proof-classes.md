@@ -2,6 +2,8 @@
 
 Read-only `architect` report (model `opus`), 2026-12-20, before the `formal-gate` plan lock. The lead checked `block.ts:124-136`, `guard.ts:120-126`, `guard.ts:486-496` and `guard.ts:972-979` against the source; the rest is the report's own reading.
 
+> **Superseded in part, 2026-12-26 (plan `checks-in-step`).** Constraint 1 below no longer holds: the policy binds a path change too. `zhrn plan guard --range` runs the checks of every domain the range touches, with or without a plan, and a plan's proof set needs the domain's class but not its commands. The text below stays as it was written.
+
 ## Problem
 
 The decision is to widen the closed `p:` class vocabulary (`cli/src/plan/types.ts:28`, checked as an ordered subsequence at `cli/src/plan/block.ts:129-134`) with `property`, `model` and `proof` (`.monows/research/formal-verification/README.md:91,119`). A new JSON file would map changed-path globs to required classes. The guard reads that file at the base commit.

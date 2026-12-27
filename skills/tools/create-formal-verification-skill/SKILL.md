@@ -8,7 +8,7 @@ metadata:
 
 # Create Formal Verification Skill
 
-A domain is one code area whose promises are checked by a machine on every gated change. This skill sets one up in any repository, in any language.
+A domain is one code area whose promises are checked by a machine on every change. This skill sets one up in any repository, in any language.
 
 ## Outcome Contract
 - Outcome: one domain has checks on its real code, a `verify-<domain>` skill that explains them, a rule file that points to them, and a policy entry that `zhrn` enforces.
@@ -35,7 +35,7 @@ Several domains in `maintain` → take the one named, else ask which.
 
 ## Rules
 - **Property tests first.** They run the real code. Every domain has at least one.
-- **A model only for state, order, retry or concurrency.** Anything else gets property tests alone. Beside each model there is a property test on the real code for the same promise, since a model alone stays green when the code changes.
+- **A model only for state, order, retry or concurrency.** Anything else gets property tests alone. Beside each model there is a property test on the real code for the same promise, since a model does not read the code: a hand-written one names its sources and their digest, and is stale once they change.
 - **One checker for models:** TLA-ts at an exact version, `tla@0.0.23`, fetched and run from a temp directory, so it never enters the repository's dependencies. In a TypeScript repository it checks the code itself; in any other, a `.tla` file with its `.cfg`.
 - **A broken variant for each check.** It changes one thing the property protects, and the checker must report a violation. A crash or a parse error is not a violation.
 - **Read the licence first.** Before the first use of a property-test library or of TLA-ts in a repository, read its licence and give the owner the clauses that limit use. TLA-ts adds a clause to MIT on machine-learning use and hosted sale.

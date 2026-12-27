@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runGuard } from '../../../src/plan/guard'
-import { matchedDomains, parseProofPolicy, POLICY_FILE, policyLosses, policyShortfall, type PolicyDomain } from '../../../src/plan/policy'
+import { coveredDomains, lackedClasses, matchedDomains, parseProofPolicy, POLICY_FILE, policyLosses, type PolicyDomain } from '../../../src/plan/policy'
 
 const PASS = 'zhrn check formal --expect pass -- bun a.fc.ts'
 const VIOLATION = 'zhrn check formal --expect violation --violation-exit 10 -- bun a_broken.fc.ts'
@@ -59,11 +59,34 @@ describe('matching, demand and losses', () => {
     expect(matchedDomains([CORE, docs], null)).toEqual([CORE, docs])
   })
 
-  test('policyShortfall: every matched class, and every check once, byte for byte', () => {
-    expect(policyShortfall([CORE, docs], ['output'], [])).toEqual({ classes: ['property', 'model'], checks: [PASS, VIOLATION, 'bun test'] })
-    expect(policyShortfall([CORE], ['property'], ['zhrn check formal --expect pass -- true', VIOLATION])).toEqual({ classes: [], checks: [PASS] })
-    expect(policyShortfall([CORE], ['output', 'property'], [VIOLATION, PASS])).toEqual({ classes: [], checks: [] })
-    expect(policyShortfall([], [], [])).toEqual({ classes: [], checks: [] })
+  test('lackedClasses: every matched class the set does not list', () => {
+    expect(lackedClasses([CORE, docs], ['output'])).toEqual(['property', 'model'])
+    expect(lackedClasses([CORE], ['output', 'property'])).toEqual([])
+    expect(lackedClasses([], [])).toEqual([])
+  })
+
+  test('coveredDomains: a glob of either side matches, or the entry itself changed; a domain gone from the head has nothing to run', () => {
+    const wide = { ...CORE, globs: ['src/**', 'lib/**'] }
+    const names = (before: PolicyDomain[], after: PolicyDomain[], ...paths: string[]): string[] => coveredDomains(before, after, paths).map((d) => d.name)
+    expect(names([CORE, docs], [CORE, docs], 'src/a.ts')).toEqual(['core'])
+    expect(names([CORE, docs], [docs, CORE], 'other.txt')).toEqual([])
+    expect(names([wide], [CORE], 'other.txt')).toEqual(['core'])
+    expect(names([], [CORE], POLICY_FILE)).toEqual(['core'])
+    expect(names([CORE, docs], [docs], 'src/a.ts')).toEqual([])
+  })
+
+  test('policyLosses: a new digest is no loss; another source, a dropped source, a dropped digest or a changed command is', () => {
+    const wrap = (options: string, cmd = 'true'): string => 'zhrn check formal' + options + ' --expect pass -- ' + cmd
+    const digest = (c: string): string => ' --synced ' + c.repeat(64)
+    const lost = (old: string, now: string): boolean => policyLosses([{ ...CORE, checks: [old, VIOLATION] }], [{ ...CORE, checks: [now, VIOLATION] }]).length > 0
+    expect(lost(wrap(' --source a.ts' + digest('1')), wrap(' --source a.ts' + digest('2')))).toBe(false)
+    expect(lost(wrap(''), wrap(' --source a.ts' + digest('1')))).toBe(true)
+    expect(lost(wrap(' --source a.ts' + digest('1')), wrap(" --source 'b c.ts' --source a.ts" + digest('2')))).toBe(true)
+    expect(lost(wrap(' --source a.ts' + digest('1')), wrap(''))).toBe(true)
+    expect(lost(wrap(' --source a.ts --source b.ts' + digest('1')), wrap(' --source a.ts' + digest('2')))).toBe(true)
+    expect(lost(wrap(' --source a.ts' + digest('1')), wrap(' --source a.ts' + digest('1'), 'false'))).toBe(true)
+    // after -- the same words are arguments of the checker
+    expect(lost(wrap('', 'lint' + digest('1')), wrap('', 'lint' + digest('2')))).toBe(true)
   })
 
   test('policyLosses: what the new policy takes away, never what it adds or reorders', () => {
@@ -89,7 +112,7 @@ describe('R2: a version 1 file', () => {
   type Change = { owner?: string; range?: boolean }
   /**
    * A repository whose default branch holds `base` as its policy; the result stages `next` (null deletes the file)
-   * and runs the guard, over the committed change with `range`. `owner` adds a plan with that owner decision line.
+   * and runs the guard, over the committed change with `range` (without the checks: covered.test.ts). `owner` adds a plan with that owner decision line.
    */
   function staged(base: string | null): (next: string | null, change?: Change) => Promise<{ code: number; err: string }> {
     const dir = mkdtempSync(join(tmpdir(), 'zhrn-policy-'))
@@ -119,7 +142,7 @@ describe('R2: a version 1 file', () => {
       }
       if (range) git('commit', '-q', '-m', 'chore: policy')
       let err = ''
-      const code = await runGuard(range ? ['--range', start + '..HEAD'] : ['--staged'], { cwd: dir, env, stdout: () => {}, stderr: (s) => { err += s } })
+      const code = await runGuard(range ? ['--range', start + '..HEAD', '--no-proofs'] : ['--staged'], { cwd: dir, env, stdout: () => {}, stderr: (s) => { err += s } })
       return { code, err }
     }
   }

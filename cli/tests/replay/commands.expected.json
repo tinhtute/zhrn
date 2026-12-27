@@ -2367,7 +2367,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] -- cmd [args...]",
+   "usage: zhrn check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] [--source path... --synced sha256] -- cmd [args...]",
    ""
   ]
  },

@@ -38,7 +38,7 @@ import {
 import { answerProblem, changedPathsArgs, closeProblem, goalProblem, missingAcceptance, oneGoal } from './contract'
 import { createGitReader } from './gitread'
 import { lowersLane, MigrateError, noHistory, oldLane, planMigration } from './migrate'
-import { approvable, changedSinceApproval, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, sinceDeploy, type PhaseState, type Plan } from './model'
+import { approvable, changedSinceApproval, changedSinceGate, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, sinceDeploy, type PhaseState, type Plan } from './model'
 import { askCommand, formatRefusal, plain, planFlag, REFUSALS, refuse } from './refuse'
 import { findRoot, listActive, planPath, selectPlan, SLUG_RE, takePlanFlag } from './select'
 import {
@@ -894,6 +894,9 @@ function refuseUnapproved(plan: Loaded, sha: string, deps: VerbDeps): void {
   const changed = changedSinceApproval(plan, slug, sha, diffOf(root, deps))
   if (changed === null) throw new Refused(REFUSALS.commitUnresolved('--sha', `${sha.slice(0, 7)} or an approved commit`))
   if (changed.length > 0) throw new Refused(REFUSALS.changedSince(changed, contract.decides, p))
+  const unjudged = changedSinceGate(plan, slug, sha, diffOf(root, deps))
+  if (unjudged === null) throw new Refused(REFUSALS.commitUnresolved('--sha', 'a judged commit (if it is gone, gate again on the commit to deploy)'))
+  if (unjudged.paths.length > 0) throw new Refused(REFUSALS.changedSinceGate(unjudged.paths, unjudged.phase, p))
 }
 
 /** Refuses while the last live check since the deploy yes is a failed one: no retry clears it, the owner does. */

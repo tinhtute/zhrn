@@ -29,7 +29,7 @@ Show the owner the domain, its globs, the promises, the files to write, any new 
 ## 5. Write the model, if any
 **TypeScript repository:** TLA-ts checks the file itself. Each module-level `let` is state, each exported function is an action, and each exported function without arguments that returns a boolean is an invariant. Add an invariant to the module only when it reads well there. A file whose imports it cannot load, or whose state is in a class, a database or async code, is out of its reach: keep the property tests and list the gap under Limits.
 
-**Any other language:** write `<name>.tla` and `<name>.cfg` (`INIT`, `NEXT`, `INVARIANT`) in the checks directory. The header names the source functions it restates and says it is hand-written.
+**Any other language:** write `<name>.tla` and `<name>.cfg` (`INIT`, `NEXT`, `INVARIANT`) in the checks directory. The header names the source functions it restates, says it is hand-written, and holds one line `Restates by hand: <source path>` per file.
 
 For both:
 - Bound the state space so the run ends in seconds, and state the bound.
@@ -39,6 +39,7 @@ For both:
   ```
 - Exit 0 is a pass and 12 is a violation. Read the first pass in full: it says `No error has been found` and lists more than one state. One state means nothing moved.
 - Broken variant: the model with one guard removed (`<name>_broken`), or for TypeScript a copy of the real file with one replacement. Wrap it with `--expect violation --violation-exit 12`.
+- For a hand-written model, the check that runs it also names what the model restates: `zhrn check formal --source <path> --synced <sha256> --expect pass -- <cmd>`, with `--source` once per file. Run it with 64 zeros first; it prints the digest. Once a source changes, the check is stale and fails until someone compares the model again.
 - Write the property test on the real code for the same promise. Without it, drop the model.
 
 ## 6. Write the records
@@ -47,8 +48,8 @@ For both:
 {"name":"<domain>","globs":["<glob>"],"class":"property","checks":["zhrn check formal --expect pass -- <cmd>","zhrn check formal --expect violation --violation-exit <n> -- <cmd>"]}
 ```
 - `class`: `property`, or `model` when a model is among the checks.
-- `checks`: whole commands, run from the repository root, plain ASCII. A gate needs each one byte for byte, so keep them short and stable; a long one goes in a script in the checks directory.
-- `globs`: the source and the check files.
+- `checks`: whole commands, run from the repository root, plain ASCII. `zhrn plan guard --range` runs each one again on every range that touches the domain, all touched domains together within 300 s, and a changed command needs the owner's line, so keep them fast, short and stable; a long one goes in a script in the checks directory. CI needs the checker installed before that step.
+- `globs`: the source, the check files and every script a check calls: a change to a file outside them runs no check. A submodule changes as one path, so only a glob `<submodule>/**` or one above it covers it.
 
 **Rule file** `.claude/rules/<domain>.md`: frontmatter `paths:` with the same globs, then the same commands in a block, and the path of the verify skill.
 
@@ -57,7 +58,7 @@ For both:
 - a first line that says it is a formal verify skill and does not launch the app;
 - the globs and the commands, as in the policy entry;
 - a table of promise, check, and reach: real code or model, sampled or exhaustive, and the bound;
-- Limits: what no check covers, and each hand-written model by name, with the words "stays green when the code changes";
+- Limits: what no check covers, and each hand-written model by name, with the words "compare it with the code before you change its digest";
 - what to do when a check fails, starting with the choice between wrong code and a changed promise.
 
 ## 7. Prove it

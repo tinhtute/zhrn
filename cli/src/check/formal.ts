@@ -6,6 +6,8 @@
 // wrapper cannot classify is a spec error, never a violation.
 
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { constants } from 'node:os'
 import { DEFAULT_FORMAL_TIMEOUT, parseFormalArgs, type FormalArgs, type FormalOptions as Options } from '../plan/guard'
 
@@ -16,7 +18,8 @@ export { DEFAULT_FORMAL_TIMEOUT, parseFormalArgs, type FormalArgs }
 export const FORMAL_HELP = `Run one model or property checker and classify its result.
 
 Usage: zhrn check formal [--expect pass|violation] [-t SECONDS]
-                         [--violation-exit N] [--violation-match REGEX] -- <cmd> [args...]
+                         [--violation-exit N] [--violation-match REGEX]
+                         [--source PATH... --synced SHA256] -- <cmd> [args...]
 
 Everything after -- is one command and its arguments, run directly (no shell;
 use -- sh -c '...' for a pipeline). stdout and stderr are merged. The outcome:
@@ -35,6 +38,11 @@ use -- sh -c '...' for a pipeline). stdout and stderr are merged. The outcome:
 No tool's codes are built in: a checker that shares one exit code between a
 counterexample and a parse error needs --violation-match.
 
+--source PATH (repeatable) with --synced SHA256: for a hand-written model, the
+files it restates and the digest of their contents when it was last compared
+with them. With another digest the outcome is spec error and the command does
+not run: compare the model with the files, then use the digest it prints.
+
 --expect pass|violation: exit 0 when the outcome is that one, else 1. A missing
 tool, a timeout or a spec error never satisfies --expect violation, and
 --expect violation without --violation-exit or --violation-match is a usage
@@ -45,7 +53,7 @@ Exit codes: 0 pass (or the expected outcome); 1 not the expected outcome;
 `
 
 const USAGE =
-  'usage: zhrn check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] -- cmd [args...]\n'
+  'usage: zhrn check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] [--source path... --synced sha256] -- cmd [args...]\n'
 const MAX_DELAY = 2 ** 31 - 1
 /** On a timeout the group gets SIGTERM, then SIGKILL if it has not closed this many ms later. */
 export const KILL_GRACE_MS = 3000
@@ -120,6 +128,28 @@ export function classify(run: Run, opts: Pick<Options, 'violationExit' | 'violat
   return declared && exitOk && matchOk ? 'violation' : 'spec error'
 }
 
+/** The digest --synced holds: each source's path and the sha256 of its bytes, in the order given; or the path that cannot be read. */
+export function syncDigest(sources: string[]): { digest: string } | { unread: string } {
+  const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex')
+  const lines: string[] = []
+  for (const path of sources) {
+    try {
+      lines.push(`${sha256(readFileSync(path))}  ${path}\n`)
+    } catch {
+      return { unread: path }
+    }
+  }
+  return { digest: sha256(lines.join('')) }
+}
+
+/** Why a hand-written model may no longer match its sources, or null. */
+function stale({ sources, synced }: Options): string | null {
+  if (synced === undefined) return null
+  const now = syncDigest(sources)
+  if ('unread' in now) return `stale: cannot read the source ${now.unread}`
+  return now.digest === synced ? null : `stale: ${sources.join(', ')} changed since the model was compared with it; compare again, then --synced ${now.digest}`
+}
+
 function tail(out: string, n: number): string {
   const trimmed = out.replace(/\n+$/, '')
   if (trimmed === '') return ''
@@ -128,6 +158,12 @@ function tail(out: string, n: number): string {
     .slice(-n)
     .map((line) => `    ${line}\n`)
     .join('')
+}
+
+function ended(run: Run, timeout: number): string {
+  if (run.timedOut) return `timeout after ${timeout} s`
+  if (run.spawnError) return 'not found or not executable'
+  return run.signal !== null ? `killed by ${run.signal}` : `exit ${run.code}`
 }
 
 /** `zhrn check formal <argv>`; resolves the exit code. */
@@ -141,16 +177,10 @@ export async function runFormal(argv: string[]): Promise<number> {
     process.stdout.write(FORMAL_HELP)
     return 0
   }
-  const run = await runChecker(parsed.command, parsed.timeout)
-  const outcome = classify(run, parsed)
-  const why = run.timedOut
-    ? `timeout after ${parsed.timeout} s`
-    : run.spawnError
-      ? 'not found or not executable'
-      : run.signal !== null
-        ? `killed by ${run.signal}`
-        : `exit ${run.code}`
-  process.stdout.write(`🔎 formal: ${parsed.command.join(' ')}\nformal: ${outcome} (${why})\n${tail(run.out, 10)}`)
+  const why = stale(parsed)
+  const run = why === null ? await runChecker(parsed.command, parsed.timeout) : null
+  const outcome = run === null ? 'spec error' : classify(run, parsed)
+  process.stdout.write(`🔎 formal: ${parsed.command.join(' ')}\nformal: ${outcome} (${why ?? ended(run!, parsed.timeout)})\n${tail(run?.out ?? '', 10)}`)
   if (parsed.expect === undefined) return OUTCOME_EXIT[outcome]
   if (outcome === parsed.expect) {
     process.stdout.write(`✅ expected ${parsed.expect}\n`)

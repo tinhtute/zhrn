@@ -1,5 +1,5 @@
 // .monows/proof-policy.json, version 2: the code domains whose changes need formal checks. This module parses
-// the file, matches domains to changed paths, says what a proof set lacks and what a new policy takes away, and
+// the file, matches domains to changed paths, says which classes a proof set lacks and what a new policy takes away, and
 // reads `zhrn check formal` options from a command's text. Pure: guard.ts does the git reads and the refusals.
 //
 // Shape, and nothing else (an unknown key, a missing key or a bad value does not parse, fail closed):
@@ -10,8 +10,8 @@
 //     "checks": ["zhrn check formal --expect pass -- <cmd>",
 //                "zhrn check formal --expect violation --violation-exit <n> -- <cmd>"]}]}
 // checks are proof commands as a plan's p line holds them; together they hold both wrappers. An empty domains
-// list requires nothing. The policy is read at the range base (--range: the base; --staged: the fork point from
-// the default branch, as models.json), never at the head.
+// list requires nothing. The class a gate needs is read at the range base (--range: the base; --staged: the fork
+// point from the default branch, as models.json), never at the head. The checks a range reruns: coveredDomains.
 
 import { GlobError, globMatches } from '../paths'
 import { PROOF_CLASSES, type ProofClass } from './types'
@@ -99,27 +99,46 @@ function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'string' && v !== '')
 }
 
+/** Whether a changed path is covered. A submodule or a link at the root of `<dir>/**` changes as `<dir>`. */
+export const covers = (globs: string[], path: string): boolean => globs.some((g) => globMatches(g, path) || (g.endsWith('/**') && globMatches(g, path + '/')))
+
 /** The domains the changed paths match; null paths (no range) match every domain (fail closed). */
 export function matchedDomains(domains: PolicyDomain[], paths: string[] | null): PolicyDomain[] | string {
   try {
-    return domains.filter((d) => paths === null || paths.some((p) => d.globs.some((g) => globMatches(g, p))))
+    return domains.filter((d) => paths === null || paths.some((p) => covers(d.globs, p)))
   } catch (e) {
     if (e instanceof GlobError) return POLICY_FILE + ': ' + e.message
     throw e
   }
 }
 
-/** What a proof set lacks for these domains: their classes, and their check commands byte for byte. */
-export function policyShortfall(domains: PolicyDomain[], classes: string[], proofs: string[]): { classes: ProofClass[]; checks: string[] } {
-  return {
-    classes: PROOF_CLASSES.filter((c) => !classes.includes(c) && domains.some((d) => d.class === c)),
-    checks: [...new Set(domains.flatMap((d) => d.checks))].filter((c) => !proofs.includes(c)),
-  }
+/** The classes of these domains that a proof set does not list. */
+export function lackedClasses(domains: PolicyDomain[], classes: string[]): ProofClass[] {
+  return PROOF_CLASSES.filter((c) => !classes.includes(c) && domains.some((d) => d.class === c))
+}
+
+/**
+ * The domains of `after` whose checks a diff has to pass again: a glob of the domain matches a changed path, in
+ * `before` or in `after`, or the diff changes the domain's own entry. A domain that is gone from `after` has no
+ * command left to run; taking it out needs the owner's line (policyLosses).
+ */
+export function coveredDomains(before: PolicyDomain[], after: PolicyDomain[], paths: string[]): PolicyDomain[] {
+  return after.filter((now) => {
+    const old = before.find((d) => d.name === now.name)
+    return JSON.stringify(old) !== JSON.stringify(now) || paths.some((p) => covers([...now.globs, ...(old?.globs ?? [])], p))
+  })
+}
+
+/** A check's text without the digest its own options hold: a renewed one takes nothing away. After ` -- ` it belongs to the checker. */
+const undated = (check: string): string => {
+  const end = (check + ' -- ').indexOf(' -- ')
+  return check.slice(0, end).replace(/ --synced [0-9a-f]{64}(?= |$)/, ' --synced') + check.slice(end)
 }
 
 /**
  * What `after` takes away from the domains of `before`, matched by name: the domain, a glob, its class (when it
  * moves earlier in PROOF_CLASSES) or a check, by its place in the base's list from 1. `was` is that check's text.
+ * A new digest is no loss (undated).
  */
 export function policyLosses(before: PolicyDomain[], after: PolicyDomain[]): { part: string; was?: string }[] {
   return before.flatMap((old) => {
@@ -128,7 +147,7 @@ export function policyLosses(before: PolicyDomain[], after: PolicyDomain[]): { p
     return [
       ...old.globs.filter((g) => !now.globs.includes(g)).map((g) => ({ part: old.name + ' glob ' + g })),
       ...(PROOF_CLASSES.indexOf(now.class) < PROOF_CLASSES.indexOf(old.class) ? [{ part: old.name + ' class ' + old.class }] : []),
-      ...old.checks.flatMap((c, i) => (now.checks.includes(c) ? [] : [{ part: old.name + ' check ' + (i + 1), was: c }])),
+      ...old.checks.flatMap((c, i) => (now.checks.some((n) => undated(n) === undated(c)) ? [] : [{ part: old.name + ' check ' + (i + 1), was: c }])),
     ]
   })
 }
@@ -146,6 +165,9 @@ export type FormalOptions = {
   timeout: number
   violationExit: number | undefined
   violationMatch: RegExp | undefined
+  /** The files a hand-written model restates, and the digest of their contents when it was last compared with them. */
+  sources: string[]
+  synced: string | undefined
   command: string[]
 }
 export type FormalArgs = { help: true } | ({ help: false } & FormalOptions) | null
@@ -160,6 +182,8 @@ export function parseFormalArgs(argv: string[]): FormalArgs {
   if (parsed !== null && !parsed.help && parsed.expect === 'violation' && parsed.violationExit === undefined && parsed.violationMatch === undefined) {
     return null
   }
+  // One without the other would look like a sync check and compare nothing.
+  if (parsed !== null && !parsed.help && (parsed.sources.length > 0) !== (parsed.synced !== undefined)) return null
   return parsed
 }
 
@@ -169,6 +193,8 @@ function parseFormalOptions(argv: string[]): FormalArgs {
     timeout: DEFAULT_FORMAL_TIMEOUT,
     violationExit: undefined,
     violationMatch: undefined,
+    sources: [],
+    synced: undefined,
     command: [],
   }
   let i = 0
@@ -204,6 +230,14 @@ function parseFormalOptions(argv: string[]): FormalArgs {
       } catch {
         return null
       }
+    } else if (arg === '--source') {
+      const v = value()
+      if (v === undefined || v === '' || opts.sources.includes(v)) return null
+      opts.sources.push(v)
+    } else if (arg === '--synced') {
+      const v = value()
+      if (opts.synced !== undefined || v === undefined || !/^[0-9a-f]{64}$/.test(v)) return null
+      opts.synced = v
     } else {
       return null
     }
@@ -292,7 +326,7 @@ function zhrnAt(words: string[]): number {
  * (never run). A simple command counts only when its command word is zhrn (see zhrnAt) followed by
  * check formal, and its options parse with parseFormalArgs, the parser zhrn check formal itself uses
  * (cli/src/check/formal.ts): one --expect, -t <seconds>, --violation-exit <1-255, not 126 or 127>,
- * --violation-match <regex>, nothing else, and a command after --. --expect violation counts only with
+ * --violation-match <regex>, --source <path> with --synced <sha256>, nothing else, and a command after --. --expect violation counts only with
  * --violation-exit or --violation-match; -h never counts.
  * Whether the wrapped command is a real checker is not judged here (NG7).
  */

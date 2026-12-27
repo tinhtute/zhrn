@@ -57,6 +57,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   liveNo: () => REFUSALS.liveNo('a'.repeat(40), ROLE, p),
   commitUnresolved: () => REFUSALS.commitUnresolved('--sha', 'a'.repeat(40)),
   changedSince: () => REFUSALS.changedSince(['cli/src/plan/verbs.ts', 'README.md', 'a;b'], ROLE, p),
+  changedSinceGate: () => REFUSALS.changedSinceGate(['cli/src/plan/verbs.ts', 'README.md', 'a;b'], 'build', p),
   notOnto: () => REFUSALS.notOnto('origin/master', 'a'.repeat(40)),
   versionCmd: () => REFUSALS.versionCmd('it exited 127, so the running commit is unknown', p),
   checkFailed: () => REFUSALS.checkFailed(127, p),

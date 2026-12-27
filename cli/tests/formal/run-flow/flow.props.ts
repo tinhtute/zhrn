@@ -27,7 +27,7 @@ type Ask = 'goal' | 'deploy' | 'accept'
 type Ends = 'pass' | 'fail' | 'crash' | 'moved'
 type Step =
   | { do: 'edit'; goal: number }
-  | { do: 'gate'; verdict: 'APPROVED' | 'REQUEST_CHANGES' }
+  | { do: 'gate'; verdict: 'APPROVED' | 'REQUEST_CHANGES'; at: number }
   | { do: 'amend'; proof: string }
   | { do: 'answer'; ask: Ask; yes: boolean; by: string; at: number }
   | { do: 'ask'; at: number }
@@ -44,7 +44,7 @@ const close: Step = { do: 'close' }
 /** The client takes the accept yes back. */
 const takenBack: Step = { do: 'answer', ask: 'accept', yes: false, by: 'client', at: 0 }
 /** The ways a run should go: straight; with a check that failed or saw another version, a refused retry, a roll back and a new deploy yes; with a recheck that was killed; with a second deploy; with a deploy that failed. */
-const RUN: Step[] = [{ do: 'gate', verdict: 'APPROVED' }, yes('deploy'), yes('accept'), deploy, live('pass'), close]
+const RUN: Step[] = [{ do: 'gate', verdict: 'APPROVED', at: 0 }, yes('deploy'), yes('accept'), deploy, live('pass'), close]
 const CHECKED_AGAIN: Step[] = [yes('deploy'), deploy, live('pass'), close]
 const RUNS: Step[][] = [
   RUN,
@@ -69,7 +69,7 @@ const stepArb: Arbitrary<Step> = oneof(
   // While the version command runs: another session starts the same deploy, or the client takes the yes back.
   constantFrom<Step>({ ...deploy, meanwhile: deploy }, { ...deploy, meanwhile: takenBack }),
   constantFrom(live('pass'), live('fail'), live('crash'), live('crash'), live('moved')),
-  constantFrom<Step>({ do: 'gate', verdict: 'APPROVED' }, { do: 'gate', verdict: 'REQUEST_CHANGES' }, { do: 'amend', proof: 'true' }, { do: 'amend', proof: 'bun test' }, { do: 'roll back' }, { do: 'close' }),
+  constantFrom<Step>({ do: 'gate', verdict: 'APPROVED', at: 0 }, { do: 'gate', verdict: 'APPROVED', at: 2 }, { do: 'gate', verdict: 'REQUEST_CHANGES', at: 0 }, { do: 'amend', proof: 'true' }, { do: 'amend', proof: 'bun test' }, { do: 'roll back' }, { do: 'close' }),
 )
 /** One of those runs with some steps put in between, one perhaps left out, and perhaps a second try at the end. */
 const scenario = record({
@@ -91,7 +91,7 @@ class Run {
   goal = 0
   said: Record<Ask, Said> = { goal: { at: 0, goal: 0 }, deploy: null, accept: null }
   proofs = 'as locked'
-  judged: string | null = null
+  judged: { proofs: string; at: number } | null = null
   running = OLD
   /** What the last live check passed on, null when it did not pass. */
   passed: Said = null
@@ -141,10 +141,10 @@ class Run {
     this.tally.set(what, (this.tally.get(what) ?? 0) + 1)
   }
 
-  /** The phase is judged on its current proofs, both people said yes to what this commit holds, for the Goal as it is now, and the Goal itself is confirmed. */
+  /** The phase is judged on its current proofs and on what this commit holds, both people said yes to what this commit holds, for the Goal as it is now, and the Goal itself is confirmed. */
   approved(commit: number): boolean {
     const held = HOLDS[commit]
-    return held != null && this.judged === this.proofs && this.said.goal?.goal === this.goal && (['deploy', 'accept'] as const).every((ask) => this.said[ask]?.goal === this.goal && HOLDS[this.said[ask]?.at ?? 3] === held)
+    return held != null && this.judged?.proofs === this.proofs && HOLDS[this.judged.at] === held && this.said.goal?.goal === this.goal && (['deploy', 'accept'] as const).every((ask) => this.said[ask]?.goal === this.goal && HOLDS[this.said[ask]?.at ?? 3] === held)
   }
 
   /** Takes a step; returns the promise the verbs broke, or null. */
@@ -159,8 +159,8 @@ class Run {
         writeFileSync(this.path, before.replace(/version \d/, `version ${step.goal}`), 'latin1')
         return null
       case 'gate': {
-        const { code } = await this.verb('gate', ['build', '--verdict', step.verdict, '--mode', 'gate', '--judge', 'same-session', '--judge-model', 'opus'])
-        if (code === 0) this.judged = step.verdict === 'APPROVED' ? this.proofs : null
+        const { code } = await this.verb('gate', ['build', '--verdict', step.verdict, '--mode', 'gate', '--judge', 'same-session', '--judge-model', 'opus', '--sha', sha(step.at)])
+        if (code === 0) this.judged = step.verdict === 'APPROVED' ? { proofs: this.proofs, at: step.at } : null
         break
       }
       case 'amend': {
@@ -282,7 +282,7 @@ export function flowProps(m: M): Record<string, Prop> {
   const tally = new Map<string, number>()
   let plan: Promise<string> | null = null
   return {
-    // Only code both people approved is deployed, once for each deploy yes and only with every phase judged, and
+    // Only code both people approved is deployed, once for each deploy yes and only with every phase judged and one of them on that code, and
     // nothing closes before a check of the live version passed after that yes, with no failed one since. What is right is not refused either.
     keepsItsPromises: asyncProperty(scenario, async (steps) => {
       const run = new Run(m, tally, await (plan ??= start(m)))

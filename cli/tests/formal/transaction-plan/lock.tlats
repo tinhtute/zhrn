@@ -12,6 +12,9 @@
 // lock is never taken from it. `noOrphan`: the lock always names a holder that is
 // mutating or dead, and no process is ever refused by a dead holder's lock.
 
+// A check of the policy names this file with a digest: once it changes, compare it with this model again.
+// Restates by hand: cli/src/transaction/plan.ts
+
 let lock = 0
 let pc1 = 'idle'
 let pc2 = 'idle'

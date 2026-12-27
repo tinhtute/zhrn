@@ -14,12 +14,7 @@ on:
       - "models.json"
       - "README.md"
       - ".monows/proof-policy.json"
-      - ".claude/rules/installer.md"
-      - ".claude/rules/risk.md"
-      - ".claude/rules/run-flow.md"
-      - ".claude/skills/verify-installer/**"
-      - ".claude/skills/verify-risk/**"
-      - ".claude/skills/verify-run-flow/**"
+      - ".claude/**"
       - ".github/workflows/**"
       - ".github/dependabot.yml"
   pull_request:

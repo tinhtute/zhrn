@@ -13,6 +13,8 @@ await mainMutants<typeof Verbs>(
     // Deployed for a Goal nobody confirmed, or with other code.
     ["for (const ask of ['goal', 'deploy', 'accept'] as const) if", "for (const ask of ['deploy', 'accept'] as const) if"],
     ['if (changed.length > 0) throw', 'if (false) throw'],
+    // Deployed with code nobody judged, though both people approved it.
+    ['if (unjudged.paths.length > 0) throw', 'if (false) throw'],
     // After a failed check, deployed or checked again until it passes.
     ["if (used?.answer === 'no') throw", 'if (false) throw'],
     // One deploy yes for a second deploy, or a deploy that leaves no line.
