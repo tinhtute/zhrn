@@ -7,6 +7,8 @@ roles: owner owner
 phase: refuse
 a: goal 1 yes agent 34abf00b46f1d871e301cacf1354376163f3408f fcaaac5f1e0b
 p: refuse 1 output,unit,integration,property,model	cd cli && bun test tests/unit/paths -t 'extended glob'	cd cli && bun test tests/unit/paths tests/unit/check/risk.test.ts	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-behaviour-list.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts
+v: refuse 1 APPROVED full independent opus 5051a06830cb3b2a7e2d6014e37558bd3c901d53 0e886ef470f8
+close: 5051a06830cb3b2a7e2d6014e37558bd3c901d53
 ---
 # glob-refusal
 
@@ -44,3 +46,17 @@ p: refuse 1 output,unit,integration,property,model	cd cli && bun test tests/unit
 - 2026-12-27T06:04:48Z — refuse — decision — the escaped look-alike test row now has the escape after another item; with the escape line of the scan deleted the test fails, which the earlier row did not
 
 ## Validation
+- 2026-12-27T06:06:05Z — phase `refuse` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/paths -t 'extended glob'` — exit 0
+  - `cd cli && bun test tests/unit/paths tests/unit/check/risk.test.ts` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts` — exit 0
+  - proof_classes: output, unit, integration, property, model
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 5051a06830cb3b2a7e2d6014e37558bd3c901d53
+  - Independent review: APPROVED at 5051a06830cb3b2a7e2d6014e37558bd3c901d53 after two rounds, no open finding; 19 million globs with no missed opener.
+  - requirements: R1 to R2 met
+  - rollback_point: 34abf00b46f1d871e301cacf1354376163f3408f
