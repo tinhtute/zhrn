@@ -1,0 +1,43 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: 34abf00b46f1d871e301cacf1354376163f3408f rc=0
+until: merged
+roles: owner owner
+phase: refuse
+a: goal 1 yes agent 34abf00b46f1d871e301cacf1354376163f3408f fcaaac5f1e0b
+p: refuse 1 output,unit,integration,property,model	cd cli && bun test tests/unit/paths -t 'extended glob'	cd cli && bun test tests/unit/paths tests/unit/check/risk.test.ts	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-behaviour-list.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts
+---
+# glob-refusal
+
+## Goal
+- outcome: a path glob that holds an extended glob, `!(`, `@(`, `?(`, `+(` or `*(`, is refused with one message that names the pattern; every other glob gives the answer it gave before.
+- success_signal: the five forms are refused whatever the path, and generated globs that are not refused match as the matcher before this change did.
+- actors: repositories that list globs in `AGENTS.md` or `.monows/proof-policy.json`; `zhrn plan guard` and `zhrn check risk`, which read them.
+- authority: `.monows/research/zhrn-autopilot-fde/prs/01c-packages.md` rewrite 2 on branch `feat/full-rewrite`; the owner, 2026-12-27, agreed to reuse draft #474 for it and that this PR merges once an independent reviewer approves and CI is green.
+- assumptions:
+  - the refusal is worth having on its own, also if the next rewrite, `picomatch`, is dropped: it removes the extended-glob half of the matcher.
+- requirements:
+  - R1: each of the five forms is refused with one message that names the pattern and the opener, whatever the path, and the guard and the risk check fail closed on it | acceptance: `cd cli && bun test tests/unit/paths -t 'extended glob'` | source: rewrite 2
+  - R2: a look-alike that is no extended glob (a bare group, an escaped opener, an opener inside a closed bracket) and every other glob match as before | acceptance: `cd cli && bun test tests/unit/paths tests/unit/check/risk.test.ts` | source: rewrite 2
+- non-goals:
+  - NG1: another matcher or a new dependency.
+  - NG2: a change in `cli/src/plan` or `cli/src/check`.
+
+## Phases and Verification
+- approach: one scan of the pattern, before any path is read, finds an opener the matcher could reach and throws; the extended-glob half of the matcher is then dead and goes. Rejected: throwing only inside the matcher, because the answer would then depend on the path.
+- at once: none; files: writer → all.
+- agent time: general-purpose, p50 22 min over 7 runs.
+- risks: the scan and the matcher disagree on where a bracket closes → the matcher still throws where the old one entered its extended-glob code, and `differential.ts` compares generated pairs with the old matcher.
+- recovery: revert the commit.
+- phase_slug: `refuse`
+  - goal: R1, R2 | depends_on: none
+  - surfaces: `cli/src/paths/index.ts`, `cli/tests/unit/paths/paths.test.ts`, `cli/tests/formal/paths-index/**`, `CHANGELOG.md`
+  - escalate_when: a glob that is no extended glob changes its answer.
+  - tasks:
+    - T1 refuse the five forms and drop the dead code (owner: writer) — check: `cd cli && bun test tests/unit/paths -t 'extended glob'` — stop_if: a glob this repository uses is refused
+
+## Log
+- 2026-12-27T05:43:07Z — refuse — decision — differential.ts, seeds 1 to 3, 2597550 pairs against the matcher at c06c0470: 0 differences; 297512 pairs were refused because BASE entered, or could enter, its extended-glob code.
+
+## Validation
