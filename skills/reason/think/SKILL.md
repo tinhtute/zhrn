@@ -11,7 +11,7 @@ metadata:
 - Outcome: a rough question becomes one defensible recommendation whose weakest assumption is named.
 - Done when: the goal, constraints, chosen direction, the rejected alternative and why, the most fragile assumption, and the next step are stated; nothing load-bearing is silently assumed.
 - Evidence: repo state, docs and ADRs under `docs/decisions/`, live config values, primary-source docs, and explicit user preferences. Memory is a lead to re-verify, never evidence.
-- Writes: **none** — no code, plan, or report. Keep a result via `brainstorm lock`; an approved build goes to `to-plan` or `work`.
+- Writes: **none** — no code, plan, or report; a scratchpad prototype is none of these. Keep a result via `brainstorm lock`; an approved build goes to `to-plan` or `work`.
 
 ## Modes
 Resolve from a leading subcommand, else the request.
@@ -34,7 +34,7 @@ An error, crash, failing test, or "why is this broken" → one line: it belongs 
 6. **Deform or discard.** A lens finds a hole → change the design to survive it; it shatters the approach → drop it and say why. Never hide a failed lens.
 7. **Recommend.** One direction: effort, risk, and the existing code it builds on. Name one alternative only if the call is close (>40% the user would prefer it).
 
-A question only running something can settle (does this state model feel right?) → recommend a throwaway prototype answering exactly that; building it needs the user's go-ahead. A reversible call inside the approved scope is decided and reported, not asked.
+A question only running something can settle (does this state model feel right?) → build a throwaway prototype in the scratchpad that answers exactly that, without asking; a prototype inside the project needs the user's go-ahead. A reversible call inside the approved scope is decided and reported, not asked.
 ## Grill-lite
 Decisions only the user can make → `references/grill-lite.md`.
 ## Hard Rules
