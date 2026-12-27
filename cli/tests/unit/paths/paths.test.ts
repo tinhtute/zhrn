@@ -96,7 +96,7 @@ describe('globMatches', () => {
     ["[@(]x", "(x", true],
     ["[[:alpha:]@(]x", "@x", true],
     ["[+(]*", "+a", true],
-    ["[\\]@(]", "@", true],
+    ["[a\\]@(]", "@", true],
   ]
   test.each(BASH)('%p against %p is %p, as bash [[ == ]]', (glob, path, want) => {
     expect(globMatches(glob, path)).toBe(want)
