@@ -133,7 +133,8 @@ describe('zhrn check proof: record-check semantics', () => {
       child.kill('SIGTERM')
       expect(await exited).toBe(143)
       await Bun.sleep(100)
-      expect(() => process.kill(sleeper, 0)).toThrow()
+      // gone, or a zombie that nobody has collected yet
+      expect(spawnSync('ps', ['-o', 'stat=', '-p', String(sleeper)], { encoding: 'utf8' }).stdout.trim()).toMatch(/^(Z.*)?$/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
