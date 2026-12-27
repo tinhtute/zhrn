@@ -1,7 +1,7 @@
 # prompt-audit: 39 records
 
 > Read-only audit of 2026-12-22 against `8e6b5350` (0.49.0), run from the `claude-api` skill's guide. Class per record: apply, owner, measure, drop.
-> Nothing here is applied. The text edits are in [safe.patch](safe.patch) and [owner.patch](owner.patch); see [../README.md](../README.md).
+> This audit changed nothing itself. #453 applied both patches on 2026-12-25: do not apply them again. The text edits are in [safe.patch](safe.patch) and [owner.patch](owner.patch); see [../README.md](../README.md).
 
 P1 | skills/tools/git/references/gh-cli-guide.md:1 | apply | OLD: whole file (2,705 B). Also skills/tools/git/SKILL.md:10: "Load `{baseDir}/references/branch-management.md` or `gh-cli-guide.md` only when the task needs them." | NEW: DELETE the file; line 10 becomes "Load `{baseDir}/references/branch-management.md` only when the task needs it." | WHY: line 98, titled "Close stale PRs", closes every listed open PR with no staleness filter; lines 56 and 94 use `--auto`, which AGENTS.md:111 and ship.md:42 forbid; the rest is generic gh usage and holds no repo rule. | ORIGIN: not looked up (permission check refused the search; not retried). | PINS: one inbound link, git/SKILL.md:10. cli/tests/fixtures/check/risk-0b0c30e0.json:10 names the path as recorded history: leave it. | CHECK: `test ! -e skills/tools/git/references/gh-cli-guide.md && ! rg -q 'gh-cli-guide' skills/tools/git/`
 

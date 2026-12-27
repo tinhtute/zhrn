@@ -1,7 +1,7 @@
 # migrate audit: 10 records
 
 > Read-only audit of 2026-12-22 against `8e6b5350` (0.49.0), run from the `claude-api` skill's guide. Class per record: apply, owner, measure, drop.
-> Nothing here is applied. The text edits are in [safe.patch](safe.patch) and [owner.patch](owner.patch); see [../README.md](../README.md).
+> This audit changed nothing itself. #453 applied both patches on 2026-12-25: do not apply them again. The text edits are in [safe.patch](safe.patch) and [owner.patch](owner.patch); see [../README.md](../README.md).
 
 👾 · 10 records from the 7 scan findings (M4 and M5 split in two, M8 is new): 2 apply, 4 measure, 2 owner, 2 drop. I changed nothing, and no record touches `check-review.md`, so the owner's uncommitted edit doesn't overlap.
 

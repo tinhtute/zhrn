@@ -1,9 +1,10 @@
 # Plan: a smaller zhrn that runs a job on its own, with formal checks per project
 
+> **A record of finished work, 27 Dec 2026.** Steps 0 to 8 and the package rewrites are on `master` (#449 to #498). Do not run the steps under Order again. Left, both for ní to start: the real job, and publishing 0.50.0.
+
 **What ní gets:** a job runs from requirement to production on its own and stops once, before the deploy. Less code, the same behaviour, more checks by machine.
 **What it can't promise:** the deploy yes is a line in the plan. The CLI can't tell who typed it, so an agent could type it itself. The line is visible in the PR.
-**State, 24 Dec 2026:** step 0 is done and waits for ní's merge in PR #453. Ní has approved the 43 files of PR 1, started the plan, and chosen packages to replace some of zhrn's own code.
-**Next action:** when #453 is merged, start PRs 1 and 4a from the new `master`, with `to-plan` for each.
+**State when it was written, 24 Dec 2026:** step 0 is done and waits for ní's merge in PR #453. Ní has approved the 43 files of PR 1, started the plan, and chosen packages to replace some of zhrn's own code.
 **Agent time:** the eleven PRs of the first version were estimated at 6 to 9 hours. PRs 1b, 1c and 3c, the module rewrites, the added checks in 3b, 4b and 7, and ní's merges and two releases come on top, with no estimate yet.
 **Details:** this file is the short version. In the repo, the folder `.monows/research/zhrn-autopilot-fde/` holds the requirements, acceptance commands, tasks, owners and files per PR (`prs/`), and every audit finding with its exact edit (`audits/`).
 
@@ -38,15 +39,15 @@
 - People are still needed for logins, permissions and work on the customer's side.
 
 ## Packages instead of our own code
-Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`.
+Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`. **Dropped by ní on 27 Dec 2026:** `picomatch` and the lock on Effect core. zhrn keeps its own code for both, so it has two runtime dependencies, not three; `modules.md` holds the reasons and the real sizes.
 
 | Own code | Replaced by |
 |---|---|
 | reading files from git for a plan | one long-running `git cat-file`, no package |
 | checking a reviewer panel's report | Effect `Schema` |
 | the two runners that stop a command after a time limit | `effect/process` |
-| matching path patterns | `picomatch` |
-| lock, wait and retry | Effect core |
+| matching path patterns | `picomatch` (dropped) |
+| lock, wait and retry | Effect core (dropped) |
 | flag parsing outside `zhrn plan` | `effect/cli` |
 
 - **Three runtime dependencies, exact versions:** `effect` and `@effect/platform-bun` 4.2.2, `picomatch` 4.0.7. Today zhrn has none.
@@ -83,6 +84,8 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 - **9. One real job in a real app.** `zbrain` unless ní picks another. No time yet, because there is nothing to base it on.
 
 ## Order
+The PRs in 1 to 9 are merged. The release that 3 and 7 wait for, 0.50.0, is not published yet.
+
 1. **0**, alone.
 2. **1 and 4a** at once (they share only one README table). Beside them, a read-only measurement of which tests catch what, for 3c.
 3. **Ní releases and installs.** 0.49.0 refuses the policy file that 4b commits, and after that every plan gate commit.
@@ -131,6 +134,8 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 
 ## Ní decides
 **Answered:** `distilled-eval` is closed (#449), all 14 owner edits go in, Quint goes, the 43 files of PR 1 go (`prs/cut-list.txt`), the trial may be on an app other than `zbrain`, and zhrn uses the packages above with a 25 ms latency limit.
+
+**Answered since, by the PR that needed it:** 1 the ceiling (#466; the 9,000 stretch was not settled), 2 (#490), 4 `risk` as a domain (#480), 5 both: `checkedOn` (#492), and `model: opus` stays in the four skills, 6 (#491), 7 (#484), 9 (#454), 10 dropped, 11 yes (#498). **Still open:** 8, 12, 13, and in 3 whether the deploy yes needs a signature.
 
 **Needed before its own PR**
 1. **PR 1b: the ceiling of 11,094 lines for `cli/src`, and 9,000 as the stretch?** Tui suggests yes to the ceiling, and looking at 9,000 again once 1b has measured.
