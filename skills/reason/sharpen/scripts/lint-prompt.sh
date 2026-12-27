@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lint-prompt.sh - check a rewritten prompt carries every ambition slot.
+# lint-prompt.sh - check a rewritten prompt carries every sharpen slot.
 #
 # Usage: lint-prompt.sh [--lens depth|altitude|range] [FILE]   (stdin if no FILE)
 #

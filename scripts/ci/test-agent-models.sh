@@ -51,12 +51,12 @@ grep -q 'zhrn check worktree --remove' "$root/agents/verifier.md" || { echo "ver
 for a in $(jq -r '.readOnly[]' "$policy"); do
   grep -qxF -- "$a" <<<"$listed" || { echo "models.json readOnly names '$a', which has no agents row"; fail=1; }
 done
-# grill and brainstorm dispatch the architect for an adr-candidate trade-off;
+# grill and brainstorm dispatch the challenger for an adr-candidate trade-off;
 # the sentence is prose, so pin it.
 for s in grill brainstorm; do
   # shellcheck disable=SC2016 # the backticks are literal Markdown
-  grep -qF 'dispatch the read-only `architect` agent' "$root/skills/stages/$s/references/$s.md" ||
-    { echo "skills/stages/$s/references/$s.md no longer dispatches the read-only architect agent"; fail=1; }
+  grep -qF 'dispatch the read-only `challenger` agent' "$root/skills/stages/$s/references/$s.md" ||
+    { echo "skills/stages/$s/references/$s.md no longer dispatches the read-only challenger agent"; fail=1; }
 done
 # judges: the model families a judge_model may name (check-risk.md § Judge: the model the judge ran on).
 jq -e '.judges | length > 0' "$policy" >/dev/null || { echo "models.json: judges is empty"; fail=1; }

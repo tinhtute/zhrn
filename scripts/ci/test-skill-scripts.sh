@@ -27,7 +27,7 @@ expect() { # <name> <want-rc>
 	if [ "$rc" -eq "$2" ]; then ok "$1 (rc=$rc)"; else bad "$1: want rc=$2, got rc=$rc: $out"; fi
 }
 
-lint="$root/skills/reason/ambition/scripts/lint-prompt.sh"
+lint="$root/skills/reason/sharpen/scripts/lint-prompt.sh"
 ghs="$root/skills/tools/librarian/scripts/gh-search.sh"
 fetch="$root/skills/tools/read/scripts/fetch.sh"
 digest="$root/skills/stages/retro/scripts/session-digest.py"
@@ -178,7 +178,7 @@ done
 # ── Commands and claims in the skill docs. The real bash blocks run, in throwaway
 # clones of local bare remotes only: no network protocol, no user Git config, stub gh.
 gitdoc="$root/skills/tools/git/references/workflow.md"
-shipdoc="$root/skills/poteto/playbooks/ship.md"
+shipdoc="$root/skills/poteto-mode/playbooks/shipping.md"
 docs="$tmp/docs"
 mkdir -p "$docs/bin"
 cat > "$docs/gitconfig" <<'CFG'
@@ -323,7 +323,7 @@ same "workflow merge rejected push: remote main unchanged" "$(tip "$r/origin.git
 run grep -nE 'git (add|stage) +(-A|--all|-u|\.)([^[:alnum:]_/.-]|$)' "$gitdoc"
 expect "workflow.md has no blanket git add" 1
 
-# ship.md: one merge command, whose method is the base branch's `Merge method`
+# shipping.md: one merge command, whose method is the base branch's `Merge method`
 block "$shipdoc" '## Merge command' "$docs/ship.tpl"
 sha=0123456789abcdef0123456789abcdef01234567
 repo ship
@@ -369,12 +369,12 @@ ship b-merge ""
 expect "ship merge, failed fetch: stops" 1
 same "ship merge, failed fetch: gh never ran" "$(cat "$GH_LOG")" ""
 ship_text=$(flat "$shipdoc")
-lacks "ship.md hard-codes no merge method" "$ship_text" "gh pr merge <n> --"
-same "ship.md defines one merge command" "$(grep -c 'gh pr merge <n>' "$shipdoc")" 1
-same "ship.md step 6 and Land both use it" "$(grep -cE '^(6\.|   - low risk and).*\(#merge-command\)' "$shipdoc")" 2
-lacks "ship.md merge block has no --auto" "$(cat "$docs/ship.tpl")" "--auto"
+lacks "shipping.md hard-codes no merge method" "$ship_text" "gh pr merge <n> --"
+same "shipping.md defines one merge command" "$(grep -c 'gh pr merge <n>' "$shipdoc")" 1
+same "shipping.md step 6 and Land both use it" "$(grep -cE '^(6\.|   - low risk and).*\(#merge-command\)' "$shipdoc")" 2
+lacks "shipping.md merge block has no --auto" "$(cat "$docs/ship.tpl")" "--auto"
 # shellcheck disable=SC2016 # literal Markdown code spans
-has "ship.md gives the squash revert line" "$ship_text" '`git revert <merged SHA>` without `-m 1` for `squash`'
+has "shipping.md gives the squash revert line" "$ship_text" '`git revert <merged SHA>` without `-m 1` for `squash`'
 
 # Claims about zhrn plan. The behaviour is tested in cli/tests/unit/plan: select.test.ts
 # (R15, several active plans) and guard.test.ts (R6, which paths raise the lane).
@@ -427,12 +427,12 @@ has "ship.md gives the squash revert line" "$ship_text" '`git revert <merged SHA
 }
 
 # A writer whose environment is broken has a reason of its own to report.
-for f in skills/stages/work/references/operator-rules.md skills/stages/work/references/work-swarm.md agents/engineer.md agents/worker.md skills/poteto/playbooks/autonomous-run.md; do
+for f in skills/stages/work/references/operator-rules.md skills/stages/work/references/work-swarm.md agents/engineer.md agents/worker.md skills/poteto-mode/playbooks/autonomous-run.md; do
 	if grep -qE 'BLOCKED \((spec \| premise \| scope \| )?environment\)' "$root/$f"; then ok "BLOCKED (environment) is a reason in $f"; else bad "BLOCKED (environment) is missing from $f"; fi
 done
 
 # What a run may fix beside its goal is the owner's decision: these three conditions and no others.
-run_text=$(cat "$root/skills/poteto/playbooks/autonomous-run.md")
+run_text=$(cat "$root/skills/poteto-mode/playbooks/autonomous-run.md")
 has "autonomous-run: a problem beside the goal is fixed only under the three conditions" "$run_text" 'Fix a problem outside the Goal only when it blocks the Goal, the fix can be undone, and the fix sits in its own PR; log it as a `decision`'
 has "autonomous-run: the job does not merge or ask for the deploy before its fix PR" "$run_text" "The job's PR can build on it, but asks for no deploy yes and does not merge before it"
 has "autonomous-run: a fix PR merges on two checks" "$run_text" 'On a run `until: merged` or `live` the fix'\''s plan goes `until: merged`, and the coordinator merges the fix PR through step 6 with no word from the owner, on two checks: an independent full verdict and green CI at its head.'
@@ -443,6 +443,17 @@ has "autonomous-run: two checks are for a fix PR alone" "$run_text" 'For every o
 has "autonomous-run: a merge that deploys is asked about first" "$run_text" "find out whether a merge to the base deploys by itself, and write the answer under the assumptions; not known → treat it as yes. Yes → a merge is a deploy, so the run goes \`until: live\`, or \`until: pr\` and the owner merges."
 has "autonomous-run: a run that stops earlier merges no fix PR" "$run_text" 'On a run that stops earlier the fix'\''s plan goes `until: pr`, and the owner gets both PRs.'
 has "autonomous-run: the deploy question waits for the fix PR" "$run_text" "With the verdict pushed and no fix PR still open, ask for deploy"
+
+# The names dropped for pstack's: none left outside history, the code that retires them, NOTICE and the
+# review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it.
+old_paths='skills/poteto([^-]|$)|poteto/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'
+old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|architect)([^[:alnum:]-]|$)'
+old_playbooks='`(ship|perf|pause)`|Playbook: (ship|perf|pause)$|ship (stage|playbook)'
+left=$(git -C "$here" grep -nI -E "$old_paths|$old_names" -- . ':!.monows' ':!CHANGELOG.md' ':!evals' ':!site' ':!cli/tests/fixtures' \
+	':!scripts/ci/fixtures/upstream-ledger' ':!skills/poteto-mode/NOTICE.md' ':!skills/reason/sharpen/references/depth.md' \
+	':!scripts/reinstall-all.sh' ':!scripts/install-agents.sh' ':!scripts/ci/test-reinstall-all.sh' ':!scripts/ci/test-plan-consumer.sh' ':!scripts/ci/test-skill-scripts.sh' | grep -vE '^AGENTS[.]md:[0-9]+:- (Always-review|High-risk) paths: ' || true)
+left+=$(git -C "$here" grep -nE "$old_playbooks" -- skills agents AGENTS.md README.md llm.txt cli/src/pr ':!skills/poteto-mode/NOTICE.md' ':!skills/tools/git/SKILL.md' || true)
+same "no old skill, playbook or agent name is left" "$left" ""
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

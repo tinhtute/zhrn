@@ -1,5 +1,5 @@
 # Risk Verdict
-Decides whether a green PR needs a person. Used by the land step of the `poteto` ship playbook (`skills/poteto/playbooks/ship.md` § Land). The change sets the tier, not the author: the verdict reads the diff at one commit, never the plan's declared lane.
+Decides whether a green PR needs a person. Used by the land step of the `poteto-mode` shipping playbook (`skills/poteto-mode/playbooks/shipping.md` § Land). The change sets the tier, not the author: the verdict reads the diff at one commit, never the plan's declared lane.
 ## Checks
 Run `zhrn check risk "origin/$BASE" "$SHA"` from the repository root. It diffs the judged commit against the merge base, reads the always-review globs from the base branch's `AGENTS.md`, and prints the mechanical facts as JSON; `zhrn check risk --help` defines each field. Exit 2 is told apart by stderr: `usage:`, `unknown commit` or `no merge base` means a bad argument, so fix it and rerun; `error: unknown command` (a release without the subcommand) or anything else, such as git missing, fails closed below. Any entry in the JSON `hits` array (`size`, `always_review`, `tests`; `size` appears when `counted_lines` > 400) makes the verdict **needs-review** with no judge sub-agent; the judge below runs only when `hits` is empty.
 

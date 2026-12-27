@@ -53,7 +53,7 @@ needs `in-your-own-words` and `reframe`. Installing over SSH needs local keys.
 ```bash
 npx skills add git@github.com:tinhtute/zhrn.git --list   # list only
 npx skills add git@github.com:tinhtute/zhrn.git -a claude-code pi -g -y
-bash scripts/install-agents.sh    # scout, worker, engineer, verifier, architect
+bash scripts/install-agents.sh    # scout, worker, engineer, verifier, challenger
 ```
 
 In a consumer repo, the `onboard` skill sets up the rest. Claude Code setup
@@ -64,16 +64,16 @@ and prints a ✓/✗ table (`--verify`: table only).
 
 ## Usage
 
-Start a task with `/poteto <task>`. The router picks one playbook in
-`skills/poteto` and runs the skills its steps name.
+Start a task with `/poteto-mode <task>`. The router picks one playbook in
+`skills/poteto-mode` and runs the skills its steps name.
 
-![poteto routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
+![poteto-mode routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
 
 ![zhrn installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
 
-`/poteto teamwork: <program>` or `/poteto slp: <program>` runs a multi-day
+`/poteto-mode teamwork: <program>` or `/poteto-mode slp: <program>` runs a multi-day
 program with a Supervisor, a Lead and Peers
-([playbook](skills/poteto/playbooks/teamwork.md)).
+([playbook](skills/poteto-mode/playbooks/teamwork.md)).
 
 ![teamwork (SLP): the Lead assigns work to Peers, evidence of a wrong premise goes back up and can change the plan, an optional Supervisor beside the Lead only asks](site/assets/teamwork-slp.png)
 

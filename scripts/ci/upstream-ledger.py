@@ -6,7 +6,7 @@ Verdict and Reason; the header must be followed by a |---| separator line. Every
 table line after the header is a ledger row, blank lines between rows included. Each row needs a backticked hex sha (7-40 chars) that no other
 row shares (a shorter sha that prefixes a longer one is the same commit), a valid
 YYYY-MM-DD date, a verdict of adopt, adapt or reject, a reason, and a sha that the
-NOTICE (default skills/poteto/NOTICE.md) cites. Exit 0 clean, 1 on a bad row, 2 on usage.
+NOTICE (default skills/poteto-mode/NOTICE.md) cites. Exit 0 clean, 1 on a bad row, 2 on usage.
 
 --selftest proves every fixture in scripts/ci/fixtures/upstream-ledger/ fails for its
 own reason, checks the real ledger, and runs scripts/ci/upstream-intake.py: --dry-run
@@ -103,7 +103,7 @@ def git_status():
 
 def selftest():
     bad = []
-    notice = ROOT / "skills/poteto/NOTICE.md"
+    notice = ROOT / "skills/poteto-mode/NOTICE.md"
     found = sorted(p.stem for p in FIXTURES.glob("*.md"))
     if found != sorted(EXPECT):
         bad.append(f"fixtures {found} differ from the expected set {sorted(EXPECT)}")
@@ -144,7 +144,7 @@ def main(argv):
         print(__doc__.strip().splitlines()[0], file=sys.stderr)
         return 2
     ledger = pathlib.Path(argv[1])
-    notice = pathlib.Path(argv[3]) if len(argv) == 4 else ROOT / "skills/poteto/NOTICE.md"
+    notice = pathlib.Path(argv[3]) if len(argv) == 4 else ROOT / "skills/poteto-mode/NOTICE.md"
     for p in (ledger, notice):
         if not p.is_file():
             print(f"no such file: {p}", file=sys.stderr)
