@@ -7,6 +7,8 @@ roles: owner owner
 phase: rerun
 a: goal 1 yes agent 08beb7e1226e360ff270e8aa102dc26ccce45081 5d515d0f1b5c
 p: rerun 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/covered.test.ts	grep -q 'planless covered change' scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range	cd cli && bun test tests/unit/check/synced.test.ts	cd cli && bun test tests/unit/plan/covered.test.ts tests/unit/plan/policy.test.ts	grep -q 'synced' scripts/ci/test-formal-domain.sh && bash scripts/ci/test-formal-domain.sh --record installer	cd cli && bun test tests/unit/plan/deploy-yes.test.ts	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-behaviour-list.sh
+v: rerun 1 APPROVED full independent opus c6feb1b4156fe217ffe11b1f004d93820540e7bf 952b2506da57
+close: c6feb1b4156fe217ffe11b1f004d93820540e7bf
 ---
 # checks-in-step
 
@@ -49,5 +51,26 @@ p: rerun 1 output,unit,integration,property,model	cd cli && bun test tests/unit/
 
 ## Log
 - 2026-12-27T00:51:38Z — rerun — decision — Reviewed early on a merge preview: no blocker. Fixed from it: the log names the commit that ran, a submodule at the root of a glob is covered, and a lost judged commit has a way out. Kept on purpose: only a run until live is held to judged code (NG5).
+- 2026-12-27T01:14:32Z — rerun — decision — absorb: guard cli/tests/unit/plan/covered.test.ts
 
 ## Validation
+- 2026-12-27T01:14:32Z — phase `rerun` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/plan/covered.test.ts` — exit 0
+  - `grep -q 'planless covered change' scripts/ci/test-plan-guard.sh && bash scripts/ci/test-plan-guard.sh --range` — exit 0
+  - `cd cli && bun test tests/unit/check/synced.test.ts` — exit 0
+  - `cd cli && bun test tests/unit/plan/covered.test.ts tests/unit/plan/policy.test.ts` — exit 0
+  - `grep -q 'synced' scripts/ci/test-formal-domain.sh && bash scripts/ci/test-formal-domain.sh --record installer` — exit 0
+  - `cd cli && bun test tests/unit/plan/deploy-yes.test.ts` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - scope: on target — `cli/src/plan`, `cli/src/check/formal.ts`, their tests and models, the policy, two scripts, the skills and records that state the rule
+  - proof_classes: output, unit, integration, property, model
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: c6feb1b4156fe217ffe11b1f004d93820540e7bf
+  - requirements: R1 to R7 met
+  - rollback_point: 08beb7e1226e360ff270e8aa102dc26ccce45081
