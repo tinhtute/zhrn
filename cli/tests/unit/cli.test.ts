@@ -55,7 +55,7 @@ describe('cli skeleton', () => {
   test('help or version beside real arguments never exits 0: nothing ran', () => {
     for (const args of [['check', 'proof', 'false'], ['check', 'risk', 'HEAD', 'HEAD'], ['pr', 'may-merge', '7', '--plan', 'foo'], ['update', '--check']])
       for (const flag of ['-v', '--version', '-h', '--help']) expect([args, flag, run([...args, flag]).status]).toEqual([args, flag, 2])
-    for (const args of [['git', 'scan', '-v'], ['-v', 'git', 'scan']]) expect(run(args).status).toBe(2)
+    for (const args of [['git', 'scan', '-v'], ['-v', 'git', 'scan'], ['git', 'scan', '--no-help'], ['git', 'scan', '--help=false']]) expect(run(args).status).toBe(2)
     for (const args of [['-v'], ['check', 'proof', '-h'], ['git', 'scan', '--help']]) expect(run(args).status).toBe(0)
   }, 60_000)
 

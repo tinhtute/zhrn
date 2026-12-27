@@ -156,7 +156,7 @@ export function runCommands(argv: string[]): Promise<number> {
   // A flag that prints instead of running must not make a check look passed: the version is printed
   // for `zhrn -v` alone, and help asked for beside real arguments exits 2.
   const builtIns = argv.length === 1 ? [GlobalFlag.Help, GlobalFlag.Version] : [GlobalFlag.Help]
-  words = argv.length - 1
+  words = argv.filter((arg) => arg !== '-h' && arg !== '--help').length
   const run = Command.runWith(zhrn, { version })(argv).pipe(
     Effect.match({ onSuccess: () => code, onFailure: () => 2 }),
     Effect.provideService(CliOutput.Presenter, presenter),
