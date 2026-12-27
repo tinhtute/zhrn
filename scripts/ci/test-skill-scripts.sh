@@ -444,6 +444,19 @@ has "autonomous-run: a merge that deploys is asked about first" "$run_text" "fin
 has "autonomous-run: a run that stops earlier merges no fix PR" "$run_text" 'On a run that stops earlier the fix'\''s plan goes `until: pr`, and the owner gets both PRs.'
 has "autonomous-run: the deploy question waits for the fix PR" "$run_text" "With the verdict pushed and no fix PR still open, ask for deploy"
 
+# Intake: the wording is there; that an agent follows it needs a live run.
+sharpen_text=$(cat "$root/skills/reason/sharpen/SKILL.md")
+has "sharpen asks one question with two options" "$sharpen_text" 'ask one question with two options and stop until it is answered: **build A**, or **research a deeper A first**'
+has "sharpen gives no invented time" "$sharpen_text" '"no measured runs yet"'
+has "sharpen still only rewrites" "$sharpen_text" "Authorization: rewrite only."
+has "sharpen: never build the deeper version unasked" "$sharpen_text" "never build the deeper version without the user's yes to the rewrite"
+brainstorm_text=$(cat "$root/skills/stages/brainstorm/references/brainstorm.md")
+has "brainstorm asks only when two readings differ" "$brainstorm_text" "Ask only when two readings of the request would give different results: every question in one round"
+has "brainstorm writes its assumptions and goes on" "$brainstorm_text" 'write what you assumed under its `assumptions:`, and go on without a question'
+has "brainstorm sends an unclear requirement to unclear.md" "$brainstorm_text" 'references/unclear.md'
+has "unclear.md asks one question per conflict, once" "$(cat "$root/skills/reason/sharpen/references/unclear.md")" "One question per conflict, all in one round"
+same "unclear.md pins the version of the checker" "$(grep -cE 'npm install tla@[0-9]+[.][0-9]+[.][0-9]+`' "$root/skills/reason/sharpen/references/unclear.md")" 1
+
 # The names dropped for pstack's: none left outside history, the code that retires them, NOTICE and the
 # review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it.
 old_paths='skills/poteto([^-]|$)|poteto/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'

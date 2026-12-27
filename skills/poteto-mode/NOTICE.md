@@ -43,7 +43,7 @@ Kinds:
 
 | Ours | Theirs | Kind | Why | Since |
 |---|---|---|---|---|
-| skill `sharpen` | `sharpen` | rewrite | adds lenses and a prompt linter | `0974b3e` 2026-10-30, as `ambition` |
+| skill `sharpen` | `sharpen` | rewrite | asks one question first (build the task, or research a deeper one); adds lenses, a prompt linter and `unclear.md`, which turns an unclear requirement into a prototype or a small model | `0974b3e` 2026-10-30, as `ambition` |
 | playbook `shipping` | `shipping` | rewrite | ours lands one PR behind a risk verdict; theirs lands a verified stack bottom-up | `e83c556` 2026-10-23, as `ship` |
 | playbook `swarm` | skill `swarm` | rewrite | a playbook over `work-swarm.md` that runs on `work full`; theirs is one skill | `5ce7106` 2026-11-13 |
 | playbook `autonomous-run` | `autonomous-run`, `autopilot-full`, `autopilot-stack` | split | one file for a single job and a queue of PRs (our `autopilot` until 2026-12-26); how far it goes and whether it merges is the plan's `until`, and a merge needs four machine checks, two for the PR of a fix the run needed | `autopilot` in `f5fdfd7` 2026-11-09 |

@@ -1,0 +1,43 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: 66b6d7ac2343e1fdc6aacbce12719e78af7bde49 rc=0
+until: merged
+roles: owner owner
+phase: intake
+a: goal 1 yes agent 66b6d7ac2343e1fdc6aacbce12719e78af7bde49 836342f44a69
+p: intake 1 output,unit,model	bash scripts/ci/test-skill-scripts.sh	bash scripts/ci/test-formal-pilot.sh --only intake-sample	cd cli && bun test tests/unit/projection/documents.test.ts	bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-brief-card.sh
+---
+# sharper-intake
+
+## Goal
+- outcome: a clear request runs without a question, an unclear one becomes evidence and one round of plain questions, and `sharpen` offers a deeper version and never builds it unasked.
+- success_signal: a planted contradiction comes back as one plain question, a clear task is not asked about, and a live run builds nothing bigger without a yes.
+- actors: the owner; every agent that takes a request in.
+- authority: `.monows/research/zhrn-autopilot-fde/prs/04-08.md` PR 6 on branch `feat/full-rewrite`; the owner, 2026-12-27, agreed that scratchpad prototypes and the `tla` package in the scratchpad need no question and never touch a customer's repository, and that this PR merges once an independent reviewer approves and CI is green.
+- assumptions:
+  - a lens the user names picks the deeper version, so the question is skipped then.
+- requirements:
+  - R1: sharpen restates the task, then asks one question with two options, each with agent time or "no measured runs yet"; it still only rewrites | acceptance: `bash scripts/ci/test-skill-scripts.sh` | source: PR 6 R1, R2
+  - R2: the sample's consistent model passes and its planted contradiction is a violation | acceptance: `bash scripts/ci/test-formal-pilot.sh --only intake-sample` | source: PR 6 R3
+  - R3: brainstorm sends an unclear requirement to `unclear.md`, asks only when two readings differ, in one round, and otherwise writes its assumptions into the Goal | acceptance: `bash scripts/ci/test-skill-scripts.sh` | source: PR 6 R4, R5
+- non-goals:
+  - NG1: no prototype, model or package inside a project; all live in the scratchpad.
+  - NG2: no model for a requirement that is already clear.
+  - NG3: no second confirmation after "build A".
+
+## Phases and Verification
+- approach: text in the skills that take a request in, and one sample model that CI runs. Rejected: a new intake skill, because `sharpen` and `brainstorm` are already the way in.
+- risks: the text checks prove the wording, not that an agent follows it → three live runs, in the Log.
+- recovery: revert the commit.
+- phase_slug: `intake`
+  - goal: R1, R2, R3 | depends_on: none
+  - surfaces: `skills/reason/{sharpen,think}`, `skills/stages/brainstorm`, `skills/poteto-mode`, `cli/tests/formal/intake-sample`, `scripts/ci/test-skill-scripts.sh`, `CHANGELOG.md` | avoided: `cli/src`
+  - escalate_when: the question needs more than two options.
+  - tasks:
+    - T1 the text, the sample and the checks (owner: writer) — check: `bash scripts/ci/test-skill-scripts.sh` — stop_if: a clear task gets a question
+
+## Log
+- 2026-12-27T03:56:06Z — intake — decision — live runs, one each, in scratch projects without a question tool: a clear task got no question; a planted contradiction was modelled in the scratchpad and came back as one question; sharpen restated the task, put its question in one round with two on an unclear metric and missing data, and stopped. No project file changed.
+
+## Validation
