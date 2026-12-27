@@ -79,8 +79,9 @@ describe('child runner: the same as the two runners it replaced', () => {
     const lines = ['o1', 'e1', 'o2', 'e2', 'o3', 'e3'].map((l) => `    ${l}\n`).join('')
     expect((await proof('for i in 1 2 3; do echo o$i; echo e$i >&2; done; exit 1')).stdout).toContain(lines)
     expect((await formal('for i in 1 2 3; do echo o$i; sleep 0.1; echo e$i >&2; sleep 0.1; done; exit 1')).stdout).toContain(lines)
-    // no pause between the streams: with a pipe for each, the lines arrived in another order
-    for (let i = 0; i < 5; i++) expect((await formal('echo start; ls /nope; echo end; exit 1', {}, '--violation-match', 'start\\n.*nope.*\\nend')).rc).toBe(10)
+    // no pause between the streams, new runner only: with a pipe for each, the old one swaps the lines on a busy machine
+    const args = ['--violation-match', 'start\\n.*nope.*\\nend', '--', 'sh', '-c', 'echo start; ls /nope; echo end; exit 1']
+    for (let i = 0; i < 5; i++) expect((await run(join(CLI_ROOT, 'src'), 'formal', args, {})).rc).toBe(10)
   }, 20_000)
 
   test('named difference: a script without a #! line runs, as in a shell, where the old runner ended with an error', async () => {
