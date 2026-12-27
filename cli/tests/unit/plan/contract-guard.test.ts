@@ -165,6 +165,8 @@ describe('R5: close', () => {
     ['a deploy no after the yes', [deploy, accept, live, line('deploy', 2, 'no', 'owner')]],
     ['an accept no after the yes', [deploy, accept, live, line('accept', 2, 'no', 'client')]],
     ['a live no after the yes', [deploy, accept, live, line('live', 2, 'no', 'agent')]],
+    ['a deploy yes after the live yes', [deploy, accept, live, line('deploy', 2, 'yes', 'owner')]],
+    ['a deploy started after the live yes', [deploy, accept, live, line('deploying', 1, 'yes', 'agent')]],
     ['a deploy yes on an older Goal', [line('deploy', 1, 'yes', 'owner', 'f'.repeat(12)), accept, live]],
     ['an accept yes on an older Goal', [deploy, line('accept', 1, 'yes', 'client', 'f'.repeat(12)), live]],
     ['a live yes on an older Goal', [deploy, accept, line('live', 1, 'yes', 'agent', 'f'.repeat(12))]],

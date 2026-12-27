@@ -150,7 +150,21 @@ export function answered(plan: Plan, ask: Ask): boolean {
   return contract !== null && goal !== null && goal.second === null && last?.answer === 'yes' && last.contractHash === contractHash(contract, goal)
 }
 
-/** Whether `by` may answer the ask. Deploy and live are asked only when until is live; `agent` alone answers live, by running the check. */
+/**
+ * What the last deploy yes was used for: its last `deploying` or `live` line, in block order. Null when nothing came
+ * after that yes, so it still lets one deploy go.
+ */
+export function sinceDeploy(block: Block): AnswerLine | null {
+  let last: AnswerLine | null = null
+  for (const r of block.records) {
+    if (r.kind !== 'a') continue
+    if (r.ask === 'live' || r.ask === 'deploying') last = r
+    else if (r.ask === 'deploy' && r.answer === 'yes') last = null
+  }
+  return last
+}
+
+/** Whether `by` may answer the ask. Deploy, deploying and live exist only when until is live; `agent` alone writes the last two, by deploying and by running the check. */
 export function mayAnswer(contract: Contract, ask: Ask, by: string): boolean {
   if (ask === 'goal') return by === contract.decides || by === 'agent'
   if (ask === 'accept') return by === contract.accepts

@@ -259,13 +259,21 @@ mode_live() {
     live_check='exit 1' rollback=$broken
     play Deploy && die "a bad deploy passed with rollback '$broken'" || [ $? = 3 ] || die "rollback '$broken' reads like one that worked: $(cat "$OUT")"
   done
-  # A deploy that leaves the old version running, or fails, is rolled back too, and nothing is recorded.
+  # A deploy that leaves the old version running, or fails, is rolled back too, and its yes is used up.
   for broken in true false; do
     ship_ready
     deploy=$broken rollback="touch '$R/rolled-back'"
     if play Deploy; then die "a deploy that did nothing passed"; fi
     [ -e "$R/rolled-back" ] || die "deploy '$broken' was not rolled back"
     if grep -q '^a: live ' "$plan_file"; then die "a live answer for a version that never ran"; fi
+    grep -q "^a: deploying 1 yes agent $sha " "$plan_file" || die "deploy '$broken' left no record"
+    deploy="sh deploy.sh $sha"
+    if play Deploy; then die "deploy '$broken' was tried again on the same yes"; fi
+    grep -q 'was started on the last deploy yes' "$OUT" || die "refused for another reason: $(cat "$OUT")"
+    [ "$(running)" = "$old" ] || die "running $(running) after a refusal, want $old"
+    zhrn plan answer deploy yes --by owner --sha "$sha"
+    play Deploy || die "a new yes was refused: $(cat "$OUT")"
+    zhrn plan close || die "the run does not close after a new yes and a passing check"
   done
   ok "a pass records yes, a failure records no and rolls back"
 }
@@ -316,7 +324,12 @@ mode_merge() {
   echo 'ready, and more' >app.txt
   commit 'change the app after the verdict' >/dev/null
   rollup "$green"; refused 'code changed after the verdict' review
-  job output,unit,integration,property full same-session; refused 'the author judged it' review
+  # gate refuses to write this line, so it is typed in by hand.
+  job output,unit,integration,property
+  sed -i.bak 's/ full independent / full same-session /' "$plan_file"
+  rm "$plan_file.bak"
+  commit 'judge it myself' >/dev/null
+  rollup "$green"; refused 'the author judged it' review
   job output,unit,integration,property gate; refused 'only a gate, no full review' review
   job output,unit,property; refused 'no app verify' 'app verify'
   job output,unit,integration; refused 'no formal check' 'formal checks'
@@ -378,7 +391,9 @@ live@skills/poteto/playbooks/autonomous-run.md@ && [ "$now" != "$sha" ]@
 live@skills/poteto/playbooks/autonomous-run.md@sh -c "$rollback" && now@sh -c "$rollback"; now
 live@skills/poteto/playbooks/autonomous-run.md@  4) ;;@  4) exit 1 ;;
 limit@skills/poteto/playbooks/autonomous-run.md@[ -r "$plan_file" ] || exit 1@
-live@cli/src/plan/verbs.ts@if (rc === 0) {@if (true) {
+live@cli/src/plan/verbs.ts@if (rc === 0 && !moved) {@if (true) {
+live@cli/src/plan/verbs.ts@if (used !== null) throw@if (false) throw
+live@skills/poteto/playbooks/autonomous-run.md@ --start@
 limit@skills/poteto/playbooks/autonomous-run.md@-ge 2@-ge 3
 merge@cli/src/pr/may-merge.ts@last.judge === 'independent'@last.judge !== null
 merge@cli/src/pr/may-merge.ts@last?.mode === 'full'@last !== null
