@@ -502,10 +502,12 @@ for f in to-plan/references/to-plan.md brainstorm/references/brainstorm-lock.md;
 	has "$f: agent time" "$plan_text" '- agent time: <role> p50 <min> over <n> runs, or too few runs'
 done
 
-# agent-time.py: 6 worker runs of 1..6 min, one with a long wait; 2 scouts; one worker of another project.
+# agent-time.py: 6 worker runs of 1..6 min, one with a long wait; 4 engineers, one of them in a worktree; workers of other projects.
 at_repo=$tmp/at-repo
 at_home=$tmp/at-home
 mkdir -p "$at_repo" && at_repo=$(cd "$at_repo" && pwd -P) && git -C "$at_repo" init -q
+git -C "$at_repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+git -C "$at_repo" worktree add -q --detach "$at_repo-tree"
 at_logs=$at_home/.claude/projects/$(printf '%s' "$at_repo" | sed 's/[^A-Za-z0-9]/-/g')
 at_run() { # <folder> <id> <role> <minutes> [extra record]
 	mkdir -p "$1/s/subagents"
@@ -521,8 +523,18 @@ at_run "$at_logs" w6 worker 6 '{"type":"user","timestamp":"2026-12-01T09:00:00Z"
 at_run "$at_logs" s1 scout 1
 at_run "$at_logs" s2 scout 2
 at_run "$at_logs-other" x1 worker 9
+at_run "$at_logs" n1 worker 9 '{"type":"user","cwd":"/somewhere/else","timestamp":"2026-12-01T00:20:00Z"}'
+for i in 1 2 3; do at_run "$at_logs" "e$i" engineer "$i"; done
+at_run "$at_logs-tree" e4 engineer 4
+at_run "$at_logs" r1 'a\nSECRET' 1
+# Broken logs do not cost the report.
+at_run "$at_logs" b1 scout 1 '{"type":"assistant","message":{"id":{"a":1},"usage":{"output_tokens":1}}}'
+printf '[%.0s' $(seq 100000) >"$at_logs/s/subagents/agent-b2.jsonl"
+mkdir "$at_logs/s/subagents/agent-b3.jsonl"
 at() { (cd "$at_repo" && HOME=$at_home python3 -I "$root/skills/stages/retro/scripts/agent-time.py" "$@"); }
-same "agent-time.py: percentiles per role, a wait capped, no task text, no other project" "$(at)" 'scout: too few runs (2)
+same "agent-time.py: percentiles per role, worktrees in, a wait capped, no task text, no other project, broken logs skipped" "$(at)" 'engineer: too few runs (4)
+scout: too few runs (3)
+unknown: too few runs (1)
 worker: p50 3.0 min, p90 21.0 min, 300 output tokens p50, 6 runs'
 same "agent-time.py --days drops older runs" "$(at --days 0.001)" 'no agent runs recorded for this project'
 

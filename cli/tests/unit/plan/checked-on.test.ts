@@ -23,6 +23,12 @@ test('a newer version of the family gets one line and the same exit code', async
   }
 })
 
+test('a major version outranks any minor one', async () => {
+  const policy = '{"checkedOn":{"opus":"claude-opus-6"}}'
+  expect(await gate('claude-opus-5-99', policy)).toMatchObject({ code: 0, err: '' })
+  expect((await gate('claude-opus-7', policy)).err).toContain('last checked on claude-opus-6,')
+})
+
 test('silent for the same or an older version, a bare name, another family and a policy it cannot use', async () => {
   for (const model of ['claude-opus-5-6', 'claude-opus-5-6-20261201', 'claude-opus-5-5', 'claude-opus-4', 'opus', 'claude-fable-5-3', 'claude-haiku-9'])
     expect(await gate(model)).toMatchObject({ code: 0, err: '' })

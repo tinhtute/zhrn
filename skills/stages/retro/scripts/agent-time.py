@@ -11,7 +11,8 @@ one line per role, never a task's text:
   <role>: too few runs (<n>)                    (under 5 runs)
 
 Time is active time: the gaps between an agent's records, each counted as at
-most 15 minutes. --days N counts only runs that started in the last N days.
+most 15 minutes. A log that names another folder as its working directory, or that
+cannot be read, does not count. --days N counts only runs that started in the last N days.
 """
 import argparse
 import collections
@@ -28,10 +29,13 @@ MAX_GAP = 900  # seconds; a longer silence is a wait, not work
 
 
 def folders():
-    """The log folders of the working directory and of every worktree of its repository."""
+    """The working directory and every worktree of its repository, as log folder -> paths."""
     git = subprocess.run(["git", "worktree", "list", "--porcelain"], capture_output=True, text=True)
     roots = [line[len("worktree "):] for line in git.stdout.splitlines() if line.startswith("worktree ")]
-    return sorted({os.path.join(PROJECTS, re.sub(r"[^A-Za-z0-9]", "-", p)) for p in [os.getcwd(), *roots]})
+    found = collections.defaultdict(set)
+    for p in [os.getcwd(), *roots]:
+        found[os.path.join(PROJECTS, re.sub(r"[^A-Za-z0-9]", "-", p))].add(p)
+    return found
 
 
 def stamp(value):
@@ -51,17 +55,22 @@ def role_of(log):
     return role if isinstance(role, str) and re.fullmatch(r"[\w:.-]{1,60}", role) else "unknown"
 
 
-def measure(log):
-    """(start, active seconds, output tokens) of one agent, or None for a log with no time in it."""
-    times, tokens = [], {}
+def measure(log, roots):
+    """(start, active seconds, output tokens) of one agent, or None for a log with no time in it or of another folder."""
+    times, tokens, cwd = [], {}, None
     with open(log, encoding="utf-8", errors="replace") as f:
         for line in f:
             try:
                 rec = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             if not isinstance(rec, dict):
                 continue
+            # Folder names are lossy: my-app and my.app share one, so the first cwd decides.
+            if cwd is None and isinstance(rec.get("cwd"), str):
+                cwd = rec["cwd"]
+                if not any(cwd == r or cwd.startswith(r + os.sep) for r in roots):
+                    return None
             t = stamp(rec.get("timestamp"))
             if t is not None:
                 times.append(t)
@@ -69,7 +78,7 @@ def measure(log):
             if rec.get("type") == "assistant" and isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
                 # One message spans several records and repeats its usage: keep the largest per id.
                 n = msg["usage"].get("output_tokens")
-                key = msg.get("id")
+                key = str(msg.get("id"))
                 tokens[key] = max(tokens.get(key, 0), n if isinstance(n, int) else 0)
     if len(times) < 2:
         return None
@@ -89,9 +98,12 @@ def main():
     args = ap.parse_args()
     since = 0 if args.days is None else datetime.datetime.now().timestamp() - args.days * 86400
     runs = collections.defaultdict(list)
-    for folder in folders():
+    for folder, roots in folders().items():
         for log in glob.glob(os.path.join(glob.escape(folder), "*", "subagents", "agent-*.jsonl")):
-            run = measure(log)
+            try:
+                run = measure(log, roots)
+            except OSError:
+                continue
             if run and run[0] >= since:
                 runs[role_of(log)].append(run)
     if not runs:
