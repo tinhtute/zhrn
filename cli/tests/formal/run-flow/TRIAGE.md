@@ -2,9 +2,11 @@
 
 No source file has this name. `flow.tlats` runs the rules of `contract.ts` (row in `plan-contract/TRIAGE.md`) and `flow.fc.ts` the verbs of `verbs.ts` (row in `plan-verbs/TRIAGE.md`). Both check spec PR 4 R10: no commit but the approved one is deployed, and nothing closes before the live check. "Approved" means what the code means: the last deploy yes and the last accept yes, both for the Goal as it is now, on a plan whose phases are judged, one of them on that very code. One deploy yes lets one deploy go, and the live check that backs a close came after it, with no failed one since.
 
-## Gaps in the code, found and not fixed
+## Gaps in the code
 
-- **raised-lane-gate** (review of `one-deploy-yes`): on a plan of a lower lane whose branch changes an always-review path, `zhrn plan gate` takes a same-session verdict and `zhrn plan next` suggests one, and the guard, which raises the lane by path, refuses that line for good. Repro: `- High-risk paths: core/**` in `AGENTS.md` on the default branch, a change to `core/a`, `lane: normal`. The verb would have to read the range the guard reads.
+None of those found is open.
+
+Fixed under plan `raised-lane-gate`: raised-lane-gate, on a plan of a lower lane whose branch changes a high-risk path `gate` took a same-session verdict and `next` suggested one, and the guard refused that line for good. Both now read the paths and globs the guard reads (`laneRaisedBy`; repro in `cli/tests/unit/plan/raised-lane.test.ts`). When no default branch resolves they keep the declared lane, and the guard names that cause.
 
 Fixed under plan `checks-in-step`: stale-gate, code that changed after the last gate was deployed and closed once both people said yes to the new commit. Now the last verdict of some phase has to be on exactly that code, this plan's file left out (`changedSinceGate`; repro in `cli/tests/unit/plan/deploy-yes.test.ts`).
 

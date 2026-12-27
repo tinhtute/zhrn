@@ -51,6 +51,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   notAsked: () => REFUSALS.notAsked('deploy', 'verified', p),
   noApproval: () => REFUSALS.noApproval('accept', p),
   ownJudge: () => REFUSALS.ownJudge('lane high-risk', p),
+  raisedLane: () => REFUSALS.raisedLane('core/' + 'deep/'.repeat(40) + 'a.ts', p),
   deployUsed: () => REFUSALS.deployUsed('deploying', 'a'.repeat(40), ROLE, p),
   liveCrossed: () => REFUSALS.liveCrossed(p),
   versionMoved: () => REFUSALS.versionMoved(p),

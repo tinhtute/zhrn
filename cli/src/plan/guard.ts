@@ -196,9 +196,35 @@ export function exemptGlobs(policies: string[]): string[] {
 
 /** R6 LANE-RAISE: null paths means no range resolved, which judges at high-risk. AGENTS.md and the proof policy are never exempt (as the retired risk-facts script's is_exempt). */
 export function raiseLane(declared: Lane, paths: string[] | null, globs: string[], exempt: string[] = []): Lane {
-  if (declared === 'high-risk' || paths === null) return 'high-risk'
+  return declared === 'high-risk' || paths === null || raisingPath(paths, globs, exempt) !== undefined ? 'high-risk' : declared
+}
+
+/** The first path that raises the lane. */
+function raisingPath(paths: string[], globs: string[], exempt: string[]): string | undefined {
   const exempted = (p: string): boolean => p !== 'AGENTS.md' && p !== POLICY_FILE && exempt.some((g) => globMatches(g, p))
-  return paths.some((p) => !exempted(p) && globs.some((g) => globMatches(g, p))) ? 'high-risk' : declared
+  return paths.find((p) => !exempted(p) && globs.some((g) => globMatches(g, p)))
+}
+
+/** Every path that differs between the fork from the default branch and HEAD, both sides of a rename; null when git cannot tell. */
+function pathsSinceFork(deps: GuardDeps, from: string): string[] | null {
+  const since = deps.git(['diff', '--name-only', '--no-renames', '--no-relative', '-z', from + '...HEAD'])
+  return since.code === 0 ? since.stdout.split('\0').filter((p) => p !== '') : null
+}
+
+/**
+ * For `gate` and `next`: the path on this branch, staged ones included, that makes the guard judge a lower lane as
+ * high-risk. A glob the default branch added since the fork raises it too, as the push after the merge would; an
+ * exemption counts only once this branch holds it. Null as well when no default branch resolves: the guard refuses
+ * that commit and names the cause itself.
+ */
+export async function laneRaisedBy(ctx: PlanContext): Promise<string | null> {
+  const deps = defaultGuardDeps(ctx)
+  const from = await defaultBranch(deps, ctx)
+  const since = from === null ? null : pathsSinceFork(deps, from)
+  if (from === null || since === null) return null
+  const policies: string[] = []
+  for (const rev of [from, 'HEAD', INDEX]) policies.push((await readBlob(deps, rev, 'AGENTS.md')) ?? '')
+  return raisingPath([...changes(deps, 'HEAD', INDEX).paths, ...since], reviewGlobs(policies), exemptGlobs(policies.slice(1))) ?? null
 }
 
 /** R8: judge_model names the model the judge ran on: a judges family such as "opus" allows opus, claude-opus and claude-opus-5-5; never claude-opus-x. */
@@ -1141,8 +1167,8 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     const from = await defaultBranch(deps, ctx)
     const lanePaths = lazy((): string[] | null => {
       // R6: staged paths plus every path since the fork; A...HEAD diffs from merge-base(A, HEAD).
-      const since = from === null ? null : deps.git(['diff', '--name-only', from + '...HEAD'])
-      if (since !== null && since.code === 0) return [...changed.paths, ...since.stdout.split('\n').filter((p) => p !== '')]
+      const since = from === null ? null : pathsSinceFork(deps, from)
+      if (since !== null) return [...changed.paths, ...since]
       ctx.stderr(from === null ? 'warning: R6: no default branch resolves (push to origin, or set ZHRN_DEFAULT_BRANCH); judging at high-risk (fail closed)\n' : 'warning: R6: no changed-path range since the default branch; judging at high-risk (fail closed)\n')
       return null
     })

@@ -93,6 +93,7 @@ export const REFUSALS = {
   afterNotApproved: (phase: string, dep: string, p: string): Refusal => refusal('after', `phase ${phase} needs an APPROVED v line on ${dep}`, `zhrn plan next${p}`),
   phaseBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is BLOCKED`, `zhrn plan unblock ${phase}${p}`),
   ownJudge: (what: string, p: string): Refusal => refusal('--judge', `${what} needs an independent judge`, `zhrn plan next${p}`),
+  raisedLane: (path: string, p: string): Refusal => fit(refusal('--judge', `needs an independent judge, the lane is high-risk for ${plain(path)}`, `zhrn plan next${p}`)),
   phaseNotBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is not BLOCKED`, `zhrn plan next${p}`),
   notApproved: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} has no current APPROVED v line`, `zhrn plan next${p}`),
   staleApproval: (phase: string, p: string): Refusal => refusal('proof_hash', `phase ${phase} was amended after its APPROVED v line`, `zhrn plan next${p}`),
