@@ -33,6 +33,7 @@ Why each rewrite:
 
 | File | Behaviour it keeps | Check | Verdict |
 |---|---|---|---|
+| `cli/src/check/child.ts` | Runs one command in its own process group for `check proof` and `check formal`, output merged, and ends the group on a timeout or when zhrn is stopped. | `cli/tests/unit/check/child.test.ts` | rewrite |
 | `cli/src/check/formal.ts` | Runs one checker and exits 0 pass, 10 violation, 20 timeout, 30 tool missing, 40 spec error. Reports a violation only on a signal the caller declared. Refuses as stale a hand-written model whose named sources have another digest. Kills the process group on timeout. | `cli/tests/unit/check/formal.test.ts`, `cli/tests/unit/check/synced.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/check/index.ts` | Sends `zhrn check` to risk, panel, proof, formal or worktree, loading only that module. Unknown name: usage, exit 2. | `cli/tests/unit/check/index.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/check/panel.ts` | Merges reviewer reports into one verdict with the same bytes as the recorded goldens. A bad or missing report degrades the panel at exit 0. | `cli/tests/unit/check/panel.test.ts`, `cli/tests/replay/commands.ts` | rewrite |

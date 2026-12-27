@@ -94,7 +94,13 @@ mkdir -p "$bin" "$repo" "$work/xdg" "$work/tmp"
 export XDG_CONFIG_HOME=$work/xdg
 # The installed hooks call `zhrn` from PATH: this build must be the one they find.
 export PATH="$bin:$PATH"
-if ! bun build "$root/cli/src/cli.ts" --outfile "$Z" --target bun >"$evidence/00-build.log" 2>&1; then
+# A copy, because the packages have to be installed and the tree under test may be read-only.
+if ! {
+  mkdir "$work/src" &&
+    (cd "$root" && git ls-files -co --exclude-standard cli models.json | tar cf - -T -) | tar xf - -C "$work/src" &&
+    chmod -R u+w "$work/src" && cd "$work/src/cli" &&
+    bun install --frozen-lockfile && bun build src/cli.ts --outfile "$Z" --target bun && cd "$root"
+} >"$evidence/00-build.log" 2>&1; then
   fail "bun build (see $evidence/00-build.log)"
   exit 1
 fi
@@ -160,7 +166,7 @@ base=$(git -C "$repo" rev-list --max-parents=0 HEAD)
 head=$(git -C "$repo" rev-parse HEAD)
 drive check-risk 0 zhrn check risk "$base" "$head"
 expect out '"always_review_hits": ["AGENTS.md"]'
-expect out '"ci_config_touched": false'
+expect out '"ci_config_touched": true'
 drive check-risk-bad-sha 2 zhrn check risk 0000000000000000000000000000000000000000 "$head"
 
 # ── check panel: three handwritten reviewer reports ─────────────────────────

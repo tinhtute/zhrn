@@ -1,5 +1,5 @@
 # Notice
-`zhrn` binaries bundle parts of [`effect`](https://github.com/Effect-TS/effect) 4.2.2 (npm `effect`, MIT), used by `src/check/panel.ts`. Its license, unchanged:
+`zhrn` binaries bundle parts of [`effect`](https://github.com/Effect-TS/effect), `@effect/platform-bun` and `@effect/platform-node-shared` 4.2.2 (npm, MIT), used under `src/check/`. All three carry this license, unchanged:
 
 > MIT License
 >

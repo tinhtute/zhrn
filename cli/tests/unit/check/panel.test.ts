@@ -304,7 +304,7 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
 
   // Breaks every bundled Effect module inside a real release-flag binary, keeping its length:
   // a command that still works never loaded one.
-  test('in the split release build only `check panel` loads Effect', () => {
+  test('in the split release build only `check panel`, `check proof` and `check formal` load Effect', () => {
     const env = replayEnv()
     const printed = spawnSync(process.execPath, [join(CLI_ROOT, 'scripts', 'release.ts'), '--print-build-args'], { cwd: CLI_ROOT, env, encoding: 'utf8' })
     expect(printed.status, printed.stderr).toBe(0)
@@ -318,7 +318,8 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
     expect(built.status, built.stderr).toBe(0)
     const zhrn = (argv: string[]) => spawnSync(binary, argv, { cwd: dir, env, encoding: 'utf8' })
     const panelArgs = ['check', 'panel', '--base', 'a', '--head', 'b', '--budget', '5', 'absent.json']
-    expect(zhrn(panelArgs).status).toBe(0)
+    const users = [panelArgs, ['check', 'proof', '--', 'true'], ['check', 'formal', '--', 'true']]
+    for (const argv of users) expect(zhrn(argv).status).toBe(0)
 
     const bytes = readFileSync(binary)
     const [comment, broken] = ['// node_modules/effect/', ')) node_modules/effect/']
@@ -330,9 +331,9 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
     expect(hits).toBeGreaterThan(0)
     writeFileSync(binary, bytes)
     if (process.platform === 'darwin') expect(spawnSync('codesign', ['--force', '--sign', '-', binary]).status).toBe(0)
-    expect(zhrn(panelArgs).status).not.toBe(0)
+    for (const argv of users) expect(zhrn(argv).status, argv.join(' ')).not.toBe(0)
     expect(spawnSync('git', ['init', '-q', dir], { env }).status).toBe(0)
-    for (const argv of [['--version'], ['--help'], ['plan', '--help'], ['plan', 'guard', '--staged'], ['check', '--help'], ['check', 'proof', '--', 'true']]) {
+    for (const argv of [['--version'], ['--help'], ['plan', '--help'], ['plan', 'guard', '--staged'], ['check', '--help'], ['check', 'risk', '--help']]) {
       const r = zhrn(argv)
       expect(r.status, `zhrn ${argv.join(' ')}: ${r.stderr}`).toBe(0)
     }

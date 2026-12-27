@@ -5,8 +5,8 @@
 // which stock macOS lacks): a command that outlives it is killed with its process
 // group and reported as exit 124, the code GNU timeout and the pre-commit guard use.
 
-import { spawn } from 'node:child_process'
 import { constants } from 'node:os'
+import { runChild } from './child'
 
 export const PROOF_HELP = `Convenience proof runner for ## Validation entries.
 
@@ -27,9 +27,6 @@ Exit codes: 0 all proofs pass; 1 at least one failed; 2 usage error.
 const USAGE = 'usage: zhrn check proof [-t seconds] -- cmd...\n'
 export const DEFAULT_TIMEOUT = 300
 const TIMEOUT_RC = 124
-const MAX_DELAY = 2 ** 31 - 1
-/** On a timeout the group gets SIGTERM, then SIGKILL if it has not closed this many ms later. */
-export const KILL_GRACE_MS = 3000
 
 type Parsed = { help: true } | { help: false; timeout: number; commands: string[] } | null
 
@@ -63,58 +60,11 @@ function parse(argv: string[]): Parsed {
 }
 
 /** Runs `sh -c <cmd>` with stdout and stderr on one pipe; resolves its shell-style exit code and output. */
-function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out: string }> {
-  return new Promise((resolve) => {
-    const killGroup = (signal: NodeJS.Signals) => {
-      try {
-        process.kill(-(child.pid as number), signal)
-      } catch {
-        // the group is already gone
-      }
-    }
-    // The proof runs in its own process group so a timeout kills all of it; an
-    // interrupt of zhrn itself is forwarded, or the group would outlive it. The
-    // handlers are set before the spawn: a signal in between would kill zhrn alone.
-    const forwarded = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal) => {
-      const handler = () => {
-        killGroup(signal)
-        process.exit(128 + (constants.signals[signal] ?? 0))
-      }
-      process.on(signal, handler)
-      return () => process.off(signal, handler)
-    })
-    // `exec ... 2>&1` puts both streams of the proof on the one stdout pipe, in order.
-    const child = spawn('sh', ['-c', 'exec sh -c "$1" 2>&1', 'sh', command], {
-      stdio: ['inherit', 'pipe', 'inherit'],
-      detached: true,
-    })
-    const chunks: Buffer[] = []
-    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
-    let timedOut = false
-    let killTimer: ReturnType<typeof setTimeout> | undefined
-    // setTimeout overflows past 2^31-1 ms; a longer -t is unbounded in practice.
-    const timer =
-      timeoutSec > 0 && timeoutSec * 1000 <= MAX_DELAY
-        ? setTimeout(() => {
-            timedOut = true
-            killGroup('SIGTERM')
-            // a proof that ignores TERM must not outlive -t
-            killTimer = setTimeout(() => killGroup('SIGKILL'), KILL_GRACE_MS)
-          }, timeoutSec * 1000)
-        : undefined
-    const finish = (rc: number) => {
-      if (timer) clearTimeout(timer)
-      if (killTimer) clearTimeout(killTimer)
-      for (const off of forwarded) off()
-      resolve({ rc, out: Buffer.concat(chunks).toString() })
-    }
-    child.on('error', () => finish(127))
-    child.on('close', (code, signal) => {
-      if (timedOut) return finish(TIMEOUT_RC)
-      if (code !== null) return finish(code)
-      finish(128 + (signal ? (constants.signals[signal] ?? 0) : 0))
-    })
-  })
+async function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out: string }> {
+  // `exec ... 2>&1` puts both streams of the proof on the one stdout pipe, in order.
+  const run = await runChild(['sh', '-c', 'exec sh -c "$1" 2>&1', 'sh', command], timeoutSec, 'inherit')
+  const rc = run.timedOut ? TIMEOUT_RC : run.spawnError ? 127 : (run.code ?? 128 + (run.signal ? constants.signals[run.signal] : 0))
+  return { rc, out: run.out }
 }
 
 /** `$(...)` drops trailing newlines; `printf '%s\n' "$out" | tail -n | sed 's/^/    /'`. */

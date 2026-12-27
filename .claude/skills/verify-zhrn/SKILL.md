@@ -17,7 +17,7 @@ Never drive the `zhrn` on PATH: the released binary may lack `check`, `git` and 
 `zhrn` is a short-lived CLI: launch means build once, then start every drive in its own isolated sandbox.
 
 1. Build from the `cli/` of the checkout under test into a temp dir, never `cli/dist` (a verify tree is read-only):
-   `work=$(mktemp -d) && mkdir -p "$work/bin" && (cd cli && bun install --frozen-lockfile) && bun build cli/src/cli.ts --outfile "$work/bin/zhrn" --target bun`
+   `work=$(mktemp -d) && mkdir -p "$work/bin" "$work/src" && git ls-files -co --exclude-standard cli models.json | tar cf - -T - | tar xf - -C "$work/src" && (cd "$work/src/cli" && chmod -R u+w . && bun install --frozen-lockfile && bun build src/cli.ts --outfile "$work/bin/zhrn" --target bun)`
 2. Put `$work/bin` first on PATH. The hooks `zhrn install` writes call `zhrn` from PATH, so a commit in the sandbox runs whichever `zhrn` PATH finds first.
 3. Isolate: `export XDG_CONFIG_HOME=$work/xdg GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 ZHRN_DEFAULT_BRANCH=main`, and under a git hook first `unset $(git rev-parse --local-env-vars)`.
 4. Make the sandbox: `git init -q -b main` under `$work/repo`, a local `user.name`/`user.email`, one commit with a `type(scope): subject` message.
