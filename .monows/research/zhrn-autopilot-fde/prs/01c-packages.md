@@ -1,6 +1,8 @@
 # PR 1c and the package rewrites
 
-> Written by the lead on 2026-12-24 against `2eeffd6c`, after the owner chose to use Effect and other well-known packages in place of zhrn's own code. The numbers come from samples in a scratch copy. `to-plan` settles the tasks and owners. Files marked (new) do not exist yet.
+> Written by the lead on 2026-12-24 against `2eeffd6c`, after the owner chose to use Effect and other well-known packages in place of zhrn's own code. The numbers come from samples in a scratch copy. `to-plan` settles the tasks and owners. Files marked (new) did not exist then.
+>
+> **Done: PR 1c on 2026-12-25 (#454), the rewrites on 2026-12-27,** except two that the owner dropped that day: `glob-picomatch` and `effect-lock`. zhrn keeps its own matcher and lock, and `picomatch` is not a dependency. The reasons are in [../modules.md](../modules.md).
 
 All are `lane: high-risk` and need an independent judge. PR 1c runs beside 1b. The others are module rewrites: they come after 3c, one PR each, and must pass the list from 1b.
 
@@ -72,10 +74,10 @@ RISKS
 
 1. **`git-reader`.** Same answers in the 7 repository layouts and on the plan replay. The git process must be held open while a read is pending and let go when idle, or the CLI exits in the middle of a read. Start it when the reader is created; a sample that started it at the first read failed even the bytecode gate.
 2. **`glob-refusal`.** An intended change, so it has its own PR: a pattern with `!(`, `@(`, `?(`, `+(` or `*(` is refused with a clear message.
-3. **`glob-picomatch`.** Options: `{ dot: true, bash: true, nobrace: true, noextglob: true, nonegate: true }`. These gave 0 differences from today's matcher in 103,540 comparisons, with the refused patterns left out.
+3. **`glob-picomatch`. Dropped.** Options: `{ dot: true, bash: true, nobrace: true, noextglob: true, nonegate: true }`. These gave 0 differences from today's matcher in 103,540 comparisons, with the refused patterns left out.
 4. **`panel-schema`.** Return the raw report after it passes the schema; the decoded value drops extra keys and changes their order. The sample agreed with today's code on 11 of 11 cases. The new reason text is an intended change: it goes in the list of allowed differences, in its own PR.
 5. **`proof-runner`.** Cases to keep: merged output, exit code, missing command, SIGKILL, a timeout that leaves no orphan, and a child that ignores SIGTERM and is killed after 3 s.
-6. **`effect-lock`.** Outside `zhrn plan` first. Inside it only under the condition above.
+6. **`effect-lock`. Dropped.** Outside `zhrn plan` first. Inside it only under the condition above.
 7. **`effect-cli`.** Last, because `effect/cli` is the least stable part. Its help and usage text differ from today's, and so may its usage exit code: 1 in 4.2.2, and Effect has announced 2. Those are intended changes and need the owner's yes first.
 
 ## Sources
