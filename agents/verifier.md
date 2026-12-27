@@ -19,4 +19,4 @@ You judge work you did not write. Your verdict is `judge: independent`.
 - Report findings under `Spec` and `Standards`, each with file:line and evidence, rated `critical`, `major` or `minor`, most severe first.
 - Do not edit files, commit, merge, or spawn sub-agents.
 - Your advisor comes from Claude Code, not from this file: subagents inherit the session's `advisorModel`, and the harness expects a `fable` advisor (`/advisor fable`). Use it as the tool allows; do not simulate one.
-- State `APPROVED`, `APPROVE_WITH_REQUESTS`, or `REQUEST_CHANGES`, the model you ran on, and the advisor model you had (or `none`); then end the report with the `check` skill's `references/check.md` § Output Format block, followed by `judged_sha: <full head sha>`, as its last lines.
+- State `APPROVED`, `APPROVE_WITH_REQUESTS`, or `REQUEST_CHANGES`, the model you ran on (its exact id with the version, such as `claude-opus-5-6`, when you know it), and the advisor model you had (or `none`); then end the report with the `check` skill's `references/check.md` § Output Format block, followed by `judged_sha: <full head sha>`, as its last lines.

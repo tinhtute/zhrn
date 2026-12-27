@@ -12,7 +12,7 @@ Load from `think` step 5, or for `think lens <name>`. Each lens is a question wi
 
 **simplicity-gate** — Does the chosen plan beat the brute-force version?
 - Minimal path: the one-line brute-force option; the plan must beat it on risk, rollback, or latency, not elegance.
-- Defensive layers: every try/catch, retry, fallback, or flag maps to one named failure mode; delete layers that only "might" fail.
+- Defensive layers: every try/catch, retry, fallback, or flag maps to one named failure mode; delete layers that only "might" fail. **Boundary discipline:** validate where data crosses a system boundary (CLI args, config, network); inside it, trust the types.
 - Surface delta: list new commands, env vars, flags, services; prefer +0.
 - Compensating complexity: workaround machinery bigger than the feature means the premise is wrong; name a route change.
 

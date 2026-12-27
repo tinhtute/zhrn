@@ -678,7 +678,27 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))
   if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))
   const judgedSha = await commitId(plan, deps, 'gate', shaArg)
-  return append(plan, { kind: 'v', phase, seq: nextSeq(block, 'v', phase), verdict, mode, judge, judgeModel, judgedSha, proofHash: proofSetHash(set) })
+  const code = append(plan, { kind: 'v', phase, seq: nextSeq(block, 'v', phase), verdict, mode, judge, judgeModel, judgedSha, proofHash: proofSetHash(set) })
+  const checked = code === EXIT.OK ? olderCheck(plan.root, judgeModel) : null
+  if (checked !== null) ctx.stderr(`note: the agent instructions were last checked on ${checked}, ${judgeModel} is newer; audit them, then update checkedOn in models.json\n`)
+  return code
+}
+
+/** The model of the same family in models.json's checkedOn when judge names a newer version of it, else null: a reminder, so any doubt is silence. */
+function olderCheck(root: string, judge: string): string | null {
+  const parse = (id: unknown): [string, number] | null => {
+    const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(String(id))
+    return m === null ? null : [m[1] ?? '', Number(m[2]) * 100 + Number(m[3] ?? 0)]
+  }
+  const now = parse(judge)
+  if (now === null) return null
+  try {
+    const id: unknown = JSON.parse(readFileSync(join(root, 'models.json'), 'utf8')).checkedOn[now[0]]
+    const then = parse(id)
+    return then !== null && then[0] === now[0] && then[1] < now[1] ? String(id) : null
+  } catch {
+    return null
+  }
 }
 
 function verbAmend(plan: Loaded, rest: string[], ctx: PlanContext): number {

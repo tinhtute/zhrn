@@ -45,7 +45,7 @@ A wave runs at most five concurrent writers, one worktree each; read-only worker
 Instructions are not concurrency control; a fence in the brief's prose is not a lock.
 
 1. List each task's write set from its `owner:` scope, then grep the files each task will edit (docs that cite moved paths, CI workflows, `AGENTS.md`, contracts, ignore lists). On Claude Code in Code Mode (`REPL` and `Poll` tools), grep every task's write set in one script and return only the files that appear in more than one set.
-2. Any file in two write sets → give it one owner, or hold it for the main agent after the merge. Never let two workers edit one file.
+2. **Separate before serializing shared state:** any file in two write sets → give it one owner, or hold it for the main agent after the merge. Never let two workers edit one file.
 3. A task that moves or rewrites shared tooling (git hooks, scripts a hook or CI calls, installers) lands first; reinstall the hook before spawning the rest, or every other worktree's commit breaks.
 4. Each writer gets its own worktree or branch; read-only workers get their own scratch output path outside the repo.
 
@@ -82,7 +82,7 @@ PR-owner exception: a PR owner that lives for days must rebase onto a moving bas
 
 A worker that verifies or measures commits gets their exact SHAs in CONTEXT; a measurement brief also names its method in VERIFY (sample count, what one sample is, order), and the REPORT records both. A worker that can prove a defect reports `ISSUES` and lists every defect it can prove, not only the first.
 
-Size it to the task: a one-command task collapses the template to a paragraph that still names goal, scope, check and report. Shared exploration runs once into a scratch file outside the repo, and briefs point at it.
+Size it to the task: a one-command task collapses the template to a paragraph that still names goal, scope, check and report. **Guard the context window:** shared exploration runs once into a scratch file outside the repo, and briefs point at it.
 ## Fan out
 Spawn the whole wave in one message, in the background, each with its own worktree, the way the host profile's `spawn`, `background` and `isolation` ops do it. Every spawn's Log entry records its stuck-after runtime. Never resume a worker to check on it; judge idleness by side effects (git, Log, PR), read its branch, `git status`, or the task list, and never message it for status. A worker that will not be reused is stopped, and its stop confirmed.
 ## Aggregate

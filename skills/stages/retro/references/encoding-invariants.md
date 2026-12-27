@@ -21,7 +21,8 @@ sits on no rung. Example: the auto-merge rule under Unattended Shipping in
 `AGENTS.md`, which no check enforces.
 
 A rule climbs from text toward proof, never the reverse: once a rung enforces
-it, the text only points at that check. A rule that has arrived as advice twice
+it, the text only points at that check.
+**Encode lessons in structure:** a rule that has arrived as advice twice
 and still has no script enforcing it is a defect: encode it with the steps
 below, or record why no rung can hold it.
 

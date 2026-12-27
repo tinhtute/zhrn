@@ -60,13 +60,13 @@ For a recurring or runtime-state symptom (caches, queues, generated output, PATH
 ### 5–7. Fix, sweep, clean up
 `fix`, or `bisect`/`regression` with fix authorization: read `references/fix.md` and run steps 5–7.
 ## Hard Rules
-- **Same symptom after a fix: hard stop.** Re-read the execution path before touching code.
+- **Attack the premise:** the same symptom after a fix is a hard stop. Re-read the execution path, write the one sentence every failed fix assumed, and test it before touching code again.
 - **Three failed hypotheses → stop**, report with the Handoff format in `references/output.md`, ask how to proceed.
 - **Measure the lower layer first** for system or tooling symptoms: OS capture vs post-processing, service vs UI, toolchain vs assertion, network vs client handling.
 - **External tool failure: diagnose before switching** (server up, key valid, config right).
 - **Magic number tuned three times: stop.** Unify into one named token; find the missing constraint.
 - **Redact every secret** in commands, outputs, and artifacts you show (`<REDACTED>`); build loops against env vars.
-- **Fix the cause inside the authorized scope.** A prerequisite refactor is fine if you state why; unrequested features and unrelated refactors are not.
+- **Fix root causes** inside the authorized scope. A prerequisite refactor is fine if you state why; unrequested features and unrelated refactors are not.
 
 ## Output
 Report with the block and status in `references/output.md`; blocked → its Handoff format.

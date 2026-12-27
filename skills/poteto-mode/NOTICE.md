@@ -29,6 +29,9 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 | `aa9d1df` | `create-verification-skill` skill | adapt | `.claude/skills/verify-zhrn` takes its Launch, Doctor, Drive, Evidence and Cleanup sections, the `features/` map with four H2s per feature, and the rule that evidence survives cleanup; we write one project-local skill for `zhrn` on top of the `AGENTS.md` § Exercise recipe instead of a skill that generates others, and ship `scripts/e2e.sh` as the plan proof; `metadata.internal: "true"` keeps `npx skills add` from shipping it; the owner reversed the no-generator half on 2026-12-14: `skills/tools/create-verification-skill` now generates one for consumers (see above) |
 | `aa9d1df` | `/no-prose` skill and eval playbook controls (paired and negative controls, blinded pairs, cross-vendor judging) | reject | neither touches multi-agent work; we ship no eval playbook, and cross-vendor judging needs the seat rejected above |
 
+## pstack principles
+Of the 24 principles in [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack), 22 are named in bold once each, in the step they decide; there is no index. Two are left out: `experience-first` settles product taste, which zhrn leaves to the owner, and `type-system-discipline` holds only for typed languages, while Boundary discipline and Model the domain cover its general part.
+
 ## Names that differ from pstack
 Theirs is [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) v0.15.36. Since is the commit where our name first appeared, with the older name when it has changed. Add a row in the commit that introduces a new divergence.
 

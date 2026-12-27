@@ -63,5 +63,10 @@ jq -e '.judges | length > 0' "$policy" >/dev/null || { echo "models.json: judges
 for m in $(jq -r '.judges[]?' "$policy"); do
   jq -e --arg m "$m" '.available|index($m)' "$policy" >/dev/null || { echo "judge model '$m' not in available"; fail=1; }
 done
+# checkedOn: per model family of the tiers, the version the agent instructions were last audited on.
+for m in $(jq -r '.tiers[]' "$policy"); do
+  jq -e --arg m "$m" '.checkedOn[$m] // "" | test("^claude-" + $m + "-[0-9]+(-[0-9]{1,2})?$")' "$policy" >/dev/null ||
+    { echo "models.json checkedOn has no exact version of '$m'"; fail=1; }
+done
 [ "$fail" -eq 0 ] && echo "agent models OK ($(echo "$listed" | wc -l | tr -d ' ') agents)"
 exit "$fail"
