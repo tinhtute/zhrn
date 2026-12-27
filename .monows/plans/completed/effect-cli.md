@@ -7,6 +7,8 @@ roles: owner owner
 phase: commands
 a: goal 1 yes agent 84138afe354f49b049573493e9775c8e981bb442 0cdc9c3d32d0
 p: commands 1 output,unit,integration,property	bash scripts/ci/test-behaviour-list.sh	cd cli && bun test tests/unit/cli.test.ts tests/unit/check tests/unit/git tests/unit/pr	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts	bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3adff53449520c2c3f3fe9f087b1ed8b520b27fe873164eeb4d3b6b6725abc36 --expect pass -- bash scripts/ci/test-formal-pilot.sh --only transaction-plan	cd cli && bun tests/replay/panel-base.ts	cd cli && bun tests/replay/commands.ts	bash scripts/ci/test-zhrn-ts.sh --release
+v: commands 1 APPROVED full independent opus 5636f88c7d4799b9fdffa4e762171e3bb999c95c b8e4f7670edc
+close: 5636f88c7d4799b9fdffa4e762171e3bb999c95c
 ---
 # effect-cli
 
@@ -48,3 +50,21 @@ p: commands 1 output,unit,integration,property	bash scripts/ci/test-behaviour-li
 - 2026-12-27T09:52:03Z — commands — decision — review at 6e71dbb5: -v after a command printed the version and exited 0 with nothing run, so a check looked passed; the version is now printed for zhrn -v alone, and help beside real arguments exits 2; tests hold both and the exit code 3 of a command that ends early
 
 ## Validation
+- 2026-12-27T10:06:41Z — phase `commands` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `cd cli && bun test tests/unit/cli.test.ts tests/unit/check tests/unit/git tests/unit/pr` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts` — exit 0
+  - `bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3adff53449520c2c3f3fe9f087b1ed8b520b27fe873164eeb4d3b6b6725abc36 --expect pass -- bash scripts/ci/test-formal-pilot.sh --only transaction-plan` — exit 0
+  - `cd cli && bun tests/replay/panel-base.ts` — exit 0
+  - `cd cli && bun tests/replay/commands.ts` — exit 0
+  - `bash scripts/ci/test-zhrn-ts.sh --release` — exit 0
+  - proof_classes: output, unit, integration, property
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 5636f88c7d4799b9fdffa4e762171e3bb999c95c
+  - review: three rounds by an independent agent; help and version no longer exit 0 beside real arguments; 507 calls compared with the version before; CI 14 of 14 green
+  - requirements: R1 to R3 met
+  - rollback_point: 84138afe354f49b049573493e9775c8e981bb442
