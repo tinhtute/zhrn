@@ -77,7 +77,7 @@ function unsupported(glob: string): string | null {
   return reason
 }
 
-const extended = (opener: string): string => `uses the extended glob "${opener}", which zhrn does not support`
+const extended = (opener: string): string => `uses the extended glob "${opener}", which zhrn does not support; list each path as its own glob`
 const NUL = '' // the C string terminator: reads past the end see NUL
 const isOpener = (c: string, next: string): boolean => next === '(' && c !== NUL && '+*?@!'.includes(c)
 

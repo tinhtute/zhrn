@@ -39,7 +39,7 @@ function ask(match: Match, glob: string, path: string): string {
   }
 }
 
-const EXTENDED = /uses the extended glob "[!@?+*]\(", which zhrn does not support$/
+const EXTENDED = /uses the extended glob "[!@?+*]\(", which zhrn does not support; list each path as its own glob$/
 const REFUSED = 'refused as an extended glob'
 /** The answer for a path, or REFUSED when even the empty path is refused as an extended glob. */
 const verdict = (match: Match, glob: string, path: string): string => (EXTENDED.test(ask(match, glob, '')) ? REFUSED : ask(match, glob, path))

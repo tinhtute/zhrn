@@ -40,5 +40,6 @@ p: refuse 1 output,unit,integration,property,model	cd cli && bun test tests/unit
 ## Log
 - 2026-12-27T05:43:07Z — refuse — decision — differential.ts, seeds 1 to 3, 2597550 pairs against the matcher at c06c0470: 0 differences; 297512 pairs were refused because BASE entered, or could enter, its extended-glob code.
 - 2026-12-27T05:43:35Z — refuse — decision — corrects the line above: 297516 pairs, not 297512, were refused although BASE did not enter its extended-glob code on that path, and 194776 where it did. The comparison now lives in cli/tests/replay/paths-glob.ts, because knip reports a script it cannot reach.
+- 2026-12-27T06:03:02Z — refuse — decision — after the first review: the refusal says what to write instead, the escaped look-alike has a test, and CHANGELOG names the limit on a proof policy that held such a glob. No code change for that limit: NG2, and no release accepted a version 2 policy.
 
 ## Validation
