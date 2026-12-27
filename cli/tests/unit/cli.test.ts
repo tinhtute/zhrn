@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { cpSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { removeTempDirs, tempDir, testEnv } from '../helpers'
@@ -51,6 +51,21 @@ describe('cli skeleton', () => {
       expect([result.status, result.stdout, result.stderr]).toEqual([2, '', `error: ${why}\nusage: zhrn update [flags]\nsee \`zhrn update --help\`\n`])
     }
   })
+
+  test('help or version beside real arguments never exits 0: nothing ran', () => {
+    for (const args of [['check', 'proof', 'false'], ['check', 'risk', 'HEAD', 'HEAD'], ['pr', 'may-merge', '7', '--plan', 'foo'], ['update', '--check']])
+      for (const flag of ['-v', '--version', '-h', '--help']) expect([args, flag, run([...args, flag]).status]).toEqual([args, flag, 2])
+    for (const args of [['git', 'scan', '-v'], ['-v', 'git', 'scan']]) expect(run(args).status).toBe(2)
+    for (const args of [['-v'], ['check', 'proof', '-h'], ['git', 'scan', '--help']]) expect(run(args).status).toBe(0)
+  }, 60_000)
+
+  test('a command that ends before its result exits 3', () => {
+    const copy = join(tempDir('zhrn-early-'), 'src')
+    cpSync(join(root, 'src'), copy, { recursive: true })
+    symlinkSync(join(root, 'node_modules'), join(copy, '..', 'node_modules'))
+    writeFileSync(join(copy, 'git', 'scan.ts'), 'export const runScan = () => new Promise<number>(() => {})\n')
+    expect(spawnSync(process.execPath, [join(copy, 'cli.ts'), 'git', 'scan'], { cwd: root, env: testEnv() }).status).toBe(3)
+  }, 20_000)
 
   test('a switch never takes the next argument: `--fix 1` leaves 1 as the pull request', () => {
     const result = run(['pr', 'may-merge', '--fix', '1', '--plan', 'NOT-A-SLUG'])

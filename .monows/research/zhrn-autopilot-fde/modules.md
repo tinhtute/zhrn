@@ -203,4 +203,4 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 
 | Path | Lines | Reason | Paid back by |
 |---|---|---|---|
-| `cli/src/plan/verbs.ts` | 25 | what is left of the run contract (783 lines of `cli/src/plan`), `may-merge` and three smaller additions, 1,130 lines in all, after the CLI moved onto packages | the owner's call on `installer/legacy.ts` |
+| `cli/src/plan/verbs.ts` | 34 | what is left of the run contract (783 lines of `cli/src/plan`), `may-merge` and three smaller additions, 1,130 lines in all, after the CLI moved onto packages | the owner's call on `installer/legacy.ts` |

@@ -133,6 +133,8 @@ const zhrn = Command.make('zhrn').pipe(
   ]),
 )
 
+/** How many words of the command line are not the help flag. */
+let words = 0
 const format = CliOutput.defaultFormatter({ colors: false })
 /** Asked-for help and the version go to stdout; a usage error goes to stderr, without the whole help. */
 const presenter: CliOutput.Presenter = {
@@ -142,16 +144,23 @@ const presenter: CliOutput.Presenter = {
       else if (event._tag === 'InvalidInvocation') {
         const errors = event.errors.map((error) => `error: ${error.message}\n`).join('')
         process.stderr.write(`${errors}usage: ${event.helpDoc.usage}\nsee \`${event.commandPath.join(' ')} --help\`\n`)
-      } else (event.reason === 'Requested' ? process.stdout : process.stderr).write(`${format.formatHelpDoc({ ...event.helpDoc, description: event.helpDoc.description.replace(/\n(?=.)/g, '\n  ') })}\n`)
+      } else {
+        if (event.commandPath.length - 1 !== words) code = 2
+        ;(event.reason === 'Requested' ? process.stdout : process.stderr).write(`${format.formatHelpDoc({ ...event.helpDoc, description: event.helpDoc.description.replace(/\n(?=.)/g, '\n  ') })}\n`)
+      }
     }),
 }
 
 /** `zhrn <argv>`; resolves the exit code, 2 for a usage error. */
 export function runCommands(argv: string[]): Promise<number> {
+  // A flag that prints instead of running must not make a check look passed: the version is printed
+  // for `zhrn -v` alone, and help asked for beside real arguments exits 2.
+  const builtIns = argv.length === 1 ? [GlobalFlag.Help, GlobalFlag.Version] : [GlobalFlag.Help]
+  words = argv.length - 1
   const run = Command.runWith(zhrn, { version })(argv).pipe(
     Effect.match({ onSuccess: () => code, onFailure: () => 2 }),
     Effect.provideService(CliOutput.Presenter, presenter),
-    Effect.provideService(CliConfig.CliConfig, { builtIns: [GlobalFlag.Help, GlobalFlag.Version] }),
+    Effect.provideService(CliConfig.CliConfig, { builtIns }),
   )
   // The type also asks for a terminal, a file system and a process spawner, for prompts and file flags.
   // No command here has one, and loading those services costs 10 ms a call.
