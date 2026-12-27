@@ -7,6 +7,8 @@ roles: owner owner
 phase: schema
 a: goal 1 yes agent b59f5915ddd3aff9b1eb50e375644f85d1fdb625 b85c0086da32
 p: schema 1 output,unit,integration,property,model	cd cli && bun test tests/unit/check	cd cli && bun tests/replay/panel-base.ts 20000	bash scripts/ci/test-zhrn-ts.sh --release	bash scripts/ci/test-behaviour-list.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-panel
+v: schema 1 APPROVED full independent opus bf0e026d7c9c0a7a15ed73d6b61b23f17d0885da d0f2454216b5
+close: bf0e026d7c9c0a7a15ed73d6b61b23f17d0885da
 ---
 # panel-schema
 
@@ -45,3 +47,16 @@ p: schema 1 output,unit,integration,property,model	cd cli && bun test tests/unit
 - 2026-12-27T06:39:54Z — schema — decision — review round 1, REQUEST_CHANGES at 0eac529e, all fixed: conflict markers in CHANGELOG; a string left open and a key that is no string were read as JSON when a number followed, now refused, with a unit test and generated cases that fail on the old reader; a path over the system limit is a rejected report again; the latency report job installs the packages. Left as is: a report nested 6000 deep now exits 3, and one string with millions of escapes (16 MB) prints wrong tags; no reviewer report comes near either.
 
 ## Validation
+- 2026-12-27T06:44:51Z — phase `schema` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/check` — exit 0
+  - `cd cli && bun tests/replay/panel-base.ts 20000` — exit 0
+  - `bash scripts/ci/test-zhrn-ts.sh --release` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-panel` — exit 0
+  - proof_classes: output, unit, integration, property, model
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: bf0e026d7c9c0a7a15ed73d6b61b23f17d0885da
+  - Independent review: APPROVED at bf0e026d7c9c0a7a15ed73d6b61b23f17d0885da after REQUEST_CHANGES at 0eac529e; 1000000 random token strings give no difference from the old reader. Open, low: the build step of the verify-zhrn skill needs a writable cli/ now, fixed in the next package PR.
+  - requirements: R1 to R3 met
+  - rollback_point: b59f5915ddd3aff9b1eb50e375644f85d1fdb625
