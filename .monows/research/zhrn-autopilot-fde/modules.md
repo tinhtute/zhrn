@@ -22,10 +22,11 @@ The rewrite must keep every behaviour listed here. The list has four parts:
 Why each rewrite:
 
 - `plan/gitread.ts`: one long-running git process replaces the hand-written object reader.
-- `paths/index.ts`: a glob package replaces the matcher.
+- `paths/index.ts`: stays hand-written. The glob package was dropped on the owner's word of 2026-12-27: picomatch misses `app/(group)/**`, `src/[!t]*` and names with a newline, and one glob took 2.4 s.
+- `installer/registry.ts`: keeps its own lock. The Effect version was dropped on the owner's word of 2026-12-27: it would replace about ten lines.
 - `check/panel.ts`: a schema package replaces the hand-written report parser.
 - `check/proof.ts`, `check/formal.ts`: one process runner replaces the two.
-- `check/index.ts`, `git/index.ts`, `pr/index.ts`, `cli-installer.ts`: a command-line package replaces the flag parsing. This changes help text and maybe the usage exit code, so it needs the owner's yes first.
+- `commands.ts`, `help.ts`, `installer/commands.ts`: a command-line package replaces the flag parsing of `check/index.ts`, `git/index.ts`, `pr/index.ts`, `cli-installer.ts`, `routes.ts` and four commands. Help and usage texts changed; the usage exit code stays 2. The owner said yes to both on 2026-12-27.
 
 `installer/legacy.ts` (244 lines) serves only layouts from v0.40 and older. It can go when the owner decides to stop supporting them.
 
@@ -35,18 +36,18 @@ Why each rewrite:
 |---|---|---|---|
 | `cli/src/check/child.ts` | Runs one command in its own process group for `check proof` and `check formal`, output merged, and ends the group on a timeout or when zhrn is stopped. | `cli/tests/unit/check/child.test.ts` | rewrite |
 | `cli/src/check/formal.ts` | Runs one checker and exits 0 pass, 10 violation, 20 timeout, 30 tool missing, 40 spec error. Reports a violation only on a signal the caller declared. Refuses as stale a hand-written model whose named sources have another digest. Kills the process group on timeout. | `cli/tests/unit/check/formal.test.ts`, `cli/tests/unit/check/synced.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
-| `cli/src/check/index.ts` | Sends `zhrn check` to risk, panel, proof, formal or worktree, loading only that module. Unknown name: usage, exit 2. | `cli/tests/unit/check/index.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/check/panel.ts` | Merges reviewer reports into one verdict with the same bytes as the recorded goldens. A bad or missing report degrades the panel at exit 0. | `cli/tests/unit/check/panel.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/check/proof.ts` | Runs each proof through `sh -c`, output merged, all of them even after a failure. Exit 1 if any fails; 124 on timeout, 128 plus signal when killed. No orphan is left after SIGKILL. | `cli/tests/unit/check/proof.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/check/risk.ts` | Prints the risk facts of a range as JSON: counted lines, risky paths, exempt paths, version-only bumps. Reads the path lists from the base commit. | `cli/tests/unit/check/risk.test.ts`, `cli/tests/replay/risk-history.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/check/worktree.ts` | Creates a detached read-only worktree under TMPDIR, and removes only a linked one at that layout. | `cli/tests/unit/check/worktree.test.ts`, `cli/tests/replay/commands.ts` | keep |
-| `cli/src/cli-installer.ts` | Parses install, update and uninstall arguments, prints help and version. Exit 0, 1 refused, 2 usage. | `cli/tests/unit/cli.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/cli.ts` | Dispatches each command group before the installer loads, so `zhrn plan` pays only for plan code. An unexpected error in a group exits 3. | `cli/tests/unit/cli.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/commands.ts` | Declares every command but `zhrn plan`: names, flags, help, version, usage errors. Exit 2 on a usage error. Each command loads only its own code. | `cli/tests/unit/cli.test.ts`, `cli/tests/unit/check/index.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/git/group.ts` | Prints each staged file with its kind: deps, config, test, docs or code. A lockfile keeps its manifest, a co-located test its source. | `cli/tests/unit/git/git.test.ts`, `cli/tests/replay/commands.ts` | keep |
-| `cli/src/git/index.ts` | Sends `zhrn git` to scan or group. Unknown name: usage, exit 2. | `cli/tests/unit/git/git.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/git/scan.ts` | Finds secrets and risky file names in the staged files. Prints file and line, never the value. Exit 1 on a hit, 3 when the search could not run. | `cli/tests/unit/git/git.test.ts`, `cli/tests/replay/commands.ts` | keep |
+| `cli/src/help.ts` | The long help texts of the `check`, `git`, `pr` and `runtime` commands. | `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/installer/check.ts` | Reports managed files that differ from this binary, for one repository or all registered ones. Writes nothing. | `cli/tests/unit/installer/update.test.ts`, `cli/tests/integration/lifecycle.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/installer/ci-template.ts` | Writes the CI workflow only where no file exists, refreshes its own older copy, and removes it only while its bytes are the recorded ones. | `cli/tests/unit/installer/consumer.test.ts`, `scripts/ci/test-plan-consumer.sh` | keep |
+| `cli/src/installer/commands.ts` | Runs install, update and uninstall in the repository around the current directory or `--root`. Exit 1 with one `error:` line when one is refused. | `cli/tests/integration/lifecycle.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/installer/consumer.ts` | Wires five git hooks, one .gitattributes line and the merge driver. Never overwrites or removes a hook zhrn did not write or the user edited. | `cli/tests/unit/installer/consumer.test.ts`, `scripts/ci/test-plan-consumer.sh` | keep |
 | `cli/src/installer/install.ts` | Installs the managed set, saves originals once, reports active plans. Refuses before any write when a target is blocked. | `cli/tests/unit/installer/install.test.ts`, `cli/tests/integration/lifecycle.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/installer/legacy.ts` | Migrates or cleans the layout from v0.40 and older. Refuses when both layouts exist or a recovery is unsettled. | `cli/tests/unit/installer/legacy.test.ts` | keep |
@@ -73,11 +74,9 @@ Why each rewrite:
 | `cli/src/plan/trailer.ts` | Writes and checks the `Plan:` commit trailer and the conventional subject. An answer is named after its ask, a plan without phases "goal". | `cli/tests/unit/plan/trailer.test.ts`, `scripts/ci/test-plan-guard.sh`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/plan/types.ts` | Holds the allowed lanes, verdicts, modes, judges, proof classes, run ends and asks. | `cli/tests/unit/plan/block.test.ts`, `cli/tests/unit/plan/contract.test.ts`, `cli/tests/replay/plan-history.ts` | keep |
 | `cli/src/plan/verbs.ts` | Runs each plan verb: new, next, status, gate, amend, close, abandon, block, unblock, migrate, base, log, baseline, lock, answer, may-deploy. Writes atomically under a lock and only after every check passes. Next lists every phase that can run now. The live answer comes from the check it runs, and one deploy yes covers one deploy, which `may-deploy --start` records. | `cli/tests/unit/plan/verbs.test.ts`, `cli/tests/unit/plan/lock.test.ts`, `cli/tests/unit/plan/stop.test.ts`, `cli/tests/replay/commands.ts`, `cli/tests/replay/plan-history.ts`, `scripts/ci/test-plan-invariants.sh` | keep |
-| `cli/src/pr/index.ts` | Sends `zhrn pr` to state and may-merge. Unknown name: usage, exit 2. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | rewrite |
 | `cli/src/pr/may-merge.ts` | Prints the head of a pull request an agent may merge without the owner's label, else one refusal per missing check. | `scripts/ci/test-autonomous-run.sh`, `cli/tests/unit/pr/may-merge.test.ts` | keep |
 | `cli/src/pr/state.ts` | Prints one row per pull request, in argument order, with its check counts. One failed read gives an ERROR row and exit 1. | `cli/tests/unit/pr/pr.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/projection/documents.ts` | Replaces only the marked AGENTS.md block, refuses an unclosed marker, and embeds the workflow byte for byte. | `cli/tests/unit/projection/documents.test.ts`, `cli/tests/unit/docs/agents-mirror.test.ts` | keep |
-| `cli/src/routes.ts` | Lists the installer verbs, so help and dispatch agree. | `cli/tests/unit/cli.test.ts` | keep |
 | `cli/src/runtime/cli.ts` | Parses `zhrn runtime detect` and prints text or JSON. Usage error: exit 2. | `cli/tests/unit/runtime/detect.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/runtime/detect.ts` | Finds host and terminal from environment markers, inner host first. `ZHRN_HOST` and `ZHRN_TERMINAL` override; an unknown name is refused. | `cli/tests/unit/runtime/detect.test.ts`, `cli/tests/replay/commands.ts` | keep |
 | `cli/src/runtime/profile.ts` | Checks the profile data and names the field that failed. | `cli/tests/unit/runtime/profile.test.ts` | keep |
@@ -167,6 +166,34 @@ A diff that changes `cli/src` and a recorded answer needs one new row here per c
 | `command:plan-next-waiting` | the command that records a person's answer shows `<yes\|no>` instead of a yes | the PR of one-deploy-yes |
 | `command:plan-guard-changed-goal` | same | the PR of one-deploy-yes |
 | `command:check-formal-usage` | the usage line names `--source` and `--synced` | the PR of checks-in-step |
+| `command:check-help` | effect/cli: new help text | the PR of effect-cli |
+| `command:check-none` | effect/cli: new help text | the PR of effect-cli |
+| `command:check-panel-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:check-proof-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:check-risk-help` | effect/cli: new help text | the PR of effect-cli |
+| `command:check-risk-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:check-unknown` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:check-worktree-remove-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:check-worktree-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:git-help` | effect/cli: new help text | the PR of effect-cli |
+| `command:git-none` | effect/cli: new help text | the PR of effect-cli |
+| `command:git-unknown` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:install-unknown-argument` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:install-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:pr-help` | effect/cli: new help text | the PR of effect-cli |
+| `command:pr-may-merge-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:pr-none` | effect/cli: new help text | the PR of effect-cli |
+| `command:pr-state-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:pr-unknown` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:runtime-detect-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:runtime-help` | effect/cli: new help text | the PR of effect-cli |
+| `command:runtime-none` | effect/cli: new help text | the PR of effect-cli |
+| `command:runtime-unknown` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:top-help` | effect/cli: new help text | the PR of effect-cli |
+| `command:top-none` | effect/cli: new help text | the PR of effect-cli |
+| `command:top-unknown` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:uninstall-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
+| `command:update-usage` | effect/cli: new usage error text, same exit code 2 | the PR of effect-cli |
 
 These rows are the only recorded answers that differ from the baseline `c06c0470`. Three more changes since then have no recorded answer: the command `zhrn teamwork` is gone (#455), the text of `zhrn runtime detect` no longer prints a kind (#455), and `zhrn plan guard` reads version 2 of the proof policy and refuses version 1 (#464). The plan replay lists two more, with their counts, in `plan-history.expected.tsv`: a plan without a block is refused, and `next` lists every phase that can run now (#468 to #470).
 
@@ -176,8 +203,4 @@ Each row allows that many lines above the ceiling, for as long as the path exist
 
 | Path | Lines | Reason | Paid back by |
 |---|---|---|---|
-| `cli/src/plan/verbs.ts` | 783 | the run contract, net over `cli/src/plan`: verbs +342, model +95, contract +78, block +51, refuse +32, types +34, merge +21, index +7, migrate +22, guard +24; then +57 for one deploy per deploy yes and the version read twice; then +20 for the reminder that a newer model judges | the PR that moves the CLI onto packages |
-| `cli/src/plan/policy.ts` | 163 | the checks of a touched domain run again on every range: guard +75, policy +34; and a hand-written model is stale once its sources change: formal +30; and only code a judge saw is deployed: model +17, contract +3, refuse +1, verbs +3 | the PR that moves the CLI onto packages |
-| `cli/src/plan/guard.ts` | 35 | `gate` and `next` read the paths that raise the lane, as the guard does: guard +26, verbs +8, refuse +1 | the PR that moves the CLI onto packages |
-| `cli/src/installer/update.ts` | 19 | `zhrn update` saves the files of a repository zhrn does not manage, where it lost a WORKFLOW.md | the PR that moves the CLI onto packages |
-| `cli/src/pr` | 130 | `zhrn pr may-merge`, the machine check that replaces the owner's label on a run that merges | the PR that moves the CLI onto packages |
+| `cli/src/plan/verbs.ts` | 25 | what is left of the run contract (783 lines of `cli/src/plan`), `may-merge` and three smaller additions, 1,130 lines in all, after the CLI moved onto packages | the owner's call on `installer/legacy.ts` |

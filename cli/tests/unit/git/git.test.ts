@@ -281,14 +281,14 @@ describe('zhrn git: dispatch', () => {
       for (const flag of ['--help', '-h']) {
         const got = zhrn(['git', flag], tmp, env)
         expect(got.rc).toBe(0)
-        expect(got.stdout).toContain('usage: zhrn git <command>')
+        expect(got.stdout).toContain('zhrn git <subcommand> [flags]')
       }
       const none = zhrn(['git'], tmp, env)
       expect(none.rc).toBe(2)
-      expect(none.stderr).toContain('usage: zhrn git <command>')
+      expect(none.stderr).toContain('zhrn git <subcommand> [flags]')
       const bad = zhrn(['git', 'nope'], tmp, env)
       expect(bad.rc).toBe(2)
-      expect(bad.stderr).toStartWith("zhrn git: unknown command 'nope'\nusage: zhrn git <command>")
+      expect(bad.stderr).toStartWith('error: Unknown subcommand "nope" for "zhrn git"\nusage: zhrn git <subcommand>')
     })
   })
 })

@@ -12,7 +12,8 @@ import { CLI_ROOT, FIXTURES, dropHits, replayEnv, zhrnCheckRisk } from './replay
 // Named differences, and the only ones allowed:
 //   1. the `"hits": [...]` line, new in zhrn (R3), is dropped before comparing stdout;
 //   2. case `help` prints zhrn's own help, so it asserts rc 0 and the zhrn usage line;
-//   3. stderr carries the prefix `zhrn check risk` where the script said its own name.
+//   3. stderr carries the prefix `zhrn check risk` where the script said its own name;
+//   4. a usage error is effect/cli's.
 
 interface RecipeCase {
   name: string
@@ -25,6 +26,7 @@ interface RecipeCase {
   rc: number
 }
 
+const USAGE = 'error: Missing required argument: head\nusage: zhrn check risk [flags] <base> <head>\nsee `zhrn check risk --help`\n'
 const CASES_DIR = join(FIXTURES, 'risk-facts-cases')
 const cases = readdirSync(CASES_DIR)
   .filter((f) => f.endsWith('.json'))
@@ -64,7 +66,7 @@ describe('zhrn check risk: risk-facts golden parity', () => {
       const got = replay(c)
       expect(dropHits(got.stdout)).toBe(c.stdout)
       expect(got.rc).toBe(c.rc)
-      expect(got.stderr).toBe(c.stderr.replace(/^risk-facts[.]sh:/, 'zhrn check risk:').replace(/usage: risk-facts[.]sh <base> <sha>/, 'usage: zhrn check risk <base> <head>'))
+      expect(got.stderr).toBe(c.name === 'risk-facts-cases/missingarg' ? USAGE : c.stderr.replace(/^risk-facts[.]sh:/, 'zhrn check risk:'))
     }, 20000)
   }
 
@@ -74,7 +76,7 @@ describe('zhrn check risk: risk-facts golden parity', () => {
     for (const flag of ['--help', '-h']) {
       const got = replay({ ...c, argv: [flag] })
       expect(got.rc).toBe(0)
-      expect(got.stdout).toContain('Usage: zhrn check risk <base> <head>')
+      expect(got.stdout).toContain('zhrn check risk [flags] <base> <head>')
     }
   })
 })
@@ -616,11 +618,12 @@ describe('zhrn check risk ignores .gitattributes when it decides what is binary'
 
 describe('zhrn check dispatch stays out of the plan path (R9)', () => {
   const src = join(CLI_ROOT, 'src')
-  test('cli.ts imports ./check/index only in the argv[2] === "check" branch', () => {
+  test('cli.ts loads commands.ts only after it has sent `plan` elsewhere', () => {
     const cli = readFileSync(join(src, 'cli.ts'), 'utf8')
-    expect(cli.match(/import\('\.\/check\/index'\)/g)?.length).toBe(1)
-    expect(cli).toMatch(/process\.argv\[2\] === 'check'\) \{\n {2}quietOnClosedStdout\(\)\n {2}import\('\.\/check\/index'\)/)
-    expect(cli).not.toMatch(/^import .*check/m)
+    expect(cli).not.toMatch(/^import /m)
+    const [plan, rest] = cli.split('} else {') as [string, string]
+    expect(plan.match(/import\('.*?'\)/g)).toEqual(["import('./plan/index')"])
+    expect(rest).toContain("import('./commands')")
   })
 
   test('nothing under src/plan or src/paths imports from src/check', () => {

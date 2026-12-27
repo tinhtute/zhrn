@@ -8,10 +8,10 @@
 //                                               changed answer beside a cli/src change unless modules.md allows it
 //
 // Every command needs a success, a refusal and a usage case, or a line in CANNOT saying why it has none.
-// The commands come from the help texts and from the literals the dispatchers compare argv with.
+// The commands come from the help texts and from the names cli.ts and commands.ts declare.
 // Not recorded: the text of zhrn runtime detect, which depends on the terminal; its exit code is.
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 
@@ -405,7 +405,7 @@ async function answers(cases: Case[], cli: string): Promise<Record<string, Answe
 
 // ── Coverage ────────────────────────────────────────────────────────────────
 
-/** Every command the help texts under dir offer or a dispatcher compares argv with. */
+/** Every command the help texts under dir offer or its source declares. */
 async function commandsOf(dir: string): Promise<string[]> {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-commands-')))
   const found = new Set(['zhrn'])
@@ -413,17 +413,15 @@ async function commandsOf(dir: string): Promise<string[]> {
   const text = (path: string): string => (existsSync(join(source, path)) ? readFileSync(join(source, path), 'utf8') : '')
   const help = async (argv: string[]): Promise<string> => (await run([process.execPath, join(source, 'cli.ts'), ...argv], tmp, envOf(tmp))).out
   try {
-    for (const m of (await help(['--help'])).matchAll(/^ {2}zhrn ([a-z][a-z-]*)(?: ([a-z][a-z|-]*))?/gm)) {
-      found.add(m[1] as string)
-      if (GROUPS.includes(m[1] as string)) for (const sub of (m[2] ?? '').split('|')) if (sub !== '') found.add(m[1] + ' ' + sub)
-    }
-    for (const m of (text('cli.ts') + text('routes.ts')).matchAll(/(?:argv\[2\] ===|name:|case) '([a-z][a-z-]*)'/g)) found.add(m[1] as string)
-    for (const group of GROUPS) {
-      // Rows above the exit codes: "  gate <phase> ...", "  next | status", "  block | unblock <phase>"; option rows start with a dash.
-      for (const m of ((await help([group, '--help'])).split(/^exit/m)[0] as string).matchAll(/^ {2}([a-z][a-z-]*(?: \| [a-z][a-z-]*)*)(?= |$)/gm)) for (const name of (m[1] as string).split(' | ')) found.add(group + ' ' + name)
-      const own = text(group + '/index.ts') + text(group + '/cli.ts')
-      for (const m of own.matchAll(/(?:command [!=]==|case) '([a-z][a-z-]*)'/g)) found.add(group + ' ' + m[1])
-    }
+    const listed = (out: string): string[] => [...(out.split('\nSUBCOMMANDS\n')[1] ?? '').matchAll(/^ {2}([a-z][a-z-]*) /gm)].map((m) => m[1] as string)
+    for (const name of listed(await help(['--help']))) found.add(name)
+    for (const m of text('cli.ts').matchAll(/argv\[0\] === '([a-z][a-z-]*)'/g)) found.add(m[1] as string)
+    for (const group of GROUPS.filter((name) => name !== 'plan')) for (const name of listed(await help([group, '--help']))) found.add(group + ' ' + name)
+    // A declared command that no help lists.
+    for (const m of text('commands.ts').matchAll(/Command\.make\(\s*'([a-z][a-z-]*)'/g)) if (![...found].some((name) => name.split(' ').at(-1) === m[1])) found.add(m[1] as string)
+    // Rows above the exit codes: "  gate <phase> ...", "  next | status", "  block | unblock <phase>"; option rows start with a dash.
+    for (const m of ((await help(['plan', '--help'])).split(/^exit/m)[0] as string).matchAll(/^ {2}([a-z][a-z-]*(?: \| [a-z][a-z-]*)*)(?= |$)/gm)) for (const name of (m[1] as string).split(' | ')) found.add('plan ' + name)
+    for (const m of text('plan/index.ts').matchAll(/(?:command [!=]==|case) '([a-z][a-z-]*)'/g)) found.add('plan ' + m[1])
     for (const m of (/PLAN_VERBS = \[([^\]]*)\]/.exec(text('plan/types.ts'))?.[1] ?? '').matchAll(/'([a-z-]+)'/g)) found.add('plan ' + m[1])
   } finally {
     removeAll(tmp)
@@ -511,6 +509,7 @@ async function selfTest(): Promise<number> {
   const scratch = (name: string, change: (src: string) => void): string => {
     const dir = join(tmp, name)
     for (const part of ['src', 'docs', 'package.json']) cpSync(join(ROOT, 'cli', part), join(dir, 'cli', part), { recursive: true })
+    symlinkSync(join(ROOT, 'cli', 'node_modules'), join(dir, 'cli', 'node_modules'))
     cpSync(join(ROOT, 'models.json'), join(dir, 'models.json'))
     change(join(dir, 'cli', 'src'))
     return dir

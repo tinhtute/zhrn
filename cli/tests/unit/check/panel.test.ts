@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { panel, runPanel } from '../../../src/check/panel'
+import { mergePanel, runPanel, type PanelOptions } from '../../../src/check/panel'
 import { CLI, CLI_ROOT, FIXTURES, replayEnv } from './replay'
 
 // Golden parity for `zhrn check panel` against the retired panel-merge script
@@ -52,15 +52,19 @@ function writeReports(texts: (string | null)[]): { dir: string; paths: string[] 
 const BASE = 'a'.repeat(40)
 const HEAD = 'b'.repeat(40)
 
-function run(texts: (string | null)[], budget = '1000', extra: string[] = []) {
+const OPTS: PanelOptions = { base: BASE, head: HEAD, budget: 1000n }
+const flags = ['--base', BASE, '--head', HEAD, '--budget', '1000']
+
+function run(texts: (string | null)[], extra: Partial<PanelOptions> = {}) {
   const { dir, paths } = writeReports(texts)
-  const got = panel(['--base', BASE, '--head', HEAD, ...extra, '--budget', budget, ...paths])
+  const got = mergePanel(paths, { ...OPTS, ...extra })
   return { ...got, stdout: got.stdout.replaceAll(dir, '<DIR>'), stderr: got.stderr.replaceAll(dir, '<DIR>') }
 }
 
 function replay(c: PanelCase) {
   const { dir } = writeReports(c.reports.map((r) => (r === null ? null : JSON.stringify(r))))
-  const got = panel(c.argv.map((a) => a.replaceAll('<DIR>', dir)))
+  expect(c.argv.slice(0, 6)).toEqual(flags)
+  const got = mergePanel(c.argv.slice(6).map((a) => a.replaceAll('<DIR>', dir)), OPTS)
   return { stdout: got.stdout.replaceAll(dir, '<DIR>'), stderr: got.stderr.replaceAll(dir, '<DIR>'), rc: got.rc }
 }
 
@@ -92,7 +96,7 @@ describe('zhrn check panel: panel-merge golden parity', () => {
     process.stderr.write = ((s: string) => err.push(s) > 0) as typeof process.stderr.write
     let rc: number
     try {
-      rc = await runPanel(c.argv.map((a) => a.replaceAll('<DIR>', dir)))
+      rc = await runPanel(c.argv.slice(6).map((a) => a.replaceAll('<DIR>', dir)), OPTS)
     } finally {
       process.stdout.write = ow
       process.stderr.write = ew
@@ -105,8 +109,8 @@ describe('zhrn check panel: panel-merge golden parity', () => {
   test('panel output larger than a pipe buffer arrives whole through a pipe', () => {
     const finding = { axis: 'Spec', severity: 'minor', file: 'src/a.ts', line_start: 1, line_end: 1, evidence: 'x'.repeat(200_000) }
     const { dir, paths } = writeReports([report('r1', [finding]), report('r2', [finding])])
-    const args = ['--base', BASE, '--head', HEAD, '--budget', '1000', ...paths]
-    const want = panel(args)
+    const args = [...flags, ...paths]
+    const want = mergePanel(paths, OPTS)
     expect(want.rc).toBe(0)
     expect(want.stdout.length).toBeGreaterThan(200_000)
     const quoted = args.map((a) => `"${a}"`).join(' ')
@@ -142,13 +146,13 @@ describe('zhrn check panel: report values', () => {
     const { dir, paths } = writeReports(['{"a": 1,}', null, '\xff'.replace('\xff', ''), '[1]'])
     writeFileSync(paths[2] as string, Buffer.from([0xff, 0xfe]))
     mkdirSync(join(dir, 'sub'))
-    const got = panel(['--base', BASE, '--head', HEAD, '--budget', '5', paths[0] as string, paths[1] as string, paths[2] as string])
+    const got = mergePanel(paths.slice(0, 3), OPTS)
     expect(JSON.parse(got.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual([
       'unavailable: JSONDecodeError',
       'unavailable: FileNotFoundError',
       'unavailable: UnicodeDecodeError',
     ])
-    const more = panel(['--base', BASE, '--head', HEAD, '--budget', '5', paths[3] as string, join(dir, 'sub'), '﻿'])
+    const more = mergePanel([paths[3] as string, join(dir, 'sub'), '﻿'], OPTS)
     expect(JSON.parse(more.stdout).rejected.map((r: { reason: string }) => r.reason)).toEqual([
       'unavailable: not an object',
       'unavailable: IsADirectoryError',
@@ -172,7 +176,7 @@ describe('zhrn check panel: report values', () => {
   })
 
   test('a path the system cannot open is a rejected report, not a crash', () => {
-    const got = panel(['--base', BASE, '--head', HEAD, '--budget', '1', '/'.padEnd(5001, 'a')])
+    const got = mergePanel(['/'.padEnd(5001, 'a')], OPTS)
     expect([got.rc, JSON.parse(got.stdout).rejected[0].reason]).toEqual([0, 'unavailable: OSError'])
   })
 
@@ -208,7 +212,7 @@ describe('zhrn check panel: report values', () => {
   })
 
   test('--diff-hash rejects a mismatching report', () => {
-    const got = run([report('r1', [], { diff_hash: 'h' }), report('r2', [], { diff_hash: 'x' })], '1000', ['--diff-hash', 'h'])
+    const got = run([report('r1', [], { diff_hash: 'h' }), report('r2', [], { diff_hash: 'x' })], { diffHash: 'h' })
     expect(JSON.parse(got.stdout).rejected).toEqual([{ reviewer: 'r2', reason: 'diff hash mismatch' }])
   })
 
@@ -234,61 +238,34 @@ describe('zhrn check panel: report values', () => {
     const f = { axis: 'Standards', file: 'a', line_start: 1, line_end: 'x', severity: 'major', evidence: 'e' }
     expect(() => run([report('r1', [f]), report('r2', [f])])).toThrow('a finding has a line that is not a number')
     const { dir, paths } = writeReports([report('r1', ['x' as unknown as object])])
-    const r = spawnSync(process.execPath, [CLI, 'check', 'panel', '--base', BASE, '--head', HEAD, '--budget', '1000', ...paths], { cwd: dir, env: replayEnv(), encoding: 'utf8' })
+    const r = spawnSync(process.execPath, [CLI, 'check', 'panel', ...flags, ...paths], { cwd: dir, env: replayEnv(), encoding: 'utf8' })
     expect([r.status, r.stdout, r.stderr]).toEqual([3, '', 'error: finding 0 is not an object\n'])
   })
 })
 
-describe('zhrn check panel: argparse usage errors (rc 2)', () => {
-  const usage = `usage: zhrn check panel [-h] --base BASE --head HEAD [--diff-hash DIFF_HASH]
-                        --budget BUDGET
-                        reports [reports ...]
-`
-  const err = (msg: string) => ({ stdout: '', stderr: `${usage}zhrn check panel: error: ${msg}\n`, rc: 2 })
-  const ok = ['--base', 'a', '--head', 'b']
+describe('zhrn check panel: flags', () => {
+  const zhrn = (...argv: string[]) => {
+    const r = spawnSync(process.execPath, [CLI, 'check', 'panel', ...argv], { env: replayEnv(), encoding: 'utf8' })
+    return [r.status, r.stdout.split('\n')[0], r.stderr.split('\n')[0]]
+  }
 
   test.each([
-    [[], 'the following arguments are required: --base, --head, --budget, reports'],
-    [[...ok, '--budget', 'x', 'r'], "argument --budget: invalid int value: 'x'"],
-    [[...ok, '--budget', '5'], 'the following arguments are required: reports'],
-    [[...ok, '--budget', '5', '--zz', 'r'], 'unrecognized arguments: --zz'],
-    [['--b', 'a'], 'ambiguous option: --b could match --base, --budget'],
-    [['--base'], 'argument --base: expected one argument'],
-    [['--base', '-a', '--head', 'b', '--budget', '5', 'r'], 'argument --base: expected one argument'],
-    [['--base', 'a', 'r1', '--head', 'b', 'r2', '--budget', '5'], 'unrecognized arguments: r2'],
-    [[...ok, '--budget', '5', 'r', '--zz', '--yy=1', 'q'], 'unrecognized arguments: --zz --yy=1 q'],
-    [[...ok, '--budget', '5', 'r', '--he'], 'ambiguous option: --he could match --help, --head'],
-    [[...ok, '--budget', 'x', '-h'], "argument --budget: invalid int value: 'x'"],
-    [['--budget', 'x', '--b', 'y'], "argument --budget: invalid int value: 'x'"],
-    [['--base', '--b'], 'argument --base: expected one argument'],
-    [['-h=x'], "argument -h/--help: ignored explicit argument 'x'"],
-  ])('%j', (argv, msg) => {
-    expect(panel(argv as string[])).toEqual(err(msg as string))
+    [[...flags.slice(2), 'r'], 'Missing required flag: --base'],
+    [flags, 'Missing required argument: report'],
+    [[...flags.slice(0, 5), '-5', 'r'], 'Invalid value for flag --budget: "-5". Expected: a whole number'],
+    [[...flags.slice(0, 5), '1_0', 'r'], 'Invalid value for flag --budget: "1_0". Expected: a whole number'],
+    [[...flags, '--bas', 'x', 'r'], 'Unrecognized flag: --bas in command zhrn check panel'],
+    [[...flags, '--base', 'x', 'r'], 'Invalid value for flag --base: "2 occurrences". Expected: at most 1 value'],
+  ])('usage: %j', (argv, message) => {
+    expect(zhrn(...(argv as string[]))).toEqual([2, '', `error: ${message}`])
   })
 
-  test('accepted forms: --opt=value, abbreviations, negative budget, -- and later duplicates', () => {
-    for (const argv of [
-      ['--base=a', '--head', 'b', '--bud', '1_0', '/nonexistent'],
-      [...ok, '--budget', '-5', '/nonexistent'],
-      [...ok, '--budget', ' 7 ', '/nonexistent'],
-      [...ok, '--budget', '5', '/nonexistent', '--', '/nonexistent2'],
-      [...ok, '--budget', '5', '/nonexistent', '--base', 'c'],
-    ]) {
-      const got = panel(argv)
-      expect(got.rc).toBe(0)
-      expect(got.stderr).toMatch(/^panel: degraded \(0\/[12]\)\n$/)
-    }
-  })
-
-  test('-h prints help on stdout, rc 0', () => {
-    for (const argv of [[...ok, '--budget', '5', '-h'], ['-hfoo'], ['--zz', '--help']]) {
-      const got = panel(argv)
-      expect(got.rc).toBe(0)
-      expect(got.stderr).toBe('')
-      expect(got.stdout).toStartWith(usage)
-    }
-    const got = panel(['-h'])
-    expect(got.stdout).toContain('Merge multi-model panel reports per check-review.md § Multi-model panel.')
+  test('every flag reaches the merge', () => {
+    const { paths } = writeReports([report('r1', [], { diff_hash: 'h' }), report('r2', [], { diff_hash: 'x' }), report('r3', [], { diff_hash: 'h' })])
+    const args = ['check', 'panel', `--base=${BASE}`, `--head=${HEAD}`, '--diff-hash', 'h', '--budget', '150', ...paths]
+    const r = spawnSync(process.execPath, [CLI, ...args], { env: replayEnv(), encoding: 'utf8' })
+    expect(r.stdout).toBe(mergePanel(paths, { ...OPTS, diffHash: 'h', budget: 150n }).stdout)
+    expect(JSON.parse(r.stdout).rejected.map((x: { reason: string }) => x.reason)).toEqual(['diff hash mismatch', 'over budget'])
   })
 })
 
@@ -304,7 +281,7 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
 
   // Breaks every bundled Effect module inside a real release-flag binary, keeping its length:
   // a command that still works never loaded one.
-  test('in the split release build only `check panel`, `check proof` and `check formal` load Effect', () => {
+  test('in the split release build the plan path never loads Effect', () => {
     const env = replayEnv()
     const printed = spawnSync(process.execPath, [join(CLI_ROOT, 'scripts', 'release.ts'), '--print-build-args'], { cwd: CLI_ROOT, env, encoding: 'utf8' })
     expect(printed.status, printed.stderr).toBe(0)
@@ -318,7 +295,7 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
     expect(built.status, built.stderr).toBe(0)
     const zhrn = (argv: string[]) => spawnSync(binary, argv, { cwd: dir, env, encoding: 'utf8' })
     const panelArgs = ['check', 'panel', '--base', 'a', '--head', 'b', '--budget', '5', 'absent.json']
-    const users = [panelArgs, ['check', 'proof', '--', 'true'], ['check', 'formal', '--', 'true']]
+    const users = [['--version'], panelArgs, ['check', 'proof', '--', 'true'], ['check', 'formal', '--', 'true']]
     for (const argv of users) expect(zhrn(argv).status).toBe(0)
 
     const bytes = readFileSync(binary)
@@ -333,7 +310,7 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
     if (process.platform === 'darwin') expect(spawnSync('codesign', ['--force', '--sign', '-', binary]).status).toBe(0)
     for (const argv of users) expect(zhrn(argv).status, argv.join(' ')).not.toBe(0)
     expect(spawnSync('git', ['init', '-q', dir], { env }).status).toBe(0)
-    for (const argv of [['--version'], ['--help'], ['plan', '--help'], ['plan', 'guard', '--staged'], ['check', '--help'], ['check', 'risk', '--help']]) {
+    for (const argv of [['plan', '--help'], ['plan', 'guard', '--staged']]) {
       const r = zhrn(argv)
       expect(r.status, `zhrn ${argv.join(' ')}: ${r.stderr}`).toBe(0)
     }

@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs'
 import * as Result from 'effect/Result'
 import * as Schema from 'effect/Schema'
 
-const PROG = 'zhrn check panel'
 const MAX_REVIEWERS = 3
 const LINE_GAP = 3
 const SEVERITY = { critical: 3, major: 2, minor: 1 }
@@ -120,7 +119,7 @@ function misfit(schema: Schema.ConstraintDecoder<unknown>, value: unknown): stri
 export interface PanelOptions {
   base: string
   head: string
-  diffHash?: string
+  diffHash?: string | undefined
   budget: bigint
 }
 
@@ -221,7 +220,7 @@ function merge(valid: Dict<Raw>[]): Raw[] {
 }
 
 /** Check and merge the reports at `paths`: stdout and stderr text, rc 0. */
-export function mergePanel(paths: string[], opts: PanelOptions): { stdout: string; stderr: string; rc: number } {
+export function mergePanel(paths: readonly string[], opts: PanelOptions): { stdout: string; stderr: string; rc: number } {
   const valid: Dict<Raw>[] = []
   const rejected: Raw[] = []
   let spent = 0n
@@ -239,126 +238,9 @@ export function mergePanel(paths: string[], opts: PanelOptions): { stdout: strin
   return { stdout: `${printRaw(doc)}\n`, stderr: `panel: ${verdict}\n`, rc: 0 }
 }
 
-// ---------------------------------------------------------------- argparse
-
-const USAGE = `usage: ${PROG} [-h] --base BASE --head HEAD [--diff-hash DIFF_HASH]
-                        --budget BUDGET
-                        reports [reports ...]
-`
-
-export const PANEL_HELP = `${USAGE}
-Merge multi-model panel reports per check-review.md § Multi-model panel.
-
-positional arguments:
-  reports
-
-options:
-  -h, --help            show this help message and exit
-  --base BASE
-  --head HEAD
-  --diff-hash DIFF_HASH
-  --budget BUDGET
-`
-
-const OPTIONS = ['--help', '--base', '--head', '--diff-hash', '--budget']
-const DEST: Record<string, 'base' | 'head' | 'diffHash' | 'budget'> = { '--base': 'base', '--head': 'head', '--diff-hash': 'diffHash', '--budget': 'budget' }
-
-class UsageError extends Error {}
-
-type Parsed = { help: true } | { help: false; opts: PanelOptions; reports: string[] }
-
-/** The subset of argparse the script's parser exercises; errors follow argparse's message text, without Python's quoting. */
-export function parseArgs(argv: string[]): Parsed {
-  const dd = argv.indexOf('--')
-  // Classify every token first, as argparse does; an ambiguous abbreviation is an
-  // option-like token whose error is raised only when the walk reaches it (Python 3.15).
-  const kinds = argv.map((arg, i): { kind: 'O' | 'A' | '-'; opt?: string; explicit?: string; ambiguous?: string } => {
-    if (dd !== -1 && i > dd) return { kind: 'A' }
-    if (i === dd) return { kind: '-' }
-    if (!arg.startsWith('-') || arg === '-') return { kind: 'A' }
-    if (arg === '-h' || OPTIONS.includes(arg)) return { kind: 'O', opt: arg === '-h' ? '--help' : arg }
-    const eq = arg.indexOf('=')
-    if (eq !== -1 && (arg.slice(0, eq) === '-h' || OPTIONS.includes(arg.slice(0, eq)))) {
-      const o = arg.slice(0, eq)
-      return { kind: 'O', opt: o === '-h' ? '--help' : o, explicit: arg.slice(eq + 1) }
-    }
-    if (arg.startsWith('--')) {
-      const prefix = eq === -1 ? arg : arg.slice(0, eq)
-      const matches = OPTIONS.filter((o) => o.startsWith(prefix))
-      if (matches.length > 1) return { kind: 'O', ambiguous: `ambiguous option: ${arg} could match ${matches.join(', ')}` }
-      if (matches.length === 1) return { kind: 'O', opt: matches[0] as string, ...(eq === -1 ? {} : { explicit: arg.slice(eq + 1) }) }
-    } else if (arg.startsWith('-h')) return { kind: 'O', opt: '--help' } // -hX: -h acts before X is read
-    if (/^-\d+$|^-\d*\.\d+$/.test(arg) || arg.includes(' ')) return { kind: 'A' }
-    return { kind: 'O' }
-  })
-  const got: Partial<Record<'base' | 'head' | 'diffHash', string>> & { budget?: bigint } = {}
-  let reports: string[] | undefined
-  const extras: string[] = []
-  for (let i = 0; i < argv.length; ) {
-    const k = kinds[i] as (typeof kinds)[number]
-    const arg = argv[i] as string
-    if (k.kind === 'O') {
-      i++
-      if (k.ambiguous !== undefined) throw new UsageError(k.ambiguous)
-      if (k.opt === undefined) {
-        extras.push(arg)
-        continue
-      }
-      if (k.opt === '--help') {
-        if (k.explicit !== undefined) throw new UsageError(`argument -h/--help: ignored explicit argument '${k.explicit}'`)
-        return { help: true }
-      }
-      let value = k.explicit
-      if (value === undefined) {
-        if (i >= argv.length || (kinds[i] as (typeof kinds)[number]).kind !== 'A') throw new UsageError(`argument ${k.opt}: expected one argument`)
-        value = argv[i++] as string
-      }
-      const dest = DEST[k.opt] as 'base' | 'head' | 'diffHash' | 'budget'
-      if (dest === 'budget') {
-        if (!/^\s*[+-]?\d+(?:_\d+)*\s*$/.test(value)) throw new UsageError(`argument --budget: invalid int value: '${value}'`)
-        got.budget = BigInt(value.trim().replaceAll('_', ''))
-      } else got[dest] = value
-      continue
-    }
-    // A run of positionals; the first run fills `reports`, later runs are unrecognized.
-    const run: string[] = []
-    while (i < argv.length && (kinds[i] as (typeof kinds)[number]).kind !== 'O') {
-      if ((kinds[i] as (typeof kinds)[number]).kind === 'A') run.push(argv[i] as string)
-      i++
-    }
-    if (run.length === 0) continue
-    if (reports === undefined) reports = run
-    else extras.push(...run)
-  }
-  const missing = [
-    got.base === undefined && '--base',
-    got.head === undefined && '--head',
-    got.budget === undefined && '--budget',
-    reports === undefined && 'reports',
-  ].filter((x): x is string => x !== false)
-  if (missing.length > 0) throw new UsageError(`the following arguments are required: ${missing.join(', ')}`)
-  if (extras.length > 0) throw new UsageError(`unrecognized arguments: ${extras.join(' ')}`)
-  const opts: PanelOptions = { base: got.base as string, head: got.head as string, budget: got.budget as bigint }
-  if (got.diffHash !== undefined) opts.diffHash = got.diffHash
-  return { help: false, opts, reports: reports as string[] }
-}
-
-/** The whole command as text: parse argv, merge, and report. */
-export function panel(argv: string[]): { stdout: string; stderr: string; rc: number } {
-  let parsed: Parsed
-  try {
-    parsed = parseArgs(argv)
-  } catch (error) {
-    if (!(error instanceof UsageError)) throw error
-    return { stdout: '', stderr: `${USAGE}${PROG}: error: ${error.message}\n`, rc: 2 }
-  }
-  if (parsed.help) return { stdout: PANEL_HELP, stderr: '', rc: 0 }
-  return mergePanel(parsed.reports, parsed.opts)
-}
-
-/** `zhrn check panel <argv>`; resolves the exit code. A value nothing can iterate or order throws (exit 3). */
-export async function runPanel(argv: string[]): Promise<number> {
-  const { stdout, stderr, rc } = panel(argv)
+/** `zhrn check panel`; resolves the exit code. A value nothing can iterate or order throws (exit 3). */
+export async function runPanel(paths: readonly string[], opts: PanelOptions): Promise<number> {
+  const { stdout, stderr, rc } = mergePanel(paths, opts)
   process.stdout.write(stdout)
   process.stderr.write(stderr)
   return rc

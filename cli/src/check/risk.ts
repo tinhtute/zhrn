@@ -5,64 +5,6 @@
 
 import { GlobError, globMatches, pathLists } from '../paths/index'
 
-export const RISK_HELP = `Print the mechanical facts behind check-risk.md § Checks as one JSON object.
-
-Usage: zhrn check risk <base> <head>     (run inside the repository)
-
-Diffs "<base>...<head>" (merge base to <head>) and prints:
-  {"counted_lines": N, "excluded_lines": N, "excluded_paths": [...],
-   "always_review_hits": [...], "hits": [...],
-   "test_changes": {"removed_files": [...], "skip_markers_added": [...],
-                    "assertions_removed": [...], "assertions_changed": [...]},
-   "ci_config_touched": bool, "manifest_or_lockfile_touched": bool}
-
-Lines are added plus deleted from --numstat; a binary file counts 0. Binary means
-git finds a NUL byte near the start of the content, unless <base>'s
-.gitattributes or the user's core.attributesFile sets "diff" on the path; a
-"-diff" in any .gitattributes hides nothing. The machine's own
-.git/info/attributes and system gitattributes still apply. Renames are split
-into delete plus add, so a moved file counts in full.
-Excluded from counted_lines:
-  docs        *.md, docs/** at any depth
-  tests       tests/**, test/**, spec/**, __tests__/** at any depth; basename
-              *_test.*, test_*.*, *.test.*, *_spec.*, *.spec.*, *Test.java
-  generated   linguist-generated in <base>'s .gitattributes (never the PR's
-              own copy); basename *.generated.*
-  lockfiles   *.lock, package-lock.json, pnpm-lock.yaml, go.sum
-always_review_hits: changed paths matching AGENTS.md itself, .monows/proof-policy.json
-  (both never exempt) or a glob on a
-  "- Always-review paths:" line of <base>:AGENTS.md (missing file or line: none).
-Review-exempt paths: changed paths matching a glob on a "- Review-exempt
-  paths:" line of <base>:AGENTS.md are left out of always_review_hits,
-  ci_config_touched and manifest_or_lockfile_touched. Read from <base>, so a
-  PR cannot exempt itself; AGENTS.md itself is never exempt. A package.json is
-  left out only when the diff proves a version-only bump: the file stays a
-  regular file of the same mode, only the top-level "version" line changes, and
-  it goes from one semver to a later one. Any other change to it, and JSON that
-  is invalid or repeats a key, is not exempt.
-hits: the check-risk.md § Checks rows the facts trigger, in this order:
-  "size" when counted_lines > 400; "always_review" when always_review_hits is
-  non-empty or ci_config_touched or manifest_or_lockfile_touched is true;
-  "tests" when any test_changes list is non-empty.
-removed_files: test-pattern paths deleted outright (a rename is not a removal).
-skip_markers_added: "path:line: text" for each added line outside docs that
-  matches #[ignore, @skip, .skip(, pytest.mark.skip, t.Skip(, xit(, xdescribe(,
-  or test/it/describe with .todo( .todoIf( .skipIf( .if( .failing( .failingIf(,
-  plus trivial assertions on a literal true.
-assertions_removed: "path: -N" for each file outside docs whose diff removes
-  N more assertion or test-case lines than it adds; listed only when the whole
-  diff removes more than it adds.
-assertions_changed: "path: N" for each file outside docs whose diff both
-  removes and adds assertion or test-case lines, N the smaller count.
-ci_config_touched: .github/**, .gitlab-ci.yml, .circleci/**.
-manifest_or_lockfile_touched: a lockfile above or a manifest basename.
-
-These are facts, not a verdict. Exit codes: 0 facts printed; 2 usage error,
-unknown ref, no merge base, git missing, a glob the matcher refuses, or a git diff or
-file read that failed (no facts are printed; git older than 2.41 lacks --attr-source and always fails
-here).
-`
-
 const PREFIX = 'zhrn check risk'
 /** Built-in risky paths, always-review and never exempt, besides AGENTS.md and the base's list. */
 const BUILT_IN = ['AGENTS.md', '.monows/proof-policy.json']
@@ -353,18 +295,10 @@ export function riskFacts(baseRef: string, sha: string): string {
   )
 }
 
-/** `zhrn check risk <argv>`; resolves the exit code: 0 facts printed, 2 usage or git error. */
-export function runRisk(argv: string[]): number {
-  if (argv[0] === '-h' || argv[0] === '--help') {
-    process.stdout.write(RISK_HELP)
-    return 0
-  }
-  if (argv.length !== 2) {
-    process.stderr.write(`usage: ${PREFIX} <base> <head>\n`)
-    return 2
-  }
+/** `zhrn check risk <base> <head>`; resolves the exit code: 0 facts printed, 2 usage or git error. */
+export function runRisk(base: string, head: string): number {
   try {
-    process.stdout.write(riskFacts(argv[0] as string, argv[1] as string))
+    process.stdout.write(riskFacts(base, head))
     return 0
   } catch (error) {
     if (error instanceof GlobError) {

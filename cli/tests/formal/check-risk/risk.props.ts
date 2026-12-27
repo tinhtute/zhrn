@@ -97,7 +97,7 @@ function refusal(m: RiskModule, list: string, glob: string): [code: number, prin
     process.chdir(root)
     process.stderr.write = (() => true) as typeof process.stderr.write
     process.stdout.write = ((text: string) => ((printed += text), true)) as typeof process.stdout.write
-    return [m.runRisk(['HEAD~1', 'HEAD']), printed]
+    return [m.runRisk('HEAD~1', 'HEAD'), printed]
   } finally {
     process.stdout.write = out
     process.stderr.write = err

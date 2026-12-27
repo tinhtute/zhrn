@@ -33,7 +33,6 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:os'
 
-export const PR_STATE_USAGE = 'usage: zhrn pr state PR [PR...]\n'
 const FIELDS = 'number,state,headRefOid,statusCheckRollup,updatedAt'
 const PASS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
 const FAIL = new Set(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
@@ -218,15 +217,11 @@ export function formatRow(pr: string, r: GhResult): { line: string; error: boole
   return { line: `${pr}\tERROR\t${msg === '' ? `gh exited ${r.rc}` : msg}`, error: true }
 }
 
-export async function runPrState(argv: string[]): Promise<number> {
-  if (argv.length === 0) {
-    process.stderr.write(PR_STATE_USAGE)
-    return 2
-  }
-  const results = await Promise.all(argv.map((pr) => ghView(pr)))
+export async function runPrState(prs: readonly string[]): Promise<number> {
+  const results = await Promise.all(prs.map((pr) => ghView(pr)))
   let status = 0
   let out = ''
-  argv.forEach((pr, i) => {
+  prs.forEach((pr, i) => {
     const { line, error } = formatRow(pr, results[i] as GhResult)
     out += `${line}\n`
     if (error) status = 1

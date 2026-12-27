@@ -2,7 +2,6 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
-import { routes } from '../../src/routes'
 import { removeTempDirs, tempDir, testEnv } from '../helpers'
 
 const root = resolve(import.meta.dir, '..', '..')
@@ -21,41 +20,41 @@ describe('cli skeleton', () => {
     expect(result.stdout).toBe('zhrn version 0.0.0-dev\n')
   })
 
-  test('help lists exactly the installer verbs', () => {
+  test('help lists every command', () => {
     const result = run(['--help'])
     expect(result.status).toBe(0)
-    expect(result.stdout).toContain('zhrn install')
-    expect(result.stdout).toContain('zhrn update')
-    expect(result.stdout).toContain('zhrn uninstall')
-    expect(result.stdout).not.toContain('orchestrate')
-  })
-
-  test('help names the check, git and pr subcommands', () => {
-    const result = run(['--help'])
-    expect(result.status).toBe(0)
-    expect(result.stdout).toContain('\n  zhrn check risk|panel|proof|worktree [args]\n')
-    expect(result.stdout).toContain('\n  zhrn git scan|group\n')
-    expect(result.stdout).toContain('\n  zhrn pr state PR [PR...]\n')
-    expect(result.stdout).toContain('\n  zhrn runtime detect [--json]\n')
-    expect(result.stdout).toContain('see `zhrn check --help`')
+    const listed = [...(result.stdout.split('SUBCOMMANDS\n')[1] as string).matchAll(/^ {2}(\S+)/gm)].map((m) => m[1])
+    expect(listed).toEqual(['install', 'update', 'uninstall', 'plan', 'check', 'git', 'pr', 'runtime'])
   })
 
   test('uninstall rejects unknown arguments before resolving a repository', () => {
     const result = run(['uninstall', '--bogus'])
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain("unknown uninstall argument '--bogus'")
+    expect(result.stderr).toContain('Unrecognized flag: --bogus in command zhrn uninstall')
   })
 
   test('unknown commands fail closed', () => {
     const result = run(['preflight'])
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain("unknown command 'preflight'")
+    expect(result.stderr).toContain('Unknown subcommand "preflight"')
   })
-})
 
-describe('route metadata', () => {
-  test('registers exactly the installer verbs', () => {
-    expect(routes.map((route) => route.name)).toEqual(['install', 'update', 'uninstall'])
+  test('no command is a usage error: the help on stderr', () => {
+    const result = run([])
+    expect([result.status, result.stdout]).toEqual([2, ''])
+    expect(result.stderr).toContain('SUBCOMMANDS')
+  })
+
+  test('update refuses --force with --check, and --all without it', () => {
+    for (const [args, why] of [[['--force', '--check'], '--force cannot be combined with --check'], [['--all'], '--all requires --check']] as const) {
+      const result = run(['update', ...args])
+      expect([result.status, result.stdout, result.stderr]).toEqual([2, '', `error: ${why}\nusage: zhrn update [flags]\nsee \`zhrn update --help\`\n`])
+    }
+  })
+
+  test('a switch never takes the next argument: `--fix 1` leaves 1 as the pull request', () => {
+    const result = run(['pr', 'may-merge', '--fix', '1', '--plan', 'NOT-A-SLUG'])
+    expect([result.status, result.stderr.split('\n')[0]]).toEqual([2, 'error: Invalid value for flag --plan: "NOT-A-SLUG". Expected: a plan slug'])
   })
 })
 
@@ -119,7 +118,7 @@ describe('release build', () => {
     // One row per command, in order: exit code, and text its own code prints.
     const commands: [args: string[], status: number, output: string][] = [
       [['--version'], 0, 'zhrn version '],
-      [['--help'], 0, 'zhrn uninstall'],
+      [['--help'], 0, 'uninstall'],
       [['install'], 0, 'installed'],
       [['update', '--check'], 0, ''],
       [['update'], 0, 'update complete.'],
@@ -131,16 +130,16 @@ describe('release build', () => {
       [['plan', 'block', 'main'], 0, ''],
       [['plan', 'baseline', '--list'], 2, 'no gate commands found'],
       [['plan', 'guard', '--staged'], 0, ''],
-      [['check', '--help'], 0, 'usage: zhrn check'],
-      [['check', 'risk', '--help'], 0, 'Usage: zhrn check risk'],
-      [['check', 'panel', '--help'], 0, 'usage: zhrn check panel'],
+      [['check', '--help'], 0, 'zhrn check <subcommand>'],
+      [['check', 'risk', '--help'], 0, 'zhrn check risk [flags]'],
+      [['check', 'panel', '--help'], 0, 'zhrn check panel [flags]'],
       [['check', 'proof', '--', 'test -d .git'], 0, 'PASS'],
       [['check', 'formal', '--help'], 0, 'Usage: zhrn check formal'],
-      [['check', 'worktree', '--help'], 0, 'Usage: zhrn check worktree'],
-      [['git', '--help'], 0, 'zhrn git'],
+      [['check', 'worktree', '--help'], 0, 'zhrn check worktree [flags]'],
+      [['git', '--help'], 0, 'zhrn git <subcommand>'],
       [['git', 'scan'], 0, 'ok'],
       [['git', 'group'], 0, ''],
-      [['pr', '--help'], 0, 'usage: zhrn pr'],
+      [['pr', '--help'], 0, 'zhrn pr <subcommand>'],
       [['pr', 'state'], 2, 'usage'],
       [['runtime', 'detect', '--json'], 0, '"matched"'],
       [['uninstall'], 0, 'removed'],

@@ -17,11 +17,9 @@
 import { answerProblem, changedPathsArgs } from '../plan/contract'
 import { changedSinceApproval, readPlan, type Plan } from '../plan/model'
 import { formatRefusal, plain } from '../plan/refuse'
-import { takePlanFlag } from '../plan/select'
 import { ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR, FULL_SHA, type Refusal } from '../plan/types'
 import { ghView, oneLine, rollup } from './state'
 
-export const MAY_MERGE_USAGE = 'usage: zhrn pr may-merge PR --plan SLUG [--fix]\n'
 const FIELDS = 'number,state,isDraft,mergeable,reviewDecision,headRefOid,statusCheckRollup'
 
 type Diff = (from: string, to: string) => string[] | null
@@ -82,14 +80,7 @@ function planAt(head: string, slug: string): Plan | string {
   return `no plan ${slug} at ${head.slice(0, 7)}`
 }
 
-export async function runMayMerge(argv: string[]): Promise<number> {
-  const fix = argv.includes('--fix')
-  const flag = takePlanFlag(argv.filter((arg) => arg !== '--fix'))
-  const [pr, ...more] = flag.ok ? flag.rest : []
-  if (!flag.ok || flag.plan === null || pr === undefined || !/^[1-9]\d*$/.test(pr) || more.length > 0) {
-    process.stderr.write(MAY_MERGE_USAGE)
-    return 2
-  }
+export async function runMayMerge(pr: string, slug: string, fix: boolean): Promise<number> {
   const refuse = (refusals: Refusal[]): number => {
     process.stderr.write(refusals.map(formatRefusal).join(''))
     return 1
@@ -114,9 +105,9 @@ export async function runMayMerge(argv: string[]): Promise<number> {
   if (data['reviewDecision'] === 'CHANGES_REQUESTED') missing.push({ field: 'review', rule: 'a reviewer on GitHub asked for changes', next: `gh pr view ${pr}` })
   const n = ciOf(checks)
   if (n.pass === 0 || n.fail > 0 || n.pending > 0) missing.push({ field: 'ci', rule: `${n.pass} succeeded, ${n.fail} failed, ${n.pending} pending`, next: `gh pr checks ${pr} --watch` })
-  const plan = planAt(sha, flag.plan)
+  const plan = planAt(sha, slug)
   if (typeof plan === 'string') missing.push({ field: 'plan', rule: plan, next: 'zhrn plan status' })
-  else missing.push(...planShortfall(plan, flag.plan, sha, diff, fix))
+  else missing.push(...planShortfall(plan, slug, sha, diff, fix))
   if (missing.length > 0) return refuse(missing)
   process.stdout.write(`${sha}\n`)
   return 0
