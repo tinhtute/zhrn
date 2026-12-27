@@ -40,5 +40,7 @@ p: intake 1 output,unit,model	bash scripts/ci/test-skill-scripts.sh	bash scripts
 ## Log
 - 2026-12-27T03:56:06Z — intake — decision — live runs, one each, in scratch projects without a question tool: a clear task got no question; a planted contradiction was modelled in the scratchpad and came back as one question; sharpen restated the task, put its question in one round with two on an unclear metric and missing data, and stopped. No project file changed.
 - 2026-12-27T04:04:55Z — intake — decision — three more live runs after the review fixes: sharpen on a one-line change asked nothing; on a slow import it put the one question and stopped; with a lens named it wrote the rewrite, built nothing and said the lint had not run, because the command was not allowed there.
+- 2026-12-27T04:08:26Z — intake — decision — correction to the first entry: in the contradiction run the model was written but never ran, because installing the checker was not allowed there; the agent found the conflict by hand and asked one question. No live run shows an agent going from a checked model to the question; the commands and the sample files were run by hand and by the reviewer.
+- 2026-12-27T04:08:26Z — intake — decision — left open, both low, from the second review: build A may still meet the review gate of brainstorm-lock step 10 when the scope is not bounded; brief.md read on its own still asks one question per missing element.
 
 ## Validation
