@@ -39,7 +39,7 @@
 - People are still needed for logins, permissions and work on the customer's side.
 
 ## Packages instead of our own code
-Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`. **Dropped by ní on 27 Dec 2026:** `picomatch` and the lock on Effect core. zhrn keeps its own code for both, so it has two runtime dependencies, not three; `modules.md` holds the reasons and the real sizes.
+Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`. **Dropped by ní on 27 Dec 2026:** `picomatch` and the lock on Effect core. zhrn keeps its own code for both, so it has two runtime dependencies, not three; `modules.md` holds the reasons. The saving estimated below did not come: `cli/src` has 11,128 lines.
 
 | Own code | Replaced by |
 |---|---|
@@ -50,7 +50,7 @@ Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packa
 | lock, wait and retry | Effect core (dropped) |
 | flag parsing outside `zhrn plan` | `effect/cli` |
 
-- **Three runtime dependencies, exact versions:** `effect` and `@effect/platform-bun` 4.2.2, `picomatch` 4.0.7. Today zhrn has none.
+- **Three runtime dependencies were planned, exact versions:** `effect` and `@effect/platform-bun` 4.2.2, `picomatch` 4.0.7. Today zhrn has none.
 - **Three tools for CI:** `knip` finds unused code, `shellcheck` checks the shell scripts, `actionlint` checks the workflows. A person or agent reviews each `knip` hit before anything is deleted.
 - **Gain:** about 1,500 lines, which would bring `cli/src` from 11,094 to about 9,600. An estimate from samples.
 - **The latency check was measuring the wrong thing.** It builds with bytecode, and releases don't. PR 1c makes it build what we release, and the limit goes from 15 to 25 ms.
@@ -135,7 +135,7 @@ The PRs in 1 to 9 are merged. The release that 3 and 7 wait for, 0.50.0, is not 
 ## Ní decides
 **Answered:** `distilled-eval` is closed (#449), all 14 owner edits go in, Quint goes, the 43 files of PR 1 go (`prs/cut-list.txt`), the trial may be on an app other than `zbrain`, and zhrn uses the packages above with a 25 ms latency limit.
 
-**Answered since, by the PR that needed it:** 1 the ceiling (#466; the 9,000 stretch was not settled), 2 (#490), 4 `risk` as a domain (#480), 5 both: `checkedOn` (#492), and `model: opus` stays in the four skills, 6 (#491), 7 (#484), 9 (#454), 10 dropped, 11 yes (#498). **Still open:** 8, 12, 13, and in 3 whether the deploy yes needs a signature.
+**Answered since, by the PR that needed it:** 1 the ceiling (#466; the 9,000 stretch was not settled), 2 (#490), 3 one visit before merge (#468), 4 `risk` as a domain (#480) and the rule file (#475), 5 `checkedOn` (#492), 6 (#491), 7 (#484), 9 (#454), 10 dropped, 11 yes (#498). **Still open:** 8, 12, 13, in 3 whether the deploy yes needs a signature, and in 5 `model: opus`, which is unchanged in the four skills.
 
 **Needed before its own PR**
 1. **PR 1b: the ceiling of 11,094 lines for `cli/src`, and 9,000 as the stretch?** Tui suggests yes to the ceiling, and looking at 9,000 again once 1b has measured.

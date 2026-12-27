@@ -7,9 +7,9 @@ What remains, both for the owner to start: one real job with a deploy ([plan.md]
 | File | What it holds |
 |---|---|
 | [plan.md](plan.md) | the plan: fourteen small PRs, their order, and what the owner still decides |
-| [modules.md](modules.md) | the live file here: what each module of the CLI keeps, its size and its verdict; CI checks it |
+| [modules.md](modules.md) | the live file here: what each module of the CLI and each script keeps, the check that proves it, its verdict, and the size ceiling of `cli/src`; CI checks it |
 | [prs/](prs/) | per PR, as planned: requirements with acceptance commands, tasks, owners, files, risks |
-| [prs/cut-list.txt](prs/cut-list.txt) | the 43 files PR 1 deletes, approved by the owner on 2026-12-23 |
+| [prs/cut-list.txt](prs/cut-list.txt) | the 43 files the owner approved for deletion on 2026-12-23; #455 deleted 42, and the `teamwork` playbook stays |
 | [audits/](audits/) | 72 audit records with exact old and new text, and two patches that #453 applied: do not apply them again |
 | [research.md](research.md) | the evidence from pstack, Matt Pocock's skills and FDE sources |
 

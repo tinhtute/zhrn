@@ -2,7 +2,7 @@
 
 > Written by the lead on 2026-12-24 against `2eeffd6c`, after the owner chose to use Effect and other well-known packages in place of zhrn's own code. The numbers come from samples in a scratch copy. `to-plan` settles the tasks and owners. Files marked (new) did not exist then.
 >
-> **Done on 2026-12-27,** except two that the owner dropped that day: `glob-picomatch` and `effect-lock`. zhrn keeps its own matcher and lock, and `picomatch` is not a dependency. The reasons are in [../modules.md](../modules.md).
+> **Done: PR 1c on 2026-12-25 (#454), the rewrites on 2026-12-27,** except two that the owner dropped that day: `glob-picomatch` and `effect-lock`. zhrn keeps its own matcher and lock, and `picomatch` is not a dependency. The reasons are in [../modules.md](../modules.md).
 
 All are `lane: high-risk` and need an independent judge. PR 1c runs beside 1b. The others are module rewrites: they come after 3c, one PR each, and must pass the list from 1b.
 
