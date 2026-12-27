@@ -20,9 +20,10 @@ export type Run = { code: number | null; signal: NodeJS.Signals | null; timedOut
 // The spawner reads the file system only for a `cwd` option, which no caller passes.
 const platform = spawner.pipe(Layer.provide([FileSystem.layerNoop({}), Path.layer]))
 
-/** Runs argv in its own process group, output merged as it arrives; a timeout (0: none) kills the group. */
-export async function runChild([file, ...args]: string[], timeoutSec: number, stderr: 'pipe' | 'inherit' = 'pipe'): Promise<Run> {
-  const run: Run = { code: null, signal: null, timedOut: false, spawnError: false, out: '' }
+/** Runs argv in its own process group, output merged as it arrives; a timeout (0: none) kills the group. A failed spawn throws. */
+export async function runChild(argv: string[], timeoutSec: number): Promise<Run> {
+  const run: Run = { code: null, signal: null, timedOut: false, spawnError: Bun.which(argv[0] as string) === null, out: '' }
+  if (run.spawnError) return run
   const chunks: Uint8Array[] = []
   let pid: number | undefined
   const killGroup = (signal: NodeJS.Signals) => {
@@ -44,11 +45,12 @@ export async function runChild([file, ...args]: string[], timeoutSec: number, st
   // zhrn would exit 0 before the child does, and print no result.
   const alive = setInterval(() => {}, 2 ** 30)
   const program = Effect.gen(function* () {
-    const child = yield* ChildProcess.make(file as string, args, { stdin: 'inherit', stderr })
+    // The shell puts both streams on one pipe before argv starts: merging two pipes here loses their order.
+    const child = yield* ChildProcess.make('/bin/sh', ['-c', 'exec "$@" 2>&1', 'sh', ...argv], { stdin: 'inherit', stderr: 'inherit' })
     pid = child.pid
     // Effect ends what is left of a group once its leader exits; unref leaves a background job alone.
     yield* child.unref
-    const output = Stream.runForEach(child.all, (chunk) => Effect.sync(() => chunks.push(chunk)))
+    const output = Stream.runForEach(child.stdout, (chunk) => Effect.sync(() => chunks.push(chunk)))
     const closed = yield* Effect.forkChild(Effect.all([child.exitStatus, output], { concurrency: 'unbounded' }))
     const within = (ms: number) => Effect.map(Effect.timeoutOption(Fiber.join(closed), ms), Option.isSome)
     if (!(yield* within(timeoutSec > 0 ? timeoutSec * 1000 : Infinity))) {
@@ -62,9 +64,6 @@ export async function runChild([file, ...args]: string[], timeoutSec: number, st
   })
   try {
     await Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(platform)))
-  } catch (error) {
-    if (pid !== undefined) throw error
-    run.spawnError = true
   } finally {
     clearInterval(alive)
     for (const signal of signals) process.off(signal, forward)

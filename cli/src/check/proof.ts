@@ -61,8 +61,7 @@ function parse(argv: string[]): Parsed {
 
 /** Runs `sh -c <cmd>` with stdout and stderr on one pipe; resolves its shell-style exit code and output. */
 async function runOne(command: string, timeoutSec: number): Promise<{ rc: number; out: string }> {
-  // `exec ... 2>&1` puts both streams of the proof on the one stdout pipe, in order.
-  const run = await runChild(['sh', '-c', 'exec sh -c "$1" 2>&1', 'sh', command], timeoutSec, 'inherit')
+  const run = await runChild(['sh', '-c', command], timeoutSec)
   const rc = run.timedOut ? TIMEOUT_RC : run.spawnError ? 127 : (run.code ?? 128 + (run.signal ? constants.signals[run.signal] : 0))
   return { rc, out: run.out }
 }
