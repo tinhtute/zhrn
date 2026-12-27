@@ -1,0 +1,41 @@
+---
+zhrn-plan: 1
+lane: high-risk
+base: 75833dc77129a66f1c20c577d37ae9615f8ad94d rc=0
+until: pr
+roles: owner owner
+phase: raise
+a: goal 1 yes agent 75833dc77129a66f1c20c577d37ae9615f8ad94d 5d907ee2851b
+p: raise 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/raised-lane.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
+---
+# raised-lane-gate
+
+## Goal
+- outcome: on a branch that changes a high-risk path, a plan that names a lower lane is never told to judge itself, and `gate` refuses such a verdict before it is written.
+- success_signal: with `- High-risk paths: core/**` and a changed `core/a`, `zhrn plan next` names an independent judge and `gate --judge same-session` is refused with the path; without the change both work as before.
+- actors: the owner, who asked for it; the writer; an independent verifier.
+- authority: the owner, 2026-12-27, asked whether this gap gets its own PR or goes into step 8: "Gộp vào bước 8". Step 8 (#488) had merged, so this PR follows it. The answer says nothing about merging this PR, so the run ends at the pull request.
+- assumptions:
+  - an independent verdict in another mode than full stays the guard's to refuse: the gap is about an agent that judges itself.
+- requirements:
+  - R1: `gate` refuses a same-session verdict and leaves the plan as it was, when a committed, staged, renamed-away or built-in high-risk path raises the lane | acceptance: `cd cli && bun test tests/unit/plan/raised-lane.test.ts` | source: `cli/tests/formal/run-flow/TRIAGE.md`, raised-lane-gate
+  - R2: `next` suggests the judge the guard asks for | acceptance: `cd cli && bun test tests/unit/plan/raised-lane.test.ts` | source: the same
+  - R3: an exempt path, an independent judge and a repository without a default branch are not refused by the new rule, and the guard keeps its answers | acceptance: `bash scripts/ci/test-behaviour-list.sh` | source: the owner's rule that a rewrite keeps every recorded answer
+- non-goals:
+  - NG1: no change to what the guard refuses, except that it now sees both names of a file renamed since the fork.
+  - NG2: a verdict written before the high-risk path arrived is still found by the guard only.
+
+## Phases and Verification
+- approach: one function in `guard.ts` finds the raising path; the guard, `gate` and `next` share it. Rejected: a second reader in `verbs.ts`, because the two would drift apart again.
+- risks: `next` and `gate` load the guard and ask git → only for a same-session verdict on a lower lane; measured with `bench-plan-latency.sh`.
+- recovery: revert the commit.
+- phase_slug: `raise`
+  - goal: R1, R2, R3 | depends_on: none
+  - surfaces: `cli/src/plan/{guard,verbs}.ts`, their tests and models, `cli/tests/replay/commands.ts`, the records that name the gap, `CHANGELOG.md` | avoided: `.monows/plans/completed/`
+  - escalate_when: the guard and `gate` disagree on the lane of the same branch.
+  - tasks:
+    - T1 the shared path and the two verbs (owner: writer) — check: `cd cli && bun test tests/unit/plan/raised-lane.test.ts` — stop_if: a plan on a low-risk branch is refused
+
+## Log
+
+## Validation

@@ -59,8 +59,7 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 - An answer is a declaration: neither check, nor zhrn, knows who typed it. zhrn cannot stop a deploy that does not ask `may-deploy --start`, and records none.
 - The guard on a hand-edited plan is not part of the run here; `plan-contract` checks the close rule it shares with `zhrn plan close`.
 
-Open gaps in the code (`cli/tests/formal/run-flow/TRIAGE.md`). The checks stay green with them there:
-- `raised-lane-gate`: on a path that raises the lane, `gate` still takes a same-session verdict that the guard refuses for good.
+No gap found in the code is open (`cli/tests/formal/run-flow/TRIAGE.md` lists the fixed ones). The lane that a changed path raises is not part of the run here; `cli/tests/unit/plan/raised-lane.test.ts` covers it.
 
 ## When a check fails
 

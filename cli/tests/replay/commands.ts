@@ -85,13 +85,13 @@ const APPROVED: Step[] = [...RUN, said('deploy', 'owner'), said('accept', 'clien
 const LIVE = (check: string): string[] => ['plan', 'answer', 'live', '--sha', BASE, '--version-cmd', 'echo ' + BASE, '--', check]
 const INSTALLED: Step[] = [...REPO, ['install']]
 const BRANCHED: Step[] = [...REPO, 'mkdir -p src && seq 5 >src/new.ts && git add -A && git commit -q -m more']
-// The fork point holds the always-review list; the branch then commits one file, before the plan exists.
+// The fork point holds the always-review list; the branch then commits one file, after the verdict: `gate` itself refuses it once a risky path is there.
 const forked = (path: string): Step[] => [
   ...REPO,
   "printf '\\n- Always-review paths: core/**\\n' >>AGENTS.md && git commit -qam policy && git update-ref refs/remotes/origin/main HEAD",
-  'mkdir core docs && echo x >' + path + ' && git add -A && git commit -q -m earlier',
   ['plan', 'new', 'demo', '--lane', 'normal', '--phase', 'build', '--classes', 'output,unit', '--proof', 'test -f a.txt'],
   gate('build'),
+  'mkdir core docs && echo x >' + path + ' && git add ' + path + ' && git commit -q -m earlier',
   'git add -A',
 ]
 // A hand-made worktree in the layout --remove accepts, at a path the argv can name.

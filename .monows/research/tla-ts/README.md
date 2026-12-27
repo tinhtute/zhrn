@@ -39,7 +39,7 @@ Plan `formal-gate` found these and fixed none, since each fix changes a public r
 
 Open, found after the fourteen: `update-uninstalled` (`installer/update.ts`, fast-check, plan `formal-domains`): `zhrn update` overwrites a `.monows/WORKFLOW.md` zhrn does not manage and saves no copy. Repro in `installer-uninstall/TRIAGE.md`; reported there and not fixed.
 
-Fixed in plan `one-deploy-yes`: `redeploy-unchecked` (`plan/contract.ts`, TLA-ts, found in plan `run-flow-domain`): after a live yes, the code could be deployed again and the plan closed without a new live check. Six more gaps of a run until live, found by reading, in review and by the `autonomous-run` playbook, went with it; `raised-lane-gate` is open (`run-flow/TRIAGE.md`). `stale-gate` was fixed in plan `checks-in-step`.
+Fixed in plan `one-deploy-yes`: `redeploy-unchecked` (`plan/contract.ts`, TLA-ts, found in plan `run-flow-domain`): after a live yes, the code could be deployed again and the plan closed without a new live check. Six more gaps of a run until live, found by reading, in review and by the `autonomous-run` playbook, went with it. `stale-gate` was fixed in plan `checks-in-step`, `raised-lane-gate` in plan `raised-lane-gate`.
 
 Latent, not counted, both fixed in `pilot-fixes`: `legacy-name` (`installer/paths.ts` maps `a/b` and `a_b`, and `a/b` and `a_2Fb`, to one saved name; install and update now refuse two managed paths with one saved name), `entryPhase` without a word boundary (`plan/guard.ts`; now needs a boundary before `phase`, with a test).
 

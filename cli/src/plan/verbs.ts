@@ -198,6 +198,9 @@ function laneGate(lane: Lane): string {
   return lane === 'high-risk' ? '--mode full --judge independent' : '--mode gate --judge same-session'
 }
 
+/** The changed path that makes the guard judge the plan as high-risk, or null. Loaded only when the answer matters: the guard is a large module. */
+const raisedBy = async (ctx: PlanContext): Promise<string | null> => (await import('./guard')).laneRaisedBy(ctx)
+
 /** The phases that still keep the plan from closing. */
 function openPhases(block: Block): Phase[] {
   return block.phases.filter((ph) => !phaseDone(block, ph.name) || !laneOk(block, ph.name))
@@ -210,7 +213,7 @@ function readyWord(block: Block, phase: string): string {
 }
 
 /** One line, at most 40 tokens (R3): the phases that can run now, and the next valid command. */
-export function nextLine(block: Block, p: string): string {
+export function nextLine(block: Block, p: string, lane = block.lane): string {
   const end = endLine(block)
   if (end !== null) return `${END_WORD[end.kind]} ${end.sha.slice(0, 7)}; next: none\n`
   const open = openPhases(block)
@@ -222,7 +225,7 @@ export function nextLine(block: Block, p: string): string {
     return `${name} BLOCKED; next: zhrn plan unblock ${name}${p}\n`
   }
   const words = ready.map((ph) => `${ph.name} ${readyWord(block, ph.name)}`)
-  const next = `; next: zhrn plan gate ${(ready[0] as Phase).name} --verdict APPROVED ${laneGate(block.lane)} --judge-model <id>${p}\n`
+  const next = `; next: zhrn plan gate ${(ready[0] as Phase).name} --verdict APPROVED ${laneGate(lane)} --judge-model <id>${p}\n`
   // As many phases as fit, then how many are left out; status has the full list.
   for (let n = words.length; n > 0; n--) {
     const line = [...words.slice(0, n), ...(n < words.length ? [`+${words.length - n} more`] : [])].join(', ') + next
@@ -236,7 +239,7 @@ export function nextLine(block: Block, p: string): string {
 const approved = (plan: Plan, ask: Ask): boolean => answerProblem(plan, ask) === null
 
 /** next for any plan. The body is read only when the plan has a contract. */
-function planNext(plan: Loaded): string {
+function planNext(plan: Loaded, lane: Lane): string {
   const { block, slug, p } = plan
   const { contract } = block
   if (endLine(block) !== null) return nextLine(block, p)
@@ -246,7 +249,7 @@ function planNext(plan: Loaded): string {
       ? `draft; next: zhrn plan lock --until live --decides <role> --accepts <role> --by <role>${p}\n`
       : `locked; next: zhrn plan new ${slug} --phase <name> --classes unit --proof <cmd>\n`
   }
-  if (contract?.until !== 'live' || openPhases(block).length > 0) return nextLine(block, p)
+  if (contract?.until !== 'live' || openPhases(block).length > 0) return nextLine(block, p, lane)
   const used = sinceDeploy(block)
   if (used?.answer === 'no') return `live no; next: ${askCommand('deploy', contract.decides, p)}\n`
   const ask = !approved(plan, 'deploy') ? 'deploy' : !approved(plan, 'accept') ? 'accept' : null
@@ -667,8 +670,10 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   const { name: phase, after, set, status } = phaseOf(plan, positional[0], 'gate')
   if (block.base === null) return refuse(ctx, REFUSALS.noBase(p))
   if (status === 'blocked') return refuse(ctx, REFUSALS.phaseBlocked(phase, p))
-  // The guard refuses these two for good (H3, R3), and a pushed line cannot be taken back. It also raises the lane by path, which this verb does not see.
+  // The guard refuses these three for good (H3, R3, and R6, which raises the lane by path), and a pushed line cannot be taken back.
   if (judge === 'same-session' && (mode === 'full' || block.lane === 'high-risk')) return refuse(ctx, REFUSALS.ownJudge(mode === 'full' ? 'mode full' : 'lane high-risk', p))
+  const raised = judge === 'same-session' ? await raisedBy(ctx) : null
+  if (raised !== null) return refuse(ctx, REFUSALS.ownJudge(`${plain(raised)} raises the lane to high-risk, which`, p))
   const dep = after.find((d) => !phaseDone(block, d))
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))
   if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))
@@ -1167,7 +1172,10 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
       switch (verb) {
         case 'next':
           if (rest.length > 0) throw new Usage('zhrn plan next takes no arguments besides --plan')
-          ctx.stdout(planNext(plan))
+          let line = planNext(plan, plan.block.lane)
+          // Only a line that suggests a same-session verdict pays for git and the guard.
+          if (line.includes('--judge same-session') && (await raisedBy(ctx)) !== null) line = planNext(plan, 'high-risk')
+          ctx.stdout(line)
           return EXIT.OK
         case 'status':
           if (rest.length > 0) throw new Usage('zhrn plan status takes no arguments besides --plan')
