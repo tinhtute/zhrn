@@ -90,6 +90,14 @@ describe('stale-gate: code that changed after the last gate is not deployed, who
     expect(await live(r, later)).toEqual(OK)
     expect(await r.verb('close')).toEqual(OK)
   })
+
+  test('the judged commit is gone: refused, and the refusal says how to go on', async () => {
+    const { r, seen } = await approved()
+    writeFileSync(join(r.dir, PLAN), r.read().replace(/^(v: build 1 \S+ \S+ \S+ m )[0-9a-f]{40}/m, '$1' + 'f'.repeat(40)), 'latin1')
+    expectRefusal(await mayDeploy(r, seen), 'git cannot resolve a judged commit (if it is gone, gate again on the commit to deploy); next: git fetch')
+    expect((await r.verb('gate', 'build', '--verdict', 'APPROVED', '--mode', 'gate', '--judge', 'same-session', '--judge-model', 'm', '--sha', seen)).code).toBe(0)
+    expect(await start(r, seen)).toEqual(OK)
+  })
 })
 
 describe('retry-clears-no: a failed live check stands until the owner says yes again', () => {

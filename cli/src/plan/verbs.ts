@@ -895,7 +895,7 @@ function refuseUnapproved(plan: Loaded, sha: string, deps: VerbDeps): void {
   if (changed === null) throw new Refused(REFUSALS.commitUnresolved('--sha', `${sha.slice(0, 7)} or an approved commit`))
   if (changed.length > 0) throw new Refused(REFUSALS.changedSince(changed, contract.decides, p))
   const unjudged = changedSinceGate(plan, slug, sha, diffOf(root, deps))
-  if (unjudged === null) throw new Refused(REFUSALS.commitUnresolved('--sha', 'a judged commit', 'git fetch; if the judged commit is gone, run a new gate on the commit to deploy'))
+  if (unjudged === null) throw new Refused(REFUSALS.commitUnresolved('--sha', 'a judged commit (if it is gone, gate again on the commit to deploy)'))
   if (unjudged.paths.length > 0) throw new Refused(REFUSALS.changedSinceGate(unjudged.paths, unjudged.phase, p))
 }
 

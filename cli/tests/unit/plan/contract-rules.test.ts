@@ -197,6 +197,6 @@ describe('closeProblem', () => {
     expect(changed({ [SHA3]: ['app.txt'] })).toBeNull()
     expect(changed({ [SHA3]: null, [D]: ['.monows/plans/completed/alpha.md'] })).toBeNull()
     expect(changed({ [SHA3]: ['a', 'b'], [D]: ['app.txt'] })).toBe('1 file(s) of the live commit changed after the last gate')
-    expect(changed({ [SHA3]: null, [D]: null })).toStartWith('git cannot compare the live commit with a judged one')
+    expect(changed({ [SHA3]: null, [D]: null })).toBe('git cannot compare the live commit with a judged one (fetch the judged commit, or gate again on the live one)')
   })
 })

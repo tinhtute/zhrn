@@ -77,6 +77,6 @@ export function closeProblem(plan: Plan, slug: string, diff: (from: string, to: 
   if (changed === null) return 'git cannot compare the live commit with the approved ones'
   if (changed.length > 0) return `${changed.length} file(s) differ between the approved and the live commit`
   const unjudged = changedSinceGate(plan, slug, live.sha, diff)
-  if (unjudged === null) return 'git cannot compare the live commit with a judged one; fetch the judged commit, or gate again on the live one'
+  if (unjudged === null) return 'git cannot compare the live commit with a judged one (fetch the judged commit, or gate again on the live one)'
   return unjudged.paths.length === 0 ? null : `${unjudged.paths.length} file(s) of the live commit changed after the last gate`
 }

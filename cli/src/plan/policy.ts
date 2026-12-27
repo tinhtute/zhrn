@@ -99,8 +99,8 @@ function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'string' && v !== '')
 }
 
-/** Whether a changed path is covered. With a slash too: a submodule or a link at the root of `<dir>/**` changes as `<dir>`. */
-export const covers = (globs: string[], path: string): boolean => globs.some((g) => globMatches(g, path) || globMatches(g, path + '/'))
+/** Whether a changed path is covered. A submodule or a link at the root of `<dir>/**` changes as `<dir>`. */
+export const covers = (globs: string[], path: string): boolean => globs.some((g) => globMatches(g, path) || (g.endsWith('/**') && globMatches(g, path + '/')))
 
 /** The domains the changed paths match; null paths (no range) match every domain (fail closed). */
 export function matchedDomains(domains: PolicyDomain[], paths: string[] | null): PolicyDomain[] | string {

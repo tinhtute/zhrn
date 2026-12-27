@@ -168,6 +168,12 @@ describe('R1: a covered change runs the checks of its domain', () => {
     expect((await r.guard(['--range', r.range])).ran).toEqual([PASS, VIOLATION])
   })
 
+  test('a file a glob leaves out runs no check', async () => {
+    const r = repo(policy({ ...CORE, globs: ['src/!(*.md)'] }))
+    r.commit({ 'src/readme.md': '1\n' })
+    expect((await r.guard(['--range', r.range])).ran).toEqual([])
+  })
+
   test('diff.relative in the git config hides no path from a subdirectory', async () => {
     const r = repo()
     r.commit({ 'src/a.ts': '2\n' })

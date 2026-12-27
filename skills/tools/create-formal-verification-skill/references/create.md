@@ -49,7 +49,7 @@ For both:
 ```
 - `class`: `property`, or `model` when a model is among the checks.
 - `checks`: whole commands, run from the repository root, plain ASCII. `zhrn plan guard --range` runs each one again on every range that touches the domain, all touched domains together within 300 s, and a changed command needs the owner's line, so keep them fast, short and stable; a long one goes in a script in the checks directory. CI needs the checker installed before that step.
-- `globs`: the source, the check files and every script a check calls: a change to a file outside them runs no check.
+- `globs`: the source, the check files and every script a check calls: a change to a file outside them runs no check. A submodule changes as one path, so only a glob `<submodule>/**` or one above it covers it.
 
 **Rule file** `.claude/rules/<domain>.md`: frontmatter `paths:` with the same globs, then the same commands in a block, and the path of the verify skill.
 
