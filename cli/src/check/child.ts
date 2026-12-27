@@ -40,6 +40,9 @@ export async function runChild([file, ...args]: string[], timeoutSec: number, st
   }
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
   for (const signal of signals) process.on(signal, forward)
+  // An unref'd child that closed its output leaves nothing for Bun to wait on: without this,
+  // zhrn would exit 0 before the child does, and print no result.
+  const alive = setInterval(() => {}, 2 ** 30)
   const program = Effect.gen(function* () {
     const child = yield* ChildProcess.make(file as string, args, { stdin: 'inherit', stderr })
     pid = child.pid
@@ -63,6 +66,7 @@ export async function runChild([file, ...args]: string[], timeoutSec: number, st
     if (pid !== undefined) throw error
     run.spawnError = true
   } finally {
+    clearInterval(alive)
     for (const signal of signals) process.off(signal, forward)
   }
   return { ...run, out: Buffer.concat(chunks).toString() }

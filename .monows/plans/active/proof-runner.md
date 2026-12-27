@@ -42,5 +42,6 @@ p: runner 1 output,unit,integration,property	cd cli && bun test tests/unit/check
 
 ## Log
 - 2026-12-27T06:56:11Z — runner — decision — each case of child.test.ts runs against the two old runners read from git at 8797b064. Two cases of the draft were wrong, not the runner: as root in a container a killed child stays a zombie, and a shell whose stderr pipe is closed can die before its trap runs; both old runners showed the same.
+- 2026-12-27T07:14:11Z — runner — decision — found by the writer through cli.ts: with -t 0, or after a timeout, a child that had closed its output left nothing to wait on, and zhrn exited 0 with no verdict; a held timer keeps it alive, and child.test.ts now runs cli.ts itself
 
 ## Validation

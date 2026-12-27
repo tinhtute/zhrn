@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CLI_ROOT, replayEnv } from './replay'
@@ -28,16 +28,13 @@ type Seen = { stdout: string; stderr: string; rc: number | null; alive: boolean 
 /** Running, not a zombie that nobody has collected yet. */
 const alive = (pid: number) => /^[^Z]/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim())
 
-/** Runs one verb of the runners under src in a fresh directory; the command may write its pid to `pid` and a note to `got`. */
+/** Runs one verb through the cli.ts under src, which must stay alive by itself, in a fresh directory; the command may write its pid to `pid` and a note to `got`. */
 async function run(src: string, verb: 'proof' | 'formal', argv: string[], opts: Opts): Promise<Seen & { ms: number }> {
   const cwd = mkdtempSync(join(work, 'run-'))
   const read = (name: string) => (existsSync(join(cwd, name)) ? readFileSync(join(cwd, name), 'utf8').trim() : '')
-  const name = verb === 'proof' ? 'runProof' : 'runFormal'
-  const main = join(cwd, 'main.ts')
-  writeFileSync(main, `import { ${name} } from ${JSON.stringify(join(src, 'check', verb))}\nprocess.exitCode = await ${name}(${JSON.stringify(argv)})\n`)
   const env = { ...replayEnv(), ...(opts.path === undefined ? {} : { PATH: opts.path }) }
   const start = Date.now()
-  const child = spawn(process.execPath, [main], { cwd, env, stdio: 'pipe' })
+  const child = spawn(process.execPath, [join(src, 'cli.ts'), 'check', verb, ...argv], { cwd, env, stdio: 'pipe' })
   let stdout = ''
   let stderr = ''
   child.stdout.setEncoding('utf8').on('data', (s) => (stdout += s))
@@ -123,7 +120,11 @@ describe('child runner: the same as the two runners it replaced', () => {
       expect(r.ms).toBeGreaterThan(3900)
       expect(r.ms).toBeLessThan(8000)
     }
-  }, 40_000)
+    // nothing but the child is left to wait for: its output is closed and both limits are over
+    const silent = 'trap "" TERM; exec >&- 2>&-; sleep 20'
+    expect((await proof(silent, {}, '-t', '1')).stdout).toContain('FAIL (exit 124)')
+    expect((await formal(silent, {}, '-t', '1')).stdout).toContain('inconclusive (timeout after 1 s)')
+  }, 60_000)
 
   test('no timeout: -t 0 and a -t past the timer range wait for the child', async () => {
     // the child also closes its output first: its exit code still arrives
