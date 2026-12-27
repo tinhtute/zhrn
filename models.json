@@ -14,7 +14,7 @@
   "readOnly": [
     "scout",
     "verifier",
-    "architect"
+    "challenger"
   ],
   "judges": [
     "fable",
@@ -47,7 +47,7 @@
       "advisor": "fable"
     },
     {
-      "agent": "architect",
+      "agent": "challenger",
       "tier": "default",
       "role": "read-only challenge of an adr-candidate trade-off: alternatives, strongest counterargument, reversal conditions",
       "effort": "high"

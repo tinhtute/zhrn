@@ -1,4 +1,4 @@
-// `zhrn pr <subcommand>`: the ship stage's pull-request reads. Loaded only when
+// `zhrn pr <subcommand>`: the shipping playbook's pull-request reads. Loaded only when
 // argv[2] is 'pr', so the latency-gated `zhrn plan` path never pays for it.
 
 export const PR_HELP = `usage: zhrn pr <command> [args]

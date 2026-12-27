@@ -25,6 +25,7 @@ LEGACY_AGENTS=(
   "mono-verifier="
   "lead=Implementation delegate for a mono fanout wave"
   "sub-lead=Sub-coordinator for a mono swarm program"
+  "architect=Read-only design challenger for a hard-to-reverse trade-off"
 )
 
 is_harness_agent() { # is_harness_agent <file> <marker>

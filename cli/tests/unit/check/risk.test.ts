@@ -183,9 +183,9 @@ function factsOf(repo: string, env = replayEnv()) {
   return JSON.parse(got.stdout)
 }
 
-describe('this repo AGENTS.md as the base policy covers the risk gate, the plan guard, the path parser and poteto', () => {
+describe('this repo AGENTS.md as the base policy covers the risk gate, the plan guard, the path parser and poteto-mode', () => {
   const lane = (path: string, policy: string) => raiseLane('normal', [path], reviewGlobs([policy]), exemptGlobs([policy]))
-  const GATED = ['cli/src/check/risk.ts', 'cli/src/plan/guard.ts', 'cli/src/paths/index.ts', 'skills/poteto/SKILL.md', 'skills/poteto/playbooks/ship.md']
+  const GATED = ['cli/src/check/risk.ts', 'cli/src/plan/guard.ts', 'cli/src/paths/index.ts', 'skills/poteto-mode/SKILL.md', 'skills/poteto-mode/playbooks/shipping.md']
 
   for (const path of GATED) {
     test(`${path}: check risk hits always_review and the guard lane is high-risk`, () => {

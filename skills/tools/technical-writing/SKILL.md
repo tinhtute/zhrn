@@ -5,7 +5,7 @@ metadata:
   version: "2.0.0"
 ---
 
-`technical-writing` does three jobs for the mono playbooks (`research`, `ship`), `learn` and `handoff`. Any other writing (UI copy, marketing, tone changes, Notion reports, prose from scratch) belongs to `write` from [monoclaudian](https://github.com/tinhtute/monoclaudian): use it when it is installed; otherwise say it is not installed and stop.
+`technical-writing` does three jobs for the mono playbooks (`research`, `shipping`), `learn` and `handoff`. Any other writing (UI copy, marketing, tone changes, Notion reports, prose from scratch) belongs to `write` from [monoclaudian](https://github.com/tinhtute/monoclaudian): use it when it is installed; otherwise say it is not installed and stop.
 
 Defer to: `git` for commit messages and the PR template; the pointer rule its sections follow is the third job here.
 

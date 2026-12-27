@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-brief-card.sh - guard for skills/poteto/references/brief.md (distilled-briefs R1, R2, R8).
+# test-brief-card.sh - guard for skills/poteto-mode/references/brief.md (distilled-briefs R1, R2, R8).
 #
 # No arguments:
 #   - the shipped card holds every rule: under 60 lines; a row per element with a
@@ -121,5 +121,5 @@ PY
 if [ "$#" -gt 0 ]; then
 	run card "$@"
 else
-	run self skills/poteto/references/brief.md scripts/ci/fixtures/brief-card
+	run self skills/poteto-mode/references/brief.md scripts/ci/fixtures/brief-card
 fi

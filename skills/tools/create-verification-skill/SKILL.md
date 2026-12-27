@@ -1,12 +1,12 @@
 ---
-name: create-verify
+name: create-verification-skill
 description: "Generate or maintain a project verify-* skill that launches and drives the real app with evidence. Use for \"make a verify skill\", \"audit the verify skill\", or check's no way to run it."
 argument-hint: "[create | maintain]"
 metadata:
   version: "0.2.0"
 ---
 
-# Create Verify
+# Create Verification Skill
 
 ## Outcome Contract
 - Outcome: the project has one maintained skill that drives its real app the way a user does, so `check`'s exercise step never guesses how to run it.

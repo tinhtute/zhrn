@@ -356,5 +356,35 @@ check "own sub-lead agent: not reported as a leftover" 0 "$RC" "$OUT" "✓ agent
 kept=1; grep -q "My own agent" "$CLAUDE_DIR/agents/sub-lead.md" && kept=0
 check "own sub-lead agent: kept" 0 "$kept" ""
 
+# 18. The names dropped for pstack's: each retired skill sits in ~/.agents/skills with a symlink
+#     to it in ~/.claude/skills. Both go, with the architect agent; a user's own of that name stays.
+real_agents_repo
+while IFS='=' read -r name marker; do
+  retired_skill "$AGENTS_SKILLS_DIR/$name" "$marker and more"
+  ln -s "$AGENTS_SKILLS_DIR/$name" "$CLAUDE_DIR/skills/$name"
+done <<'EOF'
+poteto=Entry router: match a task to one of seventeen playbooks
+ambition=Rewrite a task so it is done to a field-leading standard
+create-verify=Generate or maintain a project verify-* skill
+EOF
+printf -- '---\nname: architect\ndescription: Read-only design challenger for a hard-to-reverse trade-off, sealed\n---\n' >"$CLAUDE_DIR/agents/architect.md"
+run --no-pull
+check "renamed skills: reinstall ok" 0 "$RC" "$OUT" "✓ skill   foo" "✓ agent   bar"
+gone=0
+for name in poteto ambition create-verify; do
+  for dir in "$CLAUDE_DIR/skills/$name" "$AGENTS_SKILLS_DIR/$name"; do
+    if [ -e "$dir" ] || [ -L "$dir" ]; then gone=1; fi
+  done
+done
+[ ! -e "$CLAUDE_DIR/agents/architect.md" ] || gone=1
+check "renamed skills: folder, symlink and agent all gone" 0 "$gone" ""
+real_agents_repo
+retired_skill "$AGENTS_SKILLS_DIR/poteto" "My own potato notes"
+ln -s "$AGENTS_SKILLS_DIR/poteto" "$CLAUDE_DIR/skills/poteto"
+printf -- '---\nname: architect\ndescription: My own architect\n---\n' >"$CLAUDE_DIR/agents/architect.md"
+run --no-pull
+kept=1; [ -f "$CLAUDE_DIR/skills/poteto/SKILL.md" ] && grep -q "My own architect" "$CLAUDE_DIR/agents/architect.md" && kept=0
+check "own poteto skill and architect agent: kept" 0 "$kept" ""
+
 echo "passed=$PASSED failed=$FAILED"
 [ "$FAILED" = 0 ]

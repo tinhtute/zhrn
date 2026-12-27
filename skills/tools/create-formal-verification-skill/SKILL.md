@@ -46,4 +46,4 @@ Several domains in `maintain` → take the one named, else ask which.
 - A check finds a real bug: stop, report the smallest failing input, and leave the fix to its own change.
 - Nothing in the area has a promise worth a check: say so and write nothing.
 
-Defer to: `create-verify` (the skill that launches and drives the app), `check` (when a gate asks for these commands), `hunt` (a bug a check found), `git` (the commit).
+Defer to: `create-verification-skill` (the skill that launches and drives the app), `check` (when a gate asks for these commands), `hunt` (a bug a check found), `git` (the commit).

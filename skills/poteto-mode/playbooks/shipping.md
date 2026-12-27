@@ -1,4 +1,4 @@
-# Playbook: ship
+# Playbook: shipping
 Optional add-on, outside the core lifecycle: the lifecycle (`brainstorm` → `work` → `check` → `git`) ends at a commit or an opened PR, and "ship" here means landing verified PRs and then tagging, publishing, or deploying. `work`, `check`, and `git` never release on their own. Tag, publish and deploy run only on the owner's explicit request. Merging a PR runs on request too, with two carve-outs: the [land](#land) step merges a PR on its own when it judges it low risk and `AGENTS.md` § Unattended Shipping says `Auto-merge: low-risk`; and [autonomous-run.md](autonomous-run.md) merges a PR whose plan runs `until: merged` or `live` once `zhrn pr may-merge` passes.
 ## Stacked or not
 Git/PR workflow and release are separate: opening, stacking, and merging PRs is `git`; steps 7-10 (changelog, tag, delivery check, rollback) are the release. Stack PRs only when one of these holds:

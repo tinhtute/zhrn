@@ -1,11 +1,11 @@
 ---
-name: ambition
+name: sharpen
 description: "Rewrite a task so it is done to a field-leading standard through one lens (depth, altitude, range), then lint the rewrite for raw material, instruments, a refutable assumption and an outside judge. Use for 'be ambitious', 'make this deeper', 'what would an expert do'."
 argument-hint: "[depth|altitude|range] [task or prompt]"
 metadata:
   version: "1.0.0"
 ---
-# Ambition: Same Goal, Higher Bar
+# Sharpen: Same Goal, Higher Bar
 ## Outcome Contract
 - Outcome: one rewritten prompt the user can copy, held to the standard a field-leading expert would use.
 - Done when: `scripts/lint-prompt.sh --lens <lens>` exits 0 on the rewrite.
@@ -28,6 +28,6 @@ Depth keeps the goal and scope; drop any suggestion that makes the job bigger ra
 4. Pipe it to `scripts/lint-prompt.sh --lens <lens>`. Each `fail:` line names a slot to make concrete; fix and re-run until `ok`. A pass proves the slots are filled, not that they are right.
 
 ## Output
-The field, one line per expert move, then the rewrite in a single fenced block and the lint result. Offer in one line to run it now or lock it as a plan for a new session; on yes, route through `poteto`'s ambition playbook.
+The field, one line per expert move, then the rewrite in a single fenced block and the lint result. Offer in one line to run it now or lock it as a plan for a new session; on yes, route through `poteto-mode`'s sharpen playbook.
 
 Defer to: `think` (whether the task is worth doing), `brainstorm` (scope and plan).

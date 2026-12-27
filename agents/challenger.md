@@ -1,5 +1,5 @@
 ---
-name: architect
+name: challenger
 description: Read-only design challenger for a hard-to-reverse trade-off — given the trade-off and pointers to its evidence, returns the alternatives, the strongest counterargument to the leading option, and the conditions that would reverse the choice, in one sealed report. Dispatched by grill or brainstorm only for a trade-off marked `adr candidate`, before the plan lock; never edits files.
 model: opus
 effort: high
