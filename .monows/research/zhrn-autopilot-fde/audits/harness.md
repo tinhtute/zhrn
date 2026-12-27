@@ -1,7 +1,7 @@
 # harness-audit: 23 records
 
 > Read-only audit of 2026-12-22 against `8e6b5350` (0.49.0), run from the `claude-api` skill's guide. Class per record: apply, owner, measure, drop.
-> Nothing here is applied. The text edits are in [safe.patch](safe.patch) and [owner.patch](owner.patch); see [../README.md](../README.md).
+> **Already applied in #453, merged 2026-12-25. Do not apply it again.** That PR applied the text edits in [safe.patch](safe.patch) and [owner.patch](owner.patch). The records marked measure or drop were not applied. See [../README.md](../README.md).
 
 H01 | skills/stages/work/references/operator-rules.md:11 | owner
 OLD: "- A choice the brief leaves open is never yours, even one that could be undone later: report `BLOCKED (spec)` with the options. The coordinator chooses one that can be undone, logs it in the plan `## Log` and re-briefs; any other goes to the owner."

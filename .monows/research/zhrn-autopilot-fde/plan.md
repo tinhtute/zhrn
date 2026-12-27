@@ -1,9 +1,13 @@
 # Plan: a smaller zhrn that runs a job on its own, with formal checks per project
 
+> **Old record, checked against `master` on 2026-12-27. Do not run the steps under Order again.** The code work is done and merged, in #449 to #498; the table under Order names the PR of each step.
+>
+> Two things are left, and ní decides both: the real job with a deploy (step 9), and the release. The version is 0.50.0 since #479, but the tag `cli/v0.50.0` does not exist yet.
+>
+> The text below is the plan as written on 24 Dec 2026. Only the notes dated 2026-12-27, the table and the answers under "Ní decides" are newer.
+
 **What ní gets:** a job runs from requirement to production on its own and stops once, before the deploy. Less code, the same behaviour, more checks by machine.
 **What it can't promise:** the deploy yes is a line in the plan. The CLI can't tell who typed it, so an agent could type it itself. The line is visible in the PR.
-**State, 24 Dec 2026:** step 0 is done and waits for ní's merge in PR #453. Ní has approved the 43 files of PR 1, started the plan, and chosen packages to replace some of zhrn's own code.
-**Next action:** when #453 is merged, start PRs 1 and 4a from the new `master`, with `to-plan` for each.
 **Agent time:** the eleven PRs of the first version were estimated at 6 to 9 hours. PRs 1b, 1c and 3c, the module rewrites, the added checks in 3b, 4b and 7, and ní's merges and two releases come on top, with no estimate yet.
 **Details:** this file is the short version. In the repo, the folder `.monows/research/zhrn-autopilot-fde/` holds the requirements, acceptance commands, tasks, owners and files per PR (`prs/`), and every audit finding with its exact edit (`audits/`).
 
@@ -40,13 +44,15 @@
 ## Packages instead of our own code
 Decided by ní on 24 Dec 2026. Details, measurements and sources: `prs/01c-packages.md`.
 
+> **2026-12-27: ní dropped two rows.** `picomatch` is not used, and the lock in `installer/registry.ts` stays zhrn's own code. The reasons are in [modules.md](modules.md), "Verdicts". So there are two runtime dependencies, not three.
+
 | Own code | Replaced by |
 |---|---|
 | reading files from git for a plan | one long-running `git cat-file`, no package |
 | checking a reviewer panel's report | Effect `Schema` |
 | the two runners that stop a command after a time limit | `effect/process` |
-| matching path patterns | `picomatch` |
-| lock, wait and retry | Effect core |
+| matching path patterns | ~~`picomatch`~~ dropped 2026-12-27 |
+| lock, wait and retry | ~~Effect core~~ dropped 2026-12-27 |
 | flag parsing outside `zhrn plan` | `effect/cli` |
 
 - **Three runtime dependencies, exact versions:** `effect` and `@effect/platform-bun` 4.2.2, `picomatch` 4.0.7. Today zhrn has none.
@@ -83,6 +89,30 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 - **9. One real job in a real app.** `zbrain` unless ní picks another. No time yet, because there is nothing to base it on.
 
 ## Order
+
+> **Done. Do not run this list again.** Only the trial (item 10) and the release are left. Items 3 and 7 did not happen: the newest release is still 0.49.0.
+
+| Step | Merged in |
+|---|---|
+| 0 `audit-edits` | #453 |
+| 1 `cut-unused` | #455 |
+| 1b `behaviour-list` | #466 |
+| 1c `released-latency` | #454 |
+| 2 `pstack-names` | #490 |
+| 3a `core-plan-model` | #467 |
+| 3b `run-contract` | #468, then #486 |
+| 3c `test-cleanup` | #487 |
+| 4a `policy-record` | #464 |
+| 4b `formal-domains` | #475, #480, #482 |
+| 5 `principles-in-steps` | #492 |
+| 6 `sharper-intake` | #491 |
+| 7 `autonomous-run` | #483, #484, #485 |
+| 8 `checks-in-step` | #488 |
+| Module rewrites | `git-reader` #493, `glob-refusal` #494, `panel-schema` #495, `proof-runner` #496 and #497, `effect-cli` #498; `glob-picomatch` and `effect-lock` dropped |
+| 9 the real job | open, ní decides |
+
+The order as planned:
+
 1. **0**, alone.
 2. **1 and 4a** at once (they share only one README table). Beside them, a read-only measurement of which tests catch what, for 3c.
 3. **Ní releases and installs.** 0.49.0 refuses the policy file that 4b commits, and after that every plan gate commit.
@@ -132,20 +162,22 @@ Each line is one plan and one PR. All touch high-risk paths, so each gets a sepa
 ## Ní decides
 **Answered:** `distilled-eval` is closed (#449), all 14 owner edits go in, Quint goes, the 43 files of PR 1 go (`prs/cut-list.txt`), the trial may be on an app other than `zbrain`, and zhrn uses the packages above with a 25 ms latency limit.
 
-**Needed before its own PR**
-1. **PR 1b: the ceiling of 11,094 lines for `cli/src`, and 9,000 as the stretch?** Tui suggests yes to the ceiling, and looking at 9,000 again once 1b has measured.
-2. **PR 2: `/poteto` becomes `/poteto-mode`?** Tui suggests yes, but ní types it a lot.
-3. **PR 3b: one visit before merge?** Ní says yes to deploy and accept on the PR's last commit, then the agent merges, deploys and checks. Tui suggests yes, for customer jobs; the plan is written that way. And the deploy yes itself: keep it as a line an agent could type, or require a signature that needs ní's touch? Tui suggests researching the signature first; no method has been checked yet.
-4. **PR 4b: `risk` as a third domain?** Tui suggests yes. May the skill also write `.claude/rules/<domain>.md`, under the same OK per repo? Tui suggests yes.
-5. **PR 5: a `checkedOn` field in `models.json`** (M8), and keep `model: opus` in four skills (M5b)? Tui suggests yes to both.
-6. **PR 6: build scratch prototypes without asking, and install the TLA+ package in the scratch folder only?** Tui suggests yes.
-7. **PR 7: fix related problems without asking,** if undoable, needed for the goal, and in their own PR? Tui suggests yes.
-8. **Trial: which app, and which job?**
-9. **PR 1c: build releases with `--splitting`,** so each command loads only its own code? Tui suggests yes. Without it the new git reader took 24.5 to 30.7 ms, over the limit in most runs.
-10. **`effect-lock`: keep Effect out of `zhrn plan`, or raise the limit to about 30 ms?** Tui suggests keeping it out.
-11. **`effect-cli`: may help and usage text change outside `zhrn plan`?** Tui suggests deciding when that PR comes; it is the last one.
+**Answered since, as `master` shows on 2026-12-27**
+1. **PR 1b: the ceiling for `cli/src`?** Yes, 11,094 lines (#466). The target became about 9,600 instead of 9,000. `cli/src` now has 11,128 lines, and the 34 above the ceiling are listed in [modules.md](modules.md), "Size overruns".
+2. **PR 2: `/poteto` becomes `/poteto-mode`?** Yes, with no alias (#490).
+3. **PR 3b: one visit before merge?** Yes (#468). The deploy yes stays a line an agent could type. No signature was built.
+4. **PR 4b: `risk` as a third domain?** Yes (#480). The skill also writes `.claude/rules/<domain>.md`, after the OK per repo.
+5. **PR 5: a `checkedOn` field in `models.json`?** Yes (#492). The four skills of M5b still say `model: opus`.
+6. **PR 6: scratch prototypes and the TLA+ package without asking?** Yes, in the scratch folder only (#491).
+7. **PR 7: fix related problems without asking?** Yes, if the problem blocks the goal, the fix can be undone and it has its own PR (#484). That PR may merge on an independent review and green CI (#485).
+8. **PR 1c: build releases with `--splitting`?** Yes (#454).
+9. **`effect-lock`?** Dropped. Effect stays out of `zhrn plan`, and the limit stays 25 ms.
+10. **`effect-cli`: may help and usage text change?** Yes (#498). The usage exit code stays 2.
 
-**Any time**
+**Still open**
+1. **Trial: which app, and which job?**
+2. **The release:** ní's yes to tag `cli/v0.50.0`.
 
-12. **Measure effort levels?** About an hour beside other work, and it uses real tokens. Without it, the levels stay as they are.
-13. **Replay past jobs with the old and new zhrn** as a deeper final test? Tui suggests yes: about 20 minutes of research first.
+**Optional, with no answer on `master`**
+1. **Measure effort levels?** About an hour beside other work, and it uses real tokens. Without it, the levels stay as they are.
+2. **Replay past jobs with the old and new zhrn** as a deeper final test? Tui suggests yes: about 20 minutes of research first.

@@ -1,34 +1,23 @@
-# zhrn as an autopilot for FDE work: start here
+# zhrn as an autopilot for FDE work: record of a finished plan
 
-State on 2026-12-24: the owner has started the plan and chosen packages to replace some of zhrn's own code. Step 0 is done in PR #453, which waits for the owner's merge. PRs 1 and 4a come next, from `master` after that merge.
+> **Old record, checked against `master` on 2026-12-27. Do not run the steps again.** The code work is done and merged, in #449 to #498. That covers every step under Order in [plan.md](plan.md) up to the trial, and both audit patches.
+>
+> Two things are left, and the owner decides both: one real job with a deploy, and the release. `cli/package.json` says 0.50.0 (#479), but the tag `cli/v0.50.0` does not exist yet.
+
+The files keep the text the work started from. Where one differs from `master`, `master` is right.
 
 | File | What it holds |
 |---|---|
-| [plan.md](plan.md) | the plan: fourteen small PRs, their order, and what the owner still decides |
+| [plan.md](plan.md) | the plan: fourteen small PRs, their order, the PR that did each step, and the owner's answers |
+| [modules.md](modules.md) | still in use: what each module keeps, its verdict, and the allowed differences; CI checks it with `scripts/ci/test-behaviour-list.sh` |
 | [prs/](prs/) | per PR: requirements with acceptance commands, tasks, owners, files, risks |
 | [prs/cut-list.txt](prs/cut-list.txt) | the 43 files PR 1 deletes, approved by the owner on 2026-12-23 |
 | [audits/](audits/) | 72 audit records with exact old and new text, and two patches |
 | [research.md](research.md) | the evidence from pstack, Matt Pocock's skills and FDE sources |
 
-## Continue on another machine
-
-1. `git fetch origin && git switch feat/full-rewrite`, then `bash scripts/install-git-hooks.sh` and `(cd cli && bun install --frozen-lockfile)`.
-2. `zhrn --version` must print 0.49.0 or newer. If not, run `bash scripts/reinstall-all.sh` from a clean `master`; it installs the skills, agents, hooks and `zhrn`. Two later steps need a newer release: see Order in [plan.md](plan.md).
-3. Tell the agent: "read `.monows/research/zhrn-autopilot-fde/README.md` and `plan.md`, then do the next step under Order". Before you start a step, check that no plan or PR for it exists yet.
-4. `feat/full-rewrite` (PR #448) only carries these documents. Every PR in the plan starts on its own new branch from `master`, whether or not #448 is merged. Step 0 applied the patches this way, in #453; don't apply them again:
-
-   ```bash
-   A=origin/feat/full-rewrite:.monows/research/zhrn-autopilot-fde/audits   # after #448 merges: origin/master:…
-   git show "$A/safe.patch" | git apply
-   git show "$A/owner.patch" | git apply
-   ```
-
-   `owner.patch` applies only on top of `safe.patch`. The owner accepted all 14 of its edits. Both patches applied to `2eeffd6c`.
-5. The lane is high-risk, so the lock writes only the Goal, and `to-plan` writes the phases from [prs/](prs/).
-
 ## Decided by the owner, 2026-12-22 to 2026-12-24
 
-Do not reopen these when planning. "Revised" marks a decision the owner changed later; the text here is the current one.
+Later changes are marked with their date. Do not reopen these when planning. "Revised" marks a decision the owner changed later; the text here is the current one.
 
 1. "For the FDE role" means zhrn helps a person who is an FDE. That person owns discovery and customer acceptance.
 2. A job runs from requirement to production alone and stops once, before the production deploy. A change on an always-review path may merge after an independent agent approves, unless a rule, hook or other constraint there prevents it.
@@ -42,7 +31,7 @@ Do not reopen these when planning. "Revised" marks a decision the owner changed 
 10. Estimates use agent time, not a human calendar. When the requirement is A, offer to research a deeper A first; never build the bigger version unasked.
 11. zhrn takes pstack's name wherever both mean the same thing.
 12. **New: agents wait for a person less.** Every human wait that goes gets a machine check in its place. A clear request needs no goal confirmation.
-13. **New: well-known packages replace some of zhrn's own code.** Effect, `picomatch` and git's own batch mode; the list, versions and conditions are in [prs/01c-packages.md](prs/01c-packages.md). The latency limit is 25 ms, measured on the kind of binary zhrn releases.
+13. **New: well-known packages replace some of zhrn's own code.** Effect, `picomatch` and git's own batch mode; the list, versions and conditions are in [prs/01c-packages.md](prs/01c-packages.md). The latency limit is 25 ms, measured on the kind of binary zhrn releases. *Changed 2026-12-27: `picomatch` and the file lock on Effect were dropped, see [modules.md](modules.md), "Verdicts".*
 
 ## Limits
 
