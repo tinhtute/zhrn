@@ -30,9 +30,9 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 | `aa9d1df` | `/no-prose` skill and eval playbook controls (paired and negative controls, blinded pairs, cross-vendor judging) | reject | neither touches multi-agent work; we ship no eval playbook, and cross-vendor judging needs the seat rejected above |
 
 ## Names that differ from pstack
-Theirs is [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) v0.15.36. Since is the commit where our current name first appeared. Add a row in the commit that introduces a new divergence.
+Theirs is [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) v0.15.36. Since is the commit where our name first appeared, with the older name when it has changed. Add a row in the commit that introduces a new divergence.
 
-`poteto-mode`, `sharpen`, `create-verification-skill` and the playbooks `shipping`, `perf-issue` and `pause-safely` carry pstack's names, so the skills among them collide when pstack is installed beside zhrn.
+`poteto-mode`, `sharpen`, `create-verification-skill` and the playbooks `shipping`, `perf-issue` and `pause-safely` carry pstack's names, and `create-formal-verification-skill` has the name of a pstack skill too, so these skills collide when pstack is installed beside zhrn.
 
 Kinds:
 - `rename`: ours maps to theirs under another name; Why says where the two differ.
@@ -54,5 +54,5 @@ Kinds:
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
-| skill `create-verification-skill` | `create-verification-skill`, `maintain-verification-skill` | split | one skill with `create` and `maintain` modes; writes `.claude/skills/verify-<app>/` and never commits | `b801664` 2026-12-14 |
+| skill `create-verification-skill` | `create-verification-skill`, `maintain-verification-skill` | split | one skill with `create` and `maintain` modes; writes `.claude/skills/verify-<app>/` and never commits | `b801664` 2026-12-14, as `create-verify` |
 | skill `create-formal-verification-skill` | `create-verification-skill`, `maintain-verification-skill` | split | theirs drives the running app; ours binds a code area to property tests and models, writes nothing before the owner agrees, and commits on a branch | `dca1222` 2026-12-24 |

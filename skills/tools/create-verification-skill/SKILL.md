@@ -6,7 +6,7 @@ metadata:
   version: "0.2.0"
 ---
 
-# Create Verify
+# Create Verification Skill
 
 ## Outcome Contract
 - Outcome: the project has one maintained skill that drives its real app the way a user does, so `check`'s exercise step never guesses how to run it.

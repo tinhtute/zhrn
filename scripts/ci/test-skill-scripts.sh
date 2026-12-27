@@ -447,12 +447,19 @@ has "autonomous-run: the deploy question waits for the fix PR" "$run_text" "With
 # The names dropped for pstack's: none left outside history, the code that retires them, NOTICE and the
 # review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it.
 old_paths='skills/poteto([^-]|$)|poteto/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'
-old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|architect)([^[:alnum:]-]|$)'
-old_playbooks='`(ship|perf|pause)`|Playbook: (ship|perf|pause)$|ship (stage|playbook)'
-left=$(git -C "$here" grep -nI -E "$old_paths|$old_names" -- . ':!.monows' ':!CHANGELOG.md' ':!evals' ':!site' ':!cli/tests/fixtures' \
-	':!scripts/ci/fixtures/upstream-ledger' ':!skills/poteto-mode/NOTICE.md' ':!skills/reason/sharpen/references/depth.md' \
-	':!scripts/reinstall-all.sh' ':!scripts/install-agents.sh' ':!scripts/ci/test-reinstall-all.sh' ':!scripts/ci/test-plan-consumer.sh' ':!scripts/ci/test-skill-scripts.sh' | grep -vE '^AGENTS[.]md:[0-9]+:- (Always-review|High-risk) paths: ' || true)
-left+=$(git -C "$here" grep -nE "$old_playbooks" -- skills agents AGENTS.md README.md llm.txt cli/src/pr ':!skills/poteto-mode/NOTICE.md' ':!skills/tools/git/SKILL.md' || true)
+old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|Create Verify|architect)([^[:alnum:]-]|$)'
+old_playbooks='`(ship|perf|pause)`|\[(ship|perf|pause)\]\(|Playbook: (ship|perf|pause)$|ship stage|(ship|perf|pause)`? playbook'
+left() { # <pattern> <pathspec>...: the hits; a grep that cannot run is a hit too
+	local rc=0 pattern=$1
+	shift
+	git -C "$here" grep -nI -E "$pattern" -- "$@" || rc=$?
+	[ "$rc" -le 1 ] || echo "git grep exited $rc"
+}
+history=(':!.monows/plans' ':!.monows/research' ':!CHANGELOG.md' ':!evals' ':!site' ':!cli/tests/fixtures' ':!scripts/ci/fixtures/upstream-ledger')
+retiring=(':!skills/poteto-mode/NOTICE.md' ':!scripts/reinstall-all.sh' ':!scripts/install-agents.sh' ':!scripts/ci/test-reinstall-all.sh' ':!scripts/ci/test-skill-scripts.sh')
+left=$(left "$old_paths|$old_names" . "${history[@]}" "${retiring[@]}" ':!skills/reason/sharpen/references/depth.md' ':!scripts/ci/test-plan-consumer.sh' 2>&1 |
+	grep -vE '^AGENTS[.]md:[0-9]+:- (Always-review|High-risk) paths: ' || true)
+left+=$(left "$old_playbooks" . "${history[@]}" "${retiring[@]}" ':!skills/tools/git/SKILL.md' 2>&1)
 same "no old skill, playbook or agent name is left" "$left" ""
 
 echo "$pass passed, $fail failed"
