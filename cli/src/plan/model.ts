@@ -178,15 +178,32 @@ export function mayAnswer(contract: Contract, ask: Ask, by: string): boolean {
  * resolve a commit. `diff` lists both paths of a rename.
  */
 export function changedSinceApproval(plan: Plan, slug: string, sha: string, diff: (from: string, to: string) => string[] | null): string[] | null {
-  const own = [ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR].map((dir) => `${dir}/${slug}.md`)
   const changed = new Set<string>()
   for (const ask of ['deploy', 'accept'] as const) {
     const approved = answered(plan, ask) ? lastAnswer(plan.block, ask) : null
     const paths = approved === null ? null : diff(approved.sha, sha)
     if (paths === null) return null
-    for (const path of paths) if (!own.includes(path)) changed.add(path)
+    for (const path of besidesPlan(slug, paths)) changed.add(path)
   }
   return [...changed].sort()
+}
+
+/** These paths without the plan's own file, open or completed. */
+const besidesPlan = (slug: string, paths: string[]): string[] => paths.filter((path) => ![ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR].some((dir) => path === `${dir}/${slug}.md`))
+
+/**
+ * What differs at `sha` from the code a judge saw: empty when the last verdict of some phase is on exactly that code,
+ * else the shortest difference and its phase. The order of the lines does not count, since a merge sorts them. Null: git
+ * can resolve no judged commit.
+ */
+export function changedSinceGate(plan: Plan, slug: string, sha: string, diff: (from: string, to: string) => string[] | null): { phase: string; paths: string[] } | null {
+  let least: { phase: string; paths: string[] } | null = null
+  for (const { name, last } of plan.phases()) {
+    const all = last === null || last.judgedSha === null ? null : diff(last.judgedSha, sha)
+    const paths = all === null ? null : besidesPlan(slug, all)
+    if (paths !== null && (least === null || paths.length < least.paths.length)) least = { phase: name, paths }
+  }
+  return least
 }
 
 // ── Body ────────────────────────────────────────────────────────────────────

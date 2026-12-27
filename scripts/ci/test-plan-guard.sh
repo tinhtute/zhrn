@@ -403,9 +403,8 @@ contract_cases() {
 
 # ── R7 (formal-gate): .monows/proof-policy.json ─────────────────────────────
 POLICY=.monows/proof-policy.json
-WPASS="zhrn check formal --expect pass -- true"
 WVIOL="zhrn check formal --expect violation --violation-exit 1 -- false"
-# The domain's own checks: WPASS and WVIOL wrap true and false, and must not stand in for them.
+# The domain's own checks; WVIOL is one the policy does not name.
 DPASS="zhrn check formal --expect pass -- test -f README.md"
 DVIOL="zhrn check formal --expect violation --violation-exit 1 -- test -f absent"
 domain() { # <glob> <class> [<checks, JSON strings>]: one policy entry named core
@@ -459,12 +458,8 @@ policy_findings() {
   commit new
   gate_with output,unit "$PROOF"
   expect "R7 policy: a matching path without the class refused" 1 "^refused: demo v build 1: POLICY: .*lacks class model.*; next: zhrn plan amend build --classes output,unit,model" guard
-  gate_with output,unit,model "$WPASS" "$WVIOL"
-  expect "R7 policy: a wrapper pair around true and false does not stand in for the domain checks" 1 "^refused: demo v build 1: POLICY: .*domain core; the proof set lacks the check '$DPASS'; lacks the check '$DVIOL'" guard
-  gate_with output,unit,model "$DPASS"
-  expect "R7 policy: the class with only the domain's --expect pass check refused" 1 "^refused: demo v build 1: POLICY: .*the proof set lacks the check '$DVIOL'" guard
-  gate_with output,unit,model "$DPASS" "$DVIOL || true"
-  expect "R7 policy: a domain check whose exit status a chain throws away does not count" 1 "^refused: demo v build 1: POLICY: .*the proof set lacks the check '$DVIOL'" guard
+  gate_with output,unit,model "$PROOF"
+  expect "R7 policy: the class without the domain checks passes at commit time, which names them for CI" 0 "^covered: core: not run at commit time, zhrn plan guard --range in CI runs it: $DVIOL\$" guard
   gate_with output,unit,model "$DPASS" "$DVIOL"
   expect "R7 policy: the class with every domain check passes, proofs re-run" 0 "re-executing proof .*--expect violation" guard
   git reset -q --hard
@@ -659,6 +654,23 @@ mode_range() {
   r3=$(git rev-parse HEAD)
   expect "R7 policy (range): a policy deleted at the head still binds from the base" 1 "^refused: demo v build 1: POLICY: .*lacks class model" guard --range "$r1..$r3"
   if grep -q 'POLICY WEAKEN' <<< "$OUT"; then fail "R7 policy (range): the owner-approved deletion is no weakening refusal"; else pass "R7 policy (range): the owner-approved deletion is no weakening refusal"; fi
+
+  # COVERED: no plan in the range, and the domain's checks still decide it.
+  local s0
+  policy_repo "$WORK/range-covered" "$RULE"
+  s0=$(git rev-parse HEAD)
+  mkdir -p src && echo 1 > src/a.ts && git add src/a.ts
+  commit "covered change"
+  expect "planless covered change: the checks run and pass" 0 "^covered: core: exit 0 in .*: $DVIOL\$" guard --range "$s0..HEAD"
+  echo 1 > absent && git add absent
+  commit "break the check"
+  expect "planless covered change: a failing check refused" 1 "^refused: covered core: COVERED: check exited 1: $DVIOL" guard --range "$s0..HEAD"
+  expect "planless covered change: --no-proofs leaves the checks to CI" 0 "^covered: core: not rerun \(--no-proofs\).*: $DVIOL\$" guard --range "$s0..HEAD" --no-proofs
+  s0=$(git rev-parse HEAD)
+  echo 1 > other && git add other
+  commit "outside the domain"
+  expect "a change outside every domain runs no check" 0 "" guard --range "$s0..HEAD"
+  if grep -q '^covered: ' <<< "$OUT"; then fail "a change outside every domain prints no check"; else pass "a change outside every domain prints no check"; fi
 }
 
 "mode_$MODE"

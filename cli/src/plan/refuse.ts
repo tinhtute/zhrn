@@ -128,8 +128,9 @@ export const REFUSALS = {
   liveNo: (sha: string, by: string, p: string): Refusal => fit(refusal('live', `the check of ${sha.slice(0, 7)} said no`, askCommand('deploy', by, p))),
   // One deploy yes, one deploy: what the last one was used for.
   deployUsed: (used: 'deploying' | 'live', sha: string, by: string, p: string): Refusal => fit(refusal('deploy', used === 'live' ? `${sha.slice(0, 7)} was checked live on the last deploy yes` : `a deploy of ${sha.slice(0, 7)} was started on the last deploy yes`, askCommand('deploy', by, p))),
-  commitUnresolved: (field: string, rev: string): Refusal => fit(refusal(field, `git cannot resolve ${plain(rev)}`, 'git fetch')),
+  commitUnresolved: (field: string, rev: string, next = 'git fetch'): Refusal => fit(refusal(field, `git cannot resolve ${plain(rev)}`, next)),
   changedSince: (paths: string[], by: string, p: string): Refusal => fit(refusal('--sha', `changed after the approval: ${some(paths.map(plain), 2, ', ')}`, askCommand('deploy', by, p))),
+  changedSinceGate: (paths: string[], phase: string, p: string): Refusal => fit(refusal('--sha', `changed after the last gate: ${some(paths.map(plain), 2, ', ')}`, `zhrn plan gate ${phase} --verdict <v> --mode <m> --judge <j> --judge-model <id> --sha <sha>${p}`)),
   notOnto: (ref: string, sha: string): Refusal => fit(refusal('--onto', `${plain(ref)} is not in ${sha.slice(0, 7)}, approve a commit that has it`, `git merge ${shellQuote(ref)}`)),
   versionCmd: (rule: string, p: string): Refusal => fit(refusal('--version-cmd', rule, `zhrn plan may-deploy --sha <sha>${p}`)),
   checkFailed: (rc: number, p: string): Refusal => refusal('live', `the check exited ${rc}, no is recorded, roll the deploy back`, `zhrn plan next${p}`),

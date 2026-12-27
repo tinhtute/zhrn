@@ -91,7 +91,7 @@ zhrn plan answer live --plan "$slug" --sha "$sha" --version-cmd "$version_cmd" -
 - The deploy yes is a line an agent could type itself. It shows in the PR; nothing else catches it. The same holds for `judge: independent`.
 - `zhrn pr may-merge` decides, it does not enforce. GitHub blocks a merge only where a required check does; elsewhere the run relies on the coordinator asking.
 - `--fix` is declared too: nothing checks that the PR is a fix and not the job itself. `zhrn` refuses it only on a plan `until: live`. Nothing checks either whether a merge to the base deploys by itself; the run relies on the answer from step 1.
-- App verify and formal checks are read from the classes of the judged proof set. The guard in the hook and in CI reruns those proofs; `may-merge` does not.
+- App verify and formal checks are read from the classes of the judged proof set. The guard reruns the proofs of a set in the hook and in CI, and a touched domain's checks in CI; `may-merge` reruns nothing.
 - `zhrn` counts only a deploy that asked `may-deploy --start`, as [§ Deploy](#deploy) does. One run any other way leaves no record, and neither does a merge that deploys by itself: that deploy has used the yes, so ask for a new one before the next.
 - An unattended run cannot log in, grant a permission or do the customer's side. It reports those with the exact command.
 

@@ -4,7 +4,7 @@
 //
 // Each problem is the rule part of a refusal: one line, no ";".
 
-import { answered, changedSinceApproval, lastAnswer, mayAnswer, sinceDeploy, type Goal, type Plan } from './model'
+import { answered, changedSinceApproval, changedSinceGate, lastAnswer, mayAnswer, sinceDeploy, type Goal, type Plan } from './model'
 import type { Ask } from './types'
 
 /** A template placeholder nobody filled in, on one list item. A shell redirect pair (< in > out), two limits (<25 ms, rc>0), an arrow and a <https://host.name/...> link are not. */
@@ -75,5 +75,8 @@ export function closeProblem(plan: Plan, slug: string, diff: (from: string, to: 
   if (sinceDeploy(plan.block)?.ask !== 'live') return 'no live check after the last deploy yes'
   const changed = changedSinceApproval(plan, slug, live.sha, diff)
   if (changed === null) return 'git cannot compare the live commit with the approved ones'
-  return changed.length === 0 ? null : `${changed.length} file(s) differ between the approved and the live commit`
+  if (changed.length > 0) return `${changed.length} file(s) differ between the approved and the live commit`
+  const unjudged = changedSinceGate(plan, slug, live.sha, diff)
+  if (unjudged === null) return 'git cannot compare the live commit with a judged one; fetch the judged commit, or gate again on the live one'
+  return unjudged.paths.length === 0 ? null : `${unjudged.paths.length} file(s) of the live commit changed after the last gate`
 }

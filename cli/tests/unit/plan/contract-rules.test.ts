@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { closeProblem, goalProblem, missingAcceptance } from '../../../src/plan/contract'
 import { readPlan, type Plan } from '../../../src/plan/model'
-import { body, CHECK, GOAL, goal, latin1, planText, SHA, SHA2, wantHash } from './contract-fixture'
+import { body, CHECK, GOAL, goal, latin1, planText, pHash, SHA, SHA2, wantHash } from './contract-fixture'
 
 const SHA3 = 'c'.repeat(40)
 const TICK = String.fromCharCode(96)
@@ -143,7 +143,8 @@ describe('closeProblem', () => {
   const DEPLOY = a('deploy', 1, 'yes', 'owner')
   const ACCEPT = a('accept', 1, 'yes', 'client')
   const LIVE = a('live', 1, 'yes', 'agent', SHA2)
-  const PHASE = ['phase: build', 'p: build 1 output\t' + CHECK]
+  const gate = (phase: string, sha: string): string => 'v: ' + phase + ' 1 APPROVED gate same-session m ' + sha + ' ' + pHash('output', CHECK)
+  const PHASE = ['phase: build', 'p: build 1 output\t' + CHECK, gate('build', SHA)]
   const run = (...answers: string[]): Plan => plan([...contract(), ...PHASE, ...answers])
   const all = [GOAL_YES, DEPLOY, ACCEPT, LIVE]
 
@@ -184,8 +185,18 @@ describe('closeProblem', () => {
     const asked: string[] = []
     const p = run(GOAL_YES, DEPLOY, a('accept', 1, 'yes', 'client', SHA3), LIVE)
     expect(closeProblem(p, 'alpha', (from, to) => (asked.push(from + to), ['.monows/plans/active/alpha.md']))).toBeNull()
-    expect(asked).toEqual([SHA + SHA2, SHA3 + SHA2])
+    expect(asked).toEqual([SHA + SHA2, SHA3 + SHA2, SHA + SHA2])
     expect(closeProblem(p, 'alpha', (from) => (from === SHA3 ? ['app.txt'] : []))).toMatch(/^1 file/)
     expect(closeProblem(p, 'alpha', () => null)).toMatch(/cannot compare/)
+  })
+  test('the live commit is code some phase was judged on, whichever line comes last', () => {
+    const p = plan([...contract(), 'phase: build', 'phase: ship', 'p: build 1 output\t' + CHECK, 'p: ship 1 output\t' + CHECK, gate('build', SHA3), gate('ship', 'd'.repeat(40)), ...all])
+    const changed = (since: Record<string, string[] | null>) => closeProblem(p, 'alpha', (from) => (from in since ? since[from]! : []))
+    const D = 'd'.repeat(40)
+    expect(changed({ [D]: ['app.txt'] })).toBeNull()
+    expect(changed({ [SHA3]: ['app.txt'] })).toBeNull()
+    expect(changed({ [SHA3]: null, [D]: ['.monows/plans/completed/alpha.md'] })).toBeNull()
+    expect(changed({ [SHA3]: ['a', 'b'], [D]: ['app.txt'] })).toBe('1 file(s) of the live commit changed after the last gate')
+    expect(changed({ [SHA3]: null, [D]: null })).toStartWith('git cannot compare the live commit with a judged one')
   })
 })

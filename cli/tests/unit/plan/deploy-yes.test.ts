@@ -65,6 +65,33 @@ describe('redeploy-unchecked: a second deploy needs its own yes and its own chec
   })
 })
 
+describe('stale-gate: code that changed after the last gate is not deployed, whoever approves it', () => {
+  test('both people approve a later commit: no deploy, no live check and no close until it is judged', async () => {
+    const { r } = gated()
+    r.put('app.txt', 'after the gate\n')
+    const later = r.commit()
+    expect(await answer(r, 'deploy', later)).toEqual(OK)
+    expect(await answer(r, 'accept', later)).toEqual(OK)
+    await refused(r, () => mayDeploy(r, later), 'changed after the last gate: app.txt; next: zhrn plan gate build ')
+    await refused(r, () => live(r, later, 'touch ran'), 'changed after the last gate: app.txt')
+    expect(await Bun.file(join(r.dir, 'ran')).exists()).toBe(false)
+    // A live yes typed by hand does not close it either, for the verb and for the guard.
+    const before = r.read()
+    const typed = before.replace(/\n---\n/, '\na: live 1 yes agent ' + later + ' ' + H + '\n---\n')
+    writeFileSync(join(r.dir, PLAN), typed, 'latin1')
+    await refused(r, () => r.verb('close'), '1 file(s) of the live commit changed after the last gate')
+    writeFileSync(join(r.dir, PLAN), typed.replace(/\n---\n/, '\nclose: ' + later + '\n---\n'), 'latin1')
+    r.git('add', PLAN)
+    expect((await r.guard()).err).toContain('refused: alpha close: 1 file(s) of the live commit changed after the last gate')
+    writeFileSync(join(r.dir, PLAN), before, 'latin1')
+    // Judged on that commit, the same two answers let it go.
+    expect((await r.verb('gate', 'build', '--verdict', 'APPROVED', '--mode', 'gate', '--judge', 'same-session', '--judge-model', 'm', '--sha', later)).code).toBe(0)
+    expect(await start(r, later)).toEqual(OK)
+    expect(await live(r, later)).toEqual(OK)
+    expect(await r.verb('close')).toEqual(OK)
+  })
+})
+
 describe('retry-clears-no: a failed live check stands until the owner says yes again', () => {
   test('a passing retry is not run, so it cannot clear the no', async () => {
     const { r, seen } = await approved()

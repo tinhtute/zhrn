@@ -18,7 +18,9 @@
 //                  in AGENTS.md needs an owner decision line that is exactly the approval of that glob
 //   H3  mode full forbids a same-session judge
 //   POLICY        .monows/proof-policy.json at the base names code domains; on a changed path one matches, an
-//                 approvable line's set lists the domain's class and holds each of its check commands
+//                 approvable line's set lists the domain's class
+//   COVERED       a range that touches such a domain passes the domain's checks, run again here, with or without
+//                 a plan; --staged only names them
 //   POLICY WEAKEN any part of a domain removed or lowered in .monows/proof-policy.json needs an owner decision line
 // Nothing read from the environment relaxes a rule here. ZHRN_DEFAULT_BRANCH
 // only names the branch a range forks from; the pre-push hook also reads it to
@@ -50,10 +52,12 @@ import {
   POLICY_FILE,
   POLICY_SHAPE,
   VERSION_1,
+  coveredDomains,
+  lackedClasses,
+  covers,
   matchedDomains,
   parseProofPolicy,
   policyLosses,
-  policyShortfall,
   shellWord,
   simpleCommands,
   type PolicyDomain,
@@ -100,6 +104,9 @@ export interface ProofResult {
   output: string
 }
 
+/** How long one proof may run, and how long the checks of all touched policy domains may run together. */
+const PROOF_LIMIT_MS = 300_000
+
 /** Everything the guard touches outside its arguments; tests pass fakes. */
 export interface GuardDeps {
   /** Runs git in ctx.cwd; never throws on a non-zero exit. */
@@ -110,8 +117,8 @@ export interface GuardDeps {
   gitDir?(): string | null
   /** Whether a full ref name exists, read from disk; null when only git can tell. */
   hasRef?(ref: string): boolean | null
-  /** Runs one proof command through sh -c at the repository root. */
-  runProof(command: string): ProofResult
+  /** Runs one proof command through sh -c at the repository root; 124 when it outlives the limit (default PROOF_LIMIT_MS). */
+  runProof(command: string, limitMs?: number): ProofResult
   readFile(path: string): string | null
   writeFile(path: string, text: string): void
 }
@@ -301,24 +308,20 @@ function proofRefusals(label: string, proofs: string[], env: RuleEnv, next: stri
   return refusals
 }
 
-/** POLICY on one approvable line: its set lists the class and holds every check command of each matched domain. */
+/** POLICY on one approvable line: its set lists the class of each matched domain. The checks themselves run in coveredRefusals. */
 function policyRefusal(field: string, phase: string, lane: Lane, classes: string[], proofs: string[], env: RuleEnv): Refusal | null {
   const domains = env.proofPolicy?.() ?? []
   if (typeof domains === 'string') {
     return { field, rule: 'POLICY: ' + domains + ' (failed closed)', next: 'fix ' + POLICY_FILE + ' on the default branch so that it parses, then gate again' }
   }
-  const lacks = policyShortfall(domains, classes, proofs)
-  if (lacks.classes.length === 0 && lacks.checks.length === 0) return null
-  const problems = [
-    ...(lacks.classes.length > 0 ? ['lacks class ' + lacks.classes.join(',')] : []),
-    ...lacks.checks.map((c) => 'lacks the check ' + shellWord(c)),
-  ]
-  const want = PROOF_CLASSES.filter((c) => REQUIRED_CLASSES[lane].includes(c) || lacks.classes.includes(c) || classes.includes(c))
+  const lacks = lackedClasses(domains, classes)
+  if (lacks.length === 0) return null
+  const want = PROOF_CLASSES.filter((c) => REQUIRED_CLASSES[lane].includes(c) || lacks.includes(c) || classes.includes(c))
   return {
     field,
-    rule: 'POLICY: changed paths match ' + POLICY_FILE + ' domain ' + domains.map((d) => d.name).join(', ') + '; the proof set ' + problems.join('; '),
+    rule: 'POLICY: changed paths match ' + POLICY_FILE + ' domain ' + domains.map((d) => d.name).join(', ') + '; the proof set lacks class ' + lacks.join(','),
     // amend replaces the whole set, so the command repeats the proofs the set already holds
-    next: 'zhrn plan amend ' + phase + ' --classes ' + want.join(',') + [...proofs, ...lacks.checks].map((c) => ' --proof ' + shellWord(c)).join(''),
+    next: 'zhrn plan amend ' + phase + ' --classes ' + want.join(',') + proofs.map((c) => ' --proof ' + shellWord(c)).join(''),
   }
 }
 
@@ -711,7 +714,7 @@ interface Changes {
 function changes(deps: GuardDeps, base: string, head: string): Changes {
   const range = head === INDEX ? ['--cached'] : [base, head]
   // --raw: the modes as well, so a typechange (T) or a symlink plan is never read through.
-  const out = gitOut(deps, ['diff', ...range, '--raw', '-z', '-M'])
+  const out = gitOut(deps, ['diff', ...range, '--raw', '-z', '-M', '--no-relative'])
   const fields = out.split('\0')
   const plans: ChangedPlan[] = []
   const deleted: string[] = []
@@ -1029,11 +1032,83 @@ function lostHistory(oldText: string, body: string): string | null {
   return lost === undefined ? null : firstLine(lost.raw)
 }
 
+/** Every path of the working tree that differs from HEAD, untracked files included. */
+function uncommitted(deps: GuardDeps): string[] {
+  const out = gitOut(deps, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'])
+  return out.split('\0').filter((entry) => entry !== '').map((entry) => entry.slice(3))
+}
+
+/**
+ * COVERED: the checks of every policy domain the diff touches (coveredDomains), with or without a plan. They run on
+ * the checked-out tree, so that tree must hold the head and no uncommitted change to covered code. `run` keeps each
+ * result, so a plan proof that is the same command does not run twice. All of them together stop at PROOF_LIMIT_MS.
+ */
+async function coveredRefusals(base: string, head: string, paths: string[], ctx: PlanContext, deps: GuardDeps, skipProofs: boolean, run: (command: string, limitMs: number) => ProofResult): Promise<Refusal[]> {
+  if (paths.length === 0) return []
+  const headText = await readBlob(deps, head, POLICY_FILE)
+  const after = headText === null ? [] : parseProofPolicy(headText)
+  if (typeof after === 'string') {
+    // A diff that wrote it is refused by policyWeakening, and one commit cannot repair an older one.
+    if (head === INDEX || paths.includes(POLICY_FILE)) return []
+    return [{ field: POLICY_FILE, rule: 'COVERED: it does not parse, so no check can run (failed closed): ' + after, next: 'write it as ' + POLICY_SHAPE }]
+  }
+  if (after.length === 0) return []
+  const baseText = await readBlob(deps, base, POLICY_FILE)
+  const before = baseText === null ? [] : parseProofPolicy(baseText)
+  const domains = coveredDomains(typeof before === 'string' ? [] : before, after, paths)
+  if (domains.length === 0) return []
+  if (head === INDEX || skipProofs) {
+    const why = head === INDEX ? 'not run at commit time' : 'not rerun (--no-proofs)'
+    for (const d of domains) for (const c of d.checks) ctx.stdout('covered: ' + d.name + ': ' + why + ', zhrn plan guard --range in CI runs it: ' + c + '\n')
+    return []
+  }
+  const at = resolves(deps, head + '^{commit}')
+  if (at === null || deps.git(['merge-base', '--is-ancestor', at, 'HEAD']).code !== 0) {
+    return [{ field: 'covered ' + domains.map((d) => d.name).join(', '), rule: 'COVERED: the checks run on the checked-out tree, which does not hold ' + head, next: 'git checkout ' + head + ', then run the guard again' }]
+  }
+  // On a pull request CI tests the merge result, so the commit that ran is HEAD.
+  const ran = resolves(deps, 'HEAD^{commit}') ?? at
+  const where = ran.slice(0, 12) + (ran === at ? '' : ' (holds ' + at.slice(0, 12) + ')')
+  const refusals: Refusal[] = []
+  const dirty = uncommitted(deps)
+  const end = Date.now() + PROOF_LIMIT_MS
+  for (const domain of domains) {
+    const field = 'covered ' + domain.name
+    const loose = dirty.find((path) => covers(domain.globs, path))
+    if (loose !== undefined) {
+      refusals.push({ field, rule: 'COVERED: ' + loose + ' has an uncommitted change, so the checks would not judge the range', next: 'commit it or git stash push -u -- ' + loose })
+      continue
+    }
+    for (const command of domain.checks) {
+      const start = Date.now()
+      const result = start < end ? run(command, end - start) : null
+      const seconds = ((Date.now() - start) / 1000).toFixed(1)
+      ctx.stdout('covered: ' + domain.name + ': ' + (result === null ? 'not run' : 'exit ' + result.code + ' in ' + seconds + ' s') + ' at ' + where + ': ' + command + '\n')
+      const late = result === null || Date.now() >= end
+      if (result?.code === 0 && !late) continue
+      const tail = (result?.output ?? '').trimEnd().split('\n').slice(-6).join(' | ').slice(-600)
+      refusals.push({
+        field,
+        rule: 'COVERED: ' + (late ? 'the checks of all touched domains stop after ' + PROOF_LIMIT_MS / 1000 + ' s; not passed: ' : 'check exited ' + result.code + ': ') + command + (tail === '' ? '' : ' (' + tail + ')'),
+        next: tail.includes('formal: tool missing') ? 'install the checker here (in CI: a step before the guard), then run the guard again' : 'fix the code and commit it, then zhrn plan guard --range ' + base + '..HEAD',
+      })
+    }
+  }
+  return refusals
+}
+
 async function guardDiff(base: string, head: string, parents: string[], ctx: PlanContext, deps: GuardDeps, skipProofs = false): Promise<number> {
   const changed = changes(deps, base, head)
   const plans = changed.plans
   const refusals: Refusal[] = changed.paths.includes('AGENTS.md') ? await policyWidening(deps, base, head, plans) : []
   if (changed.paths.includes(POLICY_FILE)) refusals.push(...(await policyWeakening(deps, base, head, plans)))
+  const results = new Map<string, ProofResult>()
+  const run = (command: string, limitMs?: number): ProofResult => {
+    const result = results.get(command) ?? deps.runProof(command, limitMs)
+    results.set(command, result)
+    return result
+  }
+  refusals.push(...(await coveredRefusals(base, head, changed.paths, ctx, deps, skipProofs, run)))
   if (plans.length === 0 && changed.deleted.length === 0) {
     printRefusals(ctx, refusals)
     return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
@@ -1275,7 +1350,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
       effectiveLane: laneOf,
       noDefaultBranch: built !== null && built.noDefault,
       judgeRange: () => (built === null ? none : built.judgeRange()),
-      runProof: deps.runProof,
+      runProof: run,
       skipProofs,
       known,
       parents: sides,
@@ -1378,12 +1453,12 @@ export function defaultGuardDeps(ctx: PlanContext): GuardDeps {
       if (existsSync(join(common, ref))) return true
       return (readFile(join(common, 'packed-refs')) ?? '').split('\n').some((line) => line.endsWith(' ' + ref))
     },
-    runProof(command) {
-      // The 300 s bound is defensive: a hung proof must not hold the commit forever. The proof gets
+    runProof(command, limitMs = PROOF_LIMIT_MS) {
+      // The bound is defensive: a hung proof must not hold the commit forever. The proof gets
       // no GIT_* variable: a hook's GIT_DIR or GIT_INDEX_FILE would steer the git commands of the
       // proof's own fixture repositories into this repository; from the root git finds it anyway.
       const proofEnv = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith('GIT_')))
-      const result = Bun.spawnSync(['sh', '-c', command], { cwd: root(), env: proofEnv, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: 300_000 })
+      const result = Bun.spawnSync(['sh', '-c', command], { cwd: root(), env: proofEnv, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: Math.ceil(limitMs) })
       return { code: result.exitCode ?? 124, output: result.stdout.toString() + result.stderr.toString() }
     },
     readFile,

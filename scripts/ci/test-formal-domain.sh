@@ -11,7 +11,9 @@
 #             The working tree is never written.
 #   --record  the policy entry, .claude/skills/verify-<domain>/SKILL.md (its "text globs" and
 #             "bash checks" blocks) and .claude/rules/<domain>.md (its paths: list and its
-#             "bash checks" block) name the same globs and the same commands, in order
+#             "bash checks" block) name the same globs and the same commands, in order; and
+#             each model under the globs that restates a file by hand (a line
+#             "// Restates by hand: <path>", or \* in a .tla file) has a check that names that path with --source and --synced
 # A new domain adds no code here: a policy entry, a verify skill with broken.json, a rule file.
 # Needs bun and the cli/ devDependencies (bun install in cli/).
 # Exit: 0 holds; 1 does not; 2 usage; 3 cannot run.
@@ -27,7 +29,7 @@ usage() { echo "usage: test-formal-domain.sh --clean|--broken|--record <domain>"
 fail() { echo "FAIL: $*"; exit 1; }
 cannot() { echo "error: $*" >&2; exit 3; }
 case "${1:-}" in
-  -h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   --clean | --broken | --record) MODE=${1#--} ;;
   *) usage ;;
 esac
@@ -43,7 +45,7 @@ cat > "$WORK/domain.ts" <<'EOF'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 const [root = '', mode = '', name = '', skill = ''] = process.argv.slice(2)
-const { parseProofPolicy, POLICY_FILE } = await import(join(root, 'cli/src/plan/policy.ts'))
+const { parseFormalArgs, parseProofPolicy, POLICY_FILE, simpleCommands } = await import(join(root, 'cli/src/plan/policy.ts'))
 const die = (why: string): never => { console.log('FAIL: ' + why); process.exit(1) }
 const read = (rel: string): string => {
   try { return readFileSync(join(root, rel), 'utf8') } catch { return die('cannot read ' + rel) }
@@ -78,6 +80,17 @@ for (const [rel, what, got, want] of places) {
   console.log('FAIL: ' + rel + ' and ' + POLICY_FILE + ' name different ' + what)
   for (const g of got.filter((x) => !want.includes(x))) console.log('  only in ' + rel + ': ' + g)
   for (const w of want.filter((x: string) => !got.includes(x))) console.log('  only in ' + POLICY_FILE + ': ' + w)
+}
+const listed = Bun.spawnSync(['git', 'ls-files', '-co', '--exclude-standard', '--', ...domain.globs.map((g: string) => ':(glob)' + g)], { cwd: root })
+const files = listed.stdout.toString().split('\n').filter((f) => /\.(tla|tlats|tla\.ts)$/.test(f))
+const synced = domain.checks.flatMap((c: string) => simpleCommands(c) ?? [])
+  .flatMap((words: string[]) => parseFormalArgs(words.slice(words.indexOf('formal') + 1))?.sources ?? [])
+for (const file of files) {
+  for (const [, source] of read(file).matchAll(/^(?:\/\/|\\\*)\s*Restates by hand: (\S+)$/gm)) {
+    if (synced.includes(source)) { console.log('ok ' + file + ': a check holds ' + source + ' with a synced digest'); continue }
+    bad = 1
+    console.log('FAIL: ' + file + ' restates ' + source + ' by hand, and no check of ' + name + ' has --source ' + source + ' --synced <sha256>')
+  }
 }
 process.exit(bad)
 EOF

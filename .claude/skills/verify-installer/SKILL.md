@@ -32,6 +32,7 @@ Run from the repository root, after `bun install` in `cli/`. The first must pass
 ```bash checks
 bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents
 bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts
+bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3adff53449520c2c3f3fe9f087b1ed8b520b27fe873164eeb4d3b6b6725abc36 --expect pass -- bash scripts/ci/test-formal-pilot.sh --only transaction-plan
 ```
 
 `zhrn check formal` prints only the last lines. To see every check, run the command after `--` alone.
@@ -54,7 +55,7 @@ bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --
 
 ## Limits
 
-- The lock model of `transaction-plan` is hand-written: it restates the rules of `cli/src/transaction/plan.ts` and stays green when the code changes. After a change to `acquireLock`, `deadOwner` or `releaseLock`, compare `lock.tlats` with the code by hand and run `cd cli && bun test tests/unit/transaction`.
+- The lock model of `transaction-plan` is hand-written: it restates the rules of `cli/src/transaction/plan.ts` and does not read them. The third command names that file and its digest, so any change to it makes the check stale (`formal: spec error (stale: …)`). Then compare `lock.tlats` with `acquireLock`, `deadOwner` and `releaseLock`, run `cd cli && bun test tests/unit/transaction`, and put the digest the check prints in this file, the rule file and the policy entry. The digest shows that the file is the one last compared, not that somebody read it.
 - Sampled means a fixed seed and 30 to 200 runs, not every input.
 - `cli/src/installer/check.ts` has no formal check; its reason is in `cli/tests/formal/installer-check/TRIAGE.md`.
 - Open defect `update-uninstalled`: `zhrn update` overwrites a `WORKFLOW.md` zhrn does not manage and saves no copy. The two sequence checks skip that step, so they stay green with the defect there; the repro is in `cli/tests/formal/installer-uninstall/TRIAGE.md`.
@@ -70,7 +71,7 @@ bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --
 `bash scripts/ci/test-formal-domain.sh` takes a mode and the domain name:
 - `--clean installer` runs both checks.
 - `--broken installer` applies `broken.json` to a scratch copy of the tree, where uninstall no longer restores a pre-existing file, and requires the pass check to fail there with the violation `broken.json` names, not with a crash.
-- `--record installer` requires this file, the rule file and the policy entry to name the same globs and commands.
+- `--record installer` requires this file, the rule file and the policy entry to name the same globs and commands, and a check to name the source of each hand-written model (its `Restates by hand:` line) with a digest.
 
 To add a check, follow `cli/tests/formal/_lib/CONVENTIONS.md`.
 

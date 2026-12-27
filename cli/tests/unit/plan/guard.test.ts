@@ -1591,18 +1591,16 @@ describe('R7 proof policy', () => {
     expect(at('cd x && ' + WV + ' && true')).toEqual(['violation'])
   })
 
-  test('checkBlock refuses an approvable gate the policy binds, names what is missing, and passes the full pair', () => {
+  test('checkBlock refuses an approvable gate the policy binds, names the class, and leaves the checks to the range', () => {
     const hp = hash('output,unit', 'bun test')
     const v = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hp
     const need = probe({ proofPolicy: () => [DOMAIN] })
     const out = rules(block(...HEAD, ...P), block(...HEAD, ...P, v), need)
     expect(out).toHaveLength(1)
     expect(out[0]).toContain('POLICY: changed paths match ' + POLICY_FILE + ' domain core; the proof set lacks class model')
-    expect(out[0]).toContain("lacks the check '" + WP + "'")
-    expect(out[0]).toContain("lacks the check '" + WV + "'")
     expect(need.ran).toEqual([])
-    const full = ['p: build 1 output,unit,model\t' + WP + '\t' + WV, 'p: ship 1 output,unit\tbun test']
-    const vf = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash('output,unit,model', WP, WV)
+    const full = ['p: build 1 output,unit,model\tbun test', 'p: ship 1 output,unit\tbun test']
+    const vf = 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash('output,unit,model', 'bun test')
     expect(rules(block(...HEAD, ...full), block(...HEAD, ...full, vf), probe({ proofPolicy: () => [DOMAIN] }))).toEqual([])
     const broken = rules(block(...HEAD, ...P), block(...HEAD, ...P, v), probe({ proofPolicy: () => 'x does not parse' }))
     expect(broken).toEqual(['demo v build 1: POLICY: x does not parse (failed closed)'])
@@ -1611,22 +1609,18 @@ describe('R7 proof policy', () => {
     expect(rules(block(...HEAD, ...P), block(...HEAD, ...P, rc), probe({ proofPolicy: () => [DOMAIN] }))).toEqual([])
   })
 
-  test('checkBlock: another wrapper pair never stands in for the domain checks; next is an amend that passes', () => {
-    const own = [WP.replace('-- true', "-- sh -c 'test -f a'"), WV]
-    const env = { proofPolicy: () => [{ ...DOMAIN, checks: own }] }
-    const gate = (proofs: string[]): [Block, Block] => {
-      const lines = [...HEAD, 'p: build 1 output,unit,model\t' + proofs.join('\t'), P[1]!]
-      return [block(...lines), block(...lines, 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash('output,unit,model', ...proofs))]
+  test('checkBlock: the class refusal prints an amend that keeps the proofs and passes', () => {
+    const proof = "sh -c 'test -f a'"
+    const env = { proofPolicy: () => [DOMAIN] }
+    const gate = (classes: string): [Block, Block] => {
+      const lines = [...HEAD, 'p: build 1 ' + classes + '\t' + proof, P[1]!]
+      return [block(...lines), block(...lines, 'v: build 1 APPROVED gate same-session m ' + SHA + ' ' + hash(classes, proof))]
     }
-    const p = probe(env)
-    const [old, next] = gate([WP, WV])
-    const out = checkBlock(old, next, p.env)
+    const out = checkBlock(...gate('output,unit'), probe(env).env)
     expect(out).toHaveLength(1)
-    expect(out[0]!.rule).toEndWith("the proof set lacks the check 'zhrn check formal --expect pass -- sh -c '\\''test -f a'\\'''")
-    expect(p.ran).toEqual([])
     const words = Bun.spawnSync(['sh', '-c', 'printf "%s\\n" ' + out[0]!.next.slice('zhrn plan amend '.length)]).stdout.toString().trimEnd().split('\n')
-    expect(words).toEqual(['build', '--classes', 'output,unit,model', '--proof', WP, '--proof', WV, '--proof', own[0]!])
-    expect(rules(...gate([WP, WV, own[0]!]), probe(env))).toEqual([])
+    expect(words).toEqual(['build', '--classes', 'output,unit,model', '--proof', proof])
+    expect(rules(...gate('output,unit,model'), probe(env))).toEqual([])
   })
 
   test('raiseLane: the policy file raises to high-risk even when an exempt glob matches it', () => {

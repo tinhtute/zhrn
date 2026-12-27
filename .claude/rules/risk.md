@@ -16,4 +16,4 @@ bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pil
 bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts
 ```
 
-What each check covers, and what to do when one fails: `.claude/skills/verify-risk/SKILL.md`. A gate on a change here needs the `property` class and both commands, byte for byte, in its proof set (`.monows/proof-policy.json`).
+What each check covers, and what to do when one fails: `.claude/skills/verify-risk/SKILL.md`. A gate on a change here needs the `property` class in its proof set (`.monows/proof-policy.json`), and CI runs both commands again on every PR that touches these paths, with or without a plan.
