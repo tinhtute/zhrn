@@ -7,6 +7,8 @@ roles: owner owner
 phase: rename
 a: goal 1 yes agent 32ce2ccb8023b9f761152e6059f0812139faa4ff 6c007950bded
 p: rename 1 output,unit,integration	test -z "$(git ls-files skills/poteto skills/reason/ambition skills/tools/create-verify agents/architect.md)" && test "$(git ls-files skills/poteto-mode skills/reason/sharpen skills/tools/create-verification-skill agents/challenger.md | wc -l)" -eq 32	bash scripts/ci/test-skill-scripts.sh	cd cli && bun test tests/unit/check/risk.test.ts	bash scripts/ci/test-reinstall-all.sh	bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-agent-models.sh	bash scripts/ci/test-brief-card.sh && bash scripts/ci/test-autonomous-run.sh
+v: rename 1 APPROVED full independent opus 5af077f75b1d2ea9ba36db8689956b0862fff32e b71f683bb124
+close: 5af077f75b1d2ea9ba36db8689956b0862fff32e
 ---
 # pstack-names
 
@@ -43,3 +45,17 @@ p: rename 1 output,unit,integration	test -z "$(git ls-files skills/poteto skills
 - 2026-12-27T03:40:39Z — rename — decision — The review lists of AGENTS.md keep skills/poteto/** beside skills/poteto-mode/**: the guard lets only the owner approve removing a path, and the old one matches nothing.
 
 ## Validation
+- 2026-12-27T03:49:25Z — phase `rename` — verdict: APPROVED — mode: full
+  - `test -z "$(git ls-files skills/poteto skills/reason/ambition skills/tools/create-verify agents/architect.md)" && test "$(git ls-files skills/poteto-mode skills/reason/sharpen skills/tools/create-verification-skill agents/challenger.md | wc -l)" -eq 32` — exit 0
+  - `bash scripts/ci/test-skill-scripts.sh` — exit 0
+  - `cd cli && bun test tests/unit/check/risk.test.ts` — exit 0
+  - `bash scripts/ci/test-reinstall-all.sh` — exit 0
+  - `bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-agent-models.sh` — exit 0
+  - `bash scripts/ci/test-brief-card.sh && bash scripts/ci/test-autonomous-run.sh` — exit 0
+  - proof_classes: output, unit, integration
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 5af077f75b1d2ea9ba36db8689956b0862fff32e
+  - first round on e25e62f1: APPROVE_WITH_REQUESTS, five low findings, all fixed
+  - requirements: R1 to R6 met
+  - rollback_point: 32ce2ccb8023b9f761152e6059f0812139faa4ff
