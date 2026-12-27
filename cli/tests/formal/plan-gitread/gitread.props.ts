@@ -1,11 +1,11 @@
-// fast-check differential of the in-process git reader (cli/src/plan/gitread.ts) against the
+// fast-check differential of the git reader (cli/src/plan/gitread.ts) against the
 // git binary, written against the module so the pass check runs it on the real file and the
 // broken check on a mutant of it. Coverage: real code, sampled: each run builds a seeded
 // 20-commit DAG (merges, skewed committer dates, a 200-line blob edited one line per commit
 // in a subtree), then compares mergeBase with `git merge-base` and readAt/resolve with the
 // bytes and shas it wrote, loose and again after `git repack -adq` (packs, deltas).
 
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asyncProperty, integer, noShrink } from 'fast-check'
@@ -32,8 +32,8 @@ function git(repo: string, env: Record<string, string | undefined>, args: string
 
 export interface Tally {
   pairs: number
-  fast: number
-  cli: number
+  /** Pairs for which the reader started git merge-base; it answered the others by its own walk. */
+  asked: number
 }
 
 /** One seeded DAG: returns the first disagreement with git, or null. */
@@ -47,6 +47,11 @@ export async function differential(m: M, seed: number, tally: Tally): Promise<st
       return (s >>> 8) % n
     }
     git(repo, env, ['init', '-q'])
+    // The reader's git notes each merge-base it is asked for.
+    const shim = join(repo, 'shim')
+    mkdirSync(shim)
+    writeFileSync(join(shim, 'log'), '')
+    writeFileSync(join(shim, 'git'), `#!/bin/sh\n[ "$1" != merge-base ] || echo x >>"${shim}/log"\nexec "${Bun.which('git')}" "$@"\n`, { mode: 0o755 })
     const shas: string[] = []
     const bodies: string[] = []
     let body = 'line\n'.repeat(200)
@@ -65,7 +70,7 @@ export async function differential(m: M, seed: number, tally: Tally): Promise<st
         git(repo, env, ['update-ref', 'refs/heads/main', shas[COMMITS - 1]!])
         git(repo, env, ['repack', '-adq'])
       }
-      const reader = m.createGitReader(repo, { env, trace: (e) => (e.via === 'fast' ? tally.fast++ : tally.cli++) })
+      const reader = m.createGitReader(repo, { env: { ...env, PATH: `${shim}:${env.PATH}` } })
       for (let k = 0; k < PAIRS; k++) {
         const i = rnd(COMMITS)
         const j = rnd(COMMITS)
@@ -80,6 +85,7 @@ export async function differential(m: M, seed: number, tally: Tally): Promise<st
         if ((await reader.resolve(a)) !== a) return `resolve(c${i}) packed=${packed}`
       }
     }
+    tally.asked += readFileSync(join(shim, 'log'), 'utf8').length / 2
     return null
   } finally {
     rmSync(repo, { recursive: true, force: true })
@@ -87,7 +93,7 @@ export async function differential(m: M, seed: number, tally: Tally): Promise<st
 }
 
 export function gitreadProps(m: M): Record<string, Prop> {
-  const tally: Tally = { pairs: 0, fast: 0, cli: 0 }
+  const tally: Tally = { pairs: 0, asked: 0 }
   return {
     // The reader agrees with git on every pair; noShrink keeps a failure from rebuilding repos.
     agreesWithGit: asyncProperty(noShrink(integer({ min: 0, max: 0x7fffffff })), async (seed) => {
@@ -95,7 +101,7 @@ export function gitreadProps(m: M): Record<string, Prop> {
       if (diff !== null) throw new Error(diff)
       return true
     }),
-    // Non-vacuous: the fast path answered most reads, so the CLI fallback is not what agreed with git.
-    nonVacuous: asyncProperty(noShrink(integer()), async () => tally.pairs > 0 && tally.fast > 2 * tally.cli),
+    // Non-vacuous: at least a tenth of the pairs is answered by the reader's own walk, and a tenth by git merge-base.
+    nonVacuous: asyncProperty(noShrink(integer()), async () => tally.asked * 10 > tally.pairs && (tally.pairs - tally.asked) * 10 > tally.pairs),
   }
 }
