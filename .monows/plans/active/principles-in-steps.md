@@ -7,6 +7,7 @@ roles: owner owner
 phase: steps
 a: goal 1 yes agent a2b84ab29074dfef536f2f7e27ae5d5262211acc 3ce47bbe8485
 p: steps 1 output,unit,integration,property,model	bash scripts/ci/test-skill-scripts.sh	cd cli && bun test tests/unit/plan/checked-on.test.ts	bash scripts/ci/test-agent-models.sh	jq -e 'length > 0 and all(.[]; .confidence != "high" or .state == "fixed" or .state == "kept by owner")' .monows/research/audits/findings.json	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-autonomous-run.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
+p: steps 2 output,unit,integration,property,model	bash scripts/ci/test-skill-scripts.sh	cd cli && bun test tests/unit/plan/checked-on.test.ts	bash scripts/ci/test-agent-models.sh	jq -e 'length > 0 and all(.[]; .confidence != "high" or .state == "fixed" or .state == "kept by owner")' .monows/research/audits/findings.json	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-notice-pin.sh && bash scripts/ci/test-autonomous-run.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/installer-uninstall/roundtrip_broken.fc.ts	bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3adff53449520c2c3f3fe9f087b1ed8b520b27fe873164eeb4d3b6b6725abc36 --expect pass -- bash scripts/ci/test-formal-pilot.sh --only transaction-plan
 ---
 # principles-in-steps
 
@@ -45,5 +46,7 @@ p: steps 1 output,unit,integration,property,model	bash scripts/ci/test-skill-scr
 
 ## Log
 - 2026-12-27T04:23:28Z — steps — decision — an agent audited the instructions changed since 8e6b5350 for the four versions in checkedOn: 7 findings, 6 fixed. A5 stays open: its fix loosens the review gate of the lock, so the owner decides.
+- 2026-12-27T04:42:10Z — steps — decision — the audit's fix of a stale installer record brings the formal domain installer in, so its three checks joined the proofs.
+- 2026-12-27T04:42:10Z — steps — decision — left open, minor, from the second review: agent-time.py misses an agent logged under the main checkout that ran in a sibling worktree, and a deeply nested meta file still stops it; and, already on master, the skills ask for a full check on the final phase only while zhrn plan close wants one on every phase of a high-risk plan.
 
 ## Validation
