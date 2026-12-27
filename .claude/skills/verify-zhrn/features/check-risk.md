@@ -9,7 +9,7 @@ The check stage's risk step (`check-risk.md`) runs it on the PR range, then judg
 ## Driving it with zhrn
 ```bash
 zhrn check risk "$(git rev-list --max-parents=0 HEAD)" HEAD   # rc 0
-#   "always_review_hits": ["AGENTS.md"]   and   "ci_config_touched": false
+#   "always_review_hits": ["AGENTS.md"]   and   "ci_config_touched": true (install writes a workflow)
 zhrn check risk 0000000000000000000000000000000000000000 HEAD  # rc 2; stderr "zhrn check risk: unknown commit: 0000…"
 ```
 
