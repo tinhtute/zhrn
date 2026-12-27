@@ -83,6 +83,26 @@ jobs:
           cmp "$d/own.md" "$d/agents/lead.md"
           test -z "$(ls "$d"/agents/lead.md.retired.* 2>/dev/null)"
 
+  lint-tools:
+    # Pinned knip, shellcheck and actionlint: nothing found here, and one planted problem found by each.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install CLI dependencies
+        run: bun install --frozen-lockfile
+        working-directory: cli
+
+      - name: Unused code, shell scripts and workflows
+        run: bash scripts/ci/test-lint-tools.sh
+
+      - name: The test measurement finds a break and a repeated test
+        run: bash scripts/ci/measure-tests.sh --self-test
+
   install-script:
     # Issue #209: scripts/install-zhrn.sh against a stubbed gh.
     runs-on: ubuntu-latest

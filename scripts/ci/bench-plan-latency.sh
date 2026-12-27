@@ -430,7 +430,7 @@ SG=(git -c core.hooksPath=/dev/null -c user.name=bench -c user.email=bench@local
 staged_one() {
   local added
   added=$("${SG[@]}" diff --cached -U0 -- .monows/plans/active/bench.md | grep '^+' | grep -v '^+++' || true)
-  if [ "$(printf '%s\n' "$added" | grep -c .)" != 1 ] || ! printf '%s\n' "$added" | grep -Eq "^\+v: $BENCH_PHASE [0-9]+ $1( |$)"; then
+  if [ "$(printf '%s\n' "$added" | grep -c .)" != 1 ] || ! grep -Eq "^\+v: $BENCH_PHASE [0-9]+ $1( |$)" <<<"$added"; then
     echo "setup: guard ($2) must stage exactly one v line ($1); staged:" >&2
     printf '%s\n' "$added" >&2
     exit 2

@@ -96,7 +96,6 @@ Why each rewrite:
 | `scripts/ci/fixtures/notice-pin/no-copyright.md` | Input: a notice with the fault "no copyright"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
 | `scripts/ci/fixtures/notice-pin/unlisted-row.md` | Input: a notice with the fault "unlisted row"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
 | `scripts/ci/fixtures/notice-pin/untracked-path.md` | Input: a notice with the fault "untracked path"; refused. | `scripts/ci/test-notice-pin.sh` | keep |
-| `scripts/ci/fixtures/self-grant/AGENTS-nohigh.md` | Input for the self-granted exemption cases: AGENTS nohigh. | `scripts/ci/test-guards.sh` | keep |
 | `scripts/ci/fixtures/self-grant/AGENTS.md` | Input for the self-granted exemption cases: AGENTS. | `scripts/ci/test-guards.sh` | keep |
 | `scripts/ci/fixtures/self-grant/plan.md` | Input for the self-granted exemption cases: plan. | `scripts/ci/test-guards.sh` | keep |
 | `scripts/ci/fixtures/skill-cap/hard-cap/SKILL.md` | Input: a skill over the hard size limit; refused. | `scripts/ci/validate-skills.sh` | keep |
@@ -114,6 +113,7 @@ Why each rewrite:
 | `scripts/ci/fixtures/writing-rules/bad-e4-person.md` | Input: text that breaks rule E4; refused. | `scripts/ci/test-writing-rules.sh` | keep |
 | `scripts/ci/fixtures/writing-rules/good-handoff.md` | Input: text that follows the rules; accepted. | `scripts/ci/test-writing-rules.sh` | keep |
 | `scripts/ci/fixtures/writing-rules/good-pr-body.md` | Input: text that follows the rules; accepted. | `scripts/ci/test-writing-rules.sh` | keep |
+| `scripts/ci/measure-tests.sh` | Plants one break at a time in scratch copies and records which tests fail; proves that another test catches every break a deleted test caught. | `scripts/ci/measure-tests.sh` with `--self-test` and `--covered` | keep |
 | `scripts/ci/plan-invariants.tsv` | Holds the 55 plan rules, each with the proof that shows it. | `scripts/ci/test-plan-invariants.sh`, `cli/tests/unit/ci/plan-invariants.test.ts` | keep |
 | `scripts/ci/test-agent-models.sh` | Refuses an agent whose model differs from its tier in models.json, or that has no row there. | `scripts/ci/test-agent-models.sh` | keep |
 | `scripts/ci/test-autonomous-run.sh` | A scratch run stops once before a fake deploy, deploys only the approved commit, merges only on four checks and rolls back; each rule is also broken once. | `scripts/ci/test-autonomous-run.sh` with `--selftest` | keep |
@@ -123,6 +123,7 @@ Why each rewrite:
 | `scripts/ci/test-formal-pilot.sh` | Runs every formal check and its broken variant, or only the modules `--only` names, and checks the triage report. | `scripts/ci/test-formal-pilot.sh` | keep |
 | `scripts/ci/test-guards.sh` | Tests the installed git hooks in throwaway repositories: secrets, hollow tests, skills, delegation to the plan guard. | `scripts/ci/test-guards.sh` | keep |
 | `scripts/ci/test-install-zhrn.sh` | Tests the release installer against stub downloads, refusals included. | `scripts/ci/test-install-zhrn.sh` | keep |
+| `scripts/ci/test-lint-tools.sh` | Runs knip, shellcheck and actionlint at pinned versions: nothing found here, one planted problem found by each. | `scripts/ci/test-lint-tools.sh` | keep |
 | `scripts/ci/test-notice-pin.sh` | Refuses an adapted file without its commit, version, licence and copyright in the notice. | `scripts/ci/test-notice-pin.sh` | keep |
 | `scripts/ci/test-plan-consumer.sh` | Installs zhrn in a throwaway repository and takes one plan through every hook, then uninstalls. | `scripts/ci/test-plan-consumer.sh` | keep |
 | `scripts/ci/test-plan-guard.sh` | Tests the plan guard on staged diffs, trailers and ranges, refused and accepted. | `scripts/ci/test-plan-guard.sh` | keep |
