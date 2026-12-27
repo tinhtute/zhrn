@@ -1,15 +1,15 @@
 // Differential: globMatches of the real cli/src/paths/index.ts against the bash port that still
 // matched extended globs, read from git at BASE. Not a "bun test" or a pilot file: it needs the full
-// git history. Run: (cd cli && bun tests/formal/paths-index/differential.ts [seed] [pairs]).
+// git history. Run: (cd cli && bun tests/replay/paths-glob.ts [seed] [pairs]).
 // Exit 0 only when every pair on which BASE enters its extended glob code is refused whatever the
 // path, every other pair that is not refused gets BASE's answer or error, and each mutant differs.
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import * as current from '../../../src/paths/index'
-import { mutant } from '../_lib/mutant'
-import { CLI, type Mutation } from '../_lib/source'
+import * as current from '../../src/paths/index'
+import { mutant } from '../formal/_lib/mutant'
+import { CLI, type Mutation } from '../formal/_lib/source'
 
 const BASE = 'c06c047033dbd905b2dca7a28e037e1fd01d5332'
 const seed = Number(process.argv[2] ?? 1)
