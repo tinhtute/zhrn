@@ -44,5 +44,6 @@ p: commands 1 output,unit,integration,property	bash scripts/ci/test-behaviour-li
 
 ## Log
 - 2026-12-27T09:08:30Z — commands — decision — the owner answered "Bỏ picomatch, đổi lệnh" and "Bỏ PR khóa file" on 2026-12-27, so rewrites 6 and 7 of the package list are not built and this is the last package PR
+- 2026-12-27T09:08:47Z — commands — decision — correction of the line before: the package rewrites that are not built are 3 (glob-picomatch) and 6 (effect-lock); this one is 7
 
 ## Validation
