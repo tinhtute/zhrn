@@ -7,6 +7,8 @@ roles: owner owner
 phase: runner
 a: goal 1 yes agent 8797b0649da34c997ae4f69a398abf11ba88db14 f834c9018c3b
 p: runner 1 output,unit,integration,property	cd cli && bun test tests/unit/check	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-formal	bash scripts/ci/test-zhrn-ts.sh --release	bash scripts/ci/test-behaviour-list.sh
+v: runner 1 APPROVED full independent opus e9e2e5a5a90170a992e6707eeacd1b019b9527d5 30c2ec72dc31
+close: e9e2e5a5a90170a992e6707eeacd1b019b9527d5
 ---
 # proof-runner
 
@@ -48,3 +50,15 @@ p: runner 1 output,unit,integration,property	cd cli && bun test tests/unit/check
 - 2026-12-27T08:43:26Z — runner — decision — #496 merged at 40002583, approved and green, before this plan was closed: the merge script did not wait for the closing commit; that commit was refused because the order test failed on a busy machine, where the old runner swaps the lines; the case now runs on the new runner alone, and a follow-up PR closes the plan
 
 ## Validation
+- 2026-12-27T08:49:43Z — phase `runner` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/check` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-formal` — exit 0
+  - `bash scripts/ci/test-zhrn-ts.sh --release` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - proof_classes: output, unit, integration, property
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: e9e2e5a5a90170a992e6707eeacd1b019b9527d5
+  - review: four rounds by an independent agent; #496 at 40002583 and the test fix at e9e2e5a5, each approved with CI 14 of 14 green
+  - requirements: R1 to R3 met
+  - rollback_point: 8797b0649da34c997ae4f69a398abf11ba88db14
