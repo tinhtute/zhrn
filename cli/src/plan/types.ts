@@ -241,7 +241,7 @@ export const TRAILER_KEY = 'Plan'
 
 // ── Seams ───────────────────────────────────────────────────────────────────
 
-/** In-process git reads; fast path on the allowlisted layout, else the git CLI (R10). */
+/** Reads through one long-running git process; null means git has no such object, a failure throws. */
 export interface GitReader {
   readIndexFile(path: string): Promise<Uint8Array | null>
   readAt(rev: string, path: string): Promise<Uint8Array | null>

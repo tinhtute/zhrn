@@ -111,7 +111,7 @@ const PROOF_LIMIT_MS = 300_000
 export interface GuardDeps {
   /** Runs git in ctx.cwd; never throws on a non-zero exit. */
   git(args: string[], input?: string): GitResult
-  /** In-process reads (gitread.ts); without one, blobs come from git show. */
+  /** Reads through one git process (gitread.ts); without one, blobs come from git show. */
   reader?: GitReader
   /** The git dir of this worktree, found without a spawn; null when it cannot be. */
   gitDir?(): string | null
@@ -1016,7 +1016,7 @@ async function policyWeakening(deps: GuardDeps, base: string, head: string, plan
 
 /**
  * POLICY: the domains at rev; null when the file is absent there (no requirement), a problem when it cannot be
- * read or does not parse (fail closed). With the in-process reader, null is git's "no such blob or revision"
+ * read or does not parse (fail closed). With that reader, null is git's "no such blob or revision"
  * and a failed read throws; without it, git ls-tree tells absent from unreadable.
  */
 async function policyAt(deps: GuardDeps, rev: string): Promise<PolicyDomain[] | string | null> {

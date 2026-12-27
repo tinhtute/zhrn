@@ -36,7 +36,7 @@ import {
   serializeBlock,
 } from './block'
 import { answerProblem, changedPathsArgs, closeProblem, goalProblem, missingAcceptance, oneGoal } from './contract'
-import { createGitReader } from './gitread'
+import { readHead } from './gitread'
 import { lowersLane, MigrateError, noHistory, oldLane, planMigration } from './migrate'
 import { approvable, changedSinceApproval, changedSinceGate, contractHash, lastAnswer, mayAnswer, phaseDone, phaseStates, readPlan, sinceDeploy, type PhaseState, type Plan } from './model'
 import { askCommand, formatRefusal, plain, planFlag, REFUSALS, refuse } from './refuse'
@@ -113,8 +113,7 @@ async function runVersionCommand(cmd: string, root: string, env: Record<string, 
 
 export const defaultDeps: VerbDeps = {
   async resolveHead(root) {
-    // In-process on the allowlisted layout, git CLI otherwise (gitread.ts, R10).
-    const sha = await createGitReader(root).resolve('HEAD')
+    const sha = await readHead(root)
     return sha !== null && FULL_SHA.test(sha) ? sha : null
   },
   async runProof(cmd, root, env) {
