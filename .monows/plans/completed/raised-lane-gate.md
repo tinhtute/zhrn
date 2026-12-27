@@ -8,6 +8,8 @@ phase: raise
 a: goal 1 yes agent 75833dc77129a66f1c20c577d37ae9615f8ad94d 5d907ee2851b
 p: raise 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/raised-lane.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
 a: goal 2 yes agent 2a3f6874e8f1f0caa67ae20cf5601f9984486aed 2e9aa1ee6ab8
+v: raise 1 APPROVED full independent opus 977b6029077af77188824b00d70a0ef6b789a9c2 f8191cd9020e
+close: 977b6029077af77188824b00d70a0ef6b789a9c2
 ---
 # raised-lane-gate
 
@@ -40,3 +42,16 @@ a: goal 2 yes agent 2a3f6874e8f1f0caa67ae20cf5601f9984486aed 2e9aa1ee6ab8
 ## Log
 
 ## Validation
+- 2026-12-27T02:12:48Z — phase `raise` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/plan/raised-lane.test.ts` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts` — exit 0
+  - proof_classes: output, unit, integration, property, model
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 977b6029077af77188824b00d70a0ef6b789a9c2
+  - first round on 2a3f6874: REQUEST_CHANGES, four findings, all fixed
+  - requirements: R1 to R3 met
+  - rollback_point: 75833dc77129a66f1c20c577d37ae9615f8ad94d
