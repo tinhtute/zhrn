@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runChild } from '../../../src/check/child'
 import { CLI_ROOT, replayEnv } from './replay'
 
 // The shared runner (src/check/child.ts) against the two runners it replaced. Those are
@@ -87,6 +88,12 @@ describe('child runner: the same as the two runners it replaced', () => {
     writeFileSync(script, 'echo ran; exit 7\n', { mode: 0o755 })
     const r = await run(join(CLI_ROOT, 'src'), 'formal', ['--', script], {})
     expect(r.stdout).toContain('spec error (exit 7)\n    ran\n')
+    writeFileSync(script, '')
+    expect((await run(join(CLI_ROOT, 'src'), 'formal', ['--expect', 'pass', '--', script], {})).stdout).toContain('tool missing')
+  })
+
+  test('a spawn that fails is an error, not a missing tool', async () => {
+    await expect(runChild(['true', 'x'.repeat(200_000)], 5)).rejects.toThrow()
   })
 
   test('exit code: passed through', async () => {

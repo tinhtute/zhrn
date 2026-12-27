@@ -10,6 +10,7 @@ import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as Stream from 'effect/Stream'
 import * as ChildProcess from 'effect/process/ChildProcess'
+import { statSync } from 'node:fs'
 import { constants } from 'node:os'
 
 /** On a timeout the group gets SIGTERM, then SIGKILL if it has not closed this many ms later. */
@@ -22,7 +23,9 @@ const platform = spawner.pipe(Layer.provide([FileSystem.layerNoop({}), Path.laye
 
 /** Runs argv in its own process group, output merged as it arrives; a timeout (0: none) kills the group. A failed spawn throws. */
 export async function runChild(argv: string[], timeoutSec: number): Promise<Run> {
-  const run: Run = { code: null, signal: null, timedOut: false, spawnError: Bun.which(argv[0] as string) === null, out: '' }
+  const tool = Bun.which(argv[0] as string)
+  // The shell would run an empty file and call it a success.
+  const run: Run = { code: null, signal: null, timedOut: false, spawnError: tool === null || statSync(tool).size === 0, out: '' }
   if (run.spawnError) return run
   const chunks: Uint8Array[] = []
   let pid: number | undefined
