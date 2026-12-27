@@ -28,8 +28,8 @@ export type Judge = (typeof JUDGES)[number]
 export const UNTIL = ['verified', 'pr', 'merged', 'live'] as const
 export type Until = (typeof UNTIL)[number]
 
-/** What an `a` line answers; `live` is the check after the deploy. */
-export const ASKS = ['goal', 'deploy', 'accept', 'live'] as const
+/** What an `a` line answers. No person is asked the last two: `deploying` is the deploy that `may-deploy --start` let go, `live` the check after it. */
+export const ASKS = ['goal', 'deploy', 'accept', 'deploying', 'live'] as const
 export type Ask = (typeof ASKS)[number]
 
 /** In canonical order: a `p` line lists its classes in this order, each once. */
@@ -208,7 +208,7 @@ export type VerbName = (typeof PLAN_VERBS)[number]
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 
-/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/abandon/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line, lock writes the contract and its first answer, answer appends one line (a live answer takes the lock itself, around its writes). `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
+/** Verbs that write after `new` and therefore take the plan lock; gate/amend/close/abandon/block/unblock append one block line, base writes the base line and one Log line, log writes one Log line, lock writes the contract and its first answer, answer appends one line (a live answer and `may-deploy --start` take the lock themselves, around their writes). `baseline` is not here: it appends Log lines under its own short lock after running its commands. */
 export const WRITING_VERBS = ['gate', 'amend', 'close', 'abandon', 'block', 'unblock', 'base', 'log', 'lock', 'answer'] as const
 export type WritingVerb = (typeof WRITING_VERBS)[number]
 

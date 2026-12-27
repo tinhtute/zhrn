@@ -747,7 +747,7 @@
    "  answer goal yes|no --by <role>|agent [--confirm <hash>]",
    "  answer deploy|accept yes|no --by <role> --sha <40hex|64hex>",
    "  answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'",
-   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']",
+   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>'] [--start]",
    "  next | status",
    "  gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES",
    "      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]",
@@ -782,7 +782,7 @@
    "  answer goal yes|no --by <role>|agent [--confirm <hash>]",
    "  answer deploy|accept yes|no --by <role> --sha <40hex|64hex>",
    "  answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'",
-   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']",
+   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>'] [--start]",
    "  next | status",
    "  gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES",
    "      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]",
@@ -817,7 +817,7 @@
    "  answer goal yes|no --by <role>|agent [--confirm <hash>]",
    "  answer deploy|accept yes|no --by <role> --sha <40hex|64hex>",
    "  answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'",
-   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']",
+   "  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>'] [--start]",
    "  next | status",
    "  gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES",
    "      --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]",
@@ -1179,6 +1179,47 @@
   ],
   "err": []
  },
+ "plan-may-deploy-start": {
+  "rc": 0,
+  "out": [],
+  "err": [],
+  "files": {
+   ".monows/plans/active/demo.md": [
+    "---",
+    "zhrn-plan: 1",
+    "lane: tiny",
+    "base: 2e5ed47894ed315045fe08dbb2370a4c61a83903 rc=0",
+    "until: live",
+    "roles: owner client",
+    "phase: only",
+    "a: goal 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "p: only 1 output\ttest -f a.txt",
+    "v: only 1 APPROVED gate same-session claude-fable-5-2 2e5ed47894ed315045fe08dbb2370a4c61a83903 01529d4c510d",
+    "a: deploy 1 yes owner 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: accept 1 yes client 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "a: deploying 1 yes agent 2e5ed47894ed315045fe08dbb2370a4c61a83903 ebeaecb5ea4a",
+    "---",
+    "# demo",
+    "",
+    "## Goal",
+    "- outcome: a file",
+    "- assumptions: none",
+    "- requirements:",
+    "  - R1: a.txt is there | acceptance: `test -f a.txt` | source: owner",
+    "",
+    "## Log",
+    ""
+   ]
+  }
+ },
+ "plan-may-deploy-used": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: deploy: a deploy of 2e5ed47 was started on the last deploy yes; next: zhrn plan answer deploy <yes|no> --by owner --sha <sha>",
+   ""
+  ]
+ },
  "plan-may-deploy-usage": {
   "rc": 2,
   "out": [],
@@ -1246,7 +1287,7 @@
  "plan-next-waiting": {
   "rc": 0,
   "out": [
-   "waiting for deploy and accept; next: zhrn plan answer deploy yes --by owner --sha <sha>",
+   "waiting for deploy and accept; next: zhrn plan answer deploy <yes|no> --by owner --sha <sha>",
    ""
   ],
   "err": []
@@ -1367,6 +1408,14 @@
   "out": [],
   "err": [
    "refused: phase: no phase nope (phases: build,ship); next: zhrn plan status",
+   ""
+  ]
+ },
+ "plan-gate-own-judge": {
+  "rc": 1,
+  "out": [],
+  "err": [
+   "refused: --judge: mode full needs an independent judge; next: zhrn plan next",
    ""
   ]
  },
@@ -1856,7 +1905,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: demo goal: the Goal, until or roles differ from the contract last confirmed; next: zhrn plan answer goal yes --by owner",
+   "refused: demo goal: the Goal, until or roles differ from the contract last confirmed; next: zhrn plan answer goal <yes|no> --by owner",
    ""
   ]
  },

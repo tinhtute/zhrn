@@ -12,7 +12,7 @@ export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
   answer goal yes|no --by <role>|agent [--confirm <hash>]
   answer deploy|accept yes|no --by <role> --sha <40hex|64hex>
   answer live --sha <40hex|64hex> --version-cmd '<prints the running commit>' -- '<check>'
-  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>']
+  may-deploy --sha <40hex|64hex> [--onto <base ref>] [--version-cmd '<cmd>'] [--start]
   next | status
   gate <phase> --verdict APPROVED|APPROVE_WITH_REQUESTS|REQUEST_CHANGES
       --mode gate|full|bounded --judge independent|same-session --judge-model <id> [--sha <40hex|64hex>]
