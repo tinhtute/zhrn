@@ -22,7 +22,7 @@ const SEVERITY = { critical: 3, major: 2, minor: 1 }
 export type Raw = null | boolean | string | Raw[] | { [key: string]: Raw }
 export type Json = null | boolean | bigint | number | string | Json[] | { [key: string]: Json }
 
-const TOKEN = /"([^"\\]*(?:\\[^][^"\\]*)*)"|NaN|-?Infinity|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?/g
+const TOKEN = /"([^"\\]*(?:\\[^][^"\\]*)*)("?)|(?:NaN|-?Infinity|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?)(?:[ \t\r\n]*(:))?/g
 const TAGGED = /"([sn])([^"\\]*(?:\\[^][^"\\]*)*)"/g
 
 /** One spelling per number: digits for an integer, a fraction or an exponent for a float. */
@@ -37,7 +37,10 @@ function numberText(source: string): string {
 
 /** Throws a SyntaxError on anything but one JSON value (NaN and Infinity are accepted). */
 export function parseRaw(text: string): Raw {
-  const tagged = text.replace(TOKEN, (token, body?: string) => (body === undefined ? `"n${numberText(token)}"` : `"s${body}"`))
+  const tagged = text.replace(TOKEN, (token, body?: string, close?: string, colon?: string) => {
+    if (body === undefined ? colon !== undefined : close === '') throw new SyntaxError('a string without an end, or a key that is not a string')
+    return body === undefined ? `"n${numberText(token)}"` : `"s${body}"`
+  })
   return JSON.parse(tagged, (key, value) => {
     if (key.startsWith('n')) throw new SyntaxError('a key must be a string')
     return value
@@ -131,15 +134,19 @@ const ERRNO: Record<string, string> = {
 
 /** The parsed report, or the reason it is unavailable. */
 function loadReport(path: string): Dict<Raw> | string {
+  let bytes: Uint8Array
   try {
-    const raw = parseRaw(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path)))
+    bytes = readFileSync(path)
+  } catch (error) {
+    return `unavailable: ${ERRNO[(error as NodeJS.ErrnoException).code ?? ''] ?? 'OSError'}`
+  }
+  try {
+    const raw = parseRaw(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
     return isDict<Raw>(raw) ? raw : 'unavailable: not an object'
   } catch (error) {
     if (error instanceof SyntaxError) return 'unavailable: JSONDecodeError'
-    const { code = '', syscall } = error as NodeJS.ErrnoException
-    if (code === 'ERR_ENCODING_INVALID_ENCODED_DATA') return 'unavailable: UnicodeDecodeError'
-    if (syscall === undefined) throw error
-    return `unavailable: ${ERRNO[code] ?? 'OSError'}`
+    if ((error as NodeJS.ErrnoException).code === 'ERR_ENCODING_INVALID_ENCODED_DATA') return 'unavailable: UnicodeDecodeError'
+    throw error
   }
 }
 
@@ -260,7 +267,7 @@ class UsageError extends Error {}
 
 type Parsed = { help: true } | { help: false; opts: PanelOptions; reports: string[] }
 
-/** The subset of argparse the script's parser exercises; errors carry argparse's message text. */
+/** The subset of argparse the script's parser exercises; errors follow argparse's message text, without Python's quoting. */
 export function parseArgs(argv: string[]): Parsed {
   const dd = argv.indexOf('--')
   // Classify every token first, as argparse does; an ambiguous abbreviation is an

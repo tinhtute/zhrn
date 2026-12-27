@@ -77,6 +77,8 @@ const wrong: Arbitrary<string> = oneof(
   constantFrom(...words),
   string({ unit: 'binary', maxLength: 5 }).map((s) => JSON.stringify(s)),
   constantFrom('null', 'true', 'false', '[]', '{}', '["a"]', '["b", 1]', '[1.0]', '[[1], 2]', '{"k": 1}', '{"k": 1.0}', '{"2": [], "1": {}}'),
+  // no JSON: a key that is no string, a string left open before an escaped number
+  constantFrom('{1: 2}', '[{NaN: 2}]', '"a \\1', '"\\NaN', '"\\-Infinity'),
 )
 
 /** `good`, or 1 time in about `odds` a wrong-typed value, or 1 time in about `absent` nothing. */

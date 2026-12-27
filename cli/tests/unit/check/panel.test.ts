@@ -161,6 +161,21 @@ describe('zhrn check panel: report values', () => {
     expect(JSON.parse(got.stdout).rejected).toEqual([{ reviewer: '<DIR>/r0.json', reason: 'unavailable: JSONDecodeError' }])
   })
 
+  test('a string left open, or a key that is not a string, is no JSON', () => {
+    const open = (evidence: string) => report('r1').replace('"findings":[]', `"findings":[{"axis":"Spec","severity":"major","file":"f","evidence":"${evidence}}]`)
+    const key = (x: string) => report('r1').replace('"findings":[]', `"x":${x},"x":3,"findings":[]`)
+    for (const bad of ['"a', open('group \\1'), open('\\NaN'), open('\\-Infinity'), open('a'), key('{1:2}'), key('{NaN :2}'), key('[{"a":{-1.5\n:2}}]')]) {
+      const got = run([bad, report('r2')])
+      expect(got.stderr, bad).toBe('panel: degraded (1/2)\n')
+      expect(JSON.parse(got.stdout).rejected).toEqual([{ reviewer: '<DIR>/r0.json', reason: 'unavailable: JSONDecodeError' }])
+    }
+  })
+
+  test('a path the system cannot open is a rejected report, not a crash', () => {
+    const got = panel(['--base', BASE, '--head', HEAD, '--budget', '1', '/'.padEnd(5001, 'a')])
+    expect([got.rc, JSON.parse(got.stdout).rejected[0].reason]).toEqual([0, 'unavailable: OSError'])
+  })
+
   test('output keeps key order, int/float spelling and ensure_ascii escapes', () => {
     const finding = '{"axis": "Standards", "file": "é/😀\\u007f\\t", "2": 1.0, "line_start": 1e20, "line_end": 1e16, "severity": "minor", "evidence": "x", "1": -0, "severity": "major", "w": 0.00001, "n": NaN}'
     const text = `{"reviewer": "r1", "base_sha": "${BASE}", "head_sha": "${HEAD}", "tokens": 1, "status": "ok", "findings": [${finding}]}`

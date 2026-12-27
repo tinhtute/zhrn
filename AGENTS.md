@@ -87,7 +87,7 @@ Run one Bun test file: `cd cli && bun test tests/unit/installer/install.test.ts`
 The recipe `skills/stages/check/references/check-exercise.md` starts from. Run `zhrn` against a throwaway repository, never this one:
 
 ```bash
-cd cli && bun build src/cli.ts --outfile dist/zhrn-dev --target bun >/dev/null && BIN=$PWD/dist/zhrn-dev
+cd cli && bun install --frozen-lockfile && bun build src/cli.ts --outfile dist/zhrn-dev --target bun >/dev/null && BIN=$PWD/dist/zhrn-dev
 export XDG_CONFIG_HOME=$(mktemp -d)   # keep the real repo registry untouched
 T=$(mktemp -d) && cd "$T" && git init -q
 "$BIN" install     # expect rc=0; .monows/WORKFLOW.md, .monows/PROJECT.md, AGENTS.md, .gitignore created

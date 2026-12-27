@@ -176,6 +176,10 @@ jobs:
         with:
           bun-version: 1.4.5
 
+      - name: Install CLI dependencies
+        run: bun install --frozen-lockfile
+        working-directory: cli
+
       - name: Latency report (hello binary, replay plans)
         continue-on-error: true
         run: bash scripts/ci/bench-plan-latency.sh --report
