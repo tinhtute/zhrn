@@ -466,6 +466,78 @@ has "brainstorm sends an unclear requirement to unclear.md" "$brainstorm_text" '
 has "unclear.md asks one question per conflict, once" "$(cat "$root/skills/reason/sharpen/references/unclear.md")" "One question per conflict, all in one round"
 same "unclear.md pins the version of the checker" "$(grep -cE 'npm install tla@[0-9]+[.][0-9]+[.][0-9]+`' "$root/skills/reason/sharpen/references/unclear.md")" 1
 
+# pstack principles: each kept one is named once, in the step it decides.
+while IFS='|' read -r file name; do
+	same "principle '$name' in $file only" "$(cd "$root/skills" && grep -rnoF "**$name" --include='*.md' . | sed 's|^\./||; s|:.*||')" "$file"
+done <<'EOF'
+reason/hunt/SKILL.md|Attack the premise
+reason/hunt/SKILL.md|Fix root causes
+reason/think/references/lenses.md|Boundary discipline
+stages/work/references/work-full.md|Build the lever
+stages/work/references/work-full.md|Test behavior, not implementation
+stages/work/references/work-bounded.md|Laziness protocol
+stages/work/references/work-swarm.md|Guard the context window
+stages/work/references/work-swarm.md|Never Block on the Human
+stages/work/references/work-swarm.md|Separate before serializing shared state
+stages/retro/references/encoding-invariants.md|Encode lessons in structure
+stages/check/references/check-review.md|Make operations idempotent
+stages/check/references/check.md|Prove it works
+stages/to-plan/references/to-plan.md|Outcome-oriented execution
+stages/to-plan/references/to-plan.md|Sequence verifiable units
+poteto-mode/playbooks/prototype.md|Exhaust the design space
+poteto-mode/playbooks/perf-issue.md|Explain the number
+poteto-mode/playbooks/feature.md|Foundational thinking
+poteto-mode/playbooks/feature.md|Redesign from first principles
+poteto-mode/playbooks/refactoring.md|Model the domain
+poteto-mode/playbooks/refactoring.md|Migrate callers, then delete the old API
+poteto-mode/playbooks/refactoring.md|Minimize reader load
+poteto-mode/playbooks/refactoring.md|Subtract before you add
+EOF
+notice=$(cat "$root/skills/poteto-mode/NOTICE.md")
+has "NOTICE lists experience-first as left out" "$notice" '`experience-first` settles product taste'
+has "NOTICE lists type-system-discipline as left out" "$notice" '`type-system-discipline` holds only for typed languages'
+for f in to-plan/references/to-plan.md brainstorm/references/brainstorm-lock.md; do
+	plan_text=$(cat "$root/skills/stages/$f")
+	has "$f: what runs at once, with the files per owner" "$plan_text" '- at once: <tasks per wave, or none>; files: <owner → files>'
+	has "$f: agent time" "$plan_text" '- agent time: <role> p50 <min> over <n> runs, or too few runs'
+done
+
+# agent-time.py: 6 worker runs of 1..6 min, one with a long wait; 4 engineers, one of them in a worktree; workers of other projects.
+at_repo=$tmp/at-repo
+at_home=$tmp/at-home
+mkdir -p "$at_repo" && at_repo=$(cd "$at_repo" && pwd -P) && git -C "$at_repo" init -q
+git -C "$at_repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+git -C "$at_repo" worktree add -q --detach "$at_repo-tree"
+at_logs=$at_home/.claude/projects/$(printf '%s' "$at_repo" | sed 's/[^A-Za-z0-9]/-/g')
+at_run() { # <folder> <id> <role> <minutes> [extra record]
+	mkdir -p "$1/s/subagents"
+	printf '{"agentType":"%s","description":"SECRET TASK"}' "$3" >"$1/s/subagents/agent-$2.meta.json"
+	{
+		printf '{"type":"user","timestamp":"2026-12-01T00:00:00Z","message":{"content":"SECRET TASK"}}\nnot json\n'
+		printf '{"type":"assistant","timestamp":"2026-12-01T00:0%s:00Z","message":{"id":"m","usage":{"output_tokens":%s00}}}\n' "$4" "$4" "$4" "$4"
+		[ -z "${5:-}" ] || printf '%s\n' "$5"
+	} >"$1/s/subagents/agent-$2.jsonl"
+}
+for i in 1 2 3 4 5; do at_run "$at_logs" "w$i" worker "$i"; done
+at_run "$at_logs" w6 worker 6 '{"type":"user","timestamp":"2026-12-01T09:00:00Z"}'
+at_run "$at_logs" s1 scout 1
+at_run "$at_logs" s2 scout 2
+at_run "$at_logs-other" x1 worker 9
+at_run "$at_logs" n1 worker 9 '{"type":"user","cwd":"/somewhere/else","timestamp":"2026-12-01T00:20:00Z"}'
+for i in 1 2 3; do at_run "$at_logs" "e$i" engineer "$i"; done
+at_run "$at_logs-tree" e4 engineer 4
+at_run "$at_logs" r1 'a\nSECRET' 1
+# Broken logs do not cost the report.
+at_run "$at_logs" b1 scout 1 '{"type":"assistant","message":{"id":{"a":1},"usage":{"output_tokens":1}}}'
+printf '[%.0s' $(seq 100000) >"$at_logs/s/subagents/agent-b2.jsonl"
+mkdir "$at_logs/s/subagents/agent-b3.jsonl"
+at() { (cd "$at_repo" && HOME=$at_home python3 -I "$root/skills/stages/retro/scripts/agent-time.py" "$@"); }
+same "agent-time.py: percentiles per role, worktrees in, a wait capped, no task text, no other project, broken logs skipped" "$(at)" 'engineer: too few runs (4)
+scout: too few runs (3)
+unknown: too few runs (1)
+worker: p50 3.0 min, p90 21.0 min, 300 output tokens p50, 6 runs'
+same "agent-time.py --days drops older runs" "$(at --days 0.001)" 'no agent runs recorded for this project'
+
 # The names dropped for pstack's: none left outside history, the code that retires them, NOTICE and the
 # review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it.
 old_paths='skills/poteto([^-]|$)|poteto/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'

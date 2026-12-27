@@ -1,0 +1,100 @@
+[
+  {
+    "id": "A1",
+    "audited": "2026-12-27",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-fable-5-2"
+    ],
+    "file": "skills/stages/work/references/work-full.md",
+    "confidence": "high",
+    "finding": "the gate step waited for a word `zhrn plan next` never prints",
+    "state": "fixed"
+  },
+  {
+    "id": "A2",
+    "audited": "2026-12-27",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-fable-5-2"
+    ],
+    "file": "work-full.md, handoff.md, check-durable.md",
+    "confidence": "high",
+    "finding": "three files disagreed on what a clean gate leaves in the body `status:` line",
+    "state": "fixed"
+  },
+  {
+    "id": "A3",
+    "audited": "2026-12-27",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-fable-5-2"
+    ],
+    "file": "skills/stages/work/references/work-swarm.md",
+    "confidence": "high",
+    "finding": "an L4 run needs an independent gate that work-full.md forbade on a normal lane; the independent gate stays",
+    "state": "fixed"
+  },
+  {
+    "id": "A4",
+    "audited": "2026-12-27",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-fable-5-2"
+    ],
+    "file": ".claude/skills/verify-installer/SKILL.md",
+    "confidence": "high",
+    "finding": "`update-uninstalled` was still listed as open after its fix",
+    "state": "fixed"
+  },
+  {
+    "id": "A5",
+    "audited": "2026-12-27",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-fable-5-2"
+    ],
+    "file": "skills/stages/brainstorm/references/brainstorm-lock.md",
+    "confidence": "medium",
+    "finding": "the review gate may stop a clear run whose `until` is outward-facing; the fix loosens a stop, so the owner decides",
+    "state": "open"
+  },
+  {
+    "id": "A6",
+    "audited": "2026-12-27",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-fable-5-2"
+    ],
+    "file": "skills/reason/sharpen/SKILL.md",
+    "confidence": "medium",
+    "finding": "agent time is measured per role, not per task",
+    "state": "fixed"
+  },
+  {
+    "id": "A7",
+    "audited": "2026-12-27",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6",
+      "claude-opus-5-6",
+      "claude-fable-5-2"
+    ],
+    "file": "skills/poteto-mode/playbooks/teamwork.md",
+    "confidence": "low",
+    "finding": "a wrong premise is reported as `BLOCKED (premise)` only",
+    "state": "fixed"
+  }
+]

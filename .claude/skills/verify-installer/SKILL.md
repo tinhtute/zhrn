@@ -58,7 +58,6 @@ bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3a
 - The lock model of `transaction-plan` is hand-written: it restates the rules of `cli/src/transaction/plan.ts` and does not read them. The third command names that file and its digest, so any change to it makes the check stale (`formal: spec error (stale: …)`). Then compare `lock.tlats` with `acquireLock`, `deadOwner` and `releaseLock`, run `cd cli && bun test tests/unit/transaction`, and put the digest the check prints in this file, the rule file and the policy entry. The digest shows that the file is the one last compared, not that somebody read it.
 - Sampled means a fixed seed and 30 to 200 runs, not every input.
 - `cli/src/installer/check.ts` has no formal check; its reason is in `cli/tests/formal/installer-check/TRIAGE.md`.
-- Open defect `update-uninstalled`: `zhrn update` overwrites a `WORKFLOW.md` zhrn does not manage and saves no copy. The two sequence checks skip that step, so they stay green with the defect there; the repro is in `cli/tests/formal/installer-uninstall/TRIAGE.md`.
 
 ## When a check fails
 
@@ -69,7 +68,7 @@ bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3a
 ## Keep it honest
 
 `bash scripts/ci/test-formal-domain.sh` takes a mode and the domain name:
-- `--clean installer` runs both checks.
+- `--clean installer` runs the checks above.
 - `--broken installer` applies `broken.json` to a scratch copy of the tree, where uninstall no longer restores a pre-existing file, and requires the pass check to fail there with the violation `broken.json` names, not with a crash.
 - `--record installer` requires this file, the rule file and the policy entry to name the same globs and commands, and a check to name the source of each hand-written model (its `Restates by hand:` line) with a digest.
 

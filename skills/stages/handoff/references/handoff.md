@@ -16,8 +16,8 @@ This reference is read once per session, not per transition. Step 5 closes with 
 3. **Continuity facts** — done, in progress, blockers with unblock conditions, proof gaps; write each with a pointer, per the `technical-writing` skill's handoff shape (`references/technical-writing.md`).
 4. **Incomplete handoff** — update Current State: honest status, `blockers:`, `open_items:`, one exact next action. The plan stays active.
 5. Close every cleanly checked phase:
-   - Require: phase `checked`, prior phases `done`, latest Validation `APPROVED`/`APPROVE_WITH_REQUESTS` for this phase's work, and no open blocker or proof gap.
-   - There is no per-phase close: the approving `zhrn plan gate <phase>` line already marks the phase `done` (`zhrn plan status` confirms it). `zhrn plan close` takes no phase and closes the whole plan (step 6).
+   - Require: the phase's body `status:` line `checked`, prior phases `done`, latest Validation `APPROVED`/`APPROVE_WITH_REQUESTS` for this phase's work, and no open blocker or proof gap.
+   - There is no per-phase close: the approving `zhrn plan gate <phase>` line already makes the phase `done` in the block (`zhrn plan status` confirms it); set its body `status:` line to `done` here. `zhrn plan close` takes no phase and closes the whole plan (step 6).
    - IF a phase remains → keep the plan at its active path; next action `work full phase {next-slug}`, the first one `zhrn plan next` lists.
 6. **Complete the initiative**:
    - Before closing the final phase, require every prior phase to be `done` and the final phase's latest verdict line to carry the mode and judge the plan's lane requires (`check.md` § Lane Matrix): `high-risk` → mode `full` and `judge: independent`; `normal` → mode `gate`, `same-session` allowed, and `full` with `judge: independent` where the `poteto-mode` skill's `autonomous-run.md` merges the PR. No other path.

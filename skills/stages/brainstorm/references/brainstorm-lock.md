@@ -37,6 +37,8 @@ For `normal`, write the phase too and route straight to `work`:
 ```markdown
 ## Phases and Verification
 - approach: <one line: chosen path; rejected alternative>
+- at once: <tasks per wave, or none>; files: <owner → files>
+- agent time: <role> p50 <min> over <n> runs, or too few runs (`scripts/agent-time.py` of the `retro` skill); longest path <tasks>
 - phase_slug: `main`
   status: planned
   - goal: R1, R2 | depends_on: none
