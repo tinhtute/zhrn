@@ -7,6 +7,8 @@ roles: owner owner
 phase: cleanup
 a: goal 1 yes agent 3e7d0e50087b9cedea8b5b9e994fc099bb7d7fd8 73da702e0f40
 p: cleanup 1 output,unit,integration	bash scripts/ci/measure-tests.sh --self-test	bash scripts/ci/measure-tests.sh --covered	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-lint-tools.sh	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-plan-guard.sh --range
+v: cleanup 1 APPROVED full independent opus 251577f0e02a646ce3b8b27b51fefe07443ede51 6bb0fb1febc2
+close: 251577f0e02a646ce3b8b27b51fefe07443ede51
 ---
 # test-cleanup
 
@@ -45,5 +47,20 @@ p: cleanup 1 output,unit,integration	bash scripts/ci/measure-tests.sh --self-tes
 - 2026-12-26T13:02:14Z — cleanup — decision — 68 repeated shell cases go; 741 breaks they caught in the modules measured so far are each caught by another test. One was not: a unit assertion was too loose (no R8 in it) and is tightened. Left alone: two unused exports, moveLegacyRegistry and MERGE_DRIVER_NAME.
 - 2026-12-26T14:10:23Z — cleanup — decision — The record holds 775 breaks, not 741: the last modules were measured after that line. Nine breaks are named in it and not planted (five loop forever, four remove zhrn plan guard itself). The nested run of test-guards.sh skips FIXTURE-ENV, which the outer run does. After review the formal pilot runs in full there again.
 - 2026-12-26T14:27:12Z — cleanup — decision — Four of the nine are rows now: unit/cli.test.ts catches a CLI without zhrn plan guard, as the 26 deleted SELF-GRANT cases did. 779 breaks are planted, five are not because they loop forever.
+- 2026-12-27T00:43:54Z — cleanup — decision — absorb: guard scripts/ci/test-lint-tools.sh
 
 ## Validation
+- 2026-12-27T00:43:54Z — phase `cleanup` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/measure-tests.sh --self-test` — exit 0
+  - `bash scripts/ci/measure-tests.sh --covered` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bash scripts/ci/test-lint-tools.sh` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh --range` — exit 0
+  - scope: on target — `scripts/ci`, `cli/tests/replay`, one assertion of `guard.test.ts`, the lint job, the records
+  - proof_classes: output, unit, integration
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 251577f0e02a646ce3b8b27b51fefe07443ede51
+  - requirements: R1 to R4 met
+  - rollback_point: ac33663bb64710763e0bc47824d7fe45d74a40c8
