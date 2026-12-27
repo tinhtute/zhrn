@@ -365,6 +365,7 @@ broken() {
   local name=$1 file=$2 copy=$5
   mkdir "$copy"
   (cd "$ROOT" && git ls-files -co --exclude-standard cli/src cli/docs cli/package.json models.json skills/poteto-mode | tar cf - -T -) | tar xf - -C "$copy"
+  ln -s "$ROOT/cli/node_modules" "$copy/cli/node_modules"
   FROM=$3 TO=$4 perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/ or die "nothing to break\n"' "$copy/$file"
   if AUTONOMOUS_RUN_ROOT=$copy bash "$HERE/scripts/ci/test-autonomous-run.sh" "--$name" >"$copy.log" 2>&1; then
     die "--$name passes with '$3' gone from $file"

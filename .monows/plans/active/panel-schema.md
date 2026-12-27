@@ -41,5 +41,6 @@ p: schema 1 output,unit,integration,property,model	cd cli && bun test tests/unit
 
 ## Log
 - 2026-12-27T06:14:34Z — schema — decision — comparison with the version before, 20000 generated panels and 11 goldens: no difference outside the listed reasons, both planted faults caught. proof.test.ts now reads a killed child that nobody has collected yet as ended: as root in a container the old check failed on master too.
+- 2026-12-27T06:20:20Z — schema — decision — CI job hook-guard failed: the selftest of test-autonomous-run.sh builds copies of cli/src without node_modules, which worked while zhrn had no package. The copies now link the installed node_modules; the selftest fails without that line and passes with it.
 
 ## Validation
