@@ -7,6 +7,8 @@ roles: owner owner
 phase: reader
 a: goal 1 yes agent cce98d501a245fc98b78ba45f391306ef6b9650f 1af40899ab40
 p: reader 1 output,unit,integration,property,model	cd cli && bun test tests/unit/plan/gitread.test.ts	bash scripts/ci/test-plan-guard.sh	bash scripts/ci/test-behaviour-list.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
+v: reader 1 APPROVED full independent opus 66a45f1f4b9e25047af4ca55232467acb76b299e 341ef9816d75
+close: 66a45f1f4b9e25047af4ca55232467acb76b299e
 ---
 # git-reader
 
@@ -46,5 +48,19 @@ p: reader 1 output,unit,integration,property,model	cd cli && bun test tests/unit
 - 2026-12-27T05:23:09Z — reader — decision — corrects the line on resolve(): both readers answer null for a full id of no object. What changed is a ref or HEAD whose object is missing: the old reader gave its id, the new one null.
 - 2026-12-27T05:23:09Z — reader — decision — after the first review: a path git has an entry for, but whose object is lost or damaged, is an error now; master read it as absent and the guard passed. An index path git does not have costs one more git call, about 1 ms, so a repository without AGENTS.md or a proof policy loses part of the gain: guard with proofs p50 39.8 ms, master 38.6 ms.
 - 2026-12-27T05:23:09Z — reader — decision — not tested: GIT_COMMON_DIR in readHead, because git rev-parse and git cat-file disagree there.
+- 2026-12-27T05:36:21Z — reader — decision — left open, low, out of the guard's reach: a folder name that ends in a carriage return stops the reader, and a lost tree still reads as absent for a file name with a line break.
 
 ## Validation
+- 2026-12-27T05:36:21Z — phase `reader` — verdict: APPROVED — mode: full
+  - `cd cli && bun test tests/unit/plan/gitread.test.ts` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - `bash scripts/ci/test-behaviour-list.sh` — exit 0
+  - `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'` — exit 0
+  - `bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts` — exit 0
+  - proof_classes: output, unit, integration, property, model
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 66a45f1f4b9e25047af4ca55232467acb76b299e
+  - first round on 158090e5: APPROVE_WITH_REQUESTS, one medium and six low findings, all fixed
+  - requirements: R1 to R5 met
+  - rollback_point: cce98d501a245fc98b78ba45f391306ef6b9650f
