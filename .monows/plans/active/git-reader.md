@@ -43,5 +43,8 @@ p: reader 1 output,unit,integration,property,model	cd cli && bun test tests/unit
 ## Log
 - 2026-12-27T04:53:32Z — reader — decision — latency, both builds in turn on one Linux container: the new reader is faster than master on every guard row. The 25 ms gate fails there for master too, so it says nothing about this change.
 - 2026-12-27T04:53:32Z — reader — decision — resolve() of a full id whose object is missing is now null; the old reader gave the id back unchecked.
+- 2026-12-27T05:23:09Z — reader — decision — corrects the line on resolve(): both readers answer null for a full id of no object. What changed is a ref or HEAD whose object is missing: the old reader gave its id, the new one null.
+- 2026-12-27T05:23:09Z — reader — decision — after the first review: a path git has an entry for, but whose object is lost or damaged, is an error now; master read it as absent and the guard passed. An index path git does not have costs one more git call, about 1 ms, so a repository without AGENTS.md or a proof policy loses part of the gain: guard with proofs p50 39.8 ms, master 38.6 ms.
+- 2026-12-27T05:23:09Z — reader — decision — not tested: GIT_COMMON_DIR in readHead, because git rev-parse and git cat-file disagree there.
 
 ## Validation

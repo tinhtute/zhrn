@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 
@@ -164,6 +164,19 @@ describe('same answers as git in every layout', () => {
     expect(readdirSync(join(split, '.git')).some((n) => n.startsWith('sharedindex.'))).toBe(true)
   }, TIMEOUT)
 
+  test('HEAD of a packed branch, a branch with an odd name, another GIT_DIR', async () => {
+    const dir = repo('head')
+    git(dir, 'branch', 'x')
+    git(dir, 'checkout', '-q', '-b', 'x\u00a0')
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'odd')
+    expect(await readHead(dir, ENV)).toBe(git(dir, 'rev-parse', 'HEAD').toString().trim())
+    git(dir, 'pack-refs', '--all')
+    expect(await readHead(dir, ENV)).toBe(git(dir, 'rev-parse', 'HEAD').toString().trim())
+    const other = repo('head-other')
+    git(other, 'commit', '-q', '--allow-empty', '-m', 'other')
+    expect(await readHead(other, { ...ENV, GIT_DIR: join(dir, '.git') })).toBe(git(dir, 'rev-parse', 'HEAD').toString().trim())
+  }, TIMEOUT)
+
   test('unborn branch: null; outside a repository: an error', async () => {
     const unborn = mkdir('unborn')
     git(unborn, 'init', '-q', '-b', 'main')
@@ -237,6 +250,12 @@ describe('same answers as git for every entry', () => {
     expect(text(await reader.readIndexFile('a.md'))).toBe('a v0\n')
     stage(dir, 'a.md', 'a v1\n')
     expect(text(await reader.readIndexFile('a.md'))).toBe('a v1\n')
+    const env = { ...ENV, GIT_INDEX_FILE: join(dir, '.git', 'alt-index') }
+    git(dir, 'read-tree', '--index-output=.git/alt-index', 'HEAD')
+    const alt = createGitReader(dir, { env })
+    expect(text(await alt.readIndexFile('a.md'))).toBe('a v0\n')
+    stage(dir, 'a.md', 'a v2\n', env)
+    expect(text(await alt.readIndexFile('a.md'))).toBe('a v2\n')
   }, TIMEOUT)
 })
 
@@ -317,6 +336,12 @@ describe('mergeBase equals git merge-base', () => {
     writeFileSync(join(dir, '.git', 'shallow'), x + '\n')
     expect(oracle(dir, ENV, 'merge-base', root, x)).toBeNull()
     expect(await createGitReader(dir, { env: ENV }).mergeBase(root, x)).toBeNull()
+    rmSync(join(dir, '.git', 'shallow'))
+    const grafts = join(dir, '.git', 'info', 'grafts')
+    writeFileSync(grafts, x + '\n')
+    expect(await createGitReader(dir, { env: ENV }).mergeBase(root, x)).toBeNull()
+    renameSync(grafts, grafts + '-elsewhere')
+    expect(await createGitReader(dir, { env: { ...ENV, GIT_GRAFT_FILE: grafts + '-elsewhere' } }).mergeBase(root, x)).toBeNull()
   }, TIMEOUT)
 })
 
@@ -342,6 +367,35 @@ describe('a failing git is an error on every read, never "absent"', () => {
       await expect(reader.mergeBase('HEAD', 'HEAD')).rejects.toThrow(error)
     }, TIMEOUT)
   }
+
+  test('an entry whose object is lost or damaged', async () => {
+    const LOST = /its object is missing or damaged/
+    const lose = (dir: string, name: string, content?: string): void => {
+      const oid = git(dir, 'rev-parse', name).toString().trim()
+      const file = join(dir, '.git', 'objects', oid.slice(0, 2), oid.slice(2))
+      rmSync(file, { force: true })
+      if (content !== undefined) writeFileSync(file, content)
+    }
+    for (const damage of [undefined, '', 'garbage']) {
+      const dir = repo('lost blob')
+      stage(dir, 'space name', 'x')
+      git(dir, 'commit', '-q', '-m', 'more')
+      lose(dir, 'HEAD:dir/nested.md', damage)
+      for (const read of ['readIndexFile', 'readAt'] as const) {
+        const ask = (reader: ReturnType<typeof createGitReader>, path: string) => (read === 'readAt' ? reader.readAt('HEAD', path) : reader.readIndexFile(path))
+        const reader = createGitReader(dir, { env: { ...ENV, GIT_LITERAL_PATHSPECS: '1' } })
+        for (const path of ['none.md', 'name', 'dir/none', 'none/nested.md', 'dir', '/a.md']) expect(await ask(reader, path)).toBeNull()
+        await expect(ask(reader, 'dir/nested.md')).rejects.toThrow(LOST)
+        await expect(reader.resolve('HEAD')).rejects.toThrow(LOST)
+      }
+    }
+    for (const name of ['HEAD:dir', 'HEAD^{tree}', 'HEAD']) {
+      const dir = repo('lost tree')
+      lose(dir, name)
+      await expect(createGitReader(dir, { env: ENV }).readAt('HEAD', 'dir/nested.md')).rejects.toThrow(LOST)
+      expect(await createGitReader(dir, { env: ENV }).readAt(OID, 'a.md')).toBeNull()
+    }
+  }, TIMEOUT)
 
   test('zhrn plan guard refuses with each of them', () => {
     const dir = repo('guard')

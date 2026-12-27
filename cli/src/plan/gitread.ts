@@ -4,7 +4,9 @@
 // `null` means git answered that there is no such blob or revision. Every failure of the git
 // process (git missing or too old, a killed child, a short read, a line that is no answer)
 // throws, now and on every later read: the guard must fail closed on it, never read it as "absent".
-// Paths are repository-root-relative, as in `git show :path`.
+// So does a file git has an entry for but cannot read, a lost or damaged object.
+// Paths are repository-root-relative, as in `git show :path`. Only the index is watched for changes:
+// refs must stay still while a reader is open.
 //
 // The process starts with the reader, so it is ready by the time the caller's first own git call
 // returns. It holds the event loop only while a read is pending: held longer, the caller could
@@ -111,12 +113,13 @@ class CatFile {
 
 /** The git dir of the worktree at cwd and the one it shares, from disk; null when only git can tell. */
 function gitDirs(cwd: string, env: Env): { own: string; common: string } | null {
-  if (env.GIT_COMMON_DIR || env.GIT_NAMESPACE) return null
+  if (env.GIT_COMMON_DIR || env.GIT_NAMESPACE || env.GIT_GRAFT_FILE || env.GIT_SHALLOW_FILE) return null
   try {
     const root = env.GIT_DIR ? cwd : findRoot(cwd)
     if (root === null) return null
     let own = resolvePath(root, env.GIT_DIR || '.git')
     if (statSync(own).isFile()) own = resolvePath(root, /^gitdir: (.+)\n?$/.exec(readFileSync(own, 'utf8'))?.[1] ?? '')
+    if (!existsSync(join(own, 'HEAD'))) return null // not a git dir: git looks further up
     const shared = join(own, 'commondir')
     return { own, common: existsSync(shared) ? resolvePath(own, readFileSync(shared, 'utf8').trim()) : own }
   } catch {
@@ -132,9 +135,9 @@ export async function readHead(cwd: string, env: Env = process.env): Promise<str
   const dirs = gitDirs(cwd, env)
   try {
     if (dirs !== null) {
-      let head = readFileSync(join(dirs.own, 'HEAD'), 'utf8').trim()
+      let head = readFileSync(join(dirs.own, 'HEAD'), 'utf8').replace(/\n$/, '')
       const branch = /^ref: (refs\/heads\/(?!.*\.\.)\S+)$/.exec(head)?.[1]
-      if (branch !== undefined) head = readFileSync(join(dirs.common, branch), 'utf8').trim()
+      if (branch !== undefined) head = readFileSync(join(dirs.common, branch), 'utf8').replace(/\n$/, '')
       if (OID.test(head)) return head
     }
   } catch {}
@@ -199,6 +202,29 @@ export function createGitReader(cwd: string, options: GitReaderOptions = {}): Gi
     throw new Error('git ' + args[0] + ' failed (' + (r.signalCode ?? 'exit ' + r.exitCode) + '): ' + r.stderr.toString().trim())
   }
 
+  // git answers "missing" for a path it does not have and for one whose object is lost or damaged.
+  // The entry tells them apart; a submodule's (mode 160000) never has its object here.
+  const inIndex = (path: string): boolean => {
+    const entries = run('--no-literal-pathspecs', 'ls-files', '-s', '-z', '--full-name', '--', ':(top,literal)' + path) ?? ''
+    return entries.split('\0').some((e) => /^(?!160000)\d+ \w+ 0\t/.test(e) && e.slice(e.indexOf('\t') + 1) === path)
+  }
+  const inTree = async (rev: string, path: string): Promise<boolean> => {
+    const cut = path.lastIndexOf('/')
+    const dir = path.slice(0, Math.max(cut, 0))
+    const tree = await ask('contents', rev + ':' + dir)
+    if (tree === null && dir !== '') return inTree(rev, dir)
+    // No root tree: rev has lost it, or is a ref to a lost commit, or names nothing, as a full id of no object does.
+    if (tree === null) return (await ask('info', rev)) !== null || (!OID.test(rev) && run('rev-parse', '--verify', '--quiet', rev) !== null)
+    const name = Buffer.from(path.slice(cut + 1))
+    for (let at = 0; tree.type === 'tree' && at < tree.data.length; ) {
+      const end = tree.data.indexOf(0, at)
+      const space = tree.data.indexOf(32, at)
+      if (tree.data.subarray(space + 1, end).equals(name)) return tree.data.toString('latin1', at, space) !== '160000'
+      at = end + 1 + tree.oid.length / 2
+    }
+    return false
+  }
+
   const blob = async (rev: string, path: string, index = false): Promise<Uint8Array | null> => {
     if (path.includes('\0')) return null // no path holds one, and git would read only what is before it
     let name = rev + ':' + path
@@ -207,9 +233,11 @@ export function createGitReader(cwd: string, options: GitReaderOptions = {}): Gi
       const oid = run('rev-parse', '--verify', '--quiet', name)
       if (oid === null) return null
       name = oid
-      index = false
     }
     const object = await ask('contents', name, index)
+    // No entry has an empty, "." or ".." part.
+    const entry = object === null && !/(^|\/)\.{0,2}(\/|$)/.test(path) && (index ? inIndex(path) : await inTree(rev, path))
+    if (entry) throw (failure = new Error('git cannot read ' + JSON.stringify(rev + ':' + path) + ': its object is missing or damaged'))
     return object?.type === 'blob' ? object.data : null
   }
 
