@@ -61,9 +61,9 @@ moves to `.zhrn/` on the first update.
    `npx skills add` leaves the old skills in place: remove them yourself, or run
    `bash scripts/reinstall-all.sh` from a clone on `master` with `trash` installed.
 
-The **Breaking** entries in [`CHANGELOG.md`](CHANGELOG.md) list every rename and
-what else needs a change: plans without a `zhrn-plan` block, version 1 proof
-policies and extended path globs.
+The 0.50.0 section of [`CHANGELOG.md`](CHANGELOG.md) lists every rename. Its
+**Breaking** entries also cover plans without a `zhrn-plan` block, version 1
+proof policies and extended path globs, which need a change.
 
 ## Install the skills and agents
 
