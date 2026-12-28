@@ -16,7 +16,7 @@ Answer from the record, not the code. The code shows what it does; only its auth
 1. **Pin the target** to a file and lines, a symbol or a value. A past decision with no code left → search commit messages and plans for its words.
 2. **Find the commit that introduced it and each later change to it.** A commit that only moved, named or reformatted it is not the origin: search again from its parent, by value as well as by name. A shallow clone hides history → `git fetch --unshallow` when allowed, else say where the history stops.
    - Where a text first appeared: `git log -S '<text>'`. It lists only commits that change how often the text occurs, so it misses `LIMIT = 10` → `LIMIT = 20`.
-   - Later changes to a named value: `git log -G '<name> *='`.
+   - Later changes to a named value: `git log -G '<name>'`, the name alone, as the value may follow a type, `:` or a space. Skip the commits that only touch a use.
    - A range of lines: `git log -L <start>,<end>:<file>`. Check that the oldest hit still shows the target.
    - A file: `git log --follow -- <file>`.
 3. **Read each one whole:** the message, the diff, and the PR it came through (`gh api repos/{owner}/{repo}/commits/<sha>/pulls`) with its reviews, comments and linked issues (`pulls/<n>/reviews`, `pulls/<n>/comments`, `issues/<n>/comments`). No access to the PRs → say so and go on with Git.
