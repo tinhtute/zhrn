@@ -41,6 +41,8 @@ p: move 1 output,unit,integration	bash scripts/ci/validate-skills.sh	bash script
     - T2 run the skill on a real change (owner: writer) — check: each finding rerun in a clean worktree — stop_if: a finding has no command
 
 ## Log
+- 2026-12-28T06:57:25Z — move/T1 — done — 28d9def4: skill added, panel moved, texts that name it updated; validate-skills.sh ok
+- 2026-12-28T06:57:25Z — move/T2 — done — trial on 34abf00b..5051a068 (cli/src/paths/index.ts, #474's extended-glob refusal), two adversaries, every finding rerun in a clean worktree and at the base: 3 new failures kept, 1 of them wider than the CHANGELOG accepts, 1 duplicate merged, 0 dropped; reported to the owner, not fixed (NG3)
 
 ## Validation
 

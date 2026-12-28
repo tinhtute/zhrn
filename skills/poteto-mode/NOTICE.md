@@ -66,7 +66,7 @@ Kinds:
 | skill `how` | `how` | rewrite | the main agent explains; `scout`s explore only a complex question; theirs spawns an explainer every time | `b3f6075` 2026-11-13 |
 | skill `why` | `why` | rewrite | names the Git and GitHub commands, reads plan decisions when the trail is thin, and has a fixed output; read-only | `61c840e` 2026-12-28 |
 | skill `deslop` | `no-comments` | rename | cleans code as well as comments, edits only lines the diff added, and spawns no agent; the name is from their `cursor-team-kit`, so installing that beside it collides | `85bd7e6` 2026-12-28 |
-| skill `interrogate` | `interrogate` | rewrite | two adversaries by default, each with its own part of the attack surface; marks failures older than the change; several models only when the owner asks | SINCE |
+| skill `interrogate` | `interrogate` | rewrite | two adversaries by default, each with its own part of the attack surface; marks failures older than the change; several models only when the owner asks | `28d9def` 2026-12-28 |
 | skill `architect` | `architect` | rewrite | writes nothing and has a fixed output; replaced the `twice` mode of `think` | `58a865a` 2026-12-28 |
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
