@@ -11,6 +11,8 @@
 
 `skills/reason/why` adapts the `why` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`bf0c7cd`, v0.15.42, MIT, Copyright 2026 Lauren Tan): its rule to answer from the record, cite the authors and mark inferences; the steps and the output are ours.
 
+`skills/stages/interrogate` adapts the `interrogate` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`ab1f702`, v0.15.35, MIT, Copyright 2026 Lauren Tan): its scope, its brief to the adversaries, its rule that a finding survives only a rerun, and its output; the split of the attack surface, the check against the base and the cleanup are ours, and the panel came from our `check`.
+
 `skills/stages/recall` adapts the `recall` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (read at the v0.15.44 tree `e58dd04`; its recall text last changed in `2f87c85`; MIT, Copyright 2026 Lauren Tan); its `state` mode, the transcript path and the `lead (unverified)` rule are ours.
 
 `skills/reason/reframe` (`9e278fe`, v0.15.48) and `skills/reason/in-your-own-words` (`dbf4981`, v0.15.23) copy the body of the `reframe` and `in-your-own-words` skills from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) unchanged (MIT, Copyright 2026 Lauren Tan); only the frontmatter is ours. It drops upstream's `disable-model-invocation: true` so `grill` can call them, which also lets the model trigger them unasked. They keep their pstack names, so installing pstack beside them collides.

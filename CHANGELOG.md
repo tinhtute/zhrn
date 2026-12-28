@@ -22,11 +22,17 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
 - `zhrn pr may-merge PR --plan <slug>` prints the head to merge when the plan goes `until: merged` or `live` and, at that head, an independent agent gave a full verdict, CI is green, and the judged proofs hold the app verify (class `integration`) and a formal check. A missing one counts as failed. On such a run it replaces the `owner-reviewed` label. With `--fix`, for the PR of a fix the run needed, the verdict and green CI are enough; its plan goes `until: merged`.
 - `models.json` records in `checkedOn` which version of each model family the agent instructions were last audited on. `zhrn plan gate --judge-model` with a newer version prints a reminder to audit them; it never blocks, and a bare name such as `opus` prints nothing.
 - `agent-time.py` in the `retro` skill reports how long this project's past agents ran, per role: median, 90th percentile and run count, and no number under 5 runs. It reads this repository's logs only, sends nothing and prints no task text.
+- Skill `why` answers why code is the way it is from commits, PRs, issues and plans, cites each reason, and says so when the record is silent.
+- Skill `architect` sketches two shapes of a change from the caller's side and picks one before any code.
+- Skill `deslop` cleans only the lines the current diff added, for code and comments, and keeps the behavior. The `feature`, `bug-fix`, `refactoring` and `perf-issue` playbooks run it between `work` and `check`; delete that one line to turn it off.
+- Skill `interrogate` sends adversaries to break a change and reports only findings that a rerun shows, each with its command and output. It fixes nothing and gives no verdict.
 
 ### Removed
 - **Breaking:** `zhrn teamwork conformance` and its herdr, rex, pi and mock adapters. Trust level L5 and the `sub-lead` agent go with it; the `teamwork` playbook stays, rebuilt on the Supervisor, Lead, Peer (SLP) roles, and `swarm` stays. `scripts/install-agents.sh` renames an installed harness `sub-lead.md` to `sub-lead.md.retired.<timestamp>` and keeps a user's own agent of that name.
 - `models.json` no longer has `judgeProfiles`, and the check skill no longer documents `judge_profile:`. `zhrn plan guard` no longer reads that line: a repository whose own `models.json` lists `judgeProfiles` gets no refusal for a profile outside the list.
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
+- **Breaking:** `think twice` is gone; use `architect`.
+- **Breaking:** the `check` skill no longer holds the multi-model panel; ask for `interrogate` with several models. `zhrn check panel` merges the reports as before.
 
 ### Changed
 - **Breaking:** every command but `zhrn plan` and `zhrn check formal` now reads its arguments with Effect's command-line package, so help and usage texts are new. A usage error still exits 2; it prints one or more `error:` lines, the usage line and the help command to use, on stderr. What scripts may notice:
