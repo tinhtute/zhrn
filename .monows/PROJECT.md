@@ -22,13 +22,13 @@
 - release smoke: `bash scripts/ci/test-zhrn-ts.sh --release`
 - hooks/guards: `bash scripts/ci/test-guards.sh`
 - agents: `bash scripts/ci/test-agent-models.sh`
-- lint/format: no separate repository-wide command; TypeScript typecheck runs in
-  `test-zhrn-ts.sh`
+- lint: `bash scripts/ci/test-lint-tools.sh`; the TypeScript typecheck runs in
+  `test-zhrn-ts.sh`; no format command
 
 ## Architecture in one breath
 - runtime shape: one Bun-compiled TypeScript binary whose entrypoint is
   `cli/src/cli.ts`, exposing install / update / uninstall, `plan` (the plan state machine), and
-  the `check`, `git` and `pr` subcommands the stages call.
+  the `check`, `git`, `pr` and `runtime` subcommands the stages call.
 - implementation layout: command metadata in `cli/src/commands.ts`, installer
   behavior in `cli/src/installer/`, managed document projection in
   `cli/src/projection/`, and filesystem mutation through
@@ -42,6 +42,5 @@
   CI fixture gates live in `scripts/ci/`.
 
 ## What are we working on right now?
-- no plan is active. The owner abandoned distilled-eval on 2026-12-19
-  (.monows/plans/completed/distilled-eval.md, phases run and report never
-  worked). Next is the zhrn rewrite proposed in PR #448.
+- no plan is active. The zhrn rewrite proposed in PR #448 shipped in 0.50.0
+  (2026-12-28).
