@@ -8,7 +8,8 @@ other step here still applies. A scout dispatched in
 supervisor mode follows § Supervisor mode instead.
 
 A retro targets the agent's **environment** (navigation, guards, steering,
-tools, information); the session's own code is evidence, not the target. Every
+tools, information); the session's own code is evidence, not the target, except
+a code shape that let the same mistake happen twice. Every
 finding cites evidence a reader can open: a digest line, a turn number, or
 `file:line`. Report only what you can cite.
 ## 1. Load the session
@@ -56,11 +57,18 @@ A signal that reads as a standing preference of the user (reply length or tone, 
 
 A fix that creates a new skill, script, or global rule also needs recurrence: count sessions and pick the artifact with `codify.md` §§ 2–3. A fix that edits or adds a line to a file that already exists (a review doc, a skill reference, `AGENTS.md`) counts as an existing artifact and does not.
 ### Where the fix lives
+A mistake seen at least twice, in this session or across sessions, first gets a
+level: try architecture, types, lint or CI check, test, docs, in that order, as
+`encoding-invariants.md` § Where A Rule Lives says, and note why each higher
+level did not fit. The level then picks the home: architecture and types → code;
+lint, CI check and test → check; docs → any home below that holds text.
+
 The implementing agent carries the most context pressure (exploration, code,
 debugging); the reviewer gets a diff. Put each fix where it costs least context:
 
 | Home | Holds | Loaded |
 |---|---|---|
+| code (architecture, types) | a shape that makes a repeated mistake impossible | never; it compiles or it does not |
 | check (lint, test, hook, CI) | mechanical rules | never; it runs |
 | script (a skill's `scripts/` or repo `scripts/`) | a repeated deterministic command sequence | never; it runs when called |
 | review surface (review playbook, judge, `CODING_STANDARDS.md`) | judgement rules | at review only |
@@ -85,7 +93,8 @@ Break ties by recurrence: a friction that will hit every future session outranks
 - evidence: {digest line / turn N / file:line}
 - mechanical | judgement: {which, and why}
 - smallest fix: {change} at {file or tool}
-- home: {check | script | review surface | steering | global rule | docs | skill}
+- level (repeated mistakes only): {architecture | types | lint or CI check | test | docs} — {why each higher level did not fit}
+- home: {code | check | script | review surface | steering | global rule | docs | skill}
 - recurrence: {S} sessions ({ids}) | existing artifact
 - fix mode: guard | experiment | human
 ```
@@ -100,8 +109,9 @@ Pick the mode from the finding, not from preference:
 
 - **guard** — the finding is mechanical AND an accepted rule already states it
   (a doc, AGENTS.md, an owner decision). Follow `encoding-invariants.md` (next to this file):
-  smallest native check on the highest rung that holds it, positive and negative
-  proof, rung and enforcement reach stated.
+  smallest native check on the highest rung that holds it (at the finding's
+  level, when it has one), positive and negative proof, rung and enforcement
+  reach stated.
 - **experiment** — anything else: a judgement call, a steering or navigation
   change, or a mechanical rule nobody has accepted yet. Start
   `.monows/plans/active/harness-improvement-{slug}.md` as `harness-improvement.md`
@@ -115,6 +125,8 @@ Pick the mode from the finding, not from preference:
 The fix is done when its proof ran. The *improvement* is claimed only after a
 later, different session re-runs the representative job and sets `Decision:`
 to keep, revise, or remove — until then report it as pending, not as improved.
+A new check for a repeated mistake, in either mode, is proven on a real past
+occurrence (`encoding-invariants.md` § 4).
 Hooks, CI providers, and branch protection change only when the user
 authorizes that file separately.
 
@@ -133,6 +145,7 @@ authorizes that file separately.
 - evidence: digest "repeated identical calls: Read x4"
 - judgement: the agent needed one section, not a check
 - smallest fix: section pointer in `AGENTS.md` Layout and Pipeline
+- level: docs — architecture, types: no code is involved; lint or CI check: the reads leave nothing in the repository to scan; test: no test here runs an agent
 - home: steering
 - recurrence: 1 session (this one)
 - fix mode: experiment
