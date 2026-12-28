@@ -5,7 +5,7 @@
 
 `skills/reason/how` adapts the `how` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan); the recurrence rule in `skills/stages/retro/references/retro.md` step 3 and the session mining, confidence grades and draft rules in `skills/stages/retro/references/codify.md` adapt its `automate-me` skill (`ce649c0`, v0.15.42); the count thresholds and the artifact table there are ours.
 
-`skills/reason/architect` adapts the `architect` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`2f87c85`, v0.15.43, MIT, Copyright 2026 Lauren Tan): trace every system, sketch two shapes, pick by one owner per state and the least a caller must know, and redesign when workarounds repeat; the steps and the output are ours.
+`skills/reason/architect` adapts the `architect` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`2f87c85`, v0.15.43, MIT, Copyright 2026 Lauren Tan): trace every system, sketch two shapes, pick by one owner per state and the least a caller must know, and redesign when workarounds repeat; the opening line, the list of what a shape must satisfy and the sketch from caller usage come from `codebase-design` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, Copyright (c) 2026 Matt Pocock; commit not recorded), through the `twice` mode of our `think`; the output is ours.
 
 `skills/reason/why` adapts the `why` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`bf0c7cd`, v0.15.42, MIT, Copyright 2026 Lauren Tan): its rule to answer from the record, cite the authors and mark inferences; the steps and the output are ours.
 

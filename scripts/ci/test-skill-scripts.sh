@@ -542,7 +542,7 @@ same "agent-time.py --days drops older runs" "$(at --days 0.001)" 'no agent runs
 # review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it. `architect` is a
 # skill again; only the agent of that name (now `challenger`) stays gone.
 old_paths='skills/poteto([^-]|$)|poteto/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'
-old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|Create Verify)([^[:alnum:]-]|$)|architect`? agent|agent `?architect'
+old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|Create Verify)([^[:alnum:]-]|$)|(^|[^[:alnum:]-])architect[`"*]* (sub-?)?agents?([^[:alnum:]-]|$)|(^|[^[:alnum:]])(sub-?)?agents? [`"*]*architect([^[:alnum:]-]|$)|subagent_type["`]?[:=] ?["`]?architect'
 old_playbooks='`(ship|perf|pause)`|\[(ship|perf|pause)\]\(|Playbook: (ship|perf|pause)$|ship stage|(ship|perf|pause)`? playbook'
 left() { # <pattern> <pathspec>...: the hits; a grep that cannot run is a hit too
 	local rc=0 pattern=$1
