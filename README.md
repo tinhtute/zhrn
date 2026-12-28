@@ -33,7 +33,8 @@ a `.monows/PROJECT.md` scaffold, `.zhrn/base/` (update tracking), lines in
 `.gitignore` and `.gitattributes`, five git hooks that call `zhrn plan guard`, a
 merge driver for plans in the local git config, and the pull request job
 `.github/workflows/zhrn-plan-guard.yml`. It never writes `CLAUDE.md`, skills,
-credentials or background processes.
+credentials or background processes, and it stops before writing anything when
+the repo has its own hook in one of those five places.
 
 ## Maintain an installation
 
@@ -53,20 +54,16 @@ moves to `.zhrn/` on the first update.
 
 1. Update `zhrn` on every machine and in CI first (git 2.36 or newer): 0.49.0
    refuses the plans the new skills write.
-2. Then update the skills and agents, and run `zhrn update` in each repo.
-3. Use the new names. The old ones are gone, but the word "autopilot" still starts
-   `autonomous-run`:
+2. Then update the skills and agents, and run `zhrn update` in each repo. A repo
+   without zhrn's git hooks needs `zhrn install` once.
+3. The router is now `/poteto-mode`, and other skills, playbooks and one agent
+   have new names. The old names are gone, but the word "autopilot" still works.
+   `npx skills add` leaves the old skills in place: remove them yourself, or run
+   `bash scripts/reinstall-all.sh` from a clone on `master` with `trash` installed.
 
-| Kind | 0.49.0 → 0.50.0 |
-|---|---|
-| Skills | `poteto` → `poteto-mode`, `ambition` → `sharpen`, `create-verify` → `create-verification-skill` |
-| Playbooks | `ship` → `shipping`, `perf` → `perf-issue`, `pause` → `pause-safely`, `ambition` → `sharpen`, `autopilot` → `autonomous-run` |
-| Agent | `architect` → `challenger` |
-
-`npx skills add` leaves the old skills in place: remove them yourself, or run
-`scripts/reinstall-all.sh`. Plans without a `zhrn-plan` block, version 1 proof
-policies and extended path globs need a change too: see the **Breaking** entries
-in [`CHANGELOG.md`](CHANGELOG.md).
+The **Breaking** entries in [`CHANGELOG.md`](CHANGELOG.md) list every rename and
+what else needs a change: plans without a `zhrn-plan` block, version 1 proof
+policies and extended path globs.
 
 ## Install the skills and agents
 

@@ -4,7 +4,7 @@
 
 `zhrn` is an installer/updater binary whose lifecycle surface is `zhrn plan`, plus
 the `check`, `git` and `pr` subcommands the stages call, and `runtime detect`, whose
-host profile the swarm playbook reads.
+host profile the `swarm` playbook and the `work` skill read.
 v0.15 deleted the earlier lifecycle command surface and the derived-database
 layer from source; `zhrn plan` keeps its state in the plan's frontmatter block only. v0.24 rewrote
 the implementation from Go to Rust; a later release moved the implementation
@@ -36,8 +36,8 @@ are built with `bun build --compile`, without bytecode, and with consumer
 
 | Verb | Behavior |
 |---|---|
-| `install` | Projects the managed doc set (WORKFLOW, AGENTS block, PROJECT identity scaffold, ignore entries), wires a git repository for `zhrn plan` (five hooks: `pre-commit`, `prepare-commit-msg`, `commit-msg`, `pre-merge-commit` and `pre-push`; a `.gitattributes` line and the `merge.zhrn-plan` driver in the local git config), writes `.github/workflows/zhrn-plan-guard.yml` where no file exists, records upstream hashes under `.zhrn/base/`, and prints a deterministic read-only brownfield report. Idempotent; exits 0. |
-| `update` | Overwrites `WORKFLOW.md`; when the manifest has no row for it, saves the original first as `install` does, or refuses when another original is already saved; conservatively retires allowlisted legacy procedures using recorded hashes, ownership and saved originals; writes `.monows/PROJECT.md` only when absent; replaces the marked `AGENTS.md` block unless its sha256 differs from the one recorded in `.zhrn/base/manifest.json`, in which case it prints the diff, writes nothing, and exits non-zero (`--force` replaces it). `--check [--all]` reports drift read-only and exits 1 on drift. `install`, `update` and `uninstall` migrate a pre-rename (v0.40.x) layout in the same transaction: the old state directory moves to `.zhrn/`, the old AGENTS.md markers, `.gitignore` lines and manifest key are rewritten, and the old registry folds into `$XDG_CONFIG_HOME/zhrn/repos` on the first registry write; when both state directories exist they refuse and write nothing. It refreshes the hooks an earlier `install` wrote and adds none to a repository without them. Other consumer files are untouched; retained retired files stop being active targets. |
+| `install` | Projects the managed doc set (WORKFLOW, AGENTS block, PROJECT identity scaffold, ignore entries), wires a git repository for `zhrn plan` (five hooks: `pre-commit`, `prepare-commit-msg`, `commit-msg`, `pre-merge-commit` and `pre-push`; a `.gitattributes` line and the `merge.zhrn-plan` driver in the local git config), writes `.github/workflows/zhrn-plan-guard.yml` where no file exists, records upstream hashes under `.zhrn/base/`, and prints a deterministic read-only brownfield report. Idempotent; exits 0, or 1 with nothing written when a hook slot holds a hook zhrn did not write or one edited since, or when `core.hooksPath` points outside the repository. |
+| `update` | Overwrites `WORKFLOW.md`; when the manifest has no row for it, saves the original first as `install` does, or refuses when another original is already saved; conservatively retires allowlisted legacy procedures using recorded hashes, ownership and saved originals; writes `.monows/PROJECT.md` only when absent; replaces the marked `AGENTS.md` block unless its sha256 differs from the one recorded in `.zhrn/base/manifest.json`, in which case it prints the diff, writes nothing, and exits non-zero (`--force` replaces it). `--check [--all]` reports drift read-only and exits 1 on drift. `install`, `update` and `uninstall` migrate a pre-rename (v0.40.x) layout in the same transaction: the old state directory moves to `.zhrn/`, the old AGENTS.md markers, `.gitignore` lines and manifest key are rewritten, and the old registry folds into `$XDG_CONFIG_HOME/zhrn/repos` on the first registry write; when both state directories exist they refuse and write nothing. It refreshes the hooks an earlier `install` wrote and adds none to a repository without them; in a repository with them, an edited or foreign hook in one of the five slots is refused, also with `--force`. Other consumer files are untouched; retained retired files stop being active targets. |
 | `plan` | `zhrn plan new\|lock\|answer\|may-deploy\|next\|gate\|amend\|close\|abandon\|block\|unblock\|status\|migrate\|base\|log\|baseline`, `guard` and `merge`: the plan state machine over the frontmatter block (`log` inserts one stamped `## Log` line and leaves the block untouched; `baseline` runs the gate commands and appends `baseline:` decision lines; `abandon --reason '<text>'` ends a plan the owner dropped, whatever its phases say, where `close` needs every phase done; the run contract verbs are below), dispatched from `cli/src/cli.ts` before the installer loads. `--plan <slug>` is required only when more than one plan is active. Exit 0 ok, 1 refusal (stderr `refused: <field>: <rule>; next: <command>`), 2 usage, 3 internal or git error; `may-deploy` adds 4, the commit is already running. Commit ids in the block (`base`, the `v` judged SHA, the `a` answers, `close`, `abandon`) are full SHA-1 (40 hex) or SHA-256 (64 hex) ids, and each must match the base's object format. Needs git 2.36 or newer. |
 | `check` | `zhrn check risk <base> <head>\|panel\|proof\|formal\|worktree`: risk facts as JSON, the reviewer-panel merge, proof re-execution (`sh -c`, 300 s each), one model or property checker with its outcome classified, and a read-only verify worktree. Exit 0 ok, 1 a check failed or was refused, 2 usage or git error; `formal` adds 10 violation, 20 inconclusive, 30 tool missing, 40 spec error. |
 | `git` | `zhrn git scan\|group`: scans the staged files for secrets and risky filenames (prints `file:line`, never the value), or groups them into commit kinds. Exit: scan 0 clean, 1 hit; 2 usage or not a repository; 3 the scan could not run. |
@@ -83,9 +83,10 @@ reads staged bytes and trusts no marker an agent writes:
    `REQUEST_CHANGES` line re-runs nothing.
 2. **Independent judge (high-risk)** — on a plan whose block says
    `lane: high-risk`, or whose range touches a path that `AGENTS.md` or a
-   built-in glob raises to it, a new `v` line must name `independent`, a judge model
-   listed in `judges` of `models.json`, and a judged SHA inside the range (a full
-   SHA-1 or SHA-256 id in the plan base's object format).
+   built-in glob raises to it (a `Review-exempt` path does not), a new `v` line
+   must name `independent`, a judge model listed in `judges` of `models.json`,
+   and a judged SHA inside the range (a full SHA-1 or SHA-256 id in the plan
+   base's object format).
 3. **Independent judge (full)** — a new `v` line with mode `full` and a
    `same-session` judge is rejected, on every lane.
 4. **A plan needs a block** — a commit that adds or changes a plan without a
@@ -147,8 +148,8 @@ and where consumers should pin: see the v0.15 section of
 ## Skill-owned procedure migration
 
 The binary does not distribute playbooks. In a repository that still holds
-installer-created copies, install the six workflow skills before `zhrn update`. Matching installer-created legacy copies
-are removed; proven saved originals are restored. Edited, unknown or conflicting
+installer-created copies, install the six workflow skills before `zhrn update`.
+Matching installer-created legacy copies are removed; proven saved originals are restored. Edited, unknown or conflicting
 files retain their recovery records. Failure returns nonzero with retry evidence;
 missing base means keep, and corrupt base refuses before writes. The active base
 manifest, ownership ledger and original payloads have distinct roles.
