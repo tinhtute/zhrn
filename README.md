@@ -20,7 +20,8 @@ Read https://raw.githubusercontent.com/tinhtute/zhrn/master/llm.txt and follow i
 
 ## Install zhrn
 
-Once per machine (`gh` + `tar`; Linux amd64/arm64, macOS arm64), then in the target repo:
+Once per machine (`gh` + `tar`; Linux amd64/arm64, macOS arm64; `zhrn plan` needs
+git 2.36 or newer), then in the target repo:
 
 ```bash
 bash scripts/install-zhrn.sh && zhrn --version
@@ -28,13 +29,16 @@ zhrn install            # idempotent; --root <dir> if cwd is elsewhere
 ```
 
 `install` writes the `ZHRN` block in `AGENTS.md`, `.monows/WORKFLOW.md`,
-a `.monows/PROJECT.md` scaffold, and `.zhrn/base/` (update tracking). It never
-writes `CLAUDE.md`, skills, hooks, credentials or background processes.
+a `.monows/PROJECT.md` scaffold, `.zhrn/base/` (update tracking), lines in
+`.gitignore` and `.gitattributes`, five git hooks that call `zhrn plan guard`, a
+merge driver for plans in the local git config, and the pull request job
+`.github/workflows/zhrn-plan-guard.yml`. It never writes `CLAUDE.md`, skills,
+credentials or background processes.
 
 ## Maintain an installation
 
 ```bash
-zhrn update             # refresh WORKFLOW.md and the AGENTS.md block
+zhrn update             # refresh WORKFLOW.md, the AGENTS.md block and zhrn's hooks
 zhrn update --force     # overwrite an edited AGENTS.md block
 zhrn update --check [--all]   # report drift only; --all = every registered repo
 zhrn uninstall          # remove managed files only
@@ -44,6 +48,25 @@ zhrn uninstall          # remove managed files only
 `AGENTS.md` block was edited, it prints the diff and exits non-zero until you
 move the edit outside the markers or pass `--force`. A pre-0.41 `.zharness/`
 moves to `.zhrn/` on the first update.
+
+### Upgrade from 0.49.0
+
+1. Update `zhrn` on every machine and in CI first (git 2.36 or newer): 0.49.0
+   refuses the plans the new skills write.
+2. Then update the skills and agents, and run `zhrn update` in each repo.
+3. Use the new names. The old ones are gone, but the word "autopilot" still starts
+   `autonomous-run`:
+
+| Kind | 0.49.0 → 0.50.0 |
+|---|---|
+| Skills | `poteto` → `poteto-mode`, `ambition` → `sharpen`, `create-verify` → `create-verification-skill` |
+| Playbooks | `ship` → `shipping`, `perf` → `perf-issue`, `pause` → `pause-safely`, `ambition` → `sharpen`, `autopilot` → `autonomous-run` |
+| Agent | `architect` → `challenger` |
+
+`npx skills add` leaves the old skills in place: remove them yourself, or run
+`scripts/reinstall-all.sh`. Plans without a `zhrn-plan` block, version 1 proof
+policies and extended path globs need a change too: see the **Breaking** entries
+in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Install the skills and agents
 
@@ -67,12 +90,19 @@ and prints a ✓/✗ table (`--verify`: table only).
 Start a task with `/poteto-mode <task>`. The router picks one playbook in
 `skills/poteto-mode` and runs the skills its steps name.
 
+New in 0.50.0, each also usable on its own:
+
+- `why`: explains why code is the way it is, citing commits, PRs and issues.
+- `architect`: sketches two designs before any code and picks one.
+- `deslop`: cleans the lines a change added; four playbooks run it before `check`.
+- `interrogate`: tries to break a change and reports only what a run proves.
+
 ![poteto-mode routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
 
 ![zhrn installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
 
 `/poteto-mode teamwork: <program>` or `/poteto-mode slp: <program>` runs a multi-day
-program with a Supervisor, a Lead and Peers
+program with a Lead, Peers and an optional Supervisor
 ([playbook](skills/poteto-mode/playbooks/teamwork.md)).
 
 ![teamwork (SLP): the Lead assigns work to Peers, evidence of a wrong premise goes back up and can change the plan, an optional Supervisor beside the Lead only asks](site/assets/teamwork-slp.png)
