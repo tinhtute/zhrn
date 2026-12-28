@@ -7,6 +7,8 @@ roles: owner owner
 phase: move
 a: goal 1 yes agent 48cfa61c9d1536692b2d83d404a3fca97ef05221 074128e85509
 p: move 1 output,unit,integration	bash scripts/ci/validate-skills.sh	bash scripts/ci/test-notice-pin.sh	cd cli && bun test tests/unit/check	bash scripts/ci/test-skill-scripts.sh	bash scripts/ci/test-plan-guard.sh
+v: move 1 APPROVED full independent opus 2d72fabbbee4cd651e525ff34f0dad4fc5e94e34 20d1f6973561
+close: 2d72fabbbee4cd651e525ff34f0dad4fc5e94e34
 ---
 # interrogate
 
@@ -46,10 +48,24 @@ p: move 1 output,unit,integration	bash scripts/ci/validate-skills.sh	bash script
 - 2026-12-28T07:08:30Z — move — decision — review at 056e6692: a finding in uncommitted code was dropped, because the rerun used a bare checkout of head_sha; the skill now builds one scope tree, tried on staged, deleted, binary and untracked files. The owner-only trigger, the changed panel trigger and the dropped upstream flag are now said
 
 ## Validation
+- 2026-12-28T07:11:57Z — phase `move` — verdict: APPROVED — mode: full
+  - `bash scripts/ci/validate-skills.sh` — exit 0
+  - `bash scripts/ci/test-notice-pin.sh` — exit 0
+  - `cd cli && bun test tests/unit/check` — exit 0
+  - `bash scripts/ci/test-skill-scripts.sh` — exit 0
+  - `bash scripts/ci/test-plan-guard.sh` — exit 0
+  - proof_classes: output, unit, integration
+  - judge: independent
+  - judge_model: opus
+  - judged_sha: 2d72fabbbee4cd651e525ff34f0dad4fc5e94e34
+  - review: two rounds by an independent agent; the first refused a rerun that lost uncommitted code
+  - requirements: R1 to R3 met
+  - rollback_point: 48cfa61c9d1536692b2d83d404a3fca97ef05221
 
 ## Current State and Next Action
-- active_phase: move
-- lifecycle_status: in-progress
+- active_phase: none
+- lifecycle_status: completed
 - blockers: none
-- open_items: none
-- exact_next_action: work full phase move
+- open_items: the three failures the trial found in `zhrn` (Log, move/T2) wait for the owner
+- absorb: the rules live in `skills/stages/interrogate/`
+- exact_next_action: none
