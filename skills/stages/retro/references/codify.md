@@ -31,7 +31,7 @@ what the slices report before counting; one session counted twice is still 1.
 |---|---|---|
 | contradicted in any session | conflict | `fix mode: human`: ask the user which holds |
 | `S >= 2` | high | may stand as a finding on its own |
-| `S = 1` | weak | evidence for another finding, never a new skill, script, or global rule on its own |
+| `S = 1` | weak | evidence for another finding, never a new skill, script, or global rule on its own; a mistake made twice in that one session may still stand as a finding (§ 3) |
 
 A fix to an artifact that already exists (a broken check, a stale pointer, a
 wrong skill step, one more line in a review doc) needs no recurrence; the
@@ -45,6 +45,7 @@ skill's `references/` or `scripts/` instead of adding a skill.
 | Pattern | Threshold | `home` | How it is built |
 |---|---|---|---|
 | Mechanical violation of an accepted rule | `S >= 1` | check | guard mode, `encoding-invariants.md`, on the highest rung that can hold it |
+| Same mistake at least twice | 2 occurrences, any `S` | code, check or a text home, by the level `retro.md` step 3 picks | guard mode for an accepted rule, otherwise experiment mode; a new script, skill or global rule still needs `S >= 2` |
 | Same deterministic command sequence | `S >= 2` and 3+ runs in total | script, in the owning skill's `scripts/` or repo `scripts/`, plus one fixture | experiment mode |
 | Procedure of 3+ steps with judgement, a nameable trigger, and no skill covering it | `S >= 2` | skill (a new one, or a reference in an existing one) | `create-skill` from monoclaudian |
 | Judgement rule a reviewer should apply | `S >= 1` | review surface | experiment mode |
