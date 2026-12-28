@@ -31,7 +31,7 @@ what the slices report before counting; one session counted twice is still 1.
 |---|---|---|
 | contradicted in any session | conflict | `fix mode: human`: ask the user which holds |
 | `S >= 2` | high | may stand as a finding on its own |
-| `S = 1` | weak | evidence for another finding, never a new skill, script, or global rule on its own |
+| `S = 1` | weak | evidence for another finding, never a new skill, script, or global rule on its own; a mistake made twice in that one session may still stand as a finding (§ 3) |
 
 A fix to an artifact that already exists (a broken check, a stale pointer, a
 wrong skill step, one more line in a review doc) needs no recurrence; the

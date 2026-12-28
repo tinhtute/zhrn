@@ -32,7 +32,7 @@ above seen from the fix, in the same order, not a second ranking:
 | --- | --- | --- |
 | 1. architecture | change the code shape so the mistake has no place to happen: one owner, one store, one entry point | Proof |
 | 2. types | make the wrong value or call fail the typecheck | Proof |
-| 3. lint or CI check | a static check that reads its whole scope and refuses the pattern | Proof |
+| 3. lint or CI check | a static check that reads its whole scope and refuses the pattern, or a hook that sees every such action and refuses the wrong one | Proof, for what passes through it |
 | 4. test | run the code against the mistake; a CI job that runs cases is this level | Model, then Property, then Example |
 | 5. docs | a line a reviewer or an agent reads | Judge when a review applies it, otherwise none |
 
