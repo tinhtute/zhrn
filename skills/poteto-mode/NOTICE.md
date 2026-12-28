@@ -61,7 +61,7 @@ Kinds:
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |
 | skill `how` | `how` | rewrite | the main agent explains; `scout`s explore only a complex question; theirs spawns an explainer every time | `b3f6075` 2026-11-13 |
 | skill `why` | `why` | rewrite | names the Git and GitHub commands, reads plan decisions when the trail is thin, and has a fixed output; read-only | `61c840e` 2026-12-28 |
-| skill `architect` | `architect` | rewrite | writes nothing and has a fixed output; replaced the `twice` mode of `think` | SINCE |
+| skill `architect` | `architect` | rewrite | writes nothing and has a fixed output; replaced the `twice` mode of `think` | `58a865a` 2026-12-28 |
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
