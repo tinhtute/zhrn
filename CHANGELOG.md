@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.50.1 — 2026-12-28
+
+Documents and diagrams only: the CLI, the skills and the playbooks work as in 0.50.0.
+
+- The README covers the upgrade from 0.49.0, the four new skills, git 2.36, and everything `zhrn install` writes: it also writes git hooks, a merge driver and a pull request job, which the README denied before.
+- `cli/docs/CONTRACT.md` covers `zhrn check formal`, `zhrn pr may-merge`, and when `install` and `update` refuse a hook.
+- The workflow and architecture diagrams use the current names and show the `deslop` step.
+
 ## 0.50.0 — 2026-12-26
 
 Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 refuses a plan with a run contract, a draft, an abandoned plan and a version 2 proof policy. Then update the skills: the ones of 0.50.0 need `zhrn plan lock`, and the ones of 0.49.0 can write a plan without a block, which 0.50.0 refuses.
