@@ -539,9 +539,10 @@ worker: p50 3.0 min, p90 21.0 min, 300 output tokens p50, 6 runs'
 same "agent-time.py --days drops older runs" "$(at --days 0.001)" 'no agent runs recorded for this project'
 
 # The names dropped for pstack's: none left outside history, the code that retires them, NOTICE and the
-# review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it.
+# review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it. `architect` is a
+# skill again; only the agent of that name (now `challenger`) stays gone.
 old_paths='skills/poteto([^-]|$)|poteto/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'
-old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|Create Verify|architect)([^[:alnum:]-]|$)'
+old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|Create Verify)([^[:alnum:]-]|$)|architect`? agent|agent `?architect'
 old_playbooks='`(ship|perf|pause)`|\[(ship|perf|pause)\]\(|Playbook: (ship|perf|pause)$|ship stage|(ship|perf|pause)`? playbook'
 left() { # <pattern> <pathspec>...: the hits; a grep that cannot run is a hit too
 	local rc=0 pattern=$1

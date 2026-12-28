@@ -27,6 +27,7 @@ skills/poteto-mode/playbooks/prototype.md|prototype.md
 skills/poteto-mode/playbooks/hillclimb.md|playbooks/hillclimb.md
 skills/poteto-mode/playbooks/pause-safely.md|pause-safely.md
 skills/reason/how/SKILL.md|skills/reason/how
+skills/reason/architect/SKILL.md|skills/reason/architect
 skills/reason/why/SKILL.md|skills/reason/why
 skills/stages/retro/references/retro.md|skills/stages/retro/references/retro.md
 skills/stages/retro/references/codify.md|skills/stages/retro/references/codify.md

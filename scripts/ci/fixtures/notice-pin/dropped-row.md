@@ -5,6 +5,8 @@
 
 `skills/reason/how` adapts the `how` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan); the recurrence rule in `skills/stages/retro/references/retro.md` step 3 and the session mining, confidence grades and draft rules in `skills/stages/retro/references/codify.md` adapt its `automate-me` skill (`ce649c0`, v0.15.42); the count thresholds and the artifact table there are ours.
 
+`skills/reason/architect` adapts the `architect` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`2f87c85`, v0.15.43, MIT, Copyright 2026 Lauren Tan): trace every system, sketch two shapes, pick by one owner per state and the least a caller must know, and redesign when workarounds repeat; the steps and the output are ours.
+
 `skills/reason/why` adapts the `why` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`bf0c7cd`, v0.15.42, MIT, Copyright 2026 Lauren Tan): its rule to answer from the record, cite the authors and mark inferences; the steps and the output are ours.
 
 `skills/stages/recall` adapts the `recall` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (read at the v0.15.44 tree `e58dd04`; its recall text last changed in `2f87c85`; MIT, Copyright 2026 Lauren Tan); its `state` mode, the transcript path and the `lead (unverified)` rule are ours.

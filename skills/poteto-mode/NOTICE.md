@@ -5,6 +5,8 @@
 
 `skills/reason/how` adapts the `how` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan); the recurrence rule in `skills/stages/retro/references/retro.md` step 3 and the session mining, confidence grades and draft rules in `skills/stages/retro/references/codify.md` adapt its `automate-me` skill (`ce649c0`, v0.15.42); the count thresholds and the artifact table there are ours.
 
+`skills/reason/architect` adapts the `architect` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`2f87c85`, v0.15.43, MIT, Copyright 2026 Lauren Tan): trace every system, sketch two shapes, pick by one owner per state and the least a caller must know, and redesign when workarounds repeat; the steps and the output are ours.
+
 `skills/reason/why` adapts the `why` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`bf0c7cd`, v0.15.42, MIT, Copyright 2026 Lauren Tan): its rule to answer from the record, cite the authors and mark inferences; the steps and the output are ours.
 
 `skills/stages/recall` adapts the `recall` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (read at the v0.15.44 tree `e58dd04`; its recall text last changed in `2f87c85`; MIT, Copyright 2026 Lauren Tan); its `state` mode, the transcript path and the `lead (unverified)` rule are ours.
@@ -23,6 +25,7 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 |---|---|---|---|
 | `2f87c85` | adds `worker.md` operator rules | adapt | ready-for-review PRs, `type(scope)` titles, a short PR body and evidence in a file fit and go into the work skill's `operator-rules.md`; "the bar in your kickoff is the whole bar" is limited to quality checks and "make any choice you can undo" to a choice that can be undone inside SCOPE and changes no ACCEPTANCE line or public behavior (any other goes to the coordinator or the owner), because the unlimited forms conflict with our fail-closed `stop_if`/`escalate_when` gates and BLOCKED rules; "no worse than base" is not taken |
 | `2f87c85` | deletes the orchestrate playbook | adapt | we fold it into the teamwork playbook, which keeps its rules (canary, a verifier per PR, Land only) rather than deleting it |
+| `2f87c85` | cuts the `architect` skill to two paragraphs | adapt | our `architect` keeps all of its rules and adds steps and an output |
 | `2f87c85` | Opus-first routing capped at xhigh | reject | `models.json` stays the model policy |
 | `bf0c7cd` | new default models | reject | `models.json` stays the model policy |
 | `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | we ship no `comment-sicko` or `no-comments`; our `how` already explains with the main agent, so nothing carries over |
@@ -58,6 +61,7 @@ Kinds:
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |
 | skill `how` | `how` | rewrite | the main agent explains; `scout`s explore only a complex question; theirs spawns an explainer every time | `b3f6075` 2026-11-13 |
 | skill `why` | `why` | rewrite | names the Git and GitHub commands, reads plan decisions when the trail is thin, and has a fixed output; read-only | `61c840e` 2026-12-28 |
+| skill `architect` | `architect` | rewrite | writes nothing and has a fixed output; replaced the `twice` mode of `think` | SINCE |
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
