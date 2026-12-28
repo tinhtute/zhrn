@@ -11,7 +11,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 function formal(...args: string[]): { code: number; out: string } {
   const r = Bun.spawnSync([process.execPath, CLI, 'check', 'formal', ...args], { cwd: dir, stdout: 'pipe', stderr: 'pipe' })
-  return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() }
+  return { code: r.exitCode ?? 1, out: r.stdout.toString() + r.stderr.toString() }
 }
 const put = (name: string, text: string): void => writeFileSync(join(dir, name), text)
 /** The digest the wrapper prints for these sources. */
