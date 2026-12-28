@@ -40,6 +40,7 @@ skills/poteto-mode/playbooks/autonomous-run.md|autonomous-run.md
 skills/tools/create-verification-skill/SKILL.md|skills/tools/create-verification-skill
 skills/tools/create-verification-skill/references/feature-map.md|references/feature-map.md
 skills/tools/create-formal-verification-skill/SKILL.md|skills/tools/create-formal-verification-skill
+skills/tools/deslop/SKILL.md|skills/tools/deslop
 skills/tools/onboard/SKILL.md|skills/tools/onboard
 .claude/skills/verify-zhrn/SKILL.md|.claude/skills/verify-zhrn
 skills/stages/check/references/check-exercise.md|skills/stages/check/references/check-exercise.md'

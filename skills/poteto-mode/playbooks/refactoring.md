@@ -5,6 +5,7 @@ The structure changes; the behavior does not. A missing feature or real bug foun
 2. Pin the behavior before any structure moves: a characterization test, snapshot, or old-vs-new equivalence script. Type check and lint are not a pin.
 3. `work` — subtract first: delete dead code, one-caller wrappers and orphan references. Then move in small steps, each keeping the pin green; **Migrate callers, then delete the old API** in the same wave, no shims.
 4. Spot-check every rename against strings, docs and back-references.
+   - `deslop` — clean the lines this change added, before the check.
 5. `check` — the pin passes on the real artifact, plus the gate commands.
 6. **Minimize reader load:** keep it only if reader load dropped (fewer layers, branches or hidden state); otherwise revert.
 7. `git` — **Subtract before you add:** subtraction commit, then reshape, then cleanup; only when the owner asks.
