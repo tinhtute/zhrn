@@ -1,7 +1,7 @@
 ---
 name: why
 model: opus
-description: "Explain why code is the way it is, from the record: commits, PR and issue discussions, cited. Use for \"why does X work this way\", \"why did we pick Y\", where a limit or constant came from. Read-only."
+description: "Explain why code is the way it is, citing commits, PRs and issues. Use for \"why does X work this way\", \"why did we pick Y\", where a limit or constant came from. Read-only."
 argument-hint: "[a file, function, constant, or past decision]"
 metadata:
   version: "1.0.0"
