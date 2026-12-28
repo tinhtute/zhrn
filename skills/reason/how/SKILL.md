@@ -28,4 +28,4 @@ metadata:
 
 Name things concretely: "`install` calls `registry::update`", not "the service delegates to the registry". Explain why a part is complex; do not pad a simple one.
 
-Defer to: `hunt` (a symptom to diagnose), `think` (a decision, or why it was built this way), `librarian` (code in another GitHub repo), `learn` (a domain rather than this codebase).
+Defer to: `hunt` (a symptom to diagnose), `why` (why it was built this way), `think` (a decision), `librarian` (code in another GitHub repo), `learn` (a domain rather than this codebase).

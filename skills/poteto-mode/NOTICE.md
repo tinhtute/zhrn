@@ -5,6 +5,8 @@
 
 `skills/reason/how` adapts the `how` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (v0.15.36, `6b03002`, MIT, Copyright 2026 Lauren Tan); the recurrence rule in `skills/stages/retro/references/retro.md` step 3 and the session mining, confidence grades and draft rules in `skills/stages/retro/references/codify.md` adapt its `automate-me` skill (`ce649c0`, v0.15.42); the count thresholds and the artifact table there are ours.
 
+`skills/reason/why` adapts the `why` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`bf0c7cd`, v0.15.42, MIT, Copyright 2026 Lauren Tan): its rule to answer from the record, cite the authors and mark inferences; the steps and the output are ours.
+
 `skills/stages/recall` adapts the `recall` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (read at the v0.15.44 tree `e58dd04`; its recall text last changed in `2f87c85`; MIT, Copyright 2026 Lauren Tan); its `state` mode, the transcript path and the `lead (unverified)` rule are ours.
 
 `skills/reason/reframe` (`9e278fe`, v0.15.48) and `skills/reason/in-your-own-words` (`dbf4981`, v0.15.23) copy the body of the `reframe` and `in-your-own-words` skills from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) unchanged (MIT, Copyright 2026 Lauren Tan); only the frontmatter is ours. It drops upstream's `disable-model-invocation: true` so `grill` can call them, which also lets the model trigger them unasked. They keep their pstack names, so installing pstack beside them collides.
@@ -24,6 +26,7 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 | `2f87c85` | Opus-first routing capped at xhigh | reject | `models.json` stays the model policy |
 | `bf0c7cd` | new default models | reject | `models.json` stays the model policy |
 | `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | we ship no `comment-sicko` or `no-comments`; our `how` already explains with the main agent, so nothing carries over |
+| `bf0c7cd` | cuts the `why` skill to one file | adapt | the `why` skill takes its rule: answer from commits and PR discussions, cite, mark inferences |
 | `e58dd04` | Gemini 4 Neon panel seat | reject | no cross-vendor panel seat (NG5); `arena` keeps our panel |
 | `dd24b67` | Gemini panel seat at `neon-xhigh` | reject | same as `e58dd04`: no cross-vendor seat (NG5) |
 | `aa9d1df` | `create-verification-skill` skill | adapt | `.claude/skills/verify-zhrn` takes its Launch, Doctor, Drive, Evidence and Cleanup sections, the `features/` map with four H2s per feature, and the rule that evidence survives cleanup; we write one project-local skill for `zhrn` on top of the `AGENTS.md` § Exercise recipe instead of a skill that generates others, and ship `scripts/e2e.sh` as the plan proof; `metadata.internal: "true"` keeps `npx skills add` from shipping it; the owner reversed the no-generator half on 2026-12-14: `skills/tools/create-verification-skill` now generates one for consumers (see above) |
@@ -54,6 +57,7 @@ Kinds:
 | skill `technical-writing` | `unslop`, `technical-writing` | split | covers only research drafts and changelogs; shares the name of their broader skill, so installing pstack beside it collides | `32b85fe` 2026-11-16 |
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |
 | skill `how` | `how` | rewrite | the main agent explains; `scout`s explore only a complex question; theirs spawns an explainer every time | `b3f6075` 2026-11-13 |
+| skill `why` | `why` | rewrite | names the Git and GitHub commands, reads plan decisions when the trail is thin, and has a fixed output; read-only | 2026-12-28 |
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
 | skill `handoff` | playbook `pause-safely` | parallel | ours writes the plan's Current State; theirs writes a `wip:` commit and a `/tmp` note | `ab26b38` 2026-05-02 |
