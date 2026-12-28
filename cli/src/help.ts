@@ -84,7 +84,7 @@ Exit codes: 0 done; 1 unknown commit or not a linked worktree at <path>;
 2 usage error or a path outside the verify-ro.*/tree layout; a failing git or
 chmod step exits with its own code.`
 
-export const PANEL = `Merge multi-model panel reports per check-review.md § Multi-model panel.`
+export const PANEL = `Merge multi-model panel reports per the interrogate skill's references/panel.md.`
 
 export const SCAN = `Scan the staged files for secrets and risky filenames. Prints file:line, never the value.
 

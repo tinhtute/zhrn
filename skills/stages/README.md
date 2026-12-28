@@ -3,7 +3,7 @@ The lifecycle skill chain (`recall, brainstorm, to-plan, work, check, git, hando
 ## 4-Layer Model
 - **harness** — no runtime: markdown plus git is the system of record.
 - **workflows** — the lifecycle contract itself: `Intent → Plan → Trace → Proof → Handoff/Resume`. Tool-independent; describes what must happen, not how.
-- **skills** — the 9 `SKILL.md` files under `skills/stages/`. The 6 spine skills (`brainstorm`, `to-plan`, `work`, `check`, `handoff`, `recall`) route to their own `references/{stage}.md`. Companions resolve within that skill; cross-stage transitions use host metadata and repository data paths use the consumer root. The skill's reference is read once per session; each plan transition then goes through one `zhrn plan` call (`next` first), and `zhrn` also installs and updates the managed doc set.
+- **skills** — the 10 `SKILL.md` files under `skills/stages/`. The 6 spine skills (`brainstorm`, `to-plan`, `work`, `check`, `handoff`, `recall`) route to their own `references/{stage}.md`. Companions resolve within that skill; cross-stage transitions use host metadata and repository data paths use the consumer root. The skill's reference is read once per session; each plan transition then goes through one `zhrn plan` call (`next` first), and `zhrn` also installs and updates the managed doc set.
 - **cli** — `zhrn`, the TypeScript/Bun binary with install / update / uninstall for the managed doc set, `plan` (the plan state machine), and the `check`, `git` and `pr` subcommands stages call. Plan guards run as `zhrn plan guard` from the git hooks and CI.
 
 ## Lifecycle
@@ -55,6 +55,7 @@ Defer to: {one line naming the skills this stage hands off to or resumes from}
 | `check` | Validation (append-only): proofs, `requirements:` coverage, `rollback_point:`; `zhrn plan gate` | skill reference + nested proof sub-bullets |
 | `handoff` | Current State and Next Action, phase closure; the deploy, accept and live answers; `zhrn plan close`, or `zhrn plan abandon` when the owner drops the plan | skill reference + absorb line + `git mv` on completion |
 | `recall` | console recap | `state`: git + plan reads only; full: also transcripts and connected sources, leads never written to the plan |
+| `interrogate` | no plan sections, zero writes | non-spine; runs only when the owner asks; reports findings a run proves; panel `skills/stages/interrogate/references/panel.md`, merged by `zhrn check panel`; gives no verdict and closes no phase |
 | `git` | no plan sections | enrichment optional, never blocking |
 | `onboard` | no plan sections | non-spine; sets up a consumer repository once, writes only absent files and sections, never commits |
 | `create-verification-skill` | no plan sections | non-spine; writes the project `verify-<app>` skill that `check-exercise.md` uses first |

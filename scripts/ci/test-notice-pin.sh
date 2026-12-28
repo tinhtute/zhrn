@@ -31,6 +31,7 @@ skills/reason/architect/SKILL.md|skills/reason/architect
 skills/reason/why/SKILL.md|skills/reason/why
 skills/stages/retro/references/retro.md|skills/stages/retro/references/retro.md
 skills/stages/retro/references/codify.md|skills/stages/retro/references/codify.md
+skills/stages/interrogate/SKILL.md|skills/stages/interrogate
 skills/stages/recall/SKILL.md|skills/stages/recall
 skills/reason/reframe/SKILL.md|skills/reason/reframe
 skills/reason/in-your-own-words/SKILL.md|skills/reason/in-your-own-words
