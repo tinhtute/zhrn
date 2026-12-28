@@ -182,6 +182,28 @@ describe('R2: a version 1 file', () => {
       expect(await staged(V1)(text(CORE), { range })).toEqual({ code: 0, err: '' })
     })
 
+    describe('a base with a glob the matcher now refuses', () => {
+      const old = { ...CORE, globs: ['@(a|b)/**', 'src/**'] }
+      const other = { ...CORE, name: 'other' }
+      test.each<[string, string | null, string]>([
+        ['emptying it', text(), 'core'],
+        ['deleting it', null, 'core'],
+        ['dropping that domain', text(other), 'core'],
+        ['dropping another domain', text({ ...CORE }), 'other'],
+        ['dropping its readable glob', text({ ...CORE, globs: ['a/**'] }, other), 'core glob src/**'],
+      ])('%s needs the owner line', async (_name, next, part) => {
+        const base = text(old, other)
+        const bare = await staged(base)(next, { range })
+        expect(bare.code).toBe(1)
+        expect(bare.err).toContain('POLICY WEAKEN: removes ' + part + ' without an owner decision line')
+      })
+
+      test('replacing only that glob needs none, and the owner line lets the domain go', async () => {
+        expect(await staged(text(old))(text({ ...CORE, globs: ['a/**', 'b/**', 'src/**'] }), { range })).toEqual({ code: 0, err: '' })
+        expect(await staged(text(old))(text(), { range, owner: 'approve removing core from ' + POLICY_FILE })).toEqual({ code: 0, err: '' })
+      })
+    })
+
     test.each<[string, string | null]>([
       ['repairing', text(CORE)],
       ['emptying', text()],

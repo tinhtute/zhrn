@@ -985,14 +985,13 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
  *   "approve removing <name> class <class> from .monows/proof-policy.json" the class moved earlier
  *   "approve removing <name> check <n> from .monows/proof-policy.json"     the base's n-th check, dropped or edited
  *   "approve removing the version 1 rules from .monows/proof-policy.json"  a version 1 base left with no domain
- * A deleted or renamed file removes every domain. A head that does not parse is refused. The rules of a version 1
- * base are not read, so a version 2 with any domain replaces them without a line. A base without the file, or one
- * that does not parse otherwise, has nothing to compare, so a first policy and a repair pass; approving gates at a
- * base that does not parse stay refused.
+ * A deleted or renamed file removes every domain. A head that does not parse is refused. The rules of a version 1 base are not
+ * read, so a version 2 with any domain replaces them without a line. A base glob the matcher refuses needs no line, the rest of its
+ * domain does. With no file, or no other parse, there is nothing to compare: a first policy and a repair pass; gates there stay refused.
  */
 async function policyWeakening(deps: GuardDeps, base: string, head: string, plans: ChangedPlan[]): Promise<Refusal[]> {
   const baseText = await readBlob(deps, base, POLICY_FILE)
-  const before = baseText === null ? [] : parseProofPolicy(baseText)
+  const before = baseText === null ? [] : parseProofPolicy(baseText, true)
   const headText = await readBlob(deps, head, POLICY_FILE)
   const after = headText === null ? [] : parseProofPolicy(headText)
   if (typeof after === 'string') {
