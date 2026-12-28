@@ -14,7 +14,7 @@ Answer from the record, not the code. The code shows what it does; only its auth
 
 ## Process
 1. **Pin the target** to a file and lines, a symbol or a value. A past decision with no code left → search commit messages and plans for its words.
-2. **Find the commit that introduced it and each later change to it:** `git log -L <start>,<end>:<file>` for lines, `git log -S '<text>'` for a value or a name, `git log --follow -- <file>` for a file. A commit that only moved or reformatted it is not the origin: search again from its parent. A shallow clone hides history → `git fetch --unshallow` when allowed, else say where the history stops.
+2. **Find the commit that introduced it and each later change to it:** `git log -L <start>,<end>:<file>` for lines, `git log -S '<text>'` for a value or a name, `git log --follow -- <file>` for a file. A commit that only moved, named or reformatted it is not the origin: search again from its parent, by value as well as by name. A shallow clone hides history → `git fetch --unshallow` when allowed, else say where the history stops.
 3. **Read each one whole:** the message, the diff, and the PR it came through with its review threads and linked issues (`gh api repos/{owner}/{repo}/commits/{sha}/pulls`). No access to the PRs → say so and go on with Git.
 4. **Trail still thin** → plans in `.monows/plans/` (Log `decision` lines), ADRs, the changelog, research notes. Stop once the question is answered.
 5. **Weigh it.** Quote or closely paraphrase the author. A reason that fits the code but that nobody wrote is an inference. A later change that dropped the first reason wins; say that the code outlived it. Sources that disagree → show both.
