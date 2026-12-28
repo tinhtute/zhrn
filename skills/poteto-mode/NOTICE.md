@@ -7,6 +7,8 @@
 
 `skills/reason/architect` adapts the `architect` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`2f87c85`, v0.15.43, MIT, Copyright 2026 Lauren Tan): trace every system, sketch two shapes, pick by one owner per state and the least a caller must know, and redesign when workarounds repeat; the opening line, the list of what a shape must satisfy and the sketch from caller usage come from `codebase-design` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, Copyright (c) 2026 Matt Pocock; commit not recorded), through the `twice` mode of our `think`; the output is ours.
 
+`skills/tools/deslop` adapts the `deslop` skill from [cursor/plugins `cursor-team-kit/`](https://github.com/cursor/plugins/tree/main/cursor-team-kit) (`b21ab16`, v1.0.0, MIT, Copyright (c) 2026 Cursor): its list of code slop and its rule to keep behavior unchanged; its comment kinds and keep-list adapt the `comment-sicko` agent from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`bf0c7cd`, v0.15.42, MIT, Copyright 2026 Lauren Tan); the scope check, the proof and the output are ours.
+
 `skills/reason/why` adapts the `why` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (`bf0c7cd`, v0.15.42, MIT, Copyright 2026 Lauren Tan): its rule to answer from the record, cite the authors and mark inferences; the steps and the output are ours.
 
 `skills/stages/recall` adapts the `recall` skill from [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) (read at the v0.15.44 tree `e58dd04`; its recall text last changed in `2f87c85`; MIT, Copyright 2026 Lauren Tan); its `state` mode, the transcript path and the `lead (unverified)` rule are ours.
@@ -28,7 +30,7 @@ pstack is pinned at 0.15.51 (`aa9d1df`), read from [cursor/plugins `pstack/`](ht
 | `2f87c85` | cuts the `architect` skill to two paragraphs | adapt | our `architect` keeps all of its rules and adds steps and an output |
 | `2f87c85` | Opus-first routing capped at xhigh | reject | `models.json` stays the model policy |
 | `bf0c7cd` | new default models | reject | `models.json` stays the model policy |
-| `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | we ship no `comment-sicko` or `no-comments`; our `how` already explains with the main agent, so nothing carries over |
+| `bf0c7cd` | edits the `comment-sicko` agent (stops routing to `how`) | reject | our `deslop` takes the agent's keep-list (2026-12-28) but never routes to another skill, so this edit carries nothing over |
 | `bf0c7cd` | cuts the `why` skill to one file | adapt | the `why` skill takes its rule: answer from commits and PR discussions, cite, mark inferences |
 | `e58dd04` | Gemini 4 Neon panel seat | reject | no cross-vendor panel seat (NG5); `arena` keeps our panel |
 | `dd24b67` | Gemini panel seat at `neon-xhigh` | reject | same as `e58dd04`: no cross-vendor seat (NG5) |
@@ -61,6 +63,7 @@ Kinds:
 | skill `arena` | `arena` | rewrite | six steps on `work-swarm.md`, plus an output template | `96d9318` 2026-10-23 |
 | skill `how` | `how` | rewrite | the main agent explains; `scout`s explore only a complex question; theirs spawns an explainer every time | `b3f6075` 2026-11-13 |
 | skill `why` | `why` | rewrite | names the Git and GitHub commands, reads plan decisions when the trail is thin, and has a fixed output; read-only | `61c840e` 2026-12-28 |
+| skill `deslop` | `no-comments` | rename | cleans code as well as comments, edits only lines the diff added, and spawns no agent; the name is from their `cursor-team-kit` | SINCE |
 | skill `architect` | `architect` | rewrite | writes nothing and has a fixed output; replaced the `twice` mode of `think` | `58a865a` 2026-12-28 |
 | skill `retro` | `reflect` | parallel | ours keeps a durable ledger and one gated fix; theirs keeps nothing | `5a25914` 2026-09-25 |
 | skill `recall` | `recall` | rewrite | adapted from pstack 0.15.44 (tree `e58dd04`, recall text from `2f87c85`); adds `recall state`, the Git-and-plan recap that replaced `watzup`, reads Claude Code transcripts, and keeps transcript and source findings `lead (unverified)` until Git confirms them | `0f09ed7` 2026-11-19 |
