@@ -32,7 +32,7 @@ Update zhrn on every machine and in CI before you commit a plan with it: 0.49.0 
 - `models.json` no longer has `judgeProfiles`, and the check skill no longer documents `judge_profile:`. `zhrn plan guard` no longer reads that line: a repository whose own `models.json` lists `judgeProfiles` gets no refusal for a profile outside the list.
 - The `git` skill's `branch-management.md` and `gh-cli-guide.md` references, and the `librarian` skill's `examples.md`.
 - **Breaking:** `think twice` is gone; use `architect`.
-- **Breaking:** the `check` skill no longer holds the multi-model panel; ask for `interrogate` with several models. `zhrn check panel` merges the reports as before.
+- **Breaking:** the `check` skill no longer holds the multi-model panel; ask for `interrogate` with several models. It no longer needs a `full` or high-risk check, and a finding needs a command and its output. `zhrn check panel` merges the reports as before.
 
 ### Changed
 - **Breaking:** every command but `zhrn plan` and `zhrn check formal` now reads its arguments with Effect's command-line package, so help and usage texts are new. A usage error still exits 2; it prints one or more `error:` lines, the usage line and the help command to use, on stderr. What scripts may notice:
