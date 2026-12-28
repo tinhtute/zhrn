@@ -7,6 +7,8 @@ roles: owner owner
 phase: guard
 a: goal 1 yes agent 507a65e552b2140441ec6e9a48f0768d57d50c2d f6435a88daab
 p: guard 1 output,unit,integration,model	cd cli && bun test tests/unit/plan/policy.test.ts tests/unit/plan/covered.test.ts	bash scripts/ci/test-behaviour-list.sh	bash scripts/ci/test-plan-guard.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
+v: guard 1 APPROVED full independent opus 7250ee7c9b6e9a9f1f68acdb02ddfe80adbdbf99 3340e2cf4f5d
+close: 7250ee7c9b6e9a9f1f68acdb02ddfe80adbdbf99
 ---
 # guard-policy-weaken
 
