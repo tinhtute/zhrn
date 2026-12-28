@@ -901,7 +901,7 @@ describe('blockMalformed next runs on a tracked and an untracked plan', () => {
 /** The command after "; next: " of a refusal, run by sh in cwd. */
 function runNext(err: string, cwd: string, env: Record<string, string | undefined> = process.env): number {
   const next = err.slice(err.indexOf('; next: ') + 8).trim()
-  return Bun.spawnSync(['sh', '-c', next], { cwd, env, stdout: 'pipe', stderr: 'pipe' }).exitCode
+  return Bun.spawnSync(['sh', '-c', next], { cwd, env, stdout: 'pipe', stderr: 'pipe' }).exitCode ?? 1
 }
 
 describe('a printed next runs from a subdirectory (N1)', () => {

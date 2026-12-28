@@ -1438,7 +1438,7 @@ export function defaultGuardDeps(ctx: PlanContext): GuardDeps {
   for (const [key, value] of Object.entries(ctx.env)) if (value !== undefined) env[key] = value
   const git = (args: string[], input?: string): GitResult => {
     const result = Bun.spawnSync(['git', ...args], { cwd: ctx.cwd, env, stdin: input === undefined ? 'ignore' : Buffer.from(input), stdout: 'pipe', stderr: 'ignore' })
-    return { code: result.exitCode, stdout: result.stdout.toString() }
+    return { code: result.exitCode ?? 1, stdout: result.stdout.toString() }
   }
   const readFile = (path: string): string | null => {
     try {
