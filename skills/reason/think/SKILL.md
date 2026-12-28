@@ -59,4 +59,4 @@ Next:           [the one concrete step: brainstorm lock / to-plan / work bounded
 
 `evaluate` and `triage` use their reference's format instead. Keep prose short; the block is the answer.
 
-Defer to: `grill` (fuzzy intent), `brainstorm` (lock), `to-plan` (locked plan), `hunt` (errors, regressions), `check` (built code).
+Defer to: `grill` (fuzzy intent), `brainstorm` (lock), `to-plan` (locked plan), `hunt` (errors, regressions), `why` (why existing code is the way it is), `check` (built code).
