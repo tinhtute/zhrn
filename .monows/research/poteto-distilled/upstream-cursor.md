@@ -25,3 +25,4 @@ One row per upstream commit this repository has read, with the verdict it got. `
 | cursor/plugins `pstack/` | `aa9d1df` | 2026-12-07 | v0.15.51 (the pin): `create-verification-skill`; `/no-prose` and eval playbook controls | adapt | `.claude/skills/verify-zhrn` adapts the skill; `/no-prose` and the eval controls are rejected: no eval playbook, no cross-vendor judge |
 | cursor/plugins `pstack/` | `c49b37a` | 2026-12-14 | `create-verification-skill` as a generator | adapt | `skills/tools/create-verify` create mode; the owner reversed the no-generator half of `aa9d1df` |
 | cursor/plugins `pstack/` | `6714489` | 2026-12-14 | `maintain-verification-skill` | adapt | `skills/tools/create-verify` maintain mode; proven corrections stay uncommitted instead of a PR |
+| cursor/plugins `cursor-team-kit/` | `b21ab16` | 2026-12-28 | v1.0.0: `deslop` skill | adapt | `skills/tools/deslop`: its list of code slop and its behavior rule; the scope check and the proof are ours |
