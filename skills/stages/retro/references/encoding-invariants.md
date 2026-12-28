@@ -22,9 +22,22 @@ sits on no rung. Example: the auto-merge rule under Unattended Shipping in
 
 A rule climbs from text toward proof, never the reverse: once a rung enforces
 it, the text only points at that check.
-**Encode lessons in structure:** a rule that has arrived as advice twice
-and still has no script enforcing it is a defect: encode it with the steps
-below, or record why no rung can hold it.
+**Encode lessons in structure:** a mistake seen at least twice, in one session
+or across several, or a rule that has arrived as advice twice, is a defect of
+the structure. Block it at the first level below that can hold it, and say for
+each level above the chosen one why it did not fit. The levels are the rungs
+above seen from the fix, in the same order, not a second ranking:
+
+| Level | The fix | Rung |
+| --- | --- | --- |
+| 1. architecture | change the code shape so the mistake has no place to happen: one owner, one store, one entry point | Proof |
+| 2. types | make the wrong value or call fail the typecheck | Proof |
+| 3. lint or CI check | a static check that reads its whole scope and refuses the pattern, or a hook that sees every such action and refuses the wrong one | Proof, for what passes through it |
+| 4. test | run the code against the mistake; a CI job that runs cases is this level | Model, then Property, then Example |
+| 5. docs | a line a reviewer or an agent reads | Judge when a review applies it, otherwise none |
+
+A reason names what the level cannot express or cover here; "more work" alone
+is none.
 
 The rungs say how much a pass covers. Enforcement reach in § 5 says where a
 check runs (local, hook, CI, branch protection); declare both separately.
@@ -68,6 +81,12 @@ action. Avoid bare `validation failed`.
 
 A green suite with no exercised violation does not prove the guard can detect
 recurrence.
+
+For a mistake that already happened, the negative proof replays a real
+occurrence: the code, input or command from that commit or session, cited. At
+levels 1 and 2 it no longer compiles or has no way to be written. An invented
+fixture may be added, not substituted; when no occurrence can be recovered,
+report that as a gap. Level 5 has nothing that fails: say so, and claim no check.
 ## 5. Discover And Report Enforcement Reach
 Reach says where a check runs and what can refuse a violation; it is separate
 from the rung. Do not install hooks, choose a CI provider, or mutate branch
@@ -87,5 +106,5 @@ command `[CI]` or `[local]` with this reach.
 1. accepted authority and encoded scope
 2. validation owner and smallest check added
 3. positive and negative proof with observed results
-4. the rung, then local, hook, CI, and branch-protection reach separately
+4. the level and why each higher one did not fit (repeated mistakes), the rung, then local, hook, CI, and branch-protection reach separately
 5. gaps, exceptions, and unverified external enforcement
