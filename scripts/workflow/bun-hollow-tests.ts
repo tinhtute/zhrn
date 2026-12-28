@@ -10,7 +10,7 @@
 // A bare expect(x), an uncalled expect(x).toBe, a helper call, or a callback
 // passed by name does not count. Files are parsed with the TypeScript compiler:
 // the classic API (typescript <= 6, createSourceFile) when the package exports
-// it, else the TypeScript 7 API under typescript/unstable/* (its sync client
+// it, else the async API of TypeScript 7.1 or later (its sync client
 // needs Node's stdout._handle and fails under Bun 1.4, so the async one).
 //
 // Usage:
@@ -183,10 +183,10 @@ async function parseAll(sources: Source[], roots: string[]): Promise<{ results: 
   }
   let api: any, ast: any;
   try {
-    api = await import(Bun.resolveSync("typescript/unstable/async", root));
-    ast = await import(Bun.resolveSync("typescript/unstable/ast", root));
+    api = await import(Bun.resolveSync("typescript/async", root));
+    ast = await import(Bun.resolveSync("typescript/ast", root));
   } catch (e) {
-    die("typescript at " + root + " has neither createSourceFile nor typescript/unstable/async: " + e);
+    die("typescript at " + root + " has neither createSourceFile nor typescript/async (7.1 or later): " + e);
   }
   const dir = mkdtempSync(join(tmpdir(), "bun-hollow-"));
   try {
@@ -198,17 +198,17 @@ async function parseAll(sources: Source[], roots: string[]): Promise<{ results: 
     }));
     const client = new api.API({ cwd: dir });
     try {
-      const snap = await client.updateSnapshot({ openProjects: [join(dir, "tsconfig.json")] });
+      const snap = await client.createSnapshot({ openProjects: [join(dir, "tsconfig.json")] });
       const program = snap.getProjects()[0]?.program;
-      if (!program) die("typescript unstable API opened no project");
+      if (!program) die("typescript async API opened no project");
       const results: Found[][] = [];
       for (let i = 0; i < sources.length; i++) {
         const sf = await program.getSourceFile(join(dir, names[i]));
-        if (!sf) die("typescript unstable API returned no source file for " + sources[i].label);
+        if (!sf) die("typescript async API returned no source file for " + sources[i].label);
         results.push(analyze(sf, sources[i].text, ast.SyntaxKind));
       }
       const version = JSON.parse(readFileSync(Bun.resolveSync("typescript/package.json", root), "utf8")).version;
-      return { results, via: "typescript " + version + " (unstable async API)" };
+      return { results, via: "typescript " + version + " (async API)" };
     } finally {
       await client.close();
     }
