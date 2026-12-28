@@ -42,7 +42,7 @@ Load from `think` step 5, or for `think lens <name>`. Each lens is a question wi
 - A **deep** module hides a lot behind a small interface; a **shallow** one's interface is nearly as complex as its body.
 - The interface is the test surface: if you must test past it, the module is the wrong shape.
 - One adapter is a hypothetical seam; two adapters is a real one. Do not add a seam unless something actually varies across it.
-- Output: the proposed interface in a few lines, what it hides, and where the seam sits. For competing shapes, switch to `twice`.
+- Output: the proposed interface in a few lines, what it hides, and where the seam sits. For competing shapes, use `architect`.
 
 **entity-delta** — What durable things does this add or remove? (settings, flags, env vars, commands, services, routes, schemas, dependencies, public APIs, long-lived helpers)
 - Output: `Entity delta: +N / -N`, each addition with its distinct user need, owner, and why changing an existing default cannot achieve the same. +0 is the preferred outcome.
