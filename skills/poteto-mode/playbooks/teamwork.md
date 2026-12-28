@@ -40,6 +40,7 @@ Rules for the whole run:
 3. `work full`: brief the next ready units, within the width cap.
 4. `check full`: per PR, a fresh verifier reads the diff at its head SHA.
 5. `git`: land through [shipping.md § Land](shipping.md#land); the owner gets what Land leaves.
-6. `retro`: list each review and step that changed nothing. Two programs in a row → propose removing it; the owner decides.
+6. `handoff`: once every unit has landed, close the plan after a clean final check, and push the close as you push the Log.
+7. `retro`: list each review and step that changed nothing. Two programs in a row → propose removing it; the owner decides.
 
 Reply: what landed against the goal, each PR's live state and verdict SHA, what was dropped and why, and the decisions waiting on the owner.
