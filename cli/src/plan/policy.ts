@@ -45,8 +45,8 @@ function keyProblem(value: Record<string, unknown>, keys: string[]): string | nu
   return absent === undefined ? null : 'no ' + absent
 }
 
-/** The domains of a policy text, or why it does not parse. */
-export function parseProofPolicy(text: string): PolicyDomain[] | string {
+/** The domains of a policy text, or why it does not parse. `dropGlobs` leaves out a glob the matcher refuses and keeps its domain: for comparing, never for matching. */
+export function parseProofPolicy(text: string, dropGlobs = false): PolicyDomain[] | string {
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
@@ -61,7 +61,7 @@ export function parseProofPolicy(text: string): PolicyDomain[] | string {
   if (!Array.isArray(parsed['domains'])) return 'domains is not a list'
   const domains: PolicyDomain[] = []
   for (const [i, raw] of (parsed['domains'] as unknown[]).entries()) {
-    const domain = parseDomain(raw)
+    const domain = parseDomain(raw, dropGlobs)
     if (typeof domain === 'string') return 'domains[' + i + ']: ' + domain
     if (domains.some((d) => d.name === domain.name)) return 'domains[' + i + ']: name ' + domain.name + ' is used twice'
     domains.push(domain)
@@ -69,18 +69,20 @@ export function parseProofPolicy(text: string): PolicyDomain[] | string {
   return domains
 }
 
-function parseDomain(raw: unknown): PolicyDomain | string {
+function parseDomain(raw: unknown, dropGlobs: boolean): PolicyDomain | string {
   if (!isObject(raw)) return 'not an object'
   const keys = keyProblem(raw, ['name', 'globs', 'class', 'checks'])
   if (keys !== null) return keys
   const { name, globs, class: cls, checks } = raw
   if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(name)) return 'name must match [a-z0-9][a-z0-9-]*'
   if (!isTextList(globs)) return 'globs is not a list of one or more non-empty strings'
+  const read: string[] = []
   for (const glob of globs) {
     try {
       globMatches(glob, POLICY_FILE)
+      read.push(glob)
     } catch (e) {
-      return 'glob ' + glob + ': ' + (e instanceof Error ? e.message : String(e))
+      if (!dropGlobs) return 'glob ' + glob + ': ' + (e instanceof Error ? e.message : String(e))
     }
   }
   const known = PROOF_CLASSES.find((c) => c === cls)
@@ -92,7 +94,7 @@ function parseDomain(raw: unknown): PolicyDomain | string {
   const held = new Set(checks.flatMap((c) => [...wrapperExpects(c)]))
   if (!held.has('pass')) return 'checks lacks a zhrn check formal --expect pass command'
   if (!held.has('violation')) return 'checks lacks a zhrn check formal --expect violation command (with --violation-exit or --violation-match)'
-  return { name, globs, class: known, checks }
+  return { name, globs: read, class: known, checks }
 }
 
 function isTextList(value: unknown): value is string[] {
@@ -137,8 +139,7 @@ const undated = (check: string): string => {
 
 /**
  * What `after` takes away from the domains of `before`, matched by name: the domain, a glob, its class (when it
- * moves earlier in PROOF_CLASSES) or a check, by its place in the base's list from 1. `was` is that check's text.
- * A new digest is no loss (undated).
+ * moves earlier in PROOF_CLASSES) or a check, by its place in the base's list from 1. `was` is that check's text; a new digest is no loss (undated).
  */
 export function policyLosses(before: PolicyDomain[], after: PolicyDomain[]): { part: string; was?: string }[] {
   return before.flatMap((old) => {
