@@ -1,13 +1,13 @@
-import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { executeTransaction, type Operation } from '../transaction/plan'
-import { agentsBlockOf, AgentsMarkerError, applyAgentsBlock, canonicalAgentsBlock, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, orphanBeginLine, sha256 } from '../projection/documents'
+import { agentsBlockOf, AgentsMarkerError, applyAgentsBlock, canonicalAgentsBlock, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, orphanBeginLine, sameBytes, sha256 } from '../projection/documents'
 import { loadBaseManifest, serializeBaseManifest } from './manifest'
 import { KIND_FILE, KIND_GITIGNORE, loadOwnershipWithLegacySeed, ORIGIN_CREATED, ORIGIN_PREEXISTING } from './ownership'
 import { AGENTS_TARGET, assertDistinctOriginalNames, GITIGNORE_TARGET, MANIFEST_FILE, OWNERSHIP_FILE, PROJECT_TARGET, TOOL_NAME, WORKFLOW_TARGET } from './paths'
-import { captureOriginalOperations, decideOrigins, hasOriginal, managedOriginalPaths, originalDestination } from './install'
+import { captureOriginalOperations, decideOrigins, fileOperation, hasOriginal, managedOriginalPaths, originalDestination, readIfExists } from './install'
 import { assertMigratable, LegacyStateError, migrateAgentsText, migrateGitignore, pruneLegacyState, relocateOperations } from './legacy'
-import { planRetirement, retiredLegacyPaths } from './retirement'
+import { hasLinkedComponent, planRetirement, retiredLegacyPaths } from './retirement'
 import { register } from './registry'
 import { assertNoForeignHooks, hasRecordedHooks, isZhrnHook, PLAN_HOOKS, probeGit, recordHookHashes, writeHooks, type GitWiring, type HookHashes } from './consumer'
 
@@ -26,41 +26,10 @@ export interface UpdateResult {
   readonly operationsApplied: number
 }
 
-function bytes(content: string): Uint8Array {
-  return new TextEncoder().encode(content)
-}
-
-function readIfExists(root: string, path: string): Uint8Array | undefined {
-  const absolute = join(root, path)
-  return existsSync(absolute) ? readFileSync(absolute) : undefined
-}
-
-function stateWriteFromBytes(path: string, content: string, sourceBytes: Uint8Array): Operation {
-  return { type: 'write', path, content, expectedSha256: sha256(sourceBytes) }
-}
-
-function stateWrite(path: string, content: string, root: string): Operation {
-  const absolute = join(root, path)
-  if (!existsSync(absolute)) return { type: 'write', path, content, expectAbsent: true }
-  return { type: 'write', path, content, expectedSha256: sha256(readFileSync(absolute)) }
-}
-
 function simpleDiff(fromLabel: string, toLabel: string, from: string, to: string): string {
   const removed = from.split('\n').filter(Boolean).map((line) => `-${line}`).join('\n')
   const added = to.split('\n').filter(Boolean).map((line) => `+${line}`).join('\n')
   return `--- ${fromLabel}\n+++ ${toLabel}\n${removed}\n${added}\n`
-}
-
-function isSymlink(root: string, path: string): boolean {
-  const parts = path.split('/')
-  for (let index = 1; index <= parts.length; index++) {
-    try {
-      if (lstatSync(join(root, ...parts.slice(0, index))).isSymbolicLink()) return true
-    } catch {
-      return false
-    }
-  }
-  return false
 }
 
 export function updateProject(inputRoot: string, version = '0.0.0-dev', force = false): UpdateResult {
@@ -84,7 +53,7 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
 
   const previous = loadBaseManifest(root)
   const wantedBlock = canonicalAgentsBlock(embeddedAgentsBody)
-  if (isSymlink(root, AGENTS_TARGET)) {
+  if (hasLinkedComponent(root, AGENTS_TARGET)) {
     output += `refused    ${AGENTS_TARGET}: managed path is a symlink; remove it or restore a regular file. Nothing was written.\n`
     throw new UpdateError(`${AGENTS_TARGET} is a symlink`, output)
   }
@@ -110,7 +79,7 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   const currentBlock = agentsCurrentText === undefined ? undefined : agentsBlockOf(agentsCurrentText)?.replaceAll('\r\n', '\n')
   const recordedBlock = agentsMigrated?.legacyBlock?.replaceAll('\r\n', '\n') ?? currentBlock
   const recordedAgentsHash = previous.files.get(AGENTS_TARGET)
-  if (!force && currentBlock !== undefined && recordedBlock !== undefined && recordedAgentsHash !== undefined && currentBlock !== wantedBlock && sha256(bytes(recordedBlock)) !== recordedAgentsHash) {
+  if (!force && currentBlock !== undefined && recordedBlock !== undefined && recordedAgentsHash !== undefined && currentBlock !== wantedBlock && sha256(recordedBlock) !== recordedAgentsHash) {
     output += `refused    ${AGENTS_TARGET}: the marked block was edited since ${TOOL_NAME} last wrote it\n\n`
     output += simpleDiff(`${AGENTS_TARGET} (on disk)`, `${AGENTS_TARGET} (this ${TOOL_NAME})`, currentBlock, wantedBlock)
     output += '\nMove local text outside the markers, or rerun with --force to replace the block. Nothing was written.\n'
@@ -120,13 +89,12 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   const gitignoreBytes = readIfExists(root, GITIGNORE_TARGET)
   const gitignoreCurrentText = gitignoreBytes === undefined ? undefined : decodeManaged(GITIGNORE_TARGET, gitignoreBytes)
 
-  const currentBase = loadBaseManifest(root)
-  const ledger = loadOwnershipWithLegacySeed(root, [WORKFLOW_TARGET, PROJECT_TARGET, ...retiredLegacyPaths], currentBase.files)
+  const ledger = loadOwnershipWithLegacySeed(root, [WORKFLOW_TARGET, PROJECT_TARGET, ...retiredLegacyPaths], previous.files)
   const gitignoreMigrated = migrateGitignore(gitignoreCurrentText, ledger)
   const workflowBytes = readIfExists(root, WORKFLOW_TARGET)
-  const workflowCurrent = !isSymlink(root, WORKFLOW_TARGET) && workflowBytes !== undefined && Buffer.compare(Buffer.from(workflowBytes), Buffer.from(bytes(embeddedWorkflow))) === 0
+  const workflowCurrent = !hasLinkedComponent(root, WORKFLOW_TARGET) && workflowBytes !== undefined && sameBytes(workflowBytes, embeddedWorkflow)
   // No row for WORKFLOW.md: the files are the consumer's, so their origins and bytes are saved as install saves them.
-  const unmanaged = !currentBase.files.has(WORKFLOW_TARGET)
+  const unmanaged = !previous.files.has(WORKFLOW_TARGET)
   const saves: Operation[] = []
   if (unmanaged) {
     const taken = hasOriginal(root, WORKFLOW_TARGET)
@@ -149,47 +117,47 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
     ? { wiring: probed, recorded: assertNoForeignHooks(root, probed) }
     : undefined
   if (hooks !== undefined) recordHookHashes(ledger)
-  const retirement = planRetirement(root, currentBase.files, ledger)
+  const retirement = planRetirement(root, previous.files, ledger)
   const operations: Operation[] = [...saves, ...retirement.operations]
   const files = new Map(retirement.baseFiles)
   const planned: Array<[string, string]> = []
 
   if (!workflowCurrent) {
-    operations.push(stateWrite(WORKFLOW_TARGET, embeddedWorkflow, root))
+    operations.push(fileOperation(WORKFLOW_TARGET, embeddedWorkflow, workflowBytes))
     planned.push(unmanaged && workflowBytes !== undefined ? [`${WORKFLOW_TARGET} (the old file is saved; uninstall gives it back)`, 'replaced'] : [WORKFLOW_TARGET, 'refreshed'])
   } else if (force) {
-    operations.push(stateWrite(WORKFLOW_TARGET, embeddedWorkflow, root))
+    operations.push(fileOperation(WORKFLOW_TARGET, embeddedWorkflow, workflowBytes))
     planned.push([`${WORKFLOW_TARGET} (--force; bytes unchanged)`, 'rewritten'])
   }
-  files.set(WORKFLOW_TARGET, sha256(bytes(embeddedWorkflow)))
+  files.set(WORKFLOW_TARGET, sha256(embeddedWorkflow))
 
   if (!existsSync(join(root, PROJECT_TARGET))) {
     operations.push({ type: 'write', path: PROJECT_TARGET, content: embeddedProjectTemplate, expectAbsent: true })
-    files.set(PROJECT_TARGET, sha256(bytes(embeddedProjectTemplate)))
+    files.set(PROJECT_TARGET, sha256(embeddedProjectTemplate))
     planned.push([PROJECT_TARGET, 'installed'])
   } else if (unmanaged && !files.has(PROJECT_TARGET)) {
-    files.set(PROJECT_TARGET, sha256(bytes(embeddedProjectTemplate)))
+    files.set(PROJECT_TARGET, sha256(embeddedProjectTemplate))
   }
 
   if (agentsCurrentText !== undefined) {
     const applied = applyAgentsBlock(agentsCurrentText, embeddedAgentsBody)
     if (applied.content !== agentsRawText) {
-      operations.push(stateWriteFromBytes(AGENTS_TARGET, applied.content, agentsCurrentBytes as Uint8Array))
+      operations.push(fileOperation(AGENTS_TARGET, applied.content, agentsCurrentBytes))
       planned.push([AGENTS_TARGET, currentBlock === undefined ? 'block appended' : agentsMigrated?.legacyBlock === undefined ? 'block refreshed' : 'block renamed'])
     }
-    files.set(AGENTS_TARGET, sha256(bytes(wantedBlock)))
+    files.set(AGENTS_TARGET, sha256(wantedBlock))
   }
 
   if (gitignoreCurrentText !== undefined && gitignoreMigrated !== undefined) {
     const next = ensureLines(gitignoreMigrated, gitignoreWants)
     if (next !== gitignoreCurrentText) {
-      operations.push(stateWriteFromBytes(GITIGNORE_TARGET, next, gitignoreBytes as Uint8Array))
+      operations.push(fileOperation(GITIGNORE_TARGET, next, gitignoreBytes))
       planned.push([GITIGNORE_TARGET, '+ ignore entries re-asserted'])
     }
   }
 
-  operations.push(stateWrite(OWNERSHIP_FILE, retirement.ledger.serialize(), root))
-  operations.push(stateWrite(MANIFEST_FILE, serializeBaseManifest(version, new Date().toISOString(), files), root))
+  operations.push(fileOperation(OWNERSHIP_FILE, retirement.ledger.serialize(), readIfExists(root, OWNERSHIP_FILE)))
+  operations.push(fileOperation(MANIFEST_FILE, serializeBaseManifest(version, new Date().toISOString(), files), readIfExists(root, MANIFEST_FILE)))
 
   const result = executeTransaction(root, relocateOperations(root, operations))
   pruneLegacyState(root)

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createHash } from 'node:crypto'
+import { containsLine, sha256 } from '../projection/documents'
 import { GITIGNORE_TARGET, originalFileNames, ORIGINAL_DIR, OWNERSHIP_FILE } from './paths'
 import { LEGACY_GITIGNORE_WANTS, statePath } from './legacy'
 
@@ -16,20 +16,12 @@ function key(kind: string, name: string): string {
   return `${kind}\t${name}`
 }
 
-function sha256(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
-
 function readOriginal(root: string, path: string): Uint8Array | undefined {
   for (const name of originalFileNames(path)) {
     const candidate = statePath(root, `${ORIGINAL_DIR}/${name}`)
     if (existsSync(candidate)) return readFileSync(candidate)
   }
   return undefined
-}
-
-function containsLine(blob: string, want: string): boolean {
-  return blob.split('\n').some((line) => line.trim() === want.trim())
 }
 
 export function decodeUtf8Fatal(path: string, bytesValue: Uint8Array): string {

@@ -1,8 +1,8 @@
 // The pre-rename (v0.40.x and older) layout. Only this module spells its names;
 // every caller migrates or cleans it, never writes it.
-import { createHash } from 'node:crypto'
 import { lstatSync, readdirSync, readFileSync, rmdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { sha256 } from '../projection/documents'
 import type { Operation } from '../transaction/plan'
 import { BLOCK_BEGIN, BLOCK_END, GITIGNORE_MARKER, LOCK_DIR, RECOVERY_DIR, STATE_DIR, STATE_IGNORE_LINE, TOOL_NAME } from './paths'
 import { KIND_GITIGNORE, ORIGIN_CREATED, ORIGIN_PREEXISTING, type OwnershipLedger } from './ownership'
@@ -168,10 +168,6 @@ export function migrateGitignore(text: string | undefined, ledger: OwnershipLedg
     }
   }
   return rows === undefined ? undefined : rows.join('\n')
-}
-
-function sha256(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
 }
 
 function legacyFiles(root: string, relative: string, found: string[]): void {

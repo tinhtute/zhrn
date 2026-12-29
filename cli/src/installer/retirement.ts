@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Operation } from '../transaction/plan'
-import { sha256 } from '../projection/documents'
+import { sameBytes, sha256 } from '../projection/documents'
 import { KIND_FILE, ORIGIN_CREATED, ORIGIN_PREEXISTING, OwnershipLedger } from './ownership'
 import { originalFileNames, ORIGINAL_DIR, PLAYBOOK_DIR_TGT } from './paths'
 import { statePath } from './legacy'
@@ -29,24 +29,24 @@ interface OriginalEvidence {
   readonly conflicting: boolean
 }
 
-function readOriginal(root: string, path: string): OriginalEvidence {
-  const found: { bytes: Uint8Array; relativePath: string }[] = []
-  for (const name of originalFileNames(path)) {
-    const relativePath = `${ORIGINAL_DIR}/${name}`
-    const absolute = statePath(root, relativePath)
-    if (existsSync(absolute)) found.push({ bytes: readFileSync(absolute), relativePath })
-  }
-  if (found.length === 0) return { bytes: undefined, paths: [], conflicting: false }
-  const first = found[0] as { bytes: Uint8Array; relativePath: string }
-  const conflicting = found.some((entry) => !same(first.bytes, entry.bytes))
-  return {
-    bytes: conflicting ? undefined : first.bytes,
-    paths: found.map((entry) => entry.relativePath),
-    conflicting,
-  }
+function readState(root: string, path: string): Uint8Array | undefined {
+  const absolute = statePath(root, path)
+  return existsSync(absolute) ? readFileSync(absolute) : undefined
 }
 
-function hasLinkedComponent(root: string, relative: string): boolean {
+/** Every saved original of a path. Two that differ are a conflict, and neither is used. */
+export function readOriginal(root: string, path: string, read = readState): OriginalEvidence {
+  const found = originalFileNames(path).flatMap((name) => {
+    const relativePath = `${ORIGINAL_DIR}/${name}`
+    const bytes = read(root, relativePath)
+    return bytes === undefined ? [] : [{ bytes, relativePath }]
+  })
+  const first = found[0]?.bytes
+  const conflicting = first !== undefined && found.some((entry) => !sameBytes(first, entry.bytes))
+  return { bytes: conflicting ? undefined : first, paths: found.map((entry) => entry.relativePath), conflicting }
+}
+
+export function hasLinkedComponent(root: string, relative: string): boolean {
   const parts = relative.split('/')
   for (let index = 1; index <= parts.length; index += 1) {
     try {
@@ -56,10 +56,6 @@ function hasLinkedComponent(root: string, relative: string): boolean {
     }
   }
   return false
-}
-
-function same(left: Uint8Array, right: Uint8Array): boolean {
-  return Buffer.compare(Buffer.from(left), Buffer.from(right)) === 0
 }
 
 export interface RetirementPlan {

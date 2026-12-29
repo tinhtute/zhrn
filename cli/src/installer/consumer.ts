@@ -46,7 +46,8 @@ function git(root: string, args: string[]): { status: number; stdout: string; st
   return { status: result.status ?? 1, stdout: result.stdout, stderr: result.stderr }
 }
 
-function lexicalExists(path: string): boolean {
+/** Throws on any error but an absent path. */
+export function lexicalExists(path: string): boolean {
   try {
     lstatSync(path)
     return true
@@ -272,7 +273,7 @@ export function hasRecordedHooks(ledger: OwnershipLedger): boolean {
 
 // Records the hash of every hook install is about to write.
 export function recordHookHashes(ledger: OwnershipLedger): void {
-  for (const name of PLAN_HOOKS) ledger.set(KIND_HOOK, name, sha256(new TextEncoder().encode(hookScript(name))))
+  for (const name of PLAN_HOOKS) ledger.set(KIND_HOOK, name, sha256(hookScript(name)))
 }
 
 export function forgetHookHashes(ledger: OwnershipLedger): void {
@@ -286,7 +287,7 @@ function hookState(name: PlanHook, content: string | undefined, recorded: HookHa
   if (content === undefined) return 'absent'
   if (!isZhrnHook(content)) return 'foreign'
   if (content === hookScript(name)) return 'managed'
-  return recorded.get(name)?.has(sha256(new TextEncoder().encode(content))) === true ? 'managed' : 'edited'
+  return recorded.get(name)?.has(sha256(content)) === true ? 'managed' : 'edited'
 }
 
 // Hook slots that carry the marker but not this zhrn's bytes: an older template or an edited hook.
@@ -442,7 +443,7 @@ export function attributeInstallOperations(root: string, ledger: OwnershipLedger
   if (readOriginalAttributes(root) === undefined) {
     operations.push({ type: 'copy', source: GITATTRIBUTES_TARGET, destination: attributesOriginalPath(), expectAbsent: true })
   }
-  operations.push({ type: 'write', path: GITATTRIBUTES_TARGET, content: next, expectedSha256: sha256(new TextEncoder().encode(current)) })
+  operations.push({ type: 'write', path: GITATTRIBUTES_TARGET, content: next, expectedSha256: sha256(current) })
   return { operations, output: `updated    ${GITATTRIBUTES_TARGET} (+${PLAN_ATTRIBUTE_LINE})\n` }
 }
 
@@ -479,7 +480,7 @@ export function attributeUninstallOperations(root: string, ledger: OwnershipLedg
   if (original !== undefined) operations.push({ type: 'remove', path: original.path, expectedSha256: sha256(original.bytes) })
   const current = readText(root, GITATTRIBUTES_TARGET)
   if (current === undefined || lineOrigin !== ORIGIN_CREATED || !containsLine(current, PLAN_ATTRIBUTE_LINE)) return { operations, output: '' }
-  const expectedSha256 = sha256(new TextEncoder().encode(current))
+  const expectedSha256 = sha256(current)
   const cleaned = dropLine(current, PLAN_ATTRIBUTE_LINE)
   if (cleaned.trim().length === 0 && fileOrigin === ORIGIN_CREATED) {
     operations.push({ type: 'remove', path: GITATTRIBUTES_TARGET, expectedSha256 })

@@ -49,7 +49,7 @@ jobs:
           zhrn plan guard --range "$base..$PR_HEAD"
 `
 
-const TEMPLATE_HASH = sha256(new TextEncoder().encode(CI_TEMPLATE))
+const TEMPLATE_HASH = sha256(CI_TEMPLATE)
 
 function current(root: string): Uint8Array | undefined {
   const path = join(root, CI_TEMPLATE_TARGET)
