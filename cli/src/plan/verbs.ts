@@ -171,6 +171,10 @@ function parseFlags(args: string[], allowed: string[], repeatable: string[] = []
   return { positional, flags }
 }
 
+function noArgs(rest: string[], verb: VerbName): void {
+  if (rest.length > 0) throw new Usage(`zhrn plan ${verb} takes no arguments besides --plan`)
+}
+
 function one(flags: Map<string, string[]>, flag: string): string {
   const v = flags.get(flag)?.[0]
   if (v === undefined) throw new Usage(`${flag} is required`)
@@ -662,8 +666,7 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   const mode: Mode = oneOf(MODES, flags.get('--mode')?.[0], '--mode')
   const judge: Judge = oneOf(JUDGES, flags.get('--judge')?.[0], '--judge')
   const judgeModel = one(flags, '--judge-model')
-  const shaArg = flags.get('--sha')?.[0]
-  if (shaArg !== undefined && !FULL_SHA.test(shaArg)) throw new Usage('--sha must be 40 or 64 lowercase hex characters')
+  const shaArg = flags.has('--sha') ? shaFlag(flags) : undefined
   const { block, p } = plan
   refuseEnded(block, p)
   const { name: phase, after, set, status } = phaseOf(plan, positional[0], 'gate')
@@ -677,10 +680,10 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))
   if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))
   const judgedSha = await commitId(plan, deps, 'gate', shaArg)
-  const code = append(plan, { kind: 'v', phase, seq: nextSeq(block, 'v', phase), verdict, mode, judge, judgeModel, judgedSha, proofHash: proofSetHash(set) })
-  const checked = code === EXIT.OK ? olderCheck(plan.root, judgeModel) : null
+  append(plan, { kind: 'v', phase, seq: nextSeq(block, 'v', phase), verdict, mode, judge, judgeModel, judgedSha, proofHash: proofSetHash(set) })
+  const checked = olderCheck(plan.root, judgeModel)
   if (checked !== null) ctx.stderr(`note: the agent instructions were last checked on ${checked}, ${judgeModel} is newer; audit them, then update checkedOn in models.json\n`)
-  return code
+  return EXIT.OK
 }
 
 /** The model of the same family in models.json's checkedOn when judge names a newer version of it, else null: a reminder, so any doubt is silence. */
@@ -727,7 +730,7 @@ function refuseUnjudged(plan: Loaded): void {
 }
 
 async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
-  if (rest.length > 0) throw new Usage('zhrn plan close takes no arguments besides --plan')
+  noArgs(rest, 'close')
   const { block, p } = plan
   refuseEnded(block, p)
   refuseUnjudged(plan)
@@ -777,7 +780,7 @@ function writeLog(plan: Loaded, entry: string, noLog: Refusal, block?: Block): v
 
 /** base: write the block's one base line from the Log baselines and record that derivation in ## Log. */
 function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
-  if (rest.length > 0) throw new Usage('zhrn plan base takes no arguments besides --plan')
+  noArgs(rest, 'base')
   const { block, p } = plan
   refuseEnded(block, p)
   refuseNoPhases(plan)
@@ -1190,14 +1193,14 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
       const plan = read(sel, ctx)
       switch (verb) {
         case 'next':
-          if (rest.length > 0) throw new Usage('zhrn plan next takes no arguments besides --plan')
+          noArgs(rest, 'next')
           let line = planNext(plan, plan.block.lane)
           // Only a line that suggests a same-session verdict pays for git and the guard.
           if (line.includes('--judge same-session') && (await raisedBy(ctx)) !== null) line = planNext(plan, 'high-risk')
           ctx.stdout(line)
           return EXIT.OK
         case 'status':
-          if (rest.length > 0) throw new Usage('zhrn plan status takes no arguments besides --plan')
+          noArgs(rest, 'status')
           ctx.stdout(statusText(plan))
           return EXIT.OK
         case 'gate':
@@ -1242,7 +1245,7 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
  * original bytes, untouched even where they are not UTF-8 (R12).
  */
 function runMigrate(sel: Selected, rest: string[], ctx: PlanContext, migrate: NonNullable<VerbDeps['migrate']>): number {
-  if (rest.length > 0) throw new Usage('zhrn plan migrate takes no arguments besides --plan')
+  noArgs(rest, 'migrate')
   const raw = readFileSync(sel.path)
   const existing = readPlan(raw.toString('latin1'))
   if (existing.ok) return refuse(ctx, REFUSALS.alreadyMigrated(sel.p))
