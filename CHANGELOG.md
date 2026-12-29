@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.50.2 — 2026-12-29
+
+Two fixes to how path globs are read. Repeated code in the installer and the plan guard is now shared, with no change in what the commands do.
 
 ### Fixed
 - `zhrn check risk` refuses an unsupported glob in the Always-review or Review-exempt list on every run. Before, it said nothing when an earlier glob already matched every changed path.
