@@ -1,6 +1,7 @@
 Set up this project with zstack following https://github.com/tinhtute/zstack.
 Detect the current AI host and inspect the existing environment.
-Install or update the zstack-cli first, then the complete skill collection.
+Install or update `zstack-cli` first. If `zhrn` is installed, follow "Upgrade from zhrn" in the README.
+Install the full skill collection for the detected host.
 When updating from 0.49.0, follow "Upgrade from 0.49.0" in the README.
 Set up Poteto, its playbooks and supported agent templates.
 Run the onboard skill to configure this repository.
