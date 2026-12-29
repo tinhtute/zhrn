@@ -1,7 +1,6 @@
 # poteto-distilled research
 
 - `analysis.md`: `DeaglePC/poteto-distilled` read against zhrn at `cli/v0.46.3`.
-- `HANDOFF-PROMPT.md`: the handoff that started the four `distilled-*` plans.
 - `upstream-cursor.md`: the upstream ledger, one row per upstream commit read, with its verdict. `skills/poteto-mode/NOTICE.md` stays the pin.
 
 ## Reading upstream
