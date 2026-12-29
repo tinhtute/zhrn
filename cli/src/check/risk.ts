@@ -133,6 +133,8 @@ export function riskFacts(baseRef: string, sha: string): string {
   const lists = pathLists(agents.ok ? agents.out : '')
   const globs = [...BUILT_IN, ...lists['Always-review']]
   const exempt = lists['Review-exempt']
+  // Each glob once, so a refused one throws even when no changed path gets as far as it.
+  for (const g of [...globs, ...exempt]) globMatches(g, '')
 
   const range = `${baseRef}...${sha}`
   // An index file that does not exist: with an index loaded, git may read a clean checked-out
