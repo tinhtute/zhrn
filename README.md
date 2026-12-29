@@ -56,9 +56,10 @@ moves to `.zhrn/` on the first update.
    refuses the plans the new skills write.
 2. Then update the skills and agents, and run `zhrn update` in each repo. A repo
    without zhrn's git hooks needs `zhrn install` once.
-3. The router stays `/poteto` (0.50.0 to 0.50.2 called it `/poteto-mode`), but
-   other skills, playbooks and one agent have new names. The old names are gone,
-   but the word "autopilot" still works.
+3. The router stays `/poteto`, but other skills, playbooks and one agent have
+   new names. The old names are gone, but the word "autopilot" still works.
+   Coming from 0.50.0 to 0.50.2? Those releases gave the router another name:
+   see the top of [`CHANGELOG.md`](CHANGELOG.md) for the skill to remove.
    `npx skills add` leaves the old skills in place: remove them yourself, or run
    `bash scripts/reinstall-all.sh` from a clone on `master` with `trash` installed.
 
