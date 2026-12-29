@@ -394,10 +394,19 @@ function recordLabel(record: BlockRecord): string {
   return isEndLine(record) ? record.kind : record.kind + ' ' + recordTopic(record) + ' ' + record.seq
 }
 
-/** R3, H3, R8 on one new gate line; the first problem only, as the hook did. */
+function appendOnly(kind: string | undefined): string {
+  return kind === 'p' ? 'proof sets change only through amend, which appends' : 'committed lines are append-only'
+}
+
+/** The proof sets of a phase with that hash, lowest seq first: seq decides, never file position. */
+function setsWithHash(block: Block, phase: string, hash: string | null): ProofSet[] {
+  return block.records.filter((r): r is ProofSet => r.kind === 'p' && r.phase === phase && proofSetHash(r) === hash).sort((a, b) => a.seq - b.seq)
+}
+
 /** The R3 refusal when the lane is high-risk only because no default branch resolves: name that cause and its fix. */
 const noDefaultR3 = { rule: 'R3: no default branch resolves, so the lane is judged high-risk', next: 'git push -u origin HEAD, or set ZHRN_DEFAULT_BRANCH=<branch>' }
 
+/** R3, H3, R8 on one new gate line; the first problem only, as the hook did. */
 function judgeRefusal(line: VLine, lane: Lane, env: RuleEnv, declared: Lane = lane): Refusal | null {
   const field = recordLabel(line)
   const next = gateCommand(line.phase, 'high-risk')
@@ -504,8 +513,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       const line = serializeRecord(record)
       oldLines.add(line)
       if (nextLines.has(line)) continue
-      const how = record.kind === 'p' ? 'proof sets change only through amend, which appends' : 'committed lines are append-only'
-      refusals.push({ field: recordLabel(record), rule: 'line changed or removed; ' + how, next: undo })
+      refusals.push({ field: recordLabel(record), rule: 'line changed or removed; ' + appendOnly(record.kind), next: undo })
     }
   }
   // MERGE: append-only holds per side. A hand-resolved merge that drops a parent's p, v or a line (say the set that
@@ -518,8 +526,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       const held = /^([pva]): (\S+) (\d+)[ \t]/.exec(line)
       if (held === null || kept.has(line) || oldLines.has(line) || reported.has(line)) continue
       reported.add(line)
-      const how = held[1] === 'p' ? 'proof sets change only through amend, which appends' : 'committed lines are append-only'
-      refusals.push({ field: held[1] + ' ' + held[2] + ' ' + held[3], rule: 'line of a merge parent changed or removed; ' + how, next: undo })
+      refusals.push({ field: held[1] + ' ' + held[2] + ' ' + held[3], rule: 'line of a merge parent changed or removed; ' + appendOnly(held[1]), next: undo })
     }
   }
   // When HEAD closed and the other parent abandoned, or the reverse, the result keeps HEAD's end line (dropping it is
@@ -533,24 +540,19 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   }
 
   // Structure every verb keeps: a proof set per phase, seqs 1..n without a gap.
+  const checkSeqs = (topic: string): void => {
+    const seqs = next.records.flatMap((r) => (!isEndLine(r) && r.kind + ' ' + recordTopic(r) === topic ? [r.seq] : [])).sort((a, b) => a - b)
+    if (seqs.some((seq, i) => seq !== i + 1)) {
+      refusals.push({ field: topic + ' seq', rule: 'seqs must run 1..n without a gap, found ' + seqs.join(','), next: undo })
+    }
+  }
   for (const phase of next.phases) {
     if (currentProofSet(next, phase.name) === null) {
       refusals.push({ field: 'p ' + phase.name, rule: 'the phase declares no proof set', next: 'zhrn plan amend ' + phase.name + " --classes output --proof '<cmd>'" })
     }
-    for (const kind of ['p', 'v'] as const) {
-      const seqs = next.records.flatMap((r) => (r.kind === kind && r.phase === phase.name ? [r.seq] : [])).sort((a, b) => a - b)
-      if (seqs.some((seq, i) => seq !== i + 1)) {
-        refusals.push({ field: kind + ' ' + phase.name + ' seq', rule: 'seqs must run 1..n without a gap, found ' + seqs.join(','), next: undo })
-      }
-    }
+    for (const kind of ['p', 'v']) checkSeqs(kind + ' ' + phase.name)
   }
-
-  for (const ask of ASKS) {
-    const seqs = next.records.flatMap((r) => (r.kind === 'a' && r.ask === ask ? [r.seq] : [])).sort((a, b) => a - b)
-    if (seqs.some((seq, i) => seq !== i + 1)) {
-      refusals.push({ field: 'a ' + ask + ' seq', rule: 'seqs must run 1..n without a gap, found ' + seqs.join(','), next: undo })
-    }
-  }
+  for (const ask of ASKS) checkSeqs('a ' + ask)
 
   const added = next.records.filter((r) => {
     const line = serializeRecord(r)
@@ -579,10 +581,8 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     const last = lastVLine(next, record.phase)
     const hash = proofSetHash(record)
     if (last === null || !approvable(last.verdict) || last.proofHash !== hash) return null
-    const twin = next.records
-      .filter((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && r.seq < record.seq && proofSetHash(r) === hash)
-      .reduce<ProofSet | null>((low, r) => (low === null || r.seq < low.seq ? r : low), null)
-    if (twin === null) return null
+    const twin = setsWithHash(next, record.phase, hash)[0]
+    if (twin === undefined || twin.seq >= record.seq) return null
     const line = serializeRecord(record)
     const naming = serializeRecord(last)
     if (!sides.some((side) => !side.has(line) && side.has(naming))) return null
@@ -628,11 +628,9 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({ field: 'base', rule: 'a gate needs base: <sha> rc=<n>, which new or base writes', next: 'zhrn plan base --plan ' + slug })
       continue
     }
-    // The highest-seq set with that hash: seq decides which set a line names, never file position.
-    const set = next.records
-      .filter((r): r is ProofSet => r.kind === 'p' && r.phase === record.phase && proofSetHash(r) === record.proofHash)
-      .reduce<ProofSet | null>((high, r) => (high === null || r.seq > high.seq ? r : high), null)
-    if (set === null) {
+    // A line names the highest-seq set with its hash.
+    const set = setsWithHash(next, record.phase, record.proofHash).at(-1)
+    if (set === undefined) {
       refusals.push({ field, rule: 'proof hash ' + record.proofHash + ' names no proof set of phase ' + record.phase, next: gateCommand(record.phase, next.lane) })
       continue
     }
@@ -873,8 +871,10 @@ function lazy<T>(make: () => T): () => T {
   }
 }
 
-function printRefusals(ctx: PlanContext, refusals: Refusal[]): void {
+/** Prints the refusals; the exit code they mean. */
+function report(ctx: PlanContext, refusals: Refusal[]): number {
   for (const r of refusals) ctx.stderr('refused: ' + r.field + ': ' + r.rule + '; next: ' + r.next + '\n')
+  return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
 }
 
 /**
@@ -950,27 +950,23 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
   const after = pathLists((await readBlob(deps, head, 'AGENTS.md')) ?? '')
   const approved = await ownerApprovals(deps, base, head, plans)
   const refusals: Refusal[] = []
-  for (const glob of new Set(after['Review-exempt'].filter((g) => !before['Review-exempt'].includes(g)))) {
-    const phrase = ['approve', 'Review-exempt', glob]
-    if (approved(phrase)) continue
+  const needsOwner = (list: string, change: string, phrase: string[], undo: string): void => {
+    if (approved(phrase)) return
     refusals.push({
-      field: 'AGENTS.md Review-exempt',
-      rule: 'R6 SELF-GRANT: adds ' + glob + ' to Review-exempt paths without an owner decision line "' + phrase.join(' ') + '" in a plan ## Log in the same change',
-      next: 'drop ' + glob + ' from AGENTS.md, or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
+      field: 'AGENTS.md ' + list,
+      rule: 'R6 SELF-GRANT: ' + change + ' ' + list + ' paths without an owner decision line "' + phrase.join(' ') + '" in a plan ## Log in the same change',
+      next: undo + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
     })
+  }
+  for (const glob of new Set(after['Review-exempt'].filter((g) => !before['Review-exempt'].includes(g)))) {
+    needsOwner('Review-exempt', 'adds ' + glob + ' to', ['approve', 'Review-exempt', glob], 'drop ' + glob + ' from AGENTS.md')
   }
   const fallbackEnds = before['High-risk'].length === 0 && after['High-risk'].length > 0
   for (const list of ['High-risk', 'Always-review'] as const) {
     const was = list === 'High-risk' && fallbackEnds ? before['Always-review'] : before[list]
     for (const glob of new Set(was.filter((g) => !after[list].includes(g)))) {
       if (broaderIn(after[list], glob)) continue
-      const phrase = ['approve', 'removing', glob, 'from', list, 'paths']
-      if (approved(phrase)) continue
-      refusals.push({
-        field: 'AGENTS.md ' + list,
-        rule: 'R6 SELF-GRANT: removes ' + glob + ' from ' + list + ' paths without an owner decision line "' + phrase.join(' ') + '" in a plan ## Log in the same change',
-        next: 'restore ' + glob + ' to ' + list + ' paths in AGENTS.md, or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
-      })
+      needsOwner(list, 'removes ' + glob + ' from', ['approve', 'removing', glob, 'from', list, 'paths'], 'restore ' + glob + ' to ' + list + ' paths in AGENTS.md')
     }
   }
   return refusals
@@ -1134,10 +1130,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     return result
   }
   refusals.push(...(await coveredRefusals(base, head, changed.paths, ctx, deps, skipProofs, run)))
-  if (plans.length === 0 && changed.deleted.length === 0) {
-    printRefusals(ctx, refusals)
-    return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
-  }
+  if (plans.length === 0 && changed.deleted.length === 0) return report(ctx, refusals)
   const staged = head === INDEX
   const none = 'no judge range resolves for ' + base + '..' + (staged ? 'index' : head)
   const noFork = 'no default branch resolves (origin/HEAD, origin/master, origin/main; or name one in ZHRN_DEFAULT_BRANCH), so no judge range for HEAD..index'
@@ -1394,8 +1387,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     }
     refusals.push(...checkBlock(oldBlock, parsed.plan.block, env, text))
   }
-  printRefusals(ctx, refusals)
-  return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
+  return report(ctx, refusals)
 }
 
 async function guardTrailer(mode: string, file: string, ctx: PlanContext, deps: GuardDeps): Promise<number> {
@@ -1417,18 +1409,13 @@ async function guardTrailer(mode: string, file: string, ctx: PlanContext, deps: 
     if (refusal !== null) unknown.push(refusal)
     else if (next !== null && next.ok) trailers.push({ slug, phase: trailerPhase(old !== null && old.ok ? old.plan.block : null, next.plan.block) })
   }
-  if (unknown.length > 0) {
-    printRefusals(ctx, unknown)
-    return EXIT.REFUSED
-  }
+  if (unknown.length > 0) return report(ctx, unknown)
   if (mode === 'prepare') {
     const prepared = prepareMessage(message, trailers)
     if (prepared !== message) deps.writeFile(path, prepared)
     return EXIT.OK
   }
-  const refusals = checkMessage(message, trailers)
-  printRefusals(ctx, refusals)
-  return refusals.length === 0 ? EXIT.OK : EXIT.REFUSED
+  return report(ctx, checkMessage(message, trailers))
 }
 
 /** The seams bound to the real git, shell and file system. */
