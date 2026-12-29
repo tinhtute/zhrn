@@ -8,8 +8,13 @@ export const embeddedWorkflow = workflowText
 export const embeddedAgentsBody = agentsText
 export const embeddedProjectTemplate = projectTemplateText
 
-export function sha256(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
+/** A string is hashed as its UTF-8 bytes. */
+export function sha256(content: Uint8Array | string): string {
+  return createHash('sha256').update(content).digest('hex')
+}
+
+export function sameBytes(left: Uint8Array, right: Uint8Array | string): boolean {
+  return Buffer.from(left).equals(typeof right === 'string' ? Buffer.from(right) : right)
 }
 
 export const gitignoreWants = [GITIGNORE_MARKER, STATE_IGNORE_LINE] as const

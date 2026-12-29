@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { agentsBlockOf, canonicalAgentsBlock, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, normalizeBlockTail } from '../projection/documents'
+import { agentsBlockOf, canonicalAgentsBlock, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, normalizeBlockTail, sameBytes } from '../projection/documents'
 import { AGENTS_TARGET, PROJECT_TARGET, STATE_DIR, TOOL_NAME, WORKFLOW_TARGET } from './paths'
 import { bothStateDirs, LEGACY_STATE_DIR, legacyStateOnly } from './legacy'
 import { registered } from './registry'
@@ -9,16 +9,8 @@ import { OwnershipLedger } from './ownership'
 
 export const ERR_DRIFT = `managed docs drift from this ${TOOL_NAME} binary`
 
-function bytes(content: string): Uint8Array {
-  return new TextEncoder().encode(content)
-}
-
-function sameBytes(left: Uint8Array, right: string): boolean {
-  return Buffer.compare(Buffer.from(left), Buffer.from(bytes(right))) === 0
-}
-
-function headings(bytesValue: Uint8Array): string[] {
-  return new TextDecoder().decode(bytesValue)
+function headings(text: string): string[] {
+  return text
     .split('\n')
     .map((line) => line.replace(/[ \t]+$/, ''))
     .filter((line) => line.startsWith('## '))
@@ -54,8 +46,8 @@ export function checkProject(inputRoot: string): string[] {
   if (!existsSync(projectPath)) {
     drift.push(`missing  ${PROJECT_TARGET}`)
   } else {
-    const have = new Set(headings(readFileSync(projectPath)))
-    for (const heading of headings(bytes(embeddedProjectTemplate))) {
+    const have = new Set(headings(new TextDecoder().decode(readFileSync(projectPath))))
+    for (const heading of headings(embeddedProjectTemplate)) {
       if (!have.has(heading)) drift.push(`heading  ${PROJECT_TARGET} lacks "${heading}"`)
     }
   }

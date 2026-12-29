@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { executeTransaction, type Operation } from '../transaction/plan'
-import { applyAgentsBlock, canonicalAgentsBlock, containsLine, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, sha256 } from '../projection/documents'
+import { applyAgentsBlock, canonicalAgentsBlock, containsLine, embeddedAgentsBody, embeddedProjectTemplate, embeddedWorkflow, ensureLines, gitignoreWants, sameBytes, sha256 } from '../projection/documents'
 import { planRetirement, retiredLegacyPaths } from './retirement'
 import { loadBaseManifest, serializeBaseManifest } from './manifest'
 import {
@@ -28,6 +28,8 @@ import { assertMigratable, migrateAgentsText, migrateGitignore, pruneLegacyState
 import { ciTemplateInstallOperations } from './ci-template'
 import { assertNoForeignHooks, attributeInstallOperations, GITATTRIBUTES_TARGET, probeGit, recordHookHashes, setMergeDriver, writeHooks } from './consumer'
 
+const INSTALLED_TARGETS = [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET] as const
+
 export interface InstallResult {
   readonly output: string
   readonly operationsApplied: number
@@ -39,11 +41,7 @@ interface BrownfieldReport {
   foreignState: string[]
 }
 
-function bytes(content: string): Uint8Array {
-  return new TextEncoder().encode(content)
-}
-
-function readIfExists(root: string, path: string): Uint8Array | undefined {
+export function readIfExists(root: string, path: string): Uint8Array | undefined {
   const absolute = join(root, path)
   return existsSync(absolute) ? readFileSync(absolute) : undefined
 }
@@ -81,7 +79,7 @@ function renderBrownfieldReport(report: BrownfieldReport): string {
 
 /** Every path whose pre-install original zhrn may save: the four install copies, .gitattributes and the retired playbooks. */
 export function managedOriginalPaths(): string[] {
-  return [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET, GITATTRIBUTES_TARGET, ...retiredLegacyPaths]
+  return [...INSTALLED_TARGETS, GITATTRIBUTES_TARGET, ...retiredLegacyPaths]
 }
 
 export function hasOriginal(root: string, path: string): boolean {
@@ -93,7 +91,7 @@ export function originalDestination(path: string): string {
 }
 
 export function decideOrigins(root: string, ledger: OwnershipLedger): void {
-  for (const path of [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET]) {
+  for (const path of INSTALLED_TARGETS) {
     ledger.record(KIND_FILE, path, existsSync(join(root, path)) ? ORIGIN_PREEXISTING : 'created_by_installer')
   }
   const gitignore = readTextIfExists(root, GITIGNORE_TARGET) ?? ''
@@ -103,22 +101,17 @@ export function decideOrigins(root: string, ledger: OwnershipLedger): void {
 }
 
 export function captureOriginalOperations(root: string, ledger: OwnershipLedger, operations: Operation[]): void {
-  for (const path of [WORKFLOW_TARGET, PROJECT_TARGET, AGENTS_TARGET, GITIGNORE_TARGET]) {
+  for (const path of INSTALLED_TARGETS) {
     if (ledger.get(KIND_FILE, path) !== ORIGIN_PREEXISTING || hasOriginal(root, path)) continue
     if (!existsSync(join(root, path))) continue
     operations.push({ type: 'copy', source: path, destination: originalDestination(path), expectAbsent: true })
   }
 }
 
-function fileOperation(path: string, content: string, current: Uint8Array | undefined): Operation {
+/** A write that holds only while the file is still what was read: `current`, or absent. */
+export function fileOperation(path: string, content: string, current: Uint8Array | undefined): Operation {
   if (current === undefined) return { type: 'write', path, content, expectAbsent: true }
   return { type: 'write', path, content, expectedSha256: sha256(current) }
-}
-
-function stateWriteOperation(path: string, content: string, root: string): Operation {
-  const absolute = join(root, path)
-  if (!existsSync(absolute)) return { type: 'write', path, content, expectAbsent: true }
-  return { type: 'write', path, content, expectedSha256: sha256(readFileSync(absolute)) }
 }
 
 export function installProject(inputRoot: string, version = '0.0.0-dev'): InstallResult {
@@ -147,17 +140,17 @@ export function installProject(inputRoot: string, version = '0.0.0-dev'): Instal
 
   const workflowCurrent = readIfExists(root, WORKFLOW_TARGET)
   operations.push(fileOperation(WORKFLOW_TARGET, embeddedWorkflow, workflowCurrent))
-  files.set(WORKFLOW_TARGET, sha256(bytes(embeddedWorkflow)))
+  files.set(WORKFLOW_TARGET, sha256(embeddedWorkflow))
   output += `installed  ${WORKFLOW_TARGET}\n`
 
   const projectCurrent = readIfExists(root, PROJECT_TARGET)
   if (projectCurrent === undefined) {
     operations.push({ type: 'write', path: PROJECT_TARGET, content: embeddedProjectTemplate, expectAbsent: true })
-    files.set(PROJECT_TARGET, sha256(bytes(embeddedProjectTemplate)))
+    files.set(PROJECT_TARGET, sha256(embeddedProjectTemplate))
     output += `installed  ${PROJECT_TARGET}\n`
   } else {
-    files.set(PROJECT_TARGET, files.get(PROJECT_TARGET) ?? sha256(bytes(embeddedProjectTemplate)))
-    output += Buffer.compare(Buffer.from(projectCurrent), Buffer.from(bytes(embeddedProjectTemplate))) === 0
+    files.set(PROJECT_TARGET, files.get(PROJECT_TARGET) ?? sha256(embeddedProjectTemplate))
+    output += sameBytes(projectCurrent, embeddedProjectTemplate)
       ? `current    ${PROJECT_TARGET}\n`
       : `kept       ${PROJECT_TARGET} (project-owned; never overwritten)\n`
   }
@@ -179,7 +172,7 @@ export function installProject(inputRoot: string, version = '0.0.0-dev'): Instal
   if (agentsRawText !== agentsNext) {
     operations.push(fileOperation(AGENTS_TARGET, agentsNext, readIfExists(root, AGENTS_TARGET)))
   }
-  files.set(AGENTS_TARGET, sha256(bytes(canonicalBlock)))
+  files.set(AGENTS_TARGET, sha256(canonicalBlock))
 
   const gitignoreNext = ensureLines(gitignoreMigrated ?? '', gitignoreWants)
   if (gitignoreNext !== gitignoreRaw) {
@@ -199,8 +192,8 @@ export function installProject(inputRoot: string, version = '0.0.0-dev'): Instal
     output += template.output
   }
 
-  operations.push(stateWriteOperation(OWNERSHIP_FILE, ledger.serialize(), root))
-  operations.push(stateWriteOperation(MANIFEST_FILE, serializeBaseManifest(version, new Date().toISOString(), files), root))
+  operations.push(fileOperation(OWNERSHIP_FILE, ledger.serialize(), readIfExists(root, OWNERSHIP_FILE)))
+  operations.push(fileOperation(MANIFEST_FILE, serializeBaseManifest(version, new Date().toISOString(), files), readIfExists(root, MANIFEST_FILE)))
 
   const result = executeTransaction(root, relocateOperations(root, operations))
   pruneLegacyState(root)
