@@ -1,10 +1,10 @@
-# zhrn
+# zstack
 
 Turn a git repository into a legible, agent-ready workspace.
 
-`zhrn` installs a small repository protocol, keeps it updated, and records plan
-transitions (`zhrn plan`). The stages also call `zhrn check`, `zhrn git`,
-`zhrn pr` and `zhrn runtime`. The repository stays the system of record: zhrn is
+`zstack-cli` installs a small repository protocol, keeps it updated, and records plan
+transitions (`zstack-cli plan`). The stages also call `zstack-cli check`, `zstack-cli git`,
+`zstack-cli pr` and `zstack-cli runtime`. The repository stays the system of record: zstack-cli is
 not a task database, tracker, orchestrator or runtime. This repo also ships the
 SDLC skills and harness agents that read the protocol.
 
@@ -15,22 +15,22 @@ Start with [`AGENTS.md`](AGENTS.md), then [`.monows/WORKFLOW.md`](.monows/WORKFL
 Paste into the consumer repository's chat:
 
 ```text
-Read https://raw.githubusercontent.com/tinhtute/zhrn/master/llm.txt and follow its setup instructions.
+Read https://raw.githubusercontent.com/tinhtute/zstack/master/llm.txt and follow its setup instructions.
 ```
 
-## Install zhrn
+## Install zstack-cli
 
-Once per machine (`gh` + `tar`; Linux amd64/arm64, macOS arm64; `zhrn plan` needs
+Once per machine (`gh` + `tar`; Linux amd64/arm64, macOS arm64; `zstack-cli plan` needs
 git 2.36 or newer), then in the target repo:
 
 ```bash
-bash scripts/install-zhrn.sh && zhrn --version
-zhrn install            # idempotent; --root <dir> if cwd is elsewhere
+bash scripts/install-zstack-cli.sh && zstack-cli --version
+zstack-cli install            # idempotent; --root <dir> if cwd is elsewhere
 ```
 
 `install` writes the `ZHRN` block in `AGENTS.md`, `.monows/WORKFLOW.md`,
 a `.monows/PROJECT.md` scaffold, `.zhrn/base/` (update tracking), lines in
-`.gitignore` and `.gitattributes`, five git hooks that call `zhrn plan guard`, a
+`.gitignore` and `.gitattributes`, five git hooks that call `zstack-cli plan guard`, a
 merge driver for plans in the local git config, and the pull request job
 `.github/workflows/zhrn-plan-guard.yml`. It never writes `CLAUDE.md`, skills,
 credentials or background processes, and it stops before writing anything when
@@ -39,10 +39,10 @@ the repo has its own hook in one of those five places.
 ## Maintain an installation
 
 ```bash
-zhrn update             # refresh WORKFLOW.md, the AGENTS.md block and zhrn's hooks
-zhrn update --force     # overwrite an edited AGENTS.md block
-zhrn update --check [--all]   # report drift only; --all = every registered repo
-zhrn uninstall          # remove managed files only
+zstack-cli update             # refresh WORKFLOW.md, the AGENTS.md block and zstack-cli's hooks
+zstack-cli update --force     # overwrite an edited AGENTS.md block
+zstack-cli update --check [--all]   # report drift only; --all = every registered repo
+zstack-cli uninstall          # remove managed files only
 ```
 
 `update` keeps `PROJECT.md` and the recovery data of edited files. If the
@@ -50,12 +50,20 @@ zhrn uninstall          # remove managed files only
 move the edit outside the markers or pass `--force`. A pre-0.41 `.zharness/`
 moves to `.zhrn/` on the first update.
 
+### Upgrade from zhrn
+
+Install `zstack-cli` on each machine and CI runner, then run `zstack-cli update`
+in each managed repository to refresh the hooks, merge command and unedited CI
+workflow. Update custom workflows that still invoke `zhrn` by hand. Keep the old
+binary until scripts and saved plan proofs that call `zhrn` have finished.
+The registry, `.zhrn/` state, `ZHRN_*` settings and `zhrn-plan` blocks stay compatible.
+
 ### Upgrade from 0.49.0
 
-1. Update `zhrn` on every machine and in CI first (git 2.36 or newer): 0.49.0
+1. Update `zstack-cli` on every machine and in CI first (git 2.36 or newer): 0.49.0
    refuses the plans the new skills write.
-2. Then update the skills and agents, and run `zhrn update` in each repo. A repo
-   without zhrn's git hooks needs `zhrn install` once.
+2. Then update the skills and agents, and run `zstack-cli update` in each repo. A repo
+   without zstack-cli's git hooks needs `zstack-cli install` once.
 3. The router stays `/poteto`, but other skills, playbooks and one agent have
    new names. The old names are gone, but the word "autopilot" still works.
    Coming from 0.50.0 to 0.50.2? Those releases gave the router another name:
@@ -73,8 +81,8 @@ Required: **brainstorm, to-plan, work, check, handoff, recall**. `grill` also
 needs `in-your-own-words` and `reframe`. Installing over SSH needs local keys.
 
 ```bash
-npx skills add git@github.com:tinhtute/zhrn.git --list   # list only
-npx skills add git@github.com:tinhtute/zhrn.git -a claude-code pi -g -y
+npx skills add git@github.com:tinhtute/zstack.git --list   # list only
+npx skills add git@github.com:tinhtute/zstack.git -a claude-code pi -g -y
 bash scripts/install-agents.sh    # scout, worker, engineer, verifier, challenger
 ```
 
@@ -98,7 +106,7 @@ New in 0.50.0, each also usable on its own:
 
 ![poteto routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
 
-![zhrn installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
+![zstack-cli installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
 
 `/poteto teamwork: <program>` or `/poteto slp: <program>` runs a multi-day
 program with a Lead, Peers and an optional Supervisor

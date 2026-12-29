@@ -2,10 +2,10 @@
 # brainstorm lock; keep the whole file at or under 50 lines)
 
 ## What is this project?
-- zhrn (formerly mono-harness): the source repository for `zhrn`, a
-  TypeScript/Bun install/update/uninstall CLI with the `zhrn plan` state machine and the `zhrn check`, `zhrn git` and `zhrn pr` helpers (the check stage and Land need the binary and fail closed without it), `zhrn runtime detect` host profiles, plus the independently installed SDLC skills,
+- zstack (formerly zhrn and mono-harness): the source repository for `zstack-cli`, a
+  TypeScript/Bun install/update/uninstall CLI with the `zstack-cli plan` state machine and the `zstack-cli check`, `zstack-cli git` and `zstack-cli pr` helpers (the check stage and Land need the binary and fail closed without it), `zstack-cli runtime detect` host profiles, plus the independently installed SDLC skills,
   harness agents and workflow guards.
-- `zhrn` scaffolds and maintains a markdown-first workflow harness in a
+- `zstack-cli` scaffolds and maintains a markdown-first workflow harness in a
   consumer git repository. It does not run the lifecycle.
 
 ## Who is it for?
@@ -18,12 +18,12 @@
 
 ## What are the gate commands?
 - run from: the repository root
-- tests/types/package: `bash scripts/ci/test-zhrn-ts.sh`
-- release smoke: `bash scripts/ci/test-zhrn-ts.sh --release`
+- tests/types/package: `bash scripts/ci/test-zstack-cli-ts.sh`
+- release smoke: `bash scripts/ci/test-zstack-cli-ts.sh --release`
 - hooks/guards: `bash scripts/ci/test-guards.sh`
 - agents: `bash scripts/ci/test-agent-models.sh`
 - lint: `bash scripts/ci/test-lint-tools.sh`; the TypeScript typecheck runs in
-  `test-zhrn-ts.sh`; no format command
+  `test-zstack-cli-ts.sh`; no format command
 
 ## Architecture in one breath
 - runtime shape: one Bun-compiled TypeScript binary whose entrypoint is
@@ -42,5 +42,5 @@
   CI fixture gates live in `scripts/ci/`.
 
 ## What are we working on right now?
-- no plan is active. The zhrn rewrite proposed in PR #448 shipped in 0.50.0
+- no plan is active. The zstack-cli rewrite proposed in PR #448 shipped in 0.50.0
   (2026-12-28).

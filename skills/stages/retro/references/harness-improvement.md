@@ -1,5 +1,5 @@
 # Harness improvement — {slug}
-Only when a `retro` fix runs in experiment mode: `zhrn plan new harness-improvement-{slug} --lane <lane>` writes the draft (the guard refuses a plan without a block); copy this text under its block. Once the native proof exists, add it with `zhrn plan new harness-improvement-{slug} --phase main --classes <c> --proof '<command>'` and gate it; close the plan when Decision is set.
+Only when a `retro` fix runs in experiment mode: `zstack-cli plan new harness-improvement-{slug} --lane <lane>` writes the draft (the guard refuses a plan without a block); copy this text under its block. Once the native proof exists, add it with `zstack-cli plan new harness-improvement-{slug} --phase main --classes <c> --proof '<command>'` and gate it; close the plan when Decision is set.
 ## Baseline
 - representative job:
 - accepted outcome:

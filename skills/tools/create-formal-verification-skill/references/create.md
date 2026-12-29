@@ -12,7 +12,7 @@ Steps 1 and 2 are read-only. Nothing is written in the repository before the OK 
 | state, order, retry or concurrency: at most once, no lost update, no step before its approval | property tests and a model |
 
 ## 2. Check the tools
-- `zhrn check formal --help` works. The policy file is version 2, which releases up to 0.49.0 refuse.
+- `zstack-cli check formal --help` works. The policy file is version 2, which releases up to 0.49.0 refuse.
 - The property-test library: reuse the one the repository has. Else propose one: fast-check (TypeScript), Hypothesis (Python), proptest (Rust), rapid (Go), or the usual one for the language. Read its licence in the package itself, not from memory.
 - For a model: `bunx` runs, and TLA-ts's licence is read.
 
@@ -35,20 +35,20 @@ For both:
 - Bound the state space so the run ends in seconds, and state the bound.
 - The checker writes trace files beside its input, so copy the input to a temp directory and run there:
   ```bash
-  zhrn check formal --expect pass -- bash -c 'd=$(mktemp -d) && cp <dir>/<name>.tla <dir>/<name>.cfg "$d" && cd "$d" && bunx --bun tla@0.0.23 <name>.tla'
+  zstack-cli check formal --expect pass -- bash -c 'd=$(mktemp -d) && cp <dir>/<name>.tla <dir>/<name>.cfg "$d" && cd "$d" && bunx --bun tla@0.0.23 <name>.tla'
   ```
 - Exit 0 is a pass and 12 is a violation. Read the first pass in full: it says `No error has been found` and lists more than one state. One state means nothing moved.
 - Broken variant: the model with one guard removed (`<name>_broken`), or for TypeScript a copy of the real file with one replacement. Wrap it with `--expect violation --violation-exit 12`.
-- For a hand-written model, the check that runs it also names what the model restates: `zhrn check formal --source <path> --synced <sha256> --expect pass -- <cmd>`, with `--source` once per file. Run it with 64 zeros first; it prints the digest. Once a source changes, the check is stale and fails until someone compares the model again.
+- For a hand-written model, the check that runs it also names what the model restates: `zstack-cli check formal --source <path> --synced <sha256> --expect pass -- <cmd>`, with `--source` once per file. Run it with 64 zeros first; it prints the digest. Once a source changes, the check is stale and fails until someone compares the model again.
 - Write the property test on the real code for the same promise. Without it, drop the model.
 
 ## 6. Write the records
 **Policy entry**, added to `domains` in `.monows/proof-policy.json` (create the file as `{"version":2,"domains":[…]}`):
 ```json
-{"name":"<domain>","globs":["<glob>"],"class":"property","checks":["zhrn check formal --expect pass -- <cmd>","zhrn check formal --expect violation --violation-exit <n> -- <cmd>"]}
+{"name":"<domain>","globs":["<glob>"],"class":"property","checks":["zstack-cli check formal --expect pass -- <cmd>","zstack-cli check formal --expect violation --violation-exit <n> -- <cmd>"]}
 ```
 - `class`: `property`, or `model` when a model is among the checks.
-- `checks`: whole commands, run from the repository root, plain ASCII. `zhrn plan guard --range` runs each one again on every range that touches the domain, all touched domains together within 300 s, and a changed command needs the owner's line, so keep them fast, short and stable; a long one goes in a script in the checks directory. CI needs the checker installed before that step.
+- `checks`: whole commands, run from the repository root, plain ASCII. `zstack-cli plan guard --range` runs each one again on every range that touches the domain, all touched domains together within 300 s, and a changed command needs the owner's line, so keep them fast, short and stable; a long one goes in a script in the checks directory. CI needs the checker installed before that step.
 - `globs`: the source, the check files and every script a check calls: a change to a file outside them runs no check. A submodule changes as one path, so only a glob `<submodule>/**` or one above it covers it.
 
 **Rule file** `.claude/rules/<domain>.md`: frontmatter `paths:` with the same globs, then the same commands in a block, and the path of the verify skill.
@@ -68,6 +68,6 @@ For both:
 4. `git status` shows only the four outputs.
 
 ## 8. Commit and hand over
-Commit on the branch. In a repository with a `zhrn` plan, a new or changed policy file raises the plan to `high-risk`. The entry binds changes that start after it is on the default branch.
+Commit on the branch. In a repository with a `zstack-cli` plan, a new or changed policy file raises the plan to `high-risk`. The entry binds changes that start after it is on the default branch.
 
 Report the promises covered, each command with its exit code and time, the broken promise and how it was caught, what is not covered, and any bug found.

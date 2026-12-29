@@ -15,7 +15,7 @@ A reference implementation the user names is read before any shape is recommende
 
 **Zero-write rule:** explore creates no plans, reports, changesets, or markdown artifacts; a scratchpad prototype or model is none of these. Switch modes explicitly before writing.
 ## Lanes
-Pick from uncertainty, impact, dependency and recoverability, never from file or line counts; record it in the plan block (`zhrn plan new --lane`).
+Pick from uncertainty, impact, dependency and recoverability, never from file or line counts; record it in the plan block (`zstack-cli plan new --lane`).
 
 | Lane | When | Plan |
 |---|---|---|

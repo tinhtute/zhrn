@@ -14,7 +14,7 @@ Adds one reference and one router row; no existing route changes.
 ## Verification
 - `bash scripts/ci/test-brief-card.sh` → exit 0, every check `ok`.
 - `bash scripts/ci/validate-skills.sh` → exit 0, `✅ 25 skill(s) valid`.
-- Builds on zhrn 0.46.3, released 2026-12-17: https://github.com/tinhtute/zhrn/pull/438
+- Builds on zstack-cli 0.46.3, released 2026-12-17: https://github.com/tinhtute/zstack/pull/438
 
 ## Exercised
 
