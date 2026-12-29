@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "zhrn",
+      "name": "zstack-cli",
       "dependencies": {
         "@effect/platform-bun": "4.2.2",
         "effect": "4.2.2",
