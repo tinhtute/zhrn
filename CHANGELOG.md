@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.52.0 — 2026-12-29
+
+### Changed
+- **Breaking** — The project is now `zstack` and the command is `zstack-cli`. Install it with `bash scripts/install-zstack-cli.sh`, then run `zstack-cli update` in each managed repository. See [Upgrade from zhrn](README.md#upgrade-from-zhrn) and [#519](https://github.com/tinhtute/zstack/pull/519).
+- The updater refreshes managed hooks, the old merge command and unedited CI workflows. Update custom scripts and workflows by hand. Keep `zhrn` available for saved proofs that still call it. [#519](https://github.com/tinhtute/zstack/pull/519)
+
 ## 0.51.0 — 2026-12-29
 
 The router skill has its short name back: type `/poteto`. The CLI works as in 0.50.2.
