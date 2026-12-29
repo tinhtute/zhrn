@@ -1,21 +1,17 @@
-# zstack-cli contract — TypeScript/Bun CLI
+# zstack-cli reference
 
-## What the binary is
+Use `zstack-cli --help` to list commands and `zstack-cli <command> --help` for flags.
+For installation and migration, see the [project README](../../README.md#quick-start).
 
-`zstack-cli` is an installer/updater binary whose lifecycle surface is `zstack-cli plan`, plus
-the `check`, `git` and `pr` subcommands the stages call, and `runtime detect`, whose
-host profile the `swarm` playbook and the `work` skill read.
-v0.15 deleted the earlier lifecycle command surface and the derived-database
-layer from source; `zstack-cli plan` keeps its state in the plan's frontmatter block only. v0.24 rewrote
-the implementation from Go to Rust; a later release moved the implementation
-to TypeScript/Bun without changing that surface. The installer registers exactly
-three verbs — `install`, `update`, and `uninstall` — as listed below and in
-`cli/src/commands.ts`, which also declares `check`, `git`, `pr` and `runtime`; each
-command loads only its own module. `plan` and `check formal` are dispatched from
-`cli/src/cli.ts` before that file loads, and parse their own arguments.
+| Task | Commands |
+| --- | --- |
+| Manage a repository | `install`, `update`, `uninstall` |
+| Record work in Markdown | `plan` |
+| Run checks and inspect Git or pull requests | `check`, `git`, `pr` |
+| Identify the agent host and terminal | `runtime detect` |
 
-The installer commands in this contract mirror exactly what
-`cli/src/commands.ts` declares, and vice versa.
+The CLI stores plan state in the `zhrn-plan` block. The agent runs the workflow
+through separately installed skills. See the [stage guide](../../skills/stages/README.md).
 
 ## How it is built
 
@@ -37,7 +33,7 @@ are built with `bun build --compile`, without bytecode, and with consumer
 | Verb | Behavior |
 |---|---|
 | `install` | Projects the managed doc set (WORKFLOW, AGENTS block, PROJECT identity scaffold, ignore entries), wires a git repository for `zstack-cli plan` (five hooks: `pre-commit`, `prepare-commit-msg`, `commit-msg`, `pre-merge-commit` and `pre-push`; a `.gitattributes` line and the `merge.zhrn-plan` driver in the local git config), writes `.github/workflows/zhrn-plan-guard.yml` where no file exists, records upstream hashes under `.zhrn/base/`, and prints a deterministic read-only brownfield report. Idempotent; exits 0, or 1 with nothing written when a hook slot holds a hook zstack-cli did not write or one edited since, or when `core.hooksPath` points outside the repository. |
-| `update` | Overwrites `WORKFLOW.md`; when the manifest has no row for it, saves the original first as `install` does, or refuses when another original is already saved; conservatively retires allowlisted legacy procedures using recorded hashes, ownership and saved originals; writes `.monows/PROJECT.md` only when absent; replaces the marked `AGENTS.md` block unless its sha256 differs from the one recorded in `.zhrn/base/manifest.json`, in which case it prints the diff, writes nothing, and exits non-zero (`--force` replaces it). `--check [--all]` reports drift read-only and exits 1 on drift. `install`, `update` and `uninstall` migrate a pre-rename (v0.40.x) layout in the same transaction: the old state directory moves to `.zhrn/`, the old AGENTS.md markers, `.gitignore` lines and manifest key are rewritten, and the old registry folds into `$XDG_CONFIG_HOME/zhrn/repos` on the first registry write; when both state directories exist they refuse and write nothing. It refreshes the hooks an earlier `install` wrote and adds none to a repository without them; in a repository with them, an edited or foreign hook in one of the five slots is refused, also with `--force`. Other consumer files are untouched; retained retired files stop being active targets. |
+| `update` | Overwrites `WORKFLOW.md`; when the manifest has no row for it, saves the original first as `install` does, or refuses when another original is already saved; conservatively retires allowlisted legacy procedures using recorded hashes, ownership and saved originals; writes `.monows/PROJECT.md` only when absent; replaces the marked `AGENTS.md` block unless its sha256 differs from the one recorded in `.zhrn/base/manifest.json`, in which case it prints the diff, writes nothing, and exits non-zero (`--force` replaces it). `--check [--all]` reports drift read-only and exits 1 on drift. `install`, `update` and `uninstall` migrate a pre-rename (v0.40.x) layout in the same transaction: the old state directory moves to `.zhrn/`, the old AGENTS.md markers, `.gitignore` lines and manifest key are rewritten, and the old registry folds into `$XDG_CONFIG_HOME/zhrn/repos` on the first registry write; when both state directories exist they refuse and write nothing. It refreshes the hooks an earlier `install` wrote and adds none to a repository without them; in a repository with them, an edited or foreign hook in one of the five slots is refused, also with `--force`. It refreshes an unchanged installer-owned CI workflow and replaces the original `zhrn plan merge` command when refreshing managed hooks. Custom merge commands and edited or deleted workflows stay untouched. |
 | `plan` | `zstack-cli plan new\|lock\|answer\|may-deploy\|next\|gate\|amend\|close\|abandon\|block\|unblock\|status\|migrate\|base\|log\|baseline`, `guard` and `merge`: the plan state machine over the frontmatter block (`log` inserts one stamped `## Log` line and leaves the block untouched; `baseline` runs the gate commands and appends `baseline:` decision lines; `abandon --reason '<text>'` ends a plan the owner dropped, whatever its phases say, where `close` needs every phase done; the run contract verbs are below), dispatched from `cli/src/cli.ts` before the installer loads. `--plan <slug>` is required only when more than one plan is active. Exit 0 ok, 1 refusal (stderr `refused: <field>: <rule>; next: <command>`), 2 usage, 3 internal or git error; `may-deploy` adds 4, the commit is already running. Commit ids in the block (`base`, the `v` judged SHA, the `a` answers, `close`, `abandon`) are full SHA-1 (40 hex) or SHA-256 (64 hex) ids, and each must match the base's object format. Needs git 2.36 or newer. |
 | `check` | `zstack-cli check risk <base> <head>\|panel\|proof\|formal\|worktree`: risk facts as JSON, the reviewer-panel merge, proof re-execution (`sh -c`, 300 s each), one model or property checker with its outcome classified, and a read-only verify worktree. Exit 0 ok, 1 a check failed or was refused, 2 usage or git error; `formal` adds 10 violation, 20 inconclusive, 30 tool missing, 40 spec error. |
 | `git` | `zstack-cli git scan\|group`: scans the staged files for secrets and risky filenames (prints `file:line`, never the value), or groups them into commit kinds. Exit: scan 0 clean, 1 hit; 2 usage or not a repository; 3 the scan could not run. |
@@ -140,9 +136,7 @@ Log and Validation, and Current State and Next Action sections; ADRs under
 the host. Consumer data stays in the consumer repository. Retained legacy
 files are not a fallback for missing skills.
 
-The previous derived database was an index whose only consumer — the CLI
-lifecycle surface deleted above — is gone. What it was, why it was removed,
-and where consumers should pin: see the v0.15 section of
+For the removal of the derived database, see the v0.15 section of
 `git show cli/v0.41.0:CHANGELOG.md`, the archive of record for this removal.
 
 ## Skill-owned procedure migration

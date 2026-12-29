@@ -1,10 +1,21 @@
-# Workflow Harness — Concept
-The lifecycle skill chain (`recall, brainstorm, to-plan, work, check, git, handoff`; `git` lives in `tools/`) is a markdown-first lifecycle. The 6 spine skills are thin triggers that defer to references inside their installed skill directories. This doc locks the mental model.
-## 4-Layer Model
-- **harness** — no runtime: markdown plus git is the system of record.
-- **workflows** — the lifecycle contract itself: `Intent → Plan → Trace → Proof → Handoff/Resume`. Tool-independent; describes what must happen, not how.
-- **skills** — the 10 `SKILL.md` files under `skills/stages/`. The 6 spine skills (`brainstorm`, `to-plan`, `work`, `check`, `handoff`, `recall`) route to their own `references/{stage}.md`. Companions resolve within that skill; cross-stage transitions use host metadata and repository data paths use the consumer root. The skill's reference is read once per session; each plan transition then goes through one `zstack-cli plan` call (`next` first), and `zstack-cli` also installs and updates the managed doc set.
-- **cli** — `zstack-cli`, the TypeScript/Bun binary with install / update / uninstall for the managed doc set, `plan` (the plan state machine), and the `check`, `git` and `pr` subcommands stages call. Plan guards run as `zstack-cli plan guard` from the git hooks and CI.
+# Workflow stages
+
+Start with `/poteto <task>` or invoke a stage directly. For a bounded change,
+`work` can implement and verify the change without creating a plan. For work
+that spans sessions, the plan in Git carries the decisions and evidence.
+
+| Stage | Responsibility |
+| --- | --- |
+| [brainstorm](brainstorm/SKILL.md) | Define the goal and acceptance commands. |
+| [to-plan](to-plan/SKILL.md) | Split high-risk work into phases. |
+| [work](work/SKILL.md) | Implement and verify each task. |
+| [check](check/SKILL.md) | Review evidence and record the verdict. |
+| [handoff](handoff/SKILL.md) | Record where to resume. |
+| [recall](recall/SKILL.md) | Restore context for the next session. |
+
+Each stage reads its own reference once per session. Before a plan transition,
+run `zstack-cli plan next`, then use the indicated command. The [git skill](../tools/git/SKILL.md)
+handles commits and pull requests on request.
 
 ## Lifecycle
 ### Intent → Intake — `brainstorm`

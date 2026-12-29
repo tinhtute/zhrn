@@ -1,131 +1,111 @@
 # zstack
 
-Turn a git repository into a legible, agent-ready workspace.
+Give a coding agent a task with `/poteto`. It picks a playbook and runs the
+skills for that task. For work that spans sessions, `zstack-cli` records the
+plan, decisions and verification results in Markdown alongside your code.
 
-`zstack-cli` installs a small repository protocol, keeps it updated, and records plan
-transitions (`zstack-cli plan`). The stages also call `zstack-cli check`, `zstack-cli git`,
-`zstack-cli pr` and `zstack-cli runtime`. The repository stays the system of record: zstack-cli is
-not a task database, tracker, orchestrator or runtime. This repo also ships the
-SDLC skills and harness agents that read the protocol.
+[Latest release](https://github.com/tinhtute/zstack/releases/latest) · [Upgrade from zhrn](#upgrade-from-zhrn) · [CLI reference](cli/docs/CONTRACT.md)
 
-Start with [`AGENTS.md`](AGENTS.md), then [`.monows/WORKFLOW.md`](.monows/WORKFLOW.md).
+## Quick start
 
-## Give this to a coding agent
-
-Paste into the consumer repository's chat:
+To have an agent set up your project, open the target repository and paste this prompt.
 
 ```text
 Read https://raw.githubusercontent.com/tinhtute/zstack/master/llm.txt and follow its setup instructions.
 ```
 
-## Install zstack-cli
+### Install manually
 
-Once per machine (`gh` + `tar`; Linux amd64/arm64, macOS arm64; `zstack-cli plan` needs
-git 2.36 or newer), then in the target repo:
+You need Git 2.36 or newer, authenticated GitHub CLI (`gh`), `tar` and `npx`.
+Release binaries support macOS arm64 and Linux amd64 and arm64.
 
-```bash
-bash scripts/install-zstack-cli.sh && zstack-cli --version
-zstack-cli install            # idempotent; --root <dir> if cwd is elsewhere
-```
-
-`install` writes the `ZHRN` block in `AGENTS.md`, `.monows/WORKFLOW.md`,
-a `.monows/PROJECT.md` scaffold, `.zhrn/base/` (update tracking), lines in
-`.gitignore` and `.gitattributes`, five git hooks that call `zstack-cli plan guard`, a
-merge driver for plans in the local git config, and the pull request job
-`.github/workflows/zhrn-plan-guard.yml`. It never writes `CLAUDE.md`, skills,
-credentials or background processes, and it stops before writing anything when
-the repo has its own hook in one of those five places.
-
-## Maintain an installation
+Run these commands once per machine. This example installs skills for Claude Code and pi.
 
 ```bash
-zstack-cli update             # refresh WORKFLOW.md, the AGENTS.md block and zstack-cli's hooks
-zstack-cli update --force     # overwrite an edited AGENTS.md block
-zstack-cli update --check [--all]   # report drift only; --all = every registered repo
-zstack-cli uninstall          # remove managed files only
+git clone https://github.com/tinhtute/zstack.git
+cd zstack
+bash scripts/install-zstack-cli.sh
+zstack-cli --version
+npx skills add https://github.com/tinhtute/zstack -a claude-code pi -g -y
+bash scripts/install-agents.sh  # Claude Code agents
 ```
 
-`update` keeps `PROJECT.md` and the recovery data of edited files. If the
-`AGENTS.md` block was edited, it prints the diff and exits non-zero until you
-move the edit outside the markers or pass `--force`. A pre-0.41 `.zharness/`
-moves to `.zhrn/` on the first update.
+Keep `~/.local/bin` on your PATH. Switch to **the repository you want to work on**
+and run `zstack-cli install`. Then run `/onboard` in your agent to configure project checks.
+
+## Start a task
+
+```text
+/poteto Find out why the import fails on an empty CSV and add a regression test.
+```
+
+The [router](skills/poteto/SKILL.md) selects a playbook from your request.
+Here are three examples.
+
+![Poteto routes research to findings, a bug fix to tested code and shipping to a release.](site/assets/workflow.png)
+
+[Edit the workflow diagram](site/assets/workflow.tldraw) · [Browse the workflow stages](skills/stages/README.md)
+
+## What changes in your repository
+
+The CLI adds a managed block to `AGENTS.md`, writes `.monows/WORKFLOW.md` and
+creates `.monows/PROJECT.md` for project-specific guidance. It tracks installed
+files under `.zhrn/base/` and updates `.gitignore` and `.gitattributes`.
+
+![Skills read AGENTS.md and call zstack-cli. Git hooks and pull request checks validate plan changes.](site/assets/architecture.png)
+
+[Edit the architecture diagram](site/assets/architecture.tldraw)
+
+Five Git hooks and a merge driver protect plans in `.monows/plans/`.
+Installation stops before writing if a hook slot contains a custom hook.
+The installer adds `.github/workflows/zhrn-plan-guard.yml` if absent.
+Review the workflow and add any setup steps your verification commands need.
+
+| Task | Command |
+| --- | --- |
+| Check for drift without writing | `zstack-cli update --check` |
+| Check every registered repository | `zstack-cli update --check --all` |
+| Refresh managed files | `zstack-cli update` |
+| See the next step in a plan | `zstack-cli plan next` |
+| Remove the managed installation | `zstack-cli uninstall` |
+
+If you edited the managed block, `update` shows a diff and stops. Move your
+edits outside the markers or use `zstack-cli update --force` to discard them.
 
 ### Upgrade from zhrn
 
-Install `zstack-cli` on each machine and CI runner, then run `zstack-cli update`
-in each managed repository to refresh the hooks, merge command and unedited CI
-workflow. Update custom workflows that still invoke `zhrn` by hand. Keep the old
-binary until scripts and saved plan proofs that call `zhrn` have finished.
-The registry, `.zhrn/` state, `ZHRN_*` settings and `zhrn-plan` blocks stay compatible.
+1. Install `zstack-cli` on each machine and CI runner. Refresh your skills and agents.
+2. Run `zstack-cli update` in each managed repository. It refreshes managed hooks,
+   the old merge command and unedited CI workflows.
+3. Update custom scripts and workflows by hand. Keep `zhrn` available while
+   saved proofs still invoke it.
+
+Existing `.zhrn/` data, `ZHRN_*` settings and `zhrn-plan` blocks remain valid.
 
 ### Upgrade from 0.49.0
 
-1. Update `zstack-cli` on every machine and in CI first (git 2.36 or newer): 0.49.0
-   refuses the plans the new skills write.
-2. Then update the skills and agents, and run `zstack-cli update` in each repo. A repo
-   without zstack-cli's git hooks needs `zstack-cli install` once.
-3. The router stays `/poteto`, but other skills, playbooks and one agent have
-   new names. The old names are gone, but the word "autopilot" still works.
-   Coming from 0.50.0 to 0.50.2? Those releases gave the router another name:
-   see 0.51.0 in [`CHANGELOG.md`](CHANGELOG.md) for the skill to remove.
-   `npx skills add` leaves the old skills in place: remove them yourself, or run
-   `bash scripts/reinstall-all.sh` from a clone on `master` with `trash` installed.
+Upgrade the CLI everywhere **before** installing newer skills. Version 0.49.0
+rejects plans with a run contract. Run `zstack-cli install` once if the repository
+has no managed hooks. See the [0.50.0 and 0.51.0 migration notes](CHANGELOG.md)
+for renamed skills, old plan formats and proof policies.
 
-The 0.50.0 section of [`CHANGELOG.md`](CHANGELOG.md) lists every other
-rename. Its **Breaking** entries also cover plans without a `zhrn-plan` block,
-version 1 proof policies and extended path globs, which need a change.
+## Multi-day work
 
-## Install the skills and agents
+Use `/poteto teamwork: <goal>` or `/poteto slp: <goal>` for work across multiple
+pull requests. The Lead assigns each Peer a bounded task and reviews the
+evidence. An optional Supervisor can question the approach. The Lead decides
+whether to revise the plan.
 
-Required: **brainstorm, to-plan, work, check, handoff, recall**. `grill` also
-needs `in-your-own-words` and `reframe`. Installing over SSH needs local keys.
+![The owner sets goals, the Lead briefs Peers and Peers return evidence to the Lead.](site/assets/teamwork-slp.png)
 
-```bash
-npx skills add git@github.com:tinhtute/zstack.git --list   # list only
-npx skills add git@github.com:tinhtute/zstack.git -a claude-code pi -g -y
-bash scripts/install-agents.sh    # scout, worker, engineer, verifier, challenger
-```
-
-In a consumer repo, the `onboard` skill sets up the rest. Claude Code setup
-(global `CLAUDE.md`, rules, settings, statusline) lives in
-[monoclaudian](https://github.com/tinhtute/monoclaudian). On the owner's
-machine, `bash scripts/reinstall-all.sh` pulls `master`, reinstalls everything
-and prints a ✓/✗ table (`--verify`: table only).
-
-## Usage
-
-Start a task with `/poteto <task>`. The router picks one playbook in
-`skills/poteto` and runs the skills its steps name.
-
-New in 0.50.0, each also usable on its own:
-
-- `why`: explains why code is the way it is, citing commits, PRs and issues.
-- `architect`: sketches two designs before any code and picks one.
-- `deslop`: cleans the lines a change added; four playbooks run it before `check`.
-- `interrogate`: tries to break a change and reports only what a run proves.
-
-![poteto routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
-
-![zstack-cli installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
-
-`/poteto teamwork: <program>` or `/poteto slp: <program>` runs a multi-day
-program with a Lead, Peers and an optional Supervisor
-([playbook](skills/poteto/playbooks/teamwork.md)).
-
-![teamwork (SLP): the Lead assigns work to Peers, evidence of a wrong premise goes back up and can change the plan, an optional Supervisor beside the Lead only asks](site/assets/teamwork-slp.png)
-
-Diagram sources: [`workflow.tldraw`](site/assets/workflow.tldraw),
-[`architecture.tldraw`](site/assets/architecture.tldraw),
-[`teamwork-slp.svg`](site/assets/teamwork-slp.svg).
-
-## Versions
-
-Current release: v0.51.0. Since v0.15 there is no SQLite or task database; pin
-`v0.14.x` for the old binary. CLI contract: [`cli/docs/CONTRACT.md`](cli/docs/CONTRACT.md).
+[Edit the teamwork diagram](site/assets/teamwork-slp.tldraw) · [Teamwork playbook](skills/poteto/playbooks/teamwork.md)
 
 ## Development
 
-Gate commands are in [`AGENTS.md`](AGENTS.md).
+See [AGENTS.md](AGENTS.md) for checks and [diagram sources](site/diagrams/) for headless exports.
+On the maintainer’s machine, `bash scripts/reinstall-all.sh` pulls master and
+reinstalls skills, agents, hooks and the CLI. Use `--verify` to check them without installing.
+Global Claude Code settings live in [monoclaudian](https://github.com/tinhtute/monoclaudian).
 
 ## License
 
