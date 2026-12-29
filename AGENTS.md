@@ -8,7 +8,7 @@ This is the personal zhrn repository for `therealtinhtute`: a `skills.sh`-compat
 
 ## Layout and Pipeline
 
-Skills live in `skills/poteto-mode/` and `skills/{stages,reason,tools}/<name>/`; the TypeScript/Bun `zhrn` CLI in `cli/`; the harness agents (`scout`, `worker`, `engineer`, `verifier`, `challenger`) in `agents/`, their model policy in `models.json`, installed by `bash scripts/install-agents.sh`; pull and reinstall everything on this machine (skills, agents, hooks, `zhrn`) with `bash scripts/reinstall-all.sh`, which ends in a ✓/✗ table (`--verify` prints only the table); machine setup (global CLAUDE.md, rules, settings, mods, installer, statusline) lives in the separate repo https://github.com/tinhtute/monoclaudian; plans in `.monows/plans/`; workflow procedures in each owning skill's `references/`. The workflow chain and its stage contracts: `skills/stages/README.md`.
+Skills live in `skills/poteto/` and `skills/{stages,reason,tools}/<name>/`; the TypeScript/Bun `zhrn` CLI in `cli/`; the harness agents (`scout`, `worker`, `engineer`, `verifier`, `challenger`) in `agents/`, their model policy in `models.json`, installed by `bash scripts/install-agents.sh`; pull and reinstall everything on this machine (skills, agents, hooks, `zhrn`) with `bash scripts/reinstall-all.sh`, which ends in a ✓/✗ table (`--verify` prints only the table); machine setup (global CLAUDE.md, rules, settings, mods, installer, statusline) lives in the separate repo https://github.com/tinhtute/monoclaudian; plans in `.monows/plans/`; workflow procedures in each owning skill's `references/`. The workflow chain and its stage contracts: `skills/stages/README.md`.
 
 Plans are committed markdown (`.monows/plans/active/{slug}.md`); pre-commit guards (`scripts/install-git-hooks.sh`) re-execute proofs and require a declared `judge: independent` label, with a `judge_model` from the `models.json` `judges` allowlist, on high-risk and `full` checks (the label is declared, not proven); a plan needs its `zhrn-plan` block, and one that has a run contract is held to its confirmed Goal and acceptance commands (a guard newer than 0.49.0; 0.49.0 refuses such a plan as malformed); several plans may be active, and `zhrn plan` needs `--plan <slug>` only when more than one is. A stage reads its reference once per session and calls `zhrn plan next` before each plan transition. Edit procedures in `skills/stages/<stage>/references/`. For the managed router, change `cli/docs/embedded/WORKFLOW.md` and copy the same bytes to `.monows/WORKFLOW.md`; `cd cli && bun test` checks this mirror. Editing a file under `skills/stages/*/references/` → run `cd cli && bun test`: the TypeScript test suite covers embedded document projection and companion files, which `validate-skill.sh` does not check. Repo-wide find/replace or rename sweeps exclude `.monows/plans/completed/`: they stay as history, and the guard refuses any change to one without a block.
 
@@ -115,7 +115,7 @@ Start from the requested outcome; the repository is the system of record. Read `
 
 ## Unattended Shipping
 
-Read by the land step of `skills/poteto-mode/playbooks/shipping.md` and the rubric in `skills/stages/check/references/check-risk.md`.
+Read by the land step of `skills/poteto/playbooks/shipping.md` and the rubric in `skills/stages/check/references/check-risk.md`.
 
 - Auto-merge: low-risk
 - Auto-merge is advisory: the landing session judges the risk in-session per `skills/stages/check/references/check-risk.md`; no CI check enforces the verdict

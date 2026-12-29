@@ -1,5 +1,5 @@
 ---
-name: poteto-mode
+name: poteto
 description: "Entry router: match a task to one of seventeen playbooks (feature, bug-fix, refactoring, perf-issue, research, shipping, ...) and run its skill steps as a todo list. Use when the route is unclear, or when the user asks to run teamwork or slp (a multi-day program of many PRs)."
 argument-hint: "[task]"
 metadata:

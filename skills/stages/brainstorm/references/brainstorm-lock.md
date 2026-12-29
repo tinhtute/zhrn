@@ -58,7 +58,7 @@ The lock records the Goal by its hash, how far the run goes, who decides and who
 
 `--by` is a declaration, not a proof: the CLI checks the role's name, not who typed it, so an agent can type an answer under the owner's role. The line shows in the diff. Never write a yes the owner did not give.
 ## Steps
-Before step 4 (in `brainstorm.md`) asks its boundary questions, diagnose the Goal against the `poteto-mode` skill's brief card, `references/brief.md`: fill a missing element yourself and write it under `assumptions:`; ask its diagnosis question, in step 4's one round, only when two answers would give different results.
+Before step 4 (in `brainstorm.md`) asks its boundary questions, diagnose the Goal against the `poteto` skill's brief card, `references/brief.md`: fill a missing element yourself and write it under `assumptions:`; ask its diagnosis question, in step 4's one round, only when two answers would give different results.
 
 5. **Slug** — short and stable. The canonical active path is `.monows/plans/active/{slug}.md`; never a second file for the same work.
 6. **Project identity** — IF `.monows/PROJECT.md` is absent → copy `cli/docs/embedded/templates/project.identity.md` (consumer repo: `zhrn install`). Answer every question; the lock never completes while a `<...>` remains.

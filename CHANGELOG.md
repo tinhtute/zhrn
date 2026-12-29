@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.51.0 — 2026-12-29
+
+The router skill has its short name back: type `/poteto`. The CLI works as in 0.50.2.
+
+### Changed
+- **Breaking:** the router is `/poteto` again, with no alias; 0.50.0 had renamed it to `/poteto-mode`. Its playbooks keep their names. `scripts/reinstall-all.sh` removes the old skill; after a plain `npx skills add`, remove `poteto-mode` yourself. A repository whose `AGENTS.md` lists `skills/poteto-mode/**` needs the new path.
+
+## 0.50.2 — 2026-12-29
+
+Two fixes to how path globs are read. Repeated code in the installer and the plan guard is now shared, with no change in what the commands do.
+
+### Fixed
+- `zhrn check risk` refuses an unsupported glob in the Always-review or Review-exempt list on every run. Before, it said nothing when an earlier glob already matched every changed path.
+- A path glob whose `@(` or other opener no path can reach, such as `[@(a-[:digit:]b`, matches again as bash does. 0.50.0 refused it as an extended glob. An opener after a bracket that matches nothing, as in `[b-a]@(x)`, counts as one too: that glob is accepted and matches no path.
+
 ## 0.50.1 — 2026-12-28
 
 Documents and diagrams only: the CLI, the skills and the playbooks work as in 0.50.0.

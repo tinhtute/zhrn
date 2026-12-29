@@ -185,9 +185,9 @@ function factsOf(repo: string, env = replayEnv()) {
   return JSON.parse(got.stdout)
 }
 
-describe('this repo AGENTS.md as the base policy covers the risk gate, the plan guard, the path parser and poteto-mode', () => {
+describe('this repo AGENTS.md as the base policy covers the risk gate, the plan guard, the path parser and poteto', () => {
   const lane = (path: string, policy: string) => raiseLane('normal', [path], reviewGlobs([policy]), exemptGlobs([policy]))
-  const GATED = ['cli/src/check/risk.ts', 'cli/src/plan/guard.ts', 'cli/src/paths/index.ts', 'skills/poteto-mode/SKILL.md', 'skills/poteto-mode/playbooks/shipping.md']
+  const GATED = ['cli/src/check/risk.ts', 'cli/src/plan/guard.ts', 'cli/src/paths/index.ts', 'skills/poteto/SKILL.md', 'skills/poteto/playbooks/shipping.md']
 
   for (const path of GATED) {
     test(`${path}: check risk hits always_review and the guard lane is high-risk`, () => {
@@ -646,6 +646,17 @@ describe('glob refusal and the proof policy path', () => {
       expect(got.stdout).toBe('')
       expect(got.stderr).toContain('zhrn check risk:')
     })
+  }, 20000)
+
+  test('a refused glob exits 2 also when an earlier glob matches every changed path', () => {
+    for (const agents of ['- Always-review paths: src/**, lib/@(a|b)\n', '- Review-exempt paths: src/**, lib/@(a|b)\n']) {
+      withChange({ 'AGENTS.md': agents, 'src/f.ts': 'a\n' }, { 'src/f.ts': 'b\n' }, (repo) => {
+        const got = zhrnCheckRisk(['main', 'change'], repo, replayEnv())
+        expect(got.rc).toBe(2)
+        expect(got.stdout).toBe('')
+        expect(got.stderr).toContain('glob "lib/@(a|b)": uses the extended glob "@("')
+      })
+    }
   }, 20000)
 
   test('.monows/proof-policy.json is always-review, even under a bare AGENTS.md or an exempt glob', () => {

@@ -2,8 +2,8 @@
 Briefs lose their done check before a plan locks; plan `.monows/plans/active/distilled-briefs.md`, requirement R1.
 
 ## What changed
-- Adds the brief card at `skills/poteto-mode/references/brief.md`.
-- Routes a brief-shaped request to it from `skills/poteto-mode/SKILL.md:32`.
+- Adds the brief card at `skills/poteto/references/brief.md`.
+- Routes a brief-shaped request to it from `skills/poteto/SKILL.md:32`.
 
 ## Scope
 - Covers the card and its guard; the writing shapes are a separate phase.
