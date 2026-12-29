@@ -1,4 +1,4 @@
-// `zhrn git scan`: scan the staged files for secrets and risky filenames. Prints
+// `zstack-cli git scan`: scan the staged files for secrets and risky filenames. Prints
 // file:line only, never the value. Exit: 0 clean, 1 hit, 2 not a git repository,
 // 3 the secret grep could not run.
 //
@@ -66,7 +66,7 @@ export function secretHits(cwd?: string): string[] {
   // Anything else (127 no git, 126, -1 no xargs or a signal) means the scan did not
   // run: fail closed.
   const { rc, out } = run('xargs', ['-0', '-r', 'git', 'grep', '--cached', '-nE', SECRET_PATTERN, '--'], cwd, list)
-  if (rc !== 0 && rc !== 1 && rc !== 123) throw new Error(`zhrn git scan: the secret grep did not run (xargs git grep exited ${rc})`)
+  if (rc !== 0 && rc !== 1 && rc !== 123) throw new Error(`zstack-cli git scan: the secret grep did not run (xargs git grep exited ${rc})`)
   return lines(out).map((l) => l.split(':').slice(0, 2).join(':'))
 }
 

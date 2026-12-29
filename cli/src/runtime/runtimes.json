@@ -98,7 +98,7 @@
         }
       ],
       "ops": {
-        "spawn": "rex new zhrn-<name>-<session> --cwd <dir> --shell none --json -- <agent command> <first prompt>, so the agent is the block's only program",
+        "spawn": "rex new zstack-cli-<name>-<session> --cwd <dir> --shell none --json -- <agent command> <first prompt>, so the agent is the block's only program",
         "send": "rex send -b <block> -- <text> plus a carriage return: the text is typed as one line into the agent; a gone block (rc 3) needs pickup",
         "inspect": "rex block inspect <block> --json: rc 0 live, rc 3 gone (rex keeps the session after its program exits: kill it); judge progress by side effects (git, Log, PR)",
         "stop": "rex kill <session>",
@@ -122,7 +122,7 @@
         }
       ],
       "ops": {
-        "spawn": "herdr workspace create --cwd <dir> --label zhrn-<name>-<session> --no-focus, then herdr pane run <pane> with exec and the agent command and its first prompt, so the pane closes when the agent exits",
+        "spawn": "herdr workspace create --cwd <dir> --label zstack-cli-<name>-<session> --no-focus, then herdr pane run <pane> with exec and the agent command and its first prompt, so the pane closes when the agent exits",
         "send": "herdr pane run <pane> <text> once pane list shows the pane: the text is typed as one line into the agent; an exited agent needs pickup",
         "inspect": "the pane's terminal id in herdr pane list --workspace <workspace>; judge progress by side effects (git, Log, PR)",
         "stop": "herdr workspace close <workspace>",

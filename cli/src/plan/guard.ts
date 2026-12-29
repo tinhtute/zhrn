@@ -1,11 +1,11 @@
-// zhrn plan guard: accepts only plan diffs a verb could have produced (plan
+// zstack-cli plan guard: accepts only plan diffs a verb could have produced (plan
 // zhrn-plan-state, R7, R8, R12). Three modes: the staged index (pre-commit,
 // pre-merge-commit), a revision range (CI, pre-push) and the commit trailer.
 //
 // Plans are read through model.ts only and judged on their "zhrn-plan: 1" block; the
 // body is read for a base write, a migration and the Goal of a run contract
 // (contract.ts holds the rules the verbs share). A plan without a block cannot be
-// added or changed until it is migrated. A side in a format version this zhrn does
+// added or changed until it is migrated. A side in a format version this zstack-cli does
 // not know is refused, never read as a plan without a block.
 //
 // Rule names, as the hook had them:
@@ -347,20 +347,21 @@ function policyRefusal(field: string, phase: string, lane: Lane, classes: string
     field,
     rule: 'POLICY: changed paths match ' + POLICY_FILE + ' domain ' + domains.map((d) => d.name).join(', ') + '; the proof set lacks class ' + lacks.join(','),
     // amend replaces the whole set, so the command repeats the proofs the set already holds
-    next: 'zhrn plan amend ' + phase + ' --classes ' + want.join(',') + proofs.map((c) => ' --proof ' + shellWord(c)).join(''),
+    next: 'zstack-cli plan amend ' + phase + ' --classes ' + want.join(',') + proofs.map((c) => ' --proof ' + shellWord(c)).join(''),
   }
 }
 
 // ── New shape: the block ────────────────────────────────────────────────────
 
-/** The one base change `zhrn plan base` may write: none to the Log derivation, with its decision line present. */
+/** The one base change `zstack-cli plan base` may write: none to the Log derivation, with its decision line present. */
 function baseWriteFromLog(oldBase: Block['base'], nextBase: Block['base'], bytes: string): boolean {
   if (oldBase !== null || nextBase === null) return false
   const text = shown(bytes)
   const derived = baseFromLog(text)
   if (!derived.ok || derived.sha !== nextBase.sha || derived.rc !== nextBase.rc) return false
-  const decision = 'base: none → ' + derived.sha + ' rc=' + derived.rc + ' from ' + derived.lines + ' Log baseline line(s) (zhrn plan base)'
-  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && headLine(entry.text) === decision)
+  const decision = 'base: none → ' + derived.sha + ' rc=' + derived.rc + ' from ' + derived.lines + ' Log baseline line(s) (zstack-cli plan base)'
+  const legacy = decision.replace('(zstack-cli plan base)', '(zhrn plan base)')
+  return firstLog(text).some((entry) => entry.phase === 'plan' && entry.task === null && entry.kind === 'decision' && [decision, legacy].includes(headLine(entry.text)))
 }
 
 /** The entries of the plan's first ## Log section, the one the verbs write. text is decoded: a Log line has a real dash. */
@@ -387,7 +388,7 @@ function restore(path: string): string {
 
 function gateCommand(phase: string, lane: Lane): string {
   const strict = lane === 'high-risk'
-  return 'zhrn plan gate ' + phase + ' --verdict APPROVED --mode ' + (strict ? 'full' : 'gate') + ' --judge ' + (strict ? 'independent' : 'same-session') + ' --judge-model <id>'
+  return 'zstack-cli plan gate ' + phase + ' --verdict APPROVED --mode ' + (strict ? 'full' : 'gate') + ' --judge ' + (strict ? 'independent' : 'same-session') + ' --judge-model <id>'
 }
 
 function recordLabel(record: BlockRecord): string {
@@ -480,7 +481,7 @@ function contractRefusals(plan: Plan): Refusal[] {
   return [{
     field: 'acceptance ' + missing.id,
     rule: 'no current proof set holds the command ' + shown(missing.command),
-    next: 'zhrn plan amend ' + (block.phases[0]?.name ?? '') + " --classes output --proof '<cmd>'",
+    next: 'zstack-cli plan amend ' + (block.phases[0]?.name ?? '') + " --classes output --proof '<cmd>'",
   }]
 }
 
@@ -548,7 +549,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   }
   for (const phase of next.phases) {
     if (currentProofSet(next, phase.name) === null) {
-      refusals.push({ field: 'p ' + phase.name, rule: 'the phase declares no proof set', next: 'zhrn plan amend ' + phase.name + " --classes output --proof '<cmd>'" })
+      refusals.push({ field: 'p ' + phase.name, rule: 'the phase declares no proof set', next: 'zstack-cli plan amend ' + phase.name + " --classes output --proof '<cmd>'" })
     }
     for (const kind of ['p', 'v']) checkSeqs(kind + ' ' + phase.name)
   }
@@ -574,7 +575,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   // is judged and its proofs re-run below, and off it, it is committed by the time a later diff repeats the hash.
   // A repeat that is not the current set, or one named by a line that is not the last, is fine and stays fine: lines
   // are append-only on every side and seqs only grow, so neither can become current or last later. So is a repeat no
-  // approval names. zhrn plan amend (verbs.ts) compares the current set only, so the verb can write this line.
+  // approval names. zstack-cli plan amend (verbs.ts) compares the current set only, so the verb can write this line.
   const sides = [oldLines, ...parentSides]
   const repeatRefusal = (record: ProofSet): Refusal | null => {
     if (currentProofSet(next, record.phase) !== record) return null
@@ -589,7 +590,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     return {
       field: recordLabel(record),
       rule: 'proof set ' + record.phase + ' ' + record.seq + ' repeats ' + record.phase + ' ' + twin.seq + ', which a committed approvable line names; a new set must differ from every approved one',
-      next: undo + ', then change a proof command so that the set is new: zhrn plan amend ' + record.phase + ' --classes ' + record.classes.join(',') + " --proof '<cmd>'",
+      next: undo + ', then change a proof command so that the set is new: zstack-cli plan amend ' + record.phase + ' --classes ' + record.classes.join(',') + " --proof '<cmd>'",
     }
   }
   // MERGE: a set one parent brings is not added, yet another parent may hold an approval naming its hash.
@@ -614,7 +615,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     if (record.kind === 'close') {
       refusals.push(...closeRefusals(next))
       const problem = plan === null ? null : closeProblem(plan, slug, (from, to) => env.diffPaths?.(from, to) ?? null)
-      if (problem !== null) refusals.push({ field: 'close', rule: problem, next: 'zhrn plan next --plan ' + slug })
+      if (problem !== null) refusals.push({ field: 'close', rule: problem, next: 'zstack-cli plan next --plan ' + slug })
       continue
     }
     if (record.kind === 'p') {
@@ -625,7 +626,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
     if (record.kind !== 'v' || record.verdict === 'BLOCKED' || record.verdict === 'UNBLOCKED') continue
     const field = recordLabel(record)
     if (next.base === null) {
-      refusals.push({ field: 'base', rule: 'a gate needs base: <sha> rc=<n>, which new or base writes', next: 'zhrn plan base --plan ' + slug })
+      refusals.push({ field: 'base', rule: 'a gate needs base: <sha> rc=<n>, which new or base writes', next: 'zstack-cli plan base --plan ' + slug })
       continue
     }
     // A line names the highest-seq set with its hash.
@@ -669,7 +670,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
       refusals.push({
         field,
         rule: 'R4: lane ' + lane + ' requires proof classes ' + REQUIRED_CLASSES[lane].join(',') + '; missing ' + missing.join(','),
-        next: 'zhrn plan amend ' + record.phase + ' --classes ' + REQUIRED_CLASSES[lane].join(',') + " --proof '<cmd>'",
+        next: 'zstack-cli plan amend ' + record.phase + ' --classes ' + REQUIRED_CLASSES[lane].join(',') + " --proof '<cmd>'",
       })
       continue
     }
@@ -687,7 +688,7 @@ export function checkBlock(old: Block | null, next: Block, env: RuleEnv, text = 
   if (env.path.startsWith(COMPLETED_PLANS_DIR + '/')) {
     // close reads active plans only, so a plan already moved goes back first.
     const active = ACTIVE_PLANS_DIR + '/' + slug + '.md'
-    const close = 'zhrn plan close --plan ' + slug
+    const close = 'zstack-cli plan close --plan ' + slug
     const back = env.activeCopy ? [env.drop ?? undo] : ['mkdir -p ' + ACTIVE_PLANS_DIR, 'git mv ' + env.path + ' ' + active]
     if (endLine(next) === null) refusals.push({ field: 'close', rule: 'a plan under completed/ needs a close or abandon line', next: [...back, close, 'mkdir -p ' + COMPLETED_PLANS_DIR, 'git mv ' + active + ' ' + env.path].join(', then ') })
     else if (env.activeCopy) {
@@ -840,7 +841,7 @@ function judgesOf(models: string): string[] {
   }
 }
 
-/** The judges built into this binary from the zhrn repository's models.json: the list a repository without its own models.json at the base judges against. */
+/** The judges built into this binary from the zstack repository's models.json: the list a repository without its own models.json at the base judges against. */
 export const BUILTIN_JUDGES: readonly string[] = judgesOf(JSON.stringify({ judges: builtinModels.judges }))
 
 // R8: models.json at the base replaces the built-in judges, so one that lists none can only be fixed by editing it.
@@ -896,7 +897,7 @@ interface Gate {
   policy(): Promise<PolicyDomain[] | string>
 }
 
-/** The text of an owner decision line, which zhrn plan log writes as "owner <date>: ...". */
+/** The text of an owner decision line, which zstack-cli plan log writes as "owner <date>: ...". */
 const OWNER_TEXT = /^owner \d{4}-\d{2}-\d{2}:\s*(.*)$/
 
 /**
@@ -925,7 +926,7 @@ function broaderIn(list: string[], glob: string): boolean {
  * Always-review, so each base Always-review glob the new list omits counts as removed from High-risk.
  * A removal that tightens needs no line: a glob whose same list now holds a strictly broader
  * <prefix>/** (scripts/ci/** -> scripts/**), <prefix> free of [ ] * ? ! + @ ( ) { } |. Moving a glob from
- * Always-review to High-risk is a removal: zhrn check risk reads only Always-review.
+ * Always-review to High-risk is a removal: zstack-cli check risk reads only Always-review.
  * The line is declared, not proven: it says who approved, and the guard checks it is there. Read only
  * when the diff touches AGENTS.md. An AGENTS.md absent at the base widens nothing, so a first add
  * passes; the limit: a staged delete then re-add passes the re-add, while a range guard still
@@ -955,7 +956,7 @@ async function policyWidening(deps: GuardDeps, base: string, head: string, plans
     refusals.push({
       field: 'AGENTS.md ' + list,
       rule: 'R6 SELF-GRANT: ' + change + ' ' + list + ' paths without an owner decision line "' + phrase.join(' ') + '" in a plan ## Log in the same change',
-      next: undo + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
+      next: undo + ', or the owner runs zstack-cli plan log <phase> decision "owner <date>: ' + phrase.join(' ') + '" in this change',
     })
   }
   for (const glob of new Set(after['Review-exempt'].filter((g) => !before['Review-exempt'].includes(g)))) {
@@ -1003,7 +1004,7 @@ async function policyWeakening(deps: GuardDeps, base: string, head: string, plan
     refusals.push({
       field: POLICY_FILE,
       rule: 'POLICY WEAKEN: removes ' + part + (was === undefined ? '' : ' (' + was + ')') + ' without an owner decision line "' + phrase + '" in a plan ## Log in the same change',
-      next: (before === VERSION_1 ? 'write them as version 2 domains' : 'restore ' + part) + ' in ' + POLICY_FILE + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + phrase + '" in this change',
+      next: (before === VERSION_1 ? 'write them as version 2 domains' : 'restore ' + part) + ' in ' + POLICY_FILE + ', or the owner runs zstack-cli plan log <phase> decision "owner <date>: ' + phrase + '" in this change',
     })
   }
   return refusals
@@ -1035,10 +1036,10 @@ async function policyAt(deps: GuardDeps, rev: string): Promise<PolicyDomain[] | 
   return typeof domains === 'string' ? POLICY_FILE + ' at ' + rev.slice(0, 12) + ' does not parse: ' + domains : domains
 }
 
-/** The refusal of a side whose format version this zhrn does not know, else null; where names the side. */
+/** The refusal of a side whose format version this zstack-cli does not know, else null; where names the side. */
 function unknownVersion(slug: string, read: ReturnType<typeof readPlan> | null, where: string): Refusal | null {
   if (read === null || read.ok || read.reason !== 'unsupported') return null
-  return { field: slug + ' ' + read.field, rule: 'line ' + read.line + where + ': ' + read.rule, next: 'zhrn --version, then install the zhrn release that wrote this plan' }
+  return { field: slug + ' ' + read.field, rule: 'line ' + read.line + where + ': ' + read.rule, next: 'zstack-cli --version, then install the zstack-cli release that wrote this plan' }
 }
 
 /** The first line of an old Validation, blocked or decision entry that body no longer holds byte for byte; null when all are there. Both as latin1. */
@@ -1080,7 +1081,7 @@ async function coveredRefusals(base: string, head: string, paths: string[], ctx:
   if (domains.length === 0) return []
   if (head === INDEX || skipProofs) {
     const why = head === INDEX ? 'not run at commit time' : 'not rerun (--no-proofs)'
-    for (const d of domains) for (const c of d.checks) ctx.stdout('covered: ' + d.name + ': ' + why + ', zhrn plan guard --range in CI runs it: ' + c + '\n')
+    for (const d of domains) for (const c of d.checks) ctx.stdout('covered: ' + d.name + ': ' + why + ', zstack-cli plan guard --range in CI runs it: ' + c + '\n')
     return []
   }
   const at = resolves(deps, head + '^{commit}')
@@ -1111,7 +1112,7 @@ async function coveredRefusals(base: string, head: string, paths: string[], ctx:
       refusals.push({
         field,
         rule: 'COVERED: ' + (late ? 'the checks of all touched domains stop after ' + PROOF_LIMIT_MS / 1000 + ' s; not passed: ' : 'check exited ' + result.code + ': ') + command + (tail === '' ? '' : ' (' + tail + ')'),
-        next: tail.includes('formal: tool missing') ? 'install the checker here (in CI: a step before the guard), then run the guard again' : 'fix the code and commit it, then zhrn plan guard --range ' + base + '..HEAD',
+        next: tail.includes('formal: tool missing') ? 'install the checker here (in CI: a step before the guard), then run the guard again' : 'fix the code and commit it, then zstack-cli plan guard --range ' + base + '..HEAD',
       })
     }
   }
@@ -1241,7 +1242,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
     const steps = was === plan.path ? [undo]
       : (await readBlob(deps, head, was)) !== null ? [drop]
       : ['mkdir -p ' + dirname(was), 'git mv ' + plan.path + ' ' + was, undo]
-    return steps.join(', then ') + (fix !== null && was.startsWith(ACTIVE_PLANS_DIR + '/') ? fix + ', then zhrn plan migrate --plan ' + slugOf(was) : '')
+    return steps.join(', then ') + (fix !== null && was.startsWith(ACTIVE_PLANS_DIR + '/') ? fix + ', then zstack-cli plan migrate --plan ' + slugOf(was) : '')
   }
   for (const plan of plans) {
     const slug = slugOf(plan.path)
@@ -1294,7 +1295,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
           // Fail closed: a block migrate would not write is not judged as a new plan over old history.
           refusals.push({
             field: slug + ' block',
-            rule: 'a block was added over an old-shape plan that zhrn plan migrate refuses (' + e.message + ')',
+            rule: 'a block was added over an old-shape plan that zstack-cli plan migrate refuses (' + e.message + ')',
             next: await back(plan, ', fix the old plan by hand'),
           })
           continue
@@ -1306,7 +1307,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         }
       }
     }
-    // The draft zhrn plan new wrote over an old plan still opens its text with the old header.
+    // The draft zstack-cli plan new wrote over an old plan still opens its text with the old header.
     if (oldPlan !== null && oldPlan.ok && oldText !== null && parsed.ok && oldPlan.plan.block.lane !== parsed.plan.block.lane && oldPlan.plan.block.phases.length === 0) {
       const { lowersLane, oldLane } = await import('./migrate')
       const header = shown(oldText.slice(oldPlan.plan.end))
@@ -1343,7 +1344,7 @@ async function guardDiff(base: string, head: string, parents: string[], ctx: Pla
         for (const parent of mergeParents()) held ||= (await readBlob(deps, parent, plan.path, 'latin1')) === text
         // migrate reads active plans only: a closed plan is left as it was, one that is new here goes back to active/.
         const active = ACTIVE_PLANS_DIR + '/' + slug + '.md'
-        const migrate = 'zhrn plan migrate --plan ' + slug
+        const migrate = 'zstack-cli plan migrate --plan ' + slug
         const next = plan.path === active ? migrate
           : plan.status === 'M' || (await readBlob(deps, head, active)) !== null ? await back(plan)
           : 'mkdir -p ' + ACTIVE_PLANS_DIR + ', then git mv ' + plan.path + ' ' + active + ', then ' + migrate
@@ -1480,9 +1481,9 @@ export function defaultGuardDeps(ctx: PlanContext): GuardDeps {
   }
 }
 
-const USAGE = 'usage: zhrn plan guard [--staged [<merge-parent>...]] | --range <base>..<head> [--no-proofs] | --trailer prepare|check <msgfile>\n'
+const USAGE = 'usage: zstack-cli plan guard [--staged [<merge-parent>...]] | --range <base>..<head> [--no-proofs] | --trailer prepare|check <msgfile>\n'
 
-/** args is what follows "zhrn plan guard". Resolves the exit code: 0 ok, 1 refused, 2 usage, 3 git or internal error. */
+/** args is what follows "zstack-cli plan guard". Resolves the exit code: 0 ok, 1 refused, 2 usage, 3 git or internal error. */
 export async function runGuard(args: string[], ctx: PlanContext, deps: GuardDeps = defaultGuardDeps(ctx)): Promise<number> {
   try {
     const [flag, ...rest] = args
@@ -1508,7 +1509,7 @@ export async function runGuard(args: string[], ctx: PlanContext, deps: GuardDeps
     ctx.stderr(USAGE)
     return EXIT.USAGE
   } catch (error) {
-    ctx.stderr('error: zhrn plan guard: ' + (error instanceof Error ? error.message : String(error)) + '\n')
+    ctx.stderr('error: zstack-cli plan guard: ' + (error instanceof Error ? error.message : String(error)) + '\n')
     return EXIT.INTERNAL
   }
 }

@@ -1,4 +1,4 @@
-// Every command but `zhrn plan`, declared with effect/cli: names, flags, `--help` and usage errors come
+// Every command but `zstack-cli plan`, declared with effect/cli: names, flags, `--help` and usage errors come
 // from this tree, and each handler loads its own code. cli.ts sends `plan` elsewhere before this file
 // loads (R4 latency budget), and `check formal` too: the plan guard reads its options with the same parser.
 
@@ -77,7 +77,7 @@ const proof = Command.make(
   (a) => exits(async () => (await import('./check/proof')).runProof(a.commands, a.timeout)),
 ).pipe(Command.withDescription(help.PROOF), Command.withShortDescription('run each proof command via sh -c'))
 
-const formal = Command.make('formal').pipe(Command.withDescription('run one checker, classify its outcome; see `zhrn check formal --help`'))
+const formal = Command.make('formal').pipe(Command.withDescription('run one checker, classify its outcome; see `zstack-cli check formal --help`'))
 
 const worktree = Command.make(
   'worktree',
@@ -120,12 +120,12 @@ const detect = Command.make('detect', { json: on('json', 'print JSON') }, (a) =>
   Command.withShortDescription("name this session's agent host and terminal"),
 )
 
-const zhrn = Command.make('zhrn').pipe(
+const zstackCli = Command.make('zstack-cli').pipe(
   Command.withSubcommands([
     install,
     update,
     uninstall,
-    Command.make('plan').pipe(Command.withDescription('run the plan state machine; see `zhrn plan --help`')),
+    Command.make('plan').pipe(Command.withDescription('run the plan state machine; see `zstack-cli plan --help`')),
     Command.make('check').pipe(Command.withDescription("run the check stage's mechanical steps"), Command.withSubcommands([risk, panel, proof, formal, worktree])),
     Command.make('git').pipe(Command.withDescription('scan and group the staged files'), Command.withSubcommands([scan, group])),
     Command.make('pr').pipe(Command.withDescription('read the state of pull requests'), Command.withSubcommands([state, mayMerge])),
@@ -140,7 +140,7 @@ const format = CliOutput.defaultFormatter({ colors: false })
 const presenter: CliOutput.Presenter = {
   present: (event) =>
     Effect.sync(() => {
-      if (event._tag === 'Version') process.stdout.write(`zhrn version ${event.version}\n`)
+      if (event._tag === 'Version') process.stdout.write(`zstack-cli version ${event.version}\n`)
       else if (event._tag === 'InvalidInvocation') {
         const errors = event.errors.map((error) => `error: ${error.message}\n`).join('')
         process.stderr.write(`${errors}usage: ${event.helpDoc.usage}\nsee \`${event.commandPath.join(' ')} --help\`\n`)
@@ -151,13 +151,13 @@ const presenter: CliOutput.Presenter = {
     }),
 }
 
-/** `zhrn <argv>`; resolves the exit code, 2 for a usage error. */
+/** `zstack-cli <argv>`; resolves the exit code, 2 for a usage error. */
 export function runCommands(argv: string[]): Promise<number> {
   // A flag that prints instead of running must not make a check look passed: the version is printed
-  // for `zhrn -v` alone, and help asked for beside real arguments exits 2.
+  // for `zstack-cli -v` alone, and help asked for beside real arguments exits 2.
   const builtIns = argv.length === 1 ? [GlobalFlag.Help, GlobalFlag.Version] : [GlobalFlag.Help]
   words = argv.filter((arg) => arg !== '-h' && arg !== '--help').length
-  const run = Command.runWith(zhrn, { version })(argv).pipe(
+  const run = Command.runWith(zstackCli, { version })(argv).pipe(
     Effect.match({ onSuccess: () => code, onFailure: () => 2 }),
     Effect.provideService(CliOutput.Presenter, presenter),
     Effect.provideService(CliConfig.CliConfig, { builtIns }),

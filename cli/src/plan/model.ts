@@ -34,7 +34,7 @@ export interface Goal {
   nonGoals: string[]
 }
 
-/** One `- ` entry of a `## Log` section. The parsed fields are null (text: the whole entry) unless it has the `zhrn plan log` shape. */
+/** One `- ` entry of a `## Log` section. The parsed fields are null (text: the whole entry) unless it has the `zstack-cli plan log` shape. */
 export interface LogEntry {
   /** 1-based, in the file. */
   line: number

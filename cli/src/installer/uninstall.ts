@@ -118,7 +118,7 @@ export function uninstallProject(inputRoot: string, version = '0.0.0-dev'): Unin
     ledger.seedLegacyFile(root, AGENTS_TARGET, '')
     ledger.seedLegacyGitignore(root)
   }
-  // An edited zhrn hook refuses the whole uninstall before anything changes.
+  // An edited zstack-cli hook refuses the whole uninstall before anything changes.
   const probed = probeGit(root)
   const wiring = probed === undefined ? undefined : uninstallWiring(probed)
   const recordedHooks = recordedHookHashes(root, ledger)

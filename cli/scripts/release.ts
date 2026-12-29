@@ -60,22 +60,22 @@ function buildArgs(asset: Asset, outfile: string): string[] {
 function build(asset: Asset): string {
   const binaryDir = join(outputRoot, asset)
   mkdirSync(binaryDir, { recursive: true })
-  const outfile = join(binaryDir, 'zhrn')
+  const outfile = join(binaryDir, 'zstack-cli')
   rmSync(outfile, { force: true })
   requireOk(run(process.execPath, buildArgs(asset, outfile)), `build ${asset}`)
 
-  const archive = join(outputRoot, `zhrn_${asset}.tar.gz`)
+  const archive = join(outputRoot, `zstack-cli_${asset}.tar.gz`)
   rmSync(archive, { force: true })
-  requireOk(run('tar', ['-czf', archive, '-C', binaryDir, 'zhrn', '-C', root, 'NOTICE.md']), `package ${asset}`)
+  requireOk(run('tar', ['-czf', archive, '-C', binaryDir, 'zstack-cli', '-C', root, 'NOTICE.md']), `package ${asset}`)
   checkArchive(archive)
   return archive
 }
 
-/** The binary bundles MIT code, so its notice travels with it. The installer unpacks only `zhrn`. */
+/** The binary bundles MIT code, so its notice travels with it. The installer unpacks only `zstack-cli`. */
 function checkArchive(archive: string): void {
   const names = run('tar', ['-tzf', archive])
   requireOk(names, `list ${archive}`)
-  if (names.stdout !== 'zhrn\nNOTICE.md\n') throw new Error(`${archive} must hold zhrn and NOTICE.md, not ${JSON.stringify(names.stdout)}`)
+  if (names.stdout !== 'zstack-cli\nNOTICE.md\n') throw new Error(`${archive} must hold zstack-cli and NOTICE.md, not ${JSON.stringify(names.stdout)}`)
   const notice = run('tar', ['-xzOf', archive, 'NOTICE.md'])
   requireOk(notice, `read NOTICE.md in ${archive}`)
   if (notice.stdout !== readFileSync(join(root, 'NOTICE.md'), 'utf8')) throw new Error(`NOTICE.md in ${archive} differs from cli/NOTICE.md`)
@@ -89,7 +89,7 @@ function smokeLinux(binary: string): void {
 
   const versionResult = run(binary, ['--version'])
   requireOk(versionResult, 'binary --version')
-  if (versionResult.stdout !== `zhrn version ${version}\n`) {
+  if (versionResult.stdout !== `zstack-cli version ${version}\n`) {
     throw new Error(`unexpected binary version: ${JSON.stringify(versionResult.stdout)}`)
   }
 
@@ -99,8 +99,8 @@ function smokeLinux(binary: string): void {
     throw new Error(`unexpected linux binary format: ${fileResult.stdout}`)
   }
 
-  const repo = mkdtempSync(join(tmpdir(), 'zhrn-ts-release-smoke-'))
-  const config = mkdtempSync(join(tmpdir(), 'zhrn-ts-release-config-'))
+  const repo = mkdtempSync(join(tmpdir(), 'zstack-cli-ts-release-smoke-'))
+  const config = mkdtempSync(join(tmpdir(), 'zstack-cli-ts-release-config-'))
   try {
     writeFileSync(join(repo, '.env'), `ZHRN_VERSION=poisoned\nXDG_CONFIG_HOME=/poisoned\n`)
     writeFileSync(join(repo, 'bunfig.toml'), 'this is not valid toml ===\n')
@@ -126,7 +126,7 @@ function smokeLinux(binary: string): void {
 if (process.argv.includes('--print-build-args')) {
   // One argument per line, without building or touching dist-release.
   const asset = only ?? 'darwin_arm64'
-  console.log(buildArgs(asset, join(outputRoot, asset, 'zhrn')).join('\n'))
+  console.log(buildArgs(asset, join(outputRoot, asset, 'zstack-cli')).join('\n'))
   process.exit(0)
 }
 
@@ -135,7 +135,7 @@ mkdirSync(outputRoot, { recursive: true })
 const selected = (only === undefined ? Object.keys(targets) : [only]) as Asset[]
 for (const asset of selected) {
   const archive = build(asset)
-  const binary = join(outputRoot, asset, 'zhrn')
+  const binary = join(outputRoot, asset, 'zstack-cli')
   const size = statSync(archive).size
   console.log(`${asset}: ${archive} (${size} bytes)`)
   if (smoke && asset === 'linux_amd64') smokeLinux(binary)

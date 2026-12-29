@@ -1,4 +1,4 @@
-// The frozen contract of `zhrn plan` (plan zhrn-plan-state, task block-verbs/T1).
+// The frozen contract of `zstack-cli plan` (plan zhrn-plan-state, task block-verbs/T1).
 // Every module under cli/src/plan/ codes against this file. It imports nothing
 // and holds no logic beyond constant tables, so it is safe to import anywhere.
 // The line grammar these types mirror is documented at the top of block.ts.
@@ -168,7 +168,7 @@ export interface BlockError {
    * the old `status:`/`lane:` shape). malformed: it does, and a line breaks the
    * grammar; an opening behind a BOM, blank lines or CRLF is malformed too.
    * unsupported: the opening frontmatter has a `zhrn-plan:` line that is not
-   * exactly `zhrn-plan: 1` on line 2, so a newer zhrn wrote it. Never read it
+   * exactly `zhrn-plan: 1` on line 2, so a newer zstack-cli wrote it. Never read it
    * as absent; switch on reason exhaustively.
    */
   reason: 'absent' | 'malformed' | 'unsupported'
@@ -204,7 +204,7 @@ export const PLAN_VERBS = [
 ] as const
 export type VerbName = (typeof PLAN_VERBS)[number]
 
-/** Every `zhrn plan` subcommand. */
+/** Every `zstack-cli plan` subcommand. */
 export const PLAN_COMMANDS = [...PLAN_VERBS, 'guard', 'merge'] as const
 export type PlanCommand = (typeof PLAN_COMMANDS)[number]
 

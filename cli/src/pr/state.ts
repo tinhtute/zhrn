@@ -1,4 +1,4 @@
-// `zhrn pr state PR [PR...]`: one row per pull request: state, head SHA and check rollup.
+// `zstack-cli pr state PR [PR...]`: one row per pull request: state, head SHA and check rollup.
 //
 // Runs one `gh pr view PR --json number,state,headRefOid,statusCheckRollup,updatedAt`
 // per argument, all at once, in the current directory's repository, and prints one
@@ -19,9 +19,9 @@
 // Exit 0 when every row printed; 1 when any row is an ERROR row; 2 on bad usage.
 //
 // Named differences from the shell + jq original:
-//   - the usage line names `zhrn pr state`;
+//   - the usage line names `zstack-cli pr state`;
 //   - gh output that is not a JSON object (bad JSON, a string, an array, a non-object
-//     rollup entry or a field @tsv refuses) gives an ERROR row with zhrn's message,
+//     rollup entry or a field @tsv refuses) gives an ERROR row with zstack-cli's message,
 //     where the original printed jq's error (which held a temp-file path);
 //   - a gh that cannot start gives `gh: command not found` (rc 127) or the spawn error;
 //   - numbers print as JavaScript formats them, where jq 1.7 kept the JSON literal

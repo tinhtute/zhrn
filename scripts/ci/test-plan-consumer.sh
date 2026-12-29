@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Consumer transcript for zhrn plan (plan zhrn-plan-state, R9, task consumer/T2).
-# Builds zhrn from cli/ on a bare checkout, then in a throwaway consumer repo:
+# Consumer transcript for zstack-cli plan (plan zhrn-plan-state, R9, task consumer/T2).
+# Builds zstack-cli from cli/ on a bare checkout, then in a throwaway consumer repo:
 #   install -> plan new -> gate -> close, each committed through the installed hooks,
 #   a run contract from draft to closed: lock, phase, gate, answers, may-deploy, live check,
-#   a push through pre-push, the refusals without zhrn on PATH and with a too-old zhrn,
+#   a push through pre-push, the refusals without zstack-cli on PATH and with a too-old zstack-cli,
 #   high-risk plans judged against the built-in judges and a consumer models.json (R1),
 #   pre-push proofs only for the default branch (R2), the CI workflow template (R4),
 #   then uninstall with no driver, attribute, hook or template left and git status clean.
@@ -55,27 +55,27 @@ expect_out() { # expect_out <fixed string> <what>
 
 section() { printf '\n## %s\n' "$*"; }
 
-# ── Build zhrn from cli/ ─────────────────────────────────────────────────────
-section "build zhrn from cli/"
+# ── Build zstack-cli from cli/ ─────────────────────────────────────────────────────
+section "build zstack-cli from cli/"
 command -v bun >/dev/null || die "bun not on PATH"
 mkdir -p "$T/bin"
-(cd "$REPO/cli" && bun build src/cli.ts --compile --outfile "$T/bin/zhrn" >/dev/null) ||
+(cd "$REPO/cli" && bun build src/cli.ts --compile --outfile "$T/bin/zstack-cli" >/dev/null) ||
 	die "bun build of cli/src/cli.ts failed"
-[ -x "$T/bin/zhrn" ] || die "built zhrn is not executable"
-echo "built: <tmp>/bin/zhrn from $(git -C "$REPO" rev-parse --short HEAD)"
+[ -x "$T/bin/zstack-cli" ] || die "built zstack-cli is not executable"
+echo "built: <tmp>/bin/zstack-cli from $(git -C "$REPO" rev-parse --short HEAD)"
 
-# PATH without any zhrn: keep every directory that does not hold one.
+# PATH without any zstack-cli: keep every directory that does not hold one.
 NOZHRN_PATH=""
 IFS=: read -r -a path_dirs <<<"$PATH"
 for d in "${path_dirs[@]}"; do
-	if [ -n "$d" ] && [ ! -x "$d/zhrn" ]; then
+	if [ -n "$d" ] && [ ! -x "$d/zstack-cli" ]; then
 		NOZHRN_PATH="${NOZHRN_PATH:+$NOZHRN_PATH:}$d"
 	fi
 done
 export PATH="$T/bin:$NOZHRN_PATH"
-command -v git >/dev/null || die "git not on the zhrn-free PATH"
+command -v git >/dev/null || die "git not on the zstack-cli-free PATH"
 
-# Isolate the consumer from this machine: home, global git config, zhrn registry.
+# Isolate the consumer from this machine: home, global git config, zstack-cli registry.
 export HOME="$T/home" XDG_CONFIG_HOME="$T/config"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME"
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$T/gitconfig"
@@ -86,13 +86,13 @@ git config --file "$GIT_CONFIG_GLOBAL" commit.gpgsign false
 
 nozhrn() { PATH="$NOZHRN_PATH" "$@"; }
 mkdir -p "$T/old"
-cat >"$T/old/zhrn" <<'OLD'
+cat >"$T/old/zstack-cli" <<'OLD'
 #!/bin/sh
-# A zhrn from before the plan subcommand: every plan call is unknown.
-echo "zhrn: unknown command: $1" >&2
+# A zstack-cli from before the plan subcommand: every plan call is unknown.
+echo "zstack-cli: unknown command: $1" >&2
 exit 2
 OLD
-chmod +x "$T/old/zhrn"
+chmod +x "$T/old/zstack-cli"
 oldzhrn() { PATH="$T/old:$NOZHRN_PATH" "$@"; }
 
 HOOKS="pre-commit prepare-commit-msg commit-msg pre-merge-commit pre-push"
@@ -112,46 +112,46 @@ git commit -q -m "chore: initial commit"
 git push -q origin HEAD:refs/heads/main
 echo "consumer at <tmp>/consumer, remote <tmp>/remote.git"
 
-section "zhrn install"
-step 0 zhrn install
+section "zstack-cli install"
+step 0 zstack-cli install
 # After install: the installer may point core.hooksPath elsewhere.
 HOOK_DIR="$(git rev-parse --path-format=absolute --git-path hooks)"
 for h in $HOOKS; do
 	[ -x "$HOOK_DIR/$h" ] || die "install: hook $h missing or not executable"
-	grep -q 'zhrn' "$HOOK_DIR/$h" || die "install: hook $h does not call zhrn"
+	grep -q 'zstack-cli' "$HOOK_DIR/$h" || die "install: hook $h does not call zstack-cli"
 done
-grep -q 'zhrn plan guard' "$HOOK_DIR/pre-commit" || die "install: pre-commit does not call zhrn plan guard"
-echo "hooks: $HOOKS (all executable, all call zhrn)"
+grep -q 'zstack-cli plan guard' "$HOOK_DIR/pre-commit" || die "install: pre-commit does not call zstack-cli plan guard"
+echo "hooks: $HOOKS (all executable, all call zstack-cli)"
 step 0 grep -n 'merge=zhrn-plan' .gitattributes
 expect_out '.monows/plans/**/*.md merge=zhrn-plan' ".gitattributes"
 step 0 git config --get merge.zhrn-plan.driver
-[ "$LAST_OUT" = 'zhrn plan merge %O %A %B %P' ] || die "merge driver is '$LAST_OUT'"
+[ "$LAST_OUT" = 'zstack-cli plan merge %O %A %B %P' ] || die "merge driver is '$LAST_OUT'"
 step 0 git config --get merge.zhrn-plan.name
 
 section "R4: install writes the CI workflow template"
 CI=.github/workflows/zhrn-plan-guard.yml
 [ -f "$CI" ] || die "R4: install did not write $CI"
-step 0 grep -n 'pull_request\|zhrn plan guard --range' "$CI"
+step 0 grep -n 'pull_request\|zstack-cli plan guard --range' "$CI"
 expect_out 'pull_request:' "R4: the template runs on pull requests"
-expect_out 'zhrn plan guard --range "$base..$PR_HEAD"' "R4: the template guards the pull-request range"
+expect_out 'zstack-cli plan guard --range "$base..$PR_HEAD"' "R4: the template guards the pull-request range"
 
 section "plan new, committed through the hooks"
-step 0 zhrn plan new demo --lane tiny --phase build --classes output --proof 'test -f README.md'
+step 0 zstack-cli plan new demo --lane tiny --phase build --classes output --proof 'test -f README.md'
 [ -f "$PLAN" ] || die "plan new did not create $PLAN"
 step 0 sed -n '1,/^---$/p' "$PLAN"
 step 0 git add "$PLAN"
 step 0 git commit -m "feat: start the demo plan"
 
 section "gate build"
-step 0 zhrn plan gate build --verdict APPROVED --mode gate --judge same-session --judge-model test-model
+step 0 zstack-cli plan gate build --verdict APPROVED --mode gate --judge same-session --judge-model test-model
 step 0 git add "$PLAN"
 step 0 git commit -m "feat: gate the demo build phase"
 step 0 git log -1 --format=%B
 expect_out 'Plan: demo phase: build' "prepare-commit-msg trailer"
-step 0 zhrn plan status
+step 0 zstack-cli plan status
 
 section "close"
-step 0 zhrn plan close
+step 0 zstack-cli plan close
 grep -q '^close: [0-9a-f]\{40\}$' "$PLAN" || die "close: no close line in $PLAN"
 step 0 git add "$PLAN"
 step 0 git commit -m "feat: close the demo plan"
@@ -171,7 +171,7 @@ run_commit() {
 }
 
 section "contract: draft, then lock"
-step 0 zhrn plan new ship --lane tiny
+step 0 zstack-cli plan new ship --lane tiny
 expect_out 'draft: ship' "new without a phase"
 cat >>"$RUN" <<'GOAL'
 
@@ -183,7 +183,7 @@ cat >>"$RUN" <<'GOAL'
 ## Log
 GOAL
 run_commit goal "docs: draft the ship plan"
-LOCK=(zhrn plan lock --plan ship --until live --decides owner --accepts client --by owner)
+LOCK=(zstack-cli plan lock --plan ship --until live --decides owner --accepts client --by owner)
 step 1 "${LOCK[@]}"
 expect_out 'leftover <...>' "lock refuses a placeholder"
 sed -i.bak 's/`<command>`/`test -f README.md`/' "$RUN" && rm "$RUN.bak"
@@ -202,71 +202,71 @@ expect_out 'differ from the contract last confirmed' "changed Goal"
 step 0 git restore --staged --worktree "$RUN"
 
 section "contract: phase and gate"
-step 1 zhrn plan new ship --phase notes --classes output --proof true
+step 1 zstack-cli plan new ship --phase notes --classes output --proof true
 expect_out 'acceptance command of R1' "a phase without the acceptance command"
-step 0 zhrn plan new ship --phase notes --classes output --proof 'test -f README.md'
+step 0 zstack-cli plan new ship --phase notes --classes output --proof 'test -f README.md'
 run_commit notes "feat: plan the ship phase"
-step 0 zhrn plan gate notes --plan ship --verdict APPROVED --mode gate --judge same-session --judge-model test-model
+step 0 zstack-cli plan gate notes --plan ship --verdict APPROVED --mode gate --judge same-session --judge-model test-model
 run_commit notes "feat: gate the ship phase"
-step 1 zhrn plan close --plan ship
+step 1 zstack-cli plan close --plan ship
 expect_out 'the last deploy answer is not a yes' "close before the deploy yes"
 
 section "contract: deploy yes, accept yes, live check, close"
 APPROVED="$(git rev-parse HEAD)"
-step 1 zhrn plan answer deploy yes --plan ship --by agent --sha "$APPROVED"
+step 1 zstack-cli plan answer deploy yes --plan ship --by agent --sha "$APPROVED"
 expect_out 'deploy is answered by owner, not agent' "agent cannot approve the deploy"
-step 0 zhrn plan answer deploy yes --plan ship --by owner --sha "$APPROVED"
-step 0 zhrn plan answer accept yes --plan ship --by client --sha "$APPROVED"
+step 0 zstack-cli plan answer deploy yes --plan ship --by owner --sha "$APPROVED"
+step 0 zstack-cli plan answer accept yes --plan ship --by client --sha "$APPROVED"
 run_commit accept "docs: approve the deploy"
 SHIPPED="$(git rev-parse HEAD)"
-step 0 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --onto origin/main
-step 4 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED"
+step 0 zstack-cli plan may-deploy --plan ship --sha "$SHIPPED" --onto origin/main
+step 4 zstack-cli plan may-deploy --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED"
 echo "extra" >extra.txt
 step 0 git add extra.txt
 step 0 git commit -q -m "docs: add a file nobody approved"
-step 1 zhrn plan may-deploy --plan ship --sha "$(git rev-parse HEAD)"
+step 1 zstack-cli plan may-deploy --plan ship --sha "$(git rev-parse HEAD)"
 expect_out 'changed after the approval: extra.txt' "a commit nobody approved"
-step 1 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f no-such-file'
+step 1 zstack-cli plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f no-such-file'
 grep -q "^a: live 1 no agent $SHIPPED " "$RUN" || die "a failed live check wrote no 'no'"
-step 1 zhrn plan close --plan ship
-step 1 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f README.md'
+step 1 zstack-cli plan close --plan ship
+step 1 zstack-cli plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f README.md'
 expect_out 'said no' "a retry after a failed live check"
-step 0 zhrn plan answer deploy yes --plan ship --by owner --sha "$APPROVED"
-step 0 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --start
-step 1 zhrn plan may-deploy --plan ship --sha "$SHIPPED" --start
+step 0 zstack-cli plan answer deploy yes --plan ship --by owner --sha "$APPROVED"
+step 0 zstack-cli plan may-deploy --plan ship --sha "$SHIPPED" --start
+step 1 zstack-cli plan may-deploy --plan ship --sha "$SHIPPED" --start
 expect_out 'was started on the last deploy yes' "a second deploy on one yes"
-step 0 zhrn plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f README.md'
-step 0 zhrn plan close --plan ship
+step 0 zstack-cli plan answer live --plan ship --sha "$SHIPPED" --version-cmd "echo $SHIPPED" -- 'test -f README.md'
+step 0 zstack-cli plan close --plan ship
 mkdir -p .monows/plans/completed
 step 0 git mv "$RUN" .monows/plans/completed/ship.md
 run_commit close "docs: close the ship plan"
 step 0 git push -q origin HEAD:refs/heads/main
 
-section "without zhrn on PATH"
+section "without zstack-cli on PATH"
 echo "notes" >notes.txt
 step 0 nozhrn git add notes.txt
 step 0 nozhrn git commit -m "docs: add notes"
 head_before="$(git rev-parse HEAD)"
 printf '\nA body line.\n' >>"$PLAN"
 step 0 git add "$PLAN"
-step nonzero nozhrn git commit -m "docs: touch the plan without zhrn"
-expect_out 'install-zhrn.sh' "PATH-less refusal names the install command"
+step nonzero nozhrn git commit -m "docs: touch the plan without zstack-cli"
+expect_out 'install-zstack-cli.sh' "PATH-less refusal names the install command"
 [ "$(git rev-parse HEAD)" = "$head_before" ] || die "PATH-less plan commit landed"
 step 0 nozhrn git push -q origin HEAD:refs/heads/main
 
-section "zhrn in ~/.local/bin but off PATH"
+section "zstack-cli in ~/.local/bin but off PATH"
 mkdir -p "$HOME/.local/bin"
-cp "$T/bin/zhrn" "$HOME/.local/bin/zhrn"
-step nonzero nozhrn git commit -m "docs: touch the plan with zhrn off PATH"
+cp "$T/bin/zstack-cli" "$HOME/.local/bin/zstack-cli"
+step nonzero nozhrn git commit -m "docs: touch the plan with zstack-cli off PATH"
 # shellcheck disable=SC2016 # the fix line names $PATH literally
 expect_out '.local/bin:$PATH' "off-PATH refusal names the PATH fix"
 [ "$(git rev-parse HEAD)" = "$head_before" ] || die "off-PATH plan commit landed"
-rm -f "$HOME/.local/bin/zhrn"
+rm -f "$HOME/.local/bin/zstack-cli"
 
-section "too-old zhrn (plan --help fails)"
-step nonzero oldzhrn zhrn plan --help
-step nonzero oldzhrn git commit -m "docs: touch the plan with an old zhrn"
-expect_out 'install-zhrn.sh' "too-old refusal names the upgrade command"
+section "too-old zstack-cli (plan --help fails)"
+step nonzero oldzhrn zstack-cli plan --help
+step nonzero oldzhrn git commit -m "docs: touch the plan with an old zstack-cli"
+expect_out 'install-zstack-cli.sh' "too-old refusal names the upgrade command"
 [ "$(git rev-parse HEAD)" = "$head_before" ] || die "too-old plan commit landed"
 step 0 git restore --staged --worktree "$PLAN"
 echo "more" >>notes.txt
@@ -281,13 +281,13 @@ RUNS="$T/proof-runs"
 runs() { wc -l <"$RUNS" | tr -d ' '; }
 hr_plan() {
 	step 0 git checkout -q -b "$1" main
-	step 0 zhrn plan new "$1" --lane high-risk --phase build --classes output,unit,integration --proof "test -f README.md && echo ran >>$RUNS"
+	step 0 zstack-cli plan new "$1" --lane high-risk --phase build --classes output,unit,integration --proof "test -f README.md && echo ran >>$RUNS"
 	step 0 git add ".monows/plans/active/$1.md"
 	step 0 git commit -m "feat: start the $1 plan"
 }
 # hr_gate <slug> <judge model> <expected commit rc>: a mode-full independent gate, committed.
 hr_gate() {
-	step 0 zhrn plan gate build --plan "$1" --verdict APPROVED --mode full --judge independent --judge-model "$2"
+	step 0 zstack-cli plan gate build --plan "$1" --verdict APPROVED --mode full --judge independent --judge-model "$2"
 	step 0 git add ".monows/plans/active/$1.md"
 	step "$3" git commit -m "feat: gate the $1 build phase"
 }
@@ -301,7 +301,7 @@ section "R1: no models.json at the base, judge model opus (built-in judges)"
 step nonzero git cat-file -e main:models.json
 hr_plan hr
 hr_gate hr opus 0
-step 0 zhrn plan close --plan hr
+step 0 zstack-cli plan close --plan hr
 step 0 git add .monows/plans/active/hr.md
 step 0 git commit -m "feat: close the hr plan"
 grep -q '^close: [0-9a-f]\{40\}$' .monows/plans/active/hr.md || die "R1: hr plan has no close line"
@@ -350,11 +350,11 @@ expect_out '"judges"' "R1: the next action names the judges edit"
 if grep -qF 'next: git fetch origin' <<<"$LAST_OUT"; then die "R1: the no-judges refusal still suggests git fetch origin"; fi
 hr_drop hr-none
 
-section "zhrn uninstall"
-step 0 zhrn uninstall
+section "zstack-cli uninstall"
+step 0 zstack-cli uninstall
 for h in $HOOKS; do
-	if [ -e "$HOOK_DIR/$h" ] && grep -q 'zhrn' "$HOOK_DIR/$h"; then
-		die "uninstall: hook $h still calls zhrn"
+	if [ -e "$HOOK_DIR/$h" ] && grep -q 'zstack-cli' "$HOOK_DIR/$h"; then
+		die "uninstall: hook $h still calls zstack-cli"
 	fi
 done
 if git config --get-regexp '^merge\.zhrn-plan\.' >/dev/null; then
@@ -378,10 +378,10 @@ printf 'name: their own guard\non: push\njobs: {}\n' >"$CI"
 git add "$CI"
 git commit -q -m "ci: their own workflow"
 theirs=$(git hash-object "$CI")
-step 0 zhrn install
+step 0 zstack-cli install
 expect_out "kept       $CI (exists; never overwritten)" "R4: install keeps an existing file"
 [ "$(git hash-object "$CI")" = "$theirs" ] || die "R4: install changed the existing $CI"
-step 0 zhrn uninstall
+step 0 zstack-cli uninstall
 [ "$(git hash-object "$CI")" = "$theirs" ] || die "R4: uninstall changed the existing $CI"
 step 0 git status --porcelain
 [ -z "$LAST_OUT" ] || die "R4: git status not clean after uninstall with an existing $CI"

@@ -1,4 +1,4 @@
-// `zhrn check worktree <sha>` and `zhrn check worktree --remove <path>`: a port of
+// `zstack-cli check worktree <sha>` and `zstack-cli check worktree --remove <path>`: a port of
 // the retired readonly-worktree script. Same layout, same checks, same exit codes:
 //   <sha>            creates $TMPDIR/verify-ro.XXXXXX/{tree,target,tmp}, checks <sha>
 //                    out detached into tree, makes tree read-only, prints its path.
@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process'
 import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 
-const PREFIX = 'zhrn check worktree'
+const PREFIX = 'zstack-cli check worktree'
 
 function run(cmd: string, args: string[], stdout: 'pipe' | 'stderr' = 'pipe'): { rc: number; out: string } {
   const r = spawnSync(cmd, args, { stdio: ['ignore', stdout === 'pipe' ? 'pipe' : 2, 'inherit'], encoding: 'utf8' })
@@ -39,7 +39,7 @@ const isDir = (p: string): boolean => {
   }
 }
 
-/** `zhrn check worktree --remove <arg>`. */
+/** `zstack-cli check worktree --remove <arg>`. */
 export function remove(arg: string): number {
   const tree = arg.endsWith('/') ? arg.slice(0, -1) : arg
   const dir = dirname(tree)
@@ -67,7 +67,7 @@ export function remove(arg: string): number {
   return 0
 }
 
-/** `zhrn check worktree <ref>`. */
+/** `zstack-cli check worktree <ref>`. */
 export function create(ref: string): number {
   const sha = run('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
   if (sha.rc !== 0) {

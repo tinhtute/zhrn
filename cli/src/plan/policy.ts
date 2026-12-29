@@ -1,14 +1,14 @@
 // .monows/proof-policy.json, version 2: the code domains whose changes need formal checks. This module parses
 // the file, matches domains to changed paths, says which classes a proof set lacks and what a new policy takes away, and
-// reads `zhrn check formal` options from a command's text. Pure: guard.ts does the git reads and the refusals.
+// reads `zstack-cli check formal` options from a command's text. Pure: guard.ts does the git reads and the refusals.
 //
 // Shape, and nothing else (an unknown key, a missing key or a bad value does not parse, fail closed):
 //   {"version": 2, "domains": [{
 //     "name": "installer",               a-z, 0-9 and "-"; each name once
 //     "globs": ["cli/src/installer/**"], cli/src/paths globs against repository-relative changed paths
 //     "class": "property",               one of PROOF_CLASSES
-//     "checks": ["zhrn check formal --expect pass -- <cmd>",
-//                "zhrn check formal --expect violation --violation-exit <n> -- <cmd>"]}]}
+//     "checks": ["zstack-cli check formal --expect pass -- <cmd>",
+//                "zstack-cli check formal --expect violation --violation-exit <n> -- <cmd>"]}]}
 // checks are proof commands as a plan's p line holds them; together they hold both wrappers. An empty domains
 // list requires nothing. The class a gate needs is read at the range base (--range: the base; --staged: the fork
 // point from the default branch, as models.json), never at the head. The checks a range reruns: coveredDomains.
@@ -19,7 +19,7 @@ import { PROOF_CLASSES, type ProofClass } from './types'
 /** The proof policy file, read at the range base. */
 export const POLICY_FILE = '.monows/proof-policy.json'
 
-const CHECKS_SHAPE = '"checks":["zhrn check formal --expect pass -- <cmd>","zhrn check formal --expect violation --violation-exit <n> -- <cmd>"]'
+const CHECKS_SHAPE = '"checks":["zstack-cli check formal --expect pass -- <cmd>","zstack-cli check formal --expect violation --violation-exit <n> -- <cmd>"]'
 export const POLICY_SHAPE = '{"version":2,"domains":[{"name":"<name>","globs":["<glob>"],"class":"<class>",' + CHECKS_SHAPE + '}]}'
 
 /** The one edit that turns a version 1 file into version 2; there is no reader for version 1. */
@@ -92,8 +92,8 @@ function parseDomain(raw: unknown, dropGlobs: boolean): PolicyDomain | string {
   const unfit = checks.find((c) => c !== c.trim() || !/^[\x20-\x7e]*$/.test(c))
   if (unfit !== undefined) return 'check ' + JSON.stringify(unfit) + ' is not printable ASCII without a tab, a line break or outer spaces'
   const held = new Set(checks.flatMap((c) => [...wrapperExpects(c)]))
-  if (!held.has('pass')) return 'checks lacks a zhrn check formal --expect pass command'
-  if (!held.has('violation')) return 'checks lacks a zhrn check formal --expect violation command (with --violation-exit or --violation-match)'
+  if (!held.has('pass')) return 'checks lacks a zstack-cli check formal --expect pass command'
+  if (!held.has('violation')) return 'checks lacks a zstack-cli check formal --expect violation command (with --violation-exit or --violation-match)'
   return { name, globs: read, class: known, checks }
 }
 
@@ -174,7 +174,7 @@ export type FormalOptions = {
 export type FormalArgs = { help: true } | ({ help: false } & FormalOptions) | null
 
 /**
- * The options of `zhrn check formal <argv>`; null is a usage error. One parser for both readers:
+ * The options of `zstack-cli check formal <argv>`; null is a usage error. One parser for both readers:
  * the formal wrapper runs with it, and wrapperExpects reads a proof's wrapper options with it, so the two cannot drift.
  */
 export function parseFormalArgs(argv: string[]): FormalArgs {
@@ -310,22 +310,22 @@ export function simpleCommands(command: string, ops: string[] = []): string[][] 
   return commands
 }
 
-/** How a simple command names zhrn: a word whose basename is zhrn or zhrn-dev, or bun [run] [--bun] <.../cli.ts or zhrn*.js>. */
+/** How a simple command names zstack-cli: a word whose basename is zstack-cli or zstack-cli-dev, or bun [run] [--bun] <.../cli.ts or zstack-cli*.js>. */
 function zhrnAt(words: string[]): number {
   let i = 0
   while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i] as string)) i += 1
   const base = (w: string | undefined): string => (w ?? '').slice((w ?? '').lastIndexOf('/') + 1)
-  if (/^zhrn(-dev)?$/.test(base(words[i]))) return i + 1
+  if (/^zstack-cli(-dev)?$/.test(base(words[i]))) return i + 1
   if (base(words[i]) !== 'bun') return -1
   i += 1
   while (words[i] === 'run' || words[i] === '--bun') i += 1
-  return /^(cli\.ts|zhrn[A-Za-z0-9._-]*\.js)$/.test(base(words[i])) ? i + 1 : -1
+  return /^(cli\.ts|zstack-cli[A-Za-z0-9._-]*\.js)$/.test(base(words[i])) ? i + 1 : -1
 }
 
 /**
- * POLICY: the --expect outcomes a proof command asks zhrn check formal for, read from its text alone
- * (never run). A simple command counts only when its command word is zhrn (see zhrnAt) followed by
- * check formal, and its options parse with parseFormalArgs, the parser zhrn check formal itself uses
+ * POLICY: the --expect outcomes a proof command asks zstack-cli check formal for, read from its text alone
+ * (never run). A simple command counts only when its command word is zstack-cli (see zhrnAt) followed by
+ * check formal, and its options parse with parseFormalArgs, the parser zstack-cli check formal itself uses
  * (cli/src/check/formal.ts): one --expect, -t <seconds>, --violation-exit <1-255, not 126 or 127>,
  * --violation-match <regex>, --source <path> with --synced <sha256>, nothing else, and a command after --. --expect violation counts only with
  * --violation-exit or --violation-match; -h never counts.

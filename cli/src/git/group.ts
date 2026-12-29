@@ -1,4 +1,4 @@
-// `zhrn git group`: group the staged files into commit kinds: deps, config, test, docs, code.
+// `zstack-cli git group`: group the staged files into commit kinds: deps, config, test, docs, code.
 // A manifest stays with its lockfile (deps); a co-located test stays with its source (code).
 // Prints "<kind>: <file>" lines in C byte order. Exit: 0 ok, 2 not a git repository.
 //

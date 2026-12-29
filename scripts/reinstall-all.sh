@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # reinstall-all.sh — Pull this repository and reinstall everything it ships on this
-# machine (skills, harness agents, git hooks, the zhrn CLI), then prove it: every
+# machine (skills, harness agents, git hooks, zstack-cli), then prove it: every
 # tracked file of every skill is compared byte for byte with each installed copy, every
 # agent with its one, and one status table answers "is everything installed?".
 #
@@ -14,8 +14,8 @@
 # carries the harness description, so a user's own skill of the same name is kept.
 # Add an entry to RETIRED_SKILLS whenever a release renames or drops a skill.
 # The CLI was renamed to zhrn in 0.41.0: a retired zharness binary on PATH is trashed
-# after zhrn installs, but only when its --version still says "zharness version", so
-# another tool of the same name is kept. A failed zhrn install keeps it and fails its row.
+# after zstack-cli installs, but only when its --version still says "zharness version", so
+# another tool of the same name is kept. A failed zstack-cli install keeps it and fails its row.
 #
 # Usage:
 #   bash scripts/reinstall-all.sh             # pull, retire, install, verify
@@ -23,7 +23,7 @@
 #   bash scripts/reinstall-all.sh --verify    # only print the status table
 #   bash scripts/reinstall-all.sh --autostash # stash tracked edits for the run, restore them after
 # Env: CLAUDE_DIR (default ~/.claude), AGENTS_SKILLS_DIR (default ~/.agents/skills),
-#      SKILLS_SOURCE (default git@github.com:tinhtute/zhrn.git)
+#      SKILLS_SOURCE (default git@github.com:tinhtute/zstack.git)
 # Exit: 0 every row ok; 1 a row failed; 2 usage error or unmet precondition.
 
 set -euo pipefail
@@ -31,7 +31,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 AGENTS_SKILLS_DIR="${AGENTS_SKILLS_DIR:-$HOME/.agents/skills}"
-SKILLS_SOURCE="${SKILLS_SOURCE:-git@github.com:tinhtute/zhrn.git}"
+SKILLS_SOURCE="${SKILLS_SOURCE:-git@github.com:tinhtute/zstack.git}"
 SKILL_AGENTS=(claude-code pi) # one installed copy each; both are compared below
 RETIRED_SKILLS=( # "<name>=<start of its last description>"
   "mono=Entry router: match a task to one of"
@@ -169,7 +169,7 @@ if [ "$install" = 1 ]; then
   step "agents" env CLAUDE_DIR="$CLAUDE_DIR" bash scripts/install-agents.sh
   step "git hooks" bash scripts/install-git-hooks.sh --force
   # Every retired zharness binary on PATH, listed before the install or any trash
-  # changes what it sees; trashed only once zhrn installed, so a failed install
+  # changes what it sees; trashed only once zstack-cli installed, so a failed install
   # never leaves the machine without a CLI.
   retired_bins=""
   while IFS= read -r bin; do
@@ -178,8 +178,8 @@ if [ "$install" = 1 ]; then
       "zharness version "*) retired_bins+="$bin"$'\n' ;;
     esac
   done <<<"$(type -ap zharness 2>/dev/null || true)"
-  if bash scripts/install-zhrn.sh >"$LOG" 2>&1; then
-    echo "  ✓ zhrn"
+  if bash scripts/install-zstack-cli.sh >"$LOG" 2>&1; then
+    echo "  ✓ zstack-cli"
     while IFS= read -r bin; do
       [ -n "$bin" ] || continue
       if ! command -v trash >/dev/null 2>&1; then
@@ -190,7 +190,7 @@ if [ "$install" = 1 ]; then
     done <<<"$retired_bins"
     retired_bins=""
   else
-    echo "  ✗ zhrn failed:" >&2
+    echo "  ✗ zstack-cli failed:" >&2
     tail -20 "$LOG" >&2
     zhrn_failed=1
   fi
@@ -237,12 +237,12 @@ hook="$(git rev-parse --path-format=absolute --git-path hooks)/pre-commit"
 if grep -q 'ZGUARD-CORE-BEGIN' "$hook" 2>/dev/null; then row 0 hook pre-commit
 else row 1 hook pre-commit "missing or not the guard hook"; fi
 
-if version="$(zhrn --version 2>/dev/null)"; then row 0 cli "$version"
-else row 1 cli zhrn "not on PATH"; fi
+if version="$(zstack-cli --version 2>/dev/null)"; then row 0 cli "$version"
+else row 1 cli zstack-cli "not on PATH"; fi
 if [ "${zhrn_failed:-0}" = 1 ]; then
-  row 1 cli "zhrn install" "failed; see the log above"
+  row 1 cli "zstack-cli install" "failed; see the log above"
   while IFS= read -r bin; do
-    [ -z "$bin" ] || row 1 retired "$bin" "kept: zhrn install failed"
+    [ -z "$bin" ] || row 1 retired "$bin" "kept: zstack-cli install failed"
   done <<<"$retired_bins"
 fi
 

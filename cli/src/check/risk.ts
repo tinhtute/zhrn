@@ -1,11 +1,11 @@
-// `zhrn check risk <base> <head>`: a port of the retired risk-facts script.
+// `zstack-cli check risk <base> <head>`: a port of the retired risk-facts script.
 // Same facts, same JSON bytes, plus `hits` (R3): the check-risk.md § Checks rows
 // that fire, so the size threshold lives in code. Path lists come from the shared
 // AGENTS.md parser (R9).
 
 import { GlobError, globMatches, pathLists } from '../paths/index'
 
-const PREFIX = 'zhrn check risk'
+const PREFIX = 'zstack-cli check risk'
 /** Built-in risky paths, always-review and never exempt, besides AGENTS.md and the base's list. */
 const BUILT_IN = ['AGENTS.md', '.monows/proof-policy.json']
 const SIZE_LIMIT = 400
@@ -139,7 +139,7 @@ export function riskFacts(baseRef: string, sha: string): string {
   const range = `${baseRef}...${sha}`
   // An index file that does not exist: with an index loaded, git may read a clean checked-out
   // file instead of its blob, and a conversion attribute makes the two differ.
-  const noIndex = { GIT_INDEX_FILE: `${gitDir.out.trimEnd()}/zhrn-no-index` }
+  const noIndex = { GIT_INDEX_FILE: `${gitDir.out.trimEnd()}/zstack-cli-no-index` }
   // `git <attrs> diff <args>`, or a RiskError: a failed diff must never read as an empty one.
   const gitDiff = (attrs: string[], args: string[]): string => {
     const result = gitq([...attrs, 'diff', ...args], undefined, noIndex)
@@ -297,7 +297,7 @@ export function riskFacts(baseRef: string, sha: string): string {
   )
 }
 
-/** `zhrn check risk <base> <head>`; resolves the exit code: 0 facts printed, 2 usage or git error. */
+/** `zstack-cli check risk <base> <head>`; resolves the exit code: 0 facts printed, 2 usage or git error. */
 export function runRisk(base: string, head: string): number {
   try {
     process.stdout.write(riskFacts(base, head))

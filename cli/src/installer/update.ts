@@ -8,8 +8,9 @@ import { AGENTS_TARGET, assertDistinctOriginalNames, GITIGNORE_TARGET, MANIFEST_
 import { captureOriginalOperations, decideOrigins, fileOperation, hasOriginal, managedOriginalPaths, originalDestination, readIfExists } from './install'
 import { assertMigratable, LegacyStateError, migrateAgentsText, migrateGitignore, pruneLegacyState, relocateOperations } from './legacy'
 import { hasLinkedComponent, planRetirement, retiredLegacyPaths } from './retirement'
+import { CI_TEMPLATE_TARGET, ciTemplateInstallOperations } from './ci-template'
 import { register } from './registry'
-import { assertNoForeignHooks, hasRecordedHooks, isZhrnHook, PLAN_HOOKS, probeGit, recordHookHashes, writeHooks, type GitWiring, type HookHashes } from './consumer'
+import { assertNoForeignHooks, hasRecordedHooks, isZhrnHook, PLAN_HOOKS, probeGit, recordHookHashes, upgradeMergeDriver, writeHooks, type GitWiring, type HookHashes } from './consumer'
 
 export class UpdateError extends Error {
   readonly output: string
@@ -122,6 +123,12 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   const files = new Map(retirement.baseFiles)
   const planned: Array<[string, string]> = []
 
+  if (files.has(CI_TEMPLATE_TARGET) && ledger.get(KIND_FILE, CI_TEMPLATE_TARGET) === ORIGIN_CREATED) {
+    const template = ciTemplateInstallOperations(root, ledger, files, 'update')
+    operations.push(...template.operations)
+    if (template.operations.length > 0) planned.push([CI_TEMPLATE_TARGET, 'refreshed'])
+  }
+
   if (!workflowCurrent) {
     operations.push(fileOperation(WORKFLOW_TARGET, embeddedWorkflow, workflowBytes))
     planned.push(unmanaged && workflowBytes !== undefined ? [`${WORKFLOW_TARGET} (the old file is saved; uninstall gives it back)`, 'replaced'] : [WORKFLOW_TARGET, 'refreshed'])
@@ -163,6 +170,7 @@ export function updateProject(inputRoot: string, version = '0.0.0-dev', force = 
   pruneLegacyState(root)
   output += retirement.output
   if (hooks !== undefined) {
+    output += upgradeMergeDriver(root)
     for (const line of writeHooks(root, hooks.wiring, hooks.recorded).split('\n')) {
       if (line.length > 0 && !line.startsWith('current')) output += `${line}\n`
     }

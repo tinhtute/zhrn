@@ -33,7 +33,7 @@ jobs:
           bun-version: 1.4.5
 
       - name: Typecheck, test, and verify deterministic packaging
-        run: bash scripts/ci/test-zhrn-ts.sh
+        run: bash scripts/ci/test-zstack-cli-ts.sh
 
   typescript-bun-release:
     # Release dry-run for the Bun binaries: all three targets are compiled and
@@ -47,7 +47,7 @@ jobs:
           bun-version: 1.4.5
 
       - name: Build and smoke release binaries
-        run: bash scripts/ci/test-zhrn-ts.sh --release
+        run: bash scripts/ci/test-zstack-cli-ts.sh --release
 
   agent-models:
     # models.json role -> model policy matches agents/*.md frontmatter.
@@ -99,12 +99,12 @@ jobs:
         run: bash scripts/ci/measure-tests.sh --self-test
 
   install-script:
-    # Issue #209: scripts/install-zhrn.sh against a stubbed gh.
+    # Issue #209: scripts/install-zstack-cli.sh against a stubbed gh.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Installer fixtures
-        run: bash scripts/ci/test-install-zhrn.sh
+        run: bash scripts/ci/test-install-zstack-cli.sh
       - name: Reinstall-all fixtures
         run: bash scripts/ci/test-reinstall-all.sh
 
@@ -192,7 +192,7 @@ jobs:
           { echo '### Write-script baseline (--before)'; echo; cat before.md; echo; echo '<details><summary>latency-before.tsv</summary>'; echo; echo '```'; cat before.tsv; echo '```'; echo '</details>'; } >>"$GITHUB_STEP_SUMMARY"
 
   plan-guard-range:
-    # R13: replay the plan guard over the PR range with a zhrn built from cli/
+    # R13: replay the plan guard over the PR range with a zstack-cli built from cli/
     # (no release carries `plan`), and print the local fix for a conflicting plan.
     runs-on: ubuntu-latest
     steps:
@@ -208,8 +208,8 @@ jobs:
         run: bun install --frozen-lockfile
         working-directory: cli
 
-      - name: Build zhrn from cli/
-        run: bun build cli/src/cli.ts --target bun --outfile "$RUNNER_TEMP/zhrn"
+      - name: Build zstack-cli from cli/
+        run: bun build cli/src/cli.ts --target bun --outfile "$RUNNER_TEMP/zstack-cli"
 
       - name: Guard the PR range
         env:
@@ -231,7 +231,7 @@ jobs:
             echo "::error::plan conflict in: $conflicts"
             echo "Fix locally so the zhrn-plan merge driver resolves it: git fetch origin && git merge origin/master"
           fi
-          "$RUNNER_TEMP/zhrn" plan guard --range "$base..$head"
+          "$RUNNER_TEMP/zstack-cli" plan guard --range "$base..$head"
 
       - name: Behaviour list of the rewrite
         # The base branch of the PR, so a stacked PR answers for its own diff; a push compares with the commit before it.

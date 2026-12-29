@@ -20,7 +20,7 @@
 # enforced_after starts "proof gap:" is GAP: listed and counted, never PASS.
 # A proof that names a scripts/ci/*.sh or cli/tests/unit/*/*.test.ts file that
 # does not exist fails with "missing".
-# Proofs build zhrn from cli/ themselves; nothing here reads zhrn from PATH.
+# Proofs build zstack-cli from cli/ themselves; nothing here reads zstack-cli from PATH.
 # cli/node_modules must be installed: without TypeScript the R7 bun fixtures in
 # test-guards.sh skip, so the runner refuses before any row instead.
 #

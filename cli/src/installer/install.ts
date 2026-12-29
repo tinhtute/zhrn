@@ -77,7 +77,7 @@ function renderBrownfieldReport(report: BrownfieldReport): string {
     '- proposals here are advisory only; nothing outside the managed set is written\n\n'
 }
 
-/** Every path whose pre-install original zhrn may save: the four install copies, .gitattributes and the retired playbooks. */
+/** Every path whose pre-install original zstack-cli may save: the four install copies, .gitattributes and the retired playbooks. */
 export function managedOriginalPaths(): string[] {
   return [...INSTALLED_TARGETS, GITATTRIBUTES_TARGET, ...retiredLegacyPaths]
 }

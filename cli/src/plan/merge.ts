@@ -1,4 +1,4 @@
-// `zhrn plan merge %O %A %B %P`: the git merge driver for plans (R11, Q24, Q27).
+// `zstack-cli plan merge %O %A %B %P`: the git merge driver for plans (R11, Q24, Q27).
 // The block is merged as a set: the result holds every record of both sides,
 // keyed by (kind, phase or ask, seq), in one canonical order, so it depends on the
 // set alone and not on which side is %A. Answers keep the order they were given in. The body goes through
@@ -186,7 +186,7 @@ export function runMergeWith(io: MergeIo, O: string, A: string, B: string, P: st
     a = readFileSync(A, 'latin1')
     b = readFileSync(B, 'latin1')
   } catch (error) {
-    io.stderr(`zhrn plan merge: ${error instanceof Error ? error.message : String(error)}\n`)
+    io.stderr(`zstack-cli plan merge: ${error instanceof Error ? error.message : String(error)}\n`)
     return EXIT.INTERNAL
   }
   const po = readPlan(o)
@@ -219,20 +219,20 @@ export function runMergeWith(io: MergeIo, O: string, A: string, B: string, P: st
 
   const body = mergeBody(...bodies)
   if (body === null) {
-    io.stderr('zhrn plan merge: git merge-file failed\n')
+    io.stderr('zstack-cli plan merge: git merge-file failed\n')
     return EXIT.INTERNAL
   }
   try {
     writeFileSync(A, head + body.text, 'latin1')
   } catch (error) {
-    io.stderr(`zhrn plan merge: ${error instanceof Error ? error.message : String(error)}\n`)
+    io.stderr(`zstack-cli plan merge: ${error instanceof Error ? error.message : String(error)}\n`)
     return EXIT.INTERNAL
   }
   if (!body.clean) return refuse(io, { field: 'body', rule: 'both sides changed the same lines; conflict markers written', next })
   return EXIT.OK
 }
 
-/** The driver as git calls it: `zhrn plan merge %O %A %B %P`. */
+/** The driver as git calls it: `zstack-cli plan merge %O %A %B %P`. */
 export function runMerge(O: string, A: string, B: string, P: string): Promise<number> {
   return Promise.resolve(runMergeWith({ stderr: (text) => void process.stderr.write(text) }, O, A, B, P))
 }

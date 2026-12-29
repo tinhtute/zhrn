@@ -1,7 +1,7 @@
-// `zhrn check panel`: merge check-panel reviewer reports into one verdict.
+// `zstack-cli check panel`: merge check-panel reviewer reports into one verdict.
 // Effect Schema checks the shape of a report; what is printed is the report as it was
 // written (extra keys, key order, 1.0 against 1), never the decoded value.
-// Imports nothing from src/plan (R9), and only `zhrn check panel` loads Effect.
+// Imports nothing from src/plan (R9), and only `zstack-cli check panel` loads Effect.
 
 import { readFileSync } from 'node:fs'
 import * as Result from 'effect/Result'
@@ -238,7 +238,7 @@ export function mergePanel(paths: readonly string[], opts: PanelOptions): { stdo
   return { stdout: `${printRaw(doc)}\n`, stderr: `panel: ${verdict}\n`, rc: 0 }
 }
 
-/** `zhrn check panel`; resolves the exit code. A value nothing can iterate or order throws (exit 3). */
+/** `zstack-cli check panel`; resolves the exit code. A value nothing can iterate or order throws (exit 3). */
 export async function runPanel(paths: readonly string[], opts: PanelOptions): Promise<number> {
   const { stdout, stderr, rc } = mergePanel(paths, opts)
   process.stdout.write(stdout)

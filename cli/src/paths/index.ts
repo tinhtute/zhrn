@@ -1,6 +1,6 @@
-// AGENTS.md path lists: the one parser that guard R6 and `zhrn check risk` share
+// AGENTS.md path lists: the one parser that guard R6 and `zstack-cli check risk` share
 // (plan check-stage-precision, R9). It imports nothing and does no work at load,
-// because guard runs in the latency-gated `zhrn plan guard` path.
+// because guard runs in the latency-gated `zstack-cli plan guard` path.
 
 /** The "- <Key> paths:" lines an AGENTS.md can hold. */
 export const PATH_LIST_KEYS = ['Always-review', 'High-risk', 'Review-exempt'] as const
@@ -41,7 +41,7 @@ export function globMatches(glob: string, path: string): boolean {
   return new Matcher(glob, path).gmatch(0, 0, null) === 0
 }
 
-/** A glob zhrn refuses to match: an extended glob, a libc-dependent construct, or a match over the step budget. */
+/** A glob zstack-cli refuses to match: an extended glob, a libc-dependent construct, or a match over the step budget. */
 export class GlobError extends Error {
   constructor(glob: string, reason: string) {
     super(`glob ${JSON.stringify(glob)}: ${reason}`)
@@ -77,7 +77,7 @@ function unsupported(glob: string): string | null {
   return reason
 }
 
-const extended = (opener: string): string => `uses the extended glob "${opener}", which zhrn does not support; list each path as its own glob`
+const extended = (opener: string): string => `uses the extended glob "${opener}", which zstack-cli does not support; list each path as its own glob`
 const NUL = '' // the C string terminator: reads past the end see NUL
 const isOpener = (c: string, next: string): boolean => next === '(' && c !== NUL && '+*?@!'.includes(c)
 

@@ -2,7 +2,7 @@ import { runMerge } from './merge'
 import { ALREADY_RUNNING, isPlanVerb, runVerb } from './verbs'
 import { EXIT, PROOF_CLASSES, type PlanContext } from './types'
 
-export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
+export const PLAN_HELP = `usage: zstack-cli plan <command> [--plan <slug>] [args]
 
   new <slug> --lane tiny|normal|high-risk
       a draft; or with phases, which also go into a draft or a locked plan, once:
@@ -31,7 +31,7 @@ export const PLAN_HELP = `usage: zhrn plan <command> [--plan <slug>] [args]
 exit: 0 ok, 1 refused, 2 usage, 3 internal or git error, ${ALREADY_RUNNING} may-deploy: already running, run the live check
 `
 
-/** `zhrn plan <argv>`; resolves the exit code. */
+/** `zstack-cli plan <argv>`; resolves the exit code. */
 export async function runPlan(argv: string[]): Promise<number> {
   const ctx: PlanContext = {
     cwd: process.cwd(),
@@ -53,7 +53,7 @@ export async function runPlan(argv: string[]): Promise<number> {
     if (command === 'merge') {
       const [o, a, b, p] = rest
       if (rest.length !== 4 || o === undefined || a === undefined || b === undefined || p === undefined) {
-        ctx.stderr('usage: zhrn plan merge %O %A %B %P\n')
+        ctx.stderr('usage: zstack-cli plan merge %O %A %B %P\n')
         return EXIT.USAGE
       }
       return await runMerge(o, a, b, p)

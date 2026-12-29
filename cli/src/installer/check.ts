@@ -52,7 +52,7 @@ export function checkProject(inputRoot: string): string[] {
     }
   }
 
-  // Plan hooks, once an install recorded them: stale when they are not this zhrn's bytes.
+  // Plan hooks, once an install recorded them: stale when they are not this zstack-cli's bytes.
   const ledger = OwnershipLedger.load(root)
   const wiring = hasRecordedHooks(ledger) ? probeGit(root) : undefined
   if (wiring !== undefined) drift.push(...staleHooks(root, wiring, recordedHookHashes(root, ledger)))

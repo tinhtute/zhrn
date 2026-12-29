@@ -43,7 +43,7 @@ skills/tools/create-verification-skill/references/feature-map.md|references/feat
 skills/tools/create-formal-verification-skill/SKILL.md|skills/tools/create-formal-verification-skill
 skills/tools/deslop/SKILL.md|skills/tools/deslop
 skills/tools/onboard/SKILL.md|skills/tools/onboard
-.claude/skills/verify-zhrn/SKILL.md|.claude/skills/verify-zhrn
+.claude/skills/verify-zstack-cli/SKILL.md|.claude/skills/verify-zstack-cli
 skills/stages/check/references/check-exercise.md|skills/stages/check/references/check-exercise.md'
 # path-like tokens that name upstream paths, not ours
 UPSTREAM_PATHS='references/feature-map-example/'
