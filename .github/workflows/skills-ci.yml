@@ -18,6 +18,8 @@ on:
       - "scripts/ci/test-skill-scripts.sh"
       - "scripts/ci/test-brief-card.sh"
       - "scripts/ci/test-writing-rules.sh"
+      - "scripts/ci/test-notice-pin.sh"
+      - "skills/poteto/NOTICE.md"
       - "skills/poteto/references/brief.md"
       - "skills/tools/technical-writing/references/**"
       - "models.json"
@@ -46,6 +48,9 @@ jobs:
 
       - name: Writing rules guard (the rules pass, every bad fixture fails)
         run: bash scripts/ci/test-writing-rules.sh
+
+      - name: NOTICE pin guard (every adapted file has a complete row, every fixture fails)
+        run: bash scripts/ci/test-notice-pin.sh
 
       - name: Validation left the checkout untouched
         run: test -z "$(git status --porcelain --ignored)"
