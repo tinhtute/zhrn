@@ -8,10 +8,10 @@ What remains, both for the owner to start: one real job with a deploy ([plan.md]
 |---|---|
 | [plan.md](plan.md) | the plan: fourteen small PRs, their order, and what the owner still decides |
 | [modules.md](modules.md) | the live file here: what each module of the CLI and each script keeps, the check that proves it, its verdict, and the size ceiling of `cli/src`; CI checks it |
-| [prs/](prs/) | per PR, as planned: requirements with acceptance commands, tasks, owners, files, risks |
-| [prs/cut-list.txt](prs/cut-list.txt) | the 43 files the owner approved for deletion on 2026-12-23; #455 deleted 42, and the `teamwork` playbook stays |
-| [audits/](audits/) | 72 audit records with exact old and new text, and two patches that #453 applied: do not apply them again |
+| [audits/](audits/) | 72 audit records with exact old and new text |
 | [research.md](research.md) | the evidence from pstack, Matt Pocock's skills and FDE sources |
+
+The per-PR plans (`prs/`) and the two applied patches (`audits/*.patch`) are finished and deleted; read them with `git show 880b8f22:.monows/research/zhrn-autopilot-fde/<path>`.
 
 ## Decided by the owner, 2026-12-22 to 2026-12-24
 
@@ -29,7 +29,7 @@ Do not reopen these when planning. "Revised" marks a decision the owner changed 
 10. Estimates use agent time, not a human calendar. When the requirement is A, offer to research a deeper A first; never build the bigger version unasked.
 11. zhrn takes pstack's name wherever both mean the same thing.
 12. **New: agents wait for a person less.** Every human wait that goes gets a machine check in its place. A clear request needs no goal confirmation.
-13. **New: well-known packages replace some of zhrn's own code.** Effect, `picomatch` and git's own batch mode; the list, versions and conditions are in [prs/01c-packages.md](prs/01c-packages.md). The latency limit is 25 ms, measured on the kind of binary zhrn releases. **`picomatch` and the lock on Effect were dropped by the owner on 2026-12-27:** the reasons are in [modules.md](modules.md).
+13. **New: well-known packages replace some of zhrn's own code.** Effect, `picomatch` and git's own batch mode; the list, versions and conditions are in `prs/01c-packages.md`. The latency limit is 25 ms, measured on the kind of binary zhrn releases. **`picomatch` and the lock on Effect were dropped by the owner on 2026-12-27:** the reasons are in [modules.md](modules.md).
 
 ## Limits
 
