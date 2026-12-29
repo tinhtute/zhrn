@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { mergePanel, runPanel, type PanelOptions } from '../../../src/check/panel'
 import { CLI, CLI_ROOT, FIXTURES, replayEnv } from './replay'
 
-// Golden parity for `zhrn check panel` against the retired panel-merge script
+// Golden parity for `zstack-cli check panel` against the retired panel-merge script
 // (cli/tests/fixtures/check/panel-merge-cases, captured from its retired fixture test).
 // Replay per MANIFEST.md: reports[i] is written to <DIR>/r<i>.json (null leaves it
 // absent), <DIR> in argv is the report dir, and stdout/stderr map the dir back to <DIR>.
@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 function reportDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-panel-')))
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'zstack-cli-panel-')))
   dirs.push(dir)
   return dir
 }
@@ -71,7 +71,7 @@ function replay(c: PanelCase) {
 const report = (name: string, findings: object[] = [], extra: object = {}) =>
   JSON.stringify({ reviewer: name, model: 'm', base_sha: BASE, head_sha: HEAD, tokens: 100, status: 'ok', findings, ...extra })
 
-describe('zhrn check panel: panel-merge golden parity', () => {
+describe('zstack-cli check panel: panel-merge golden parity', () => {
   test('the panel-merge goldens are present', () => {
     expect(cases.length).toBe(11)
   })
@@ -114,7 +114,7 @@ describe('zhrn check panel: panel-merge golden parity', () => {
     expect(want.rc).toBe(0)
     expect(want.stdout.length).toBeGreaterThan(200_000)
     const quoted = args.map((a) => `"${a}"`).join(' ')
-    // A slow reader: the pipe fills while zhrn is about to exit.
+    // A slow reader: the pipe fills while zstack-cli is about to exit.
     const r = spawnSync('bash', ['-c', `"${process.execPath}" "${CLI}" check panel ${quoted} | (sleep 1; cat); echo "rc=\${PIPESTATUS[0]}"`], { cwd: dir, env: replayEnv(), encoding: 'utf8', maxBuffer: 1 << 26 })
     expect(r.stdout).toBe(`${want.stdout}rc=0\n`)
     expect(r.stderr).toBe(want.stderr)
@@ -123,7 +123,7 @@ describe('zhrn check panel: panel-merge golden parity', () => {
 
 // These pin what the 11 goldens do not exercise: how a report's values are judged and
 // printed. The bytes come from the retired panel-merge script, except the `bad report:` reasons.
-describe('zhrn check panel: report values', () => {
+describe('zstack-cli check panel: report values', () => {
   test('tokens: a float is a bad report, a bool counts as an integer', () => {
     const got = run([report('r1', [], { tokens: 100.0 }).replace('"tokens":100', '"tokens":100.0'), report('r2', [], { tokens: true })])
     const doc = JSON.parse(got.stdout)
@@ -243,8 +243,8 @@ describe('zhrn check panel: report values', () => {
   })
 })
 
-describe('zhrn check panel: flags', () => {
-  const zhrn = (...argv: string[]) => {
+describe('zstack-cli check panel: flags', () => {
+  const zstackCli = (...argv: string[]) => {
     const r = spawnSync(process.execPath, [CLI, 'check', 'panel', ...argv], { env: replayEnv(), encoding: 'utf8' })
     return [r.status, r.stdout.split('\n')[0], r.stderr.split('\n')[0]]
   }
@@ -254,10 +254,10 @@ describe('zhrn check panel: flags', () => {
     [flags, 'Missing required argument: report'],
     [[...flags.slice(0, 5), '-5', 'r'], 'Invalid value for flag --budget: "-5". Expected: a whole number'],
     [[...flags.slice(0, 5), '1_0', 'r'], 'Invalid value for flag --budget: "1_0". Expected: a whole number'],
-    [[...flags, '--bas', 'x', 'r'], 'Unrecognized flag: --bas in command zhrn check panel'],
+    [[...flags, '--bas', 'x', 'r'], 'Unrecognized flag: --bas in command zstack-cli check panel'],
     [[...flags, '--base', 'x', 'r'], 'Invalid value for flag --base: "2 occurrences". Expected: at most 1 value'],
   ])('usage: %j', (argv, message) => {
-    expect(zhrn(...(argv as string[]))).toEqual([2, '', `error: ${message}`])
+    expect(zstackCli(...(argv as string[]))).toEqual([2, '', `error: ${message}`])
   })
 
   test('every flag reaches the merge', () => {
@@ -269,7 +269,7 @@ describe('zhrn check panel: flags', () => {
   })
 })
 
-describe('zhrn check panel stays off the plan path (R9)', () => {
+describe('zstack-cli check panel stays off the plan path (R9)', () => {
   test('panel.ts imports nothing from src/plan', () => {
     const src = readFileSync(join(CLI_ROOT, 'src', 'check', 'panel.ts'), 'utf8')
     expect(src.match(/^import .* from '([^']+)'/gm)).toEqual([
@@ -289,14 +289,14 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
     expect(args).toContain('--splitting')
     args.splice(args.indexOf('--target'), 2)
     const dir = reportDir()
-    const binary = join(dir, 'zhrn')
+    const binary = join(dir, 'zstack-cli')
     args[args.indexOf('--outfile') + 1] = binary
     const built = spawnSync(process.execPath, args, { cwd: CLI_ROOT, env, encoding: 'utf8' })
     expect(built.status, built.stderr).toBe(0)
-    const zhrn = (argv: string[]) => spawnSync(binary, argv, { cwd: dir, env, encoding: 'utf8' })
+    const zstackCli = (argv: string[]) => spawnSync(binary, argv, { cwd: dir, env, encoding: 'utf8' })
     const panelArgs = ['check', 'panel', '--base', 'a', '--head', 'b', '--budget', '5', 'absent.json']
     const users = [['--version'], panelArgs, ['check', 'proof', '--', 'true'], ['check', 'formal', '--', 'true']]
-    for (const argv of users) expect(zhrn(argv).status).toBe(0)
+    for (const argv of users) expect(zstackCli(argv).status).toBe(0)
 
     const bytes = readFileSync(binary)
     const [comment, broken] = ['// node_modules/effect/', ')) node_modules/effect/']
@@ -308,11 +308,11 @@ describe('zhrn check panel stays off the plan path (R9)', () => {
     expect(hits).toBeGreaterThan(0)
     writeFileSync(binary, bytes)
     if (process.platform === 'darwin') expect(spawnSync('codesign', ['--force', '--sign', '-', binary]).status).toBe(0)
-    for (const argv of users) expect(zhrn(argv).status, argv.join(' ')).not.toBe(0)
+    for (const argv of users) expect(zstackCli(argv).status, argv.join(' ')).not.toBe(0)
     expect(spawnSync('git', ['init', '-q', dir], { env }).status).toBe(0)
     for (const argv of [['plan', '--help'], ['plan', 'guard', '--staged']]) {
-      const r = zhrn(argv)
-      expect(r.status, `zhrn ${argv.join(' ')}: ${r.stderr}`).toBe(0)
+      const r = zstackCli(argv)
+      expect(r.status, `zstack-cli ${argv.join(' ')}: ${r.stderr}`).toBe(0)
     }
   }, 60_000)
 })

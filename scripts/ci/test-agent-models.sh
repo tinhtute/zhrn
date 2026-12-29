@@ -47,7 +47,7 @@ done
 # The verifier judges in a read-only worktree and removes it afterwards; the
 # behaviour is tested by `bun test` (cli/tests/unit/check/worktree.test.ts), so
 # this job (no bun) pins only that the agent names the removal step.
-grep -q 'zhrn check worktree --remove' "$root/agents/verifier.md" || { echo "verifier.md does not name the worktree removal step"; fail=1; }
+grep -q 'zstack-cli check worktree --remove' "$root/agents/verifier.md" || { echo "verifier.md does not name the worktree removal step"; fail=1; }
 for a in $(jq -r '.readOnly[]' "$policy"); do
   grep -qxF -- "$a" <<<"$listed" || { echo "models.json readOnly names '$a', which has no agents row"; fail=1; }
 done

@@ -150,7 +150,7 @@ describe('R6: an old plan without phases becomes a draft', () => {
   const BARE = '---\nstatus: active\nlane: normal\n---\n# alpha\n\n## Goal\n- outcome: x\n\n## Log\n- 2026-01-01T00:00:00Z — none — decision — keep it small\n\n## Validation\n'
 
   for (const [name, text] of [['with a lane', BARE], ['without frontmatter', BARE.slice(BARE.indexOf('# alpha'))]] as const) {
-    test('accepts what zhrn plan new writes over one ' + name, async () => {
+    test('accepts what zstack-cli plan new writes over one ' + name, async () => {
       const r = withOld(text)
       expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(0)
       r.git('add', PLAN)
@@ -212,8 +212,8 @@ describe('R6: an old plan without phases becomes a draft', () => {
 
 /** The command a refusal prints after "next: ". */
 const next = ({ err }: Result): string => /; next: (.*)\n/.exec(err)?.[1] ?? ''
-const zhrn = (r: Repo, command: string): Promise<Result> => {
-  expect(command).toStartWith('zhrn plan ')
+const zstackCli = (r: Repo, command: string): Promise<Result> => {
+  expect(command).toStartWith('zstack-cli plan ')
   const [verb = '', ...args] = command.split(' ').slice(2)
   return r.verb(verb, ...args)
 }
@@ -226,7 +226,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
       const r = withOld(bare(lane))
       const refused = await r.verb('migrate')
       expect(refused.code).toBe(1)
-      expect(await zhrn(r, next(refused))).toMatchObject({ code: 0, err: '' })
+      expect(await zstackCli(r, next(refused))).toMatchObject({ code: 0, err: '' })
       r.git('add', PLAN)
       expect(await r.guard()).toEqual(ACCEPTED)
       expect(LANE.exec(r.read())?.[1]).toBe(lane)
@@ -240,7 +240,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
       const shown = await r.verb('new', 'alpha', '--lane', now, '--phase', 'main', '--classes', 'output,unit', '--proof', 'test -f app.txt')
       expect(shown.code).toBe(1)
       expect(r.read()).toBe(bare(was))
-      expect((await zhrn(r, next(shown))).code).toBe(0)
+      expect((await zstackCli(r, next(shown))).code).toBe(0)
       r.git('add', PLAN)
       expect(await r.guard()).toEqual(ACCEPTED)
       r.put(PLAN, planText(['lane: ' + now], bare(was)))
@@ -256,7 +256,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
       const r = withOld()
       writeFileSync(join(r.dir, PLAN), text, 'latin1')
       r.commit()
-      expect(next(await r.verb('migrate'))).toBe('zhrn plan new alpha --lane high-risk')
+      expect(next(await r.verb('migrate'))).toBe('zstack-cli plan new alpha --lane high-risk')
       expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(1)
     }
     const said = '- outcome: x\n- lane: high-risk is for payments'
@@ -264,7 +264,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
       const r = withOld()
       writeFileSync(join(r.dir, PLAN), text, 'latin1')
       r.commit()
-      expect(next(await r.verb('migrate'))).toBe('zhrn plan new alpha --lane normal')
+      expect(next(await r.verb('migrate'))).toBe('zstack-cli plan new alpha --lane normal')
       expect((await r.verb('new', 'alpha', '--lane', 'normal')).code).toBe(0)
       r.git('add', PLAN)
       expect(await r.guard()).toEqual(ACCEPTED)
@@ -284,7 +284,7 @@ describe('an old plan keeps its lane when it gets a block', () => {
     const phase = ['--phase', 'main', '--classes', 'output,unit,integration', '--proof', 'test -f app.txt']
     const lowered = await r.verb('new', 'alpha', '--lane', 'normal', ...phase)
     expect(lowered.err).toStartWith('refused: --lane: ')
-    expect((await zhrn(r, next(lowered))).code).toBe(0)
+    expect((await zstackCli(r, next(lowered))).code).toBe(0)
     r.put(PLAN, draft.replace('lane: high-risk', 'lane: normal'))
     const result = await r.guard()
     expect(result.err).toStartWith('refused: alpha lane: ')
@@ -314,9 +314,9 @@ describe('an old plan keeps its lane when it gets a block', () => {
     const r = withOld(old('see the script'))
     const refused = await r.verb('migrate')
     expect(refused.err).toContain('has no backticked proof')
-    expect(next(refused)).toBe('zhrn plan migrate --plan alpha')
+    expect(next(refused)).toBe('zstack-cli plan migrate --plan alpha')
     r.put(PLAN, old())
-    expect((await zhrn(r, next(refused))).code).toBe(0)
+    expect((await zstackCli(r, next(refused))).code).toBe(0)
     r.git('add', PLAN)
     expect(await r.guard()).toEqual(ACCEPTED)
   })
@@ -328,8 +328,8 @@ describe('the printed steps lead out of a refusal', () => {
   async function follow(r: Repo, refused: Result): Promise<void> {
     expect(refused.code).toBe(1)
     for (const step of next(refused).split(', then ')) {
-      if (step.startsWith('zhrn ')) {
-        const result = await zhrn(r, step)
+      if (step.startsWith('zstack-cli ')) {
+        const result = await zstackCli(r, step)
         if (result.code !== 0) await follow(r, result)
       } else expect([step, Bun.spawnSync(step.split(' '), { cwd: r.dir }).exitCode]).toEqual([step, 0])
     }
@@ -384,7 +384,7 @@ describe('the printed steps lead out of a refusal', () => {
             // migrate cannot read this plan before the owner fixes it, so only the undo runs here.
             expect(refused.err).toContain('a block was added over an old-shape plan')
             const [undo = '', fix] = refused.err.split(', fix the old plan by hand')
-            expect(fix).toBe(from === PLAN ? ', then zhrn plan migrate --plan alpha\n' : undefined)
+            expect(fix).toBe(from === PLAN ? ', then zstack-cli plan migrate --plan alpha\n' : undefined)
             await follow(r, { ...refused, err: fix === undefined ? undo : undo + '\n' })
           } else {
             expect(refused.err).toStartWith('refused: ' + (to === BETA ? 'beta' : 'alpha') + ' lane: ')
@@ -466,7 +466,7 @@ describe('the printed steps lead out of a refusal', () => {
       if (range) r.commit()
       const refused = range ? await r.guard('--range', base + '..HEAD', '--no-proofs') : await r.guard()
       expect(refused.err).toContain('adds a Validation entry')
-      const undo = refused.err.split(', then zhrn plan migrate')[0] + '\n'
+      const undo = refused.err.split(', then zstack-cli plan migrate')[0] + '\n'
       await follow(r, { ...refused, err: undo })
       expect(r.git('diff', '--cached', base)).toBe('')
     }
@@ -502,6 +502,6 @@ describe('the printed steps lead out of a refusal', () => {
   test('an active old plan is sent to migrate', async () => {
     const r = repo()
     r.put(PLAN, old())
-    expect(next(await r.guard())).toBe('zhrn plan migrate --plan alpha')
+    expect(next(await r.guard())).toBe('zstack-cli plan migrate --plan alpha')
   })
 })

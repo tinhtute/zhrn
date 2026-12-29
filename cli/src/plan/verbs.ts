@@ -1,4 +1,4 @@
-// The `zhrn plan` verbs (plan zhrn-plan-state, block-verbs/T3; R5, R6, R15).
+// The `zstack-cli plan` verbs (plan zhrn-plan-state, block-verbs/T3; R5, R6, R15).
 //
 //   new <slug> --lane L [--phase P [--after a,b] --classes C --proof CMD... [--phase ...]]
 //     without a --phase: a draft. With them on a draft, once: the lane may be left out
@@ -172,7 +172,7 @@ function parseFlags(args: string[], allowed: string[], repeatable: string[] = []
 }
 
 function noArgs(rest: string[], verb: VerbName): void {
-  if (rest.length > 0) throw new Usage(`zhrn plan ${verb} takes no arguments besides --plan`)
+  if (rest.length > 0) throw new Usage(`zstack-cli plan ${verb} takes no arguments besides --plan`)
 }
 
 function one(flags: Map<string, string[]>, flag: string): string {
@@ -220,21 +220,21 @@ export function nextLine(block: Block, p: string, lane = block.lane): string {
   const end = endLine(block)
   if (end !== null) return `${END_WORD[end.kind]} ${end.sha.slice(0, 7)}; next: none\n`
   const open = openPhases(block)
-  if (open.length === 0) return `all phases done; next: zhrn plan close${p}\n`
+  if (open.length === 0) return `all phases done; next: zstack-cli plan close${p}\n`
   const waitsForNothing = open.filter((ph) => ph.after.every((d) => phaseDone(block, d)))
   const ready = waitsForNothing.filter((ph) => !isBlocked(block, ph.name))
   if (ready.length === 0) {
     const { name } = waitsForNothing[0] as Phase
-    return `${name} BLOCKED; next: zhrn plan unblock ${name}${p}\n`
+    return `${name} BLOCKED; next: zstack-cli plan unblock ${name}${p}\n`
   }
   const words = ready.map((ph) => `${ph.name} ${readyWord(block, ph.name)}`)
-  const next = `; next: zhrn plan gate ${(ready[0] as Phase).name} --verdict APPROVED ${laneGate(lane)} --judge-model <id>${p}\n`
+  const next = `; next: zstack-cli plan gate ${(ready[0] as Phase).name} --verdict APPROVED ${laneGate(lane)} --judge-model <id>${p}\n`
   // As many phases as fit, then how many are left out; status has the full list.
   for (let n = words.length; n > 0; n--) {
     const line = [...words.slice(0, n), ...(n < words.length ? [`+${words.length - n} more`] : [])].join(', ') + next
     if (line.length <= 160) return line
   }
-  return words[0] + next
+  return readyWord(block, (ready[0] as Phase).name) + next
 }
 
 // ── Contract state ──────────────────────────────────────────────────────────
@@ -249,15 +249,15 @@ function planNext(plan: Loaded, lane: Lane): string {
   if (contract !== null && !approved(plan, 'goal')) return `goal not confirmed; next: ${askCommand('goal', contract.decides, p)}\n`
   if (block.phases.length === 0) {
     return contract === null
-      ? `draft; next: zhrn plan lock --until live --decides <role> --accepts <role> --by <role>${p}\n`
-      : `locked; next: zhrn plan new ${slug} --phase <name> --classes unit --proof <cmd>\n`
+      ? `draft; next: zstack-cli plan lock --until live --decides <role> --accepts <role> --by <role>${p}\n`
+      : `locked; next: zstack-cli plan new ${slug} --phase <name> --classes unit --proof <cmd>\n`
   }
   if (contract?.until !== 'live' || openPhases(block).length > 0) return nextLine(block, p, lane)
   const used = sinceDeploy(block)
   if (used?.answer === 'no') return `live no; next: ${askCommand('deploy', contract.decides, p)}\n`
   const ask = !approved(plan, 'deploy') ? 'deploy' : !approved(plan, 'accept') ? 'accept' : null
   if (ask !== null) return `waiting for deploy and accept; next: ${askCommand(ask, ask === 'deploy' ? contract.decides : contract.accepts, p)}\n`
-  if (used?.ask !== 'live' || !approved(plan, 'live')) return `waiting for live; next: zhrn plan may-deploy --sha <sha> --version-cmd <cmd> --start${p}\n`
+  if (used?.ask !== 'live' || !approved(plan, 'live')) return `waiting for live; next: zstack-cli plan may-deploy --sha <sha> --version-cmd <cmd> --start${p}\n`
   return nextLine(block, p)
 }
 
@@ -517,7 +517,7 @@ function append(plan: Loaded, record: BlockRecord): number {
 }
 
 function phaseOf(plan: Loaded, name: string | undefined, verb: string): PhaseState {
-  if (name === undefined) throw new Usage(`zhrn plan ${verb} <phase>`)
+  if (name === undefined) throw new Usage(`zstack-cli plan ${verb} <phase>`)
   refuseNoPhases(plan)
   const phase = plan.phase(name)
   if (phase === null) throw new Refused(REFUSALS.unknownPhase(name, plan.block.phases.map((ph) => ph.name), plan.p))
@@ -555,7 +555,7 @@ async function commitId(plan: Loaded, deps: VerbDeps, verb: string, given?: stri
 
 async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   const slug = args[0]
-  if (slug === undefined || slug.startsWith('--')) throw new Usage('zhrn plan new <slug> --lane <lane> [--phase <name> --classes <c> --proof <cmd>]')
+  if (slug === undefined || slug.startsWith('--')) throw new Usage('zstack-cli plan new <slug> --lane <lane> [--phase <name> --classes <c> --proof <cmd>]')
   if (!SLUG_RE.test(slug)) throw new Usage(`${slug}: not a slug`)
   let lane: Lane | null = null
   const phases: Phase[] = []
@@ -587,7 +587,7 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
   const root = findRoot(ctx.cwd)
   const path = root === null ? null : planPath(root, slug)
   const target: Selected | null = root === null || path === null ? null : { root, slug, path, p: '' }
-  const keepsLane = (old: string, next = `zhrn plan new ${slug} --lane ${oldLane(old)}`): void => {
+  const keepsLane = (old: string, next = `zstack-cli plan new ${slug} --lane ${oldLane(old)}`): void => {
     if (lane !== null && lowersLane(old, lane)) throw new Refused(REFUSALS.laneLowered(oldLane(old) as Lane, next))
   }
   /** The plan these phases go into: one with a block and no phases yet, or null when there is no block. */
@@ -605,18 +605,18 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
     const { block } = existing.plan
     if (phases.length === 0 || block.phases.length > 0 || endLine(block) !== null) throw new Refused(REFUSALS.planExists(slug))
     if (block.contract !== null && lane !== null && lane !== block.lane) throw new Refused(REFUSALS.laneLocked(block.lane, planFlag(slug)))
-    keepsLane(text.slice(existing.plan.end), `zhrn plan next${planFlag(slug)}`)
+    keepsLane(text.slice(existing.plan.end), `zstack-cli plan next${planFlag(slug)}`)
     return { ...target, ...existing.plan, text }
   }
   if (lane === null && (phases.length === 0 || draft() === null)) throw new Usage('--lane is required')
-  const retry = (ph: string): string => `zhrn plan new ${slug} ... --phase ${ph} --classes unit --proof <cmd>`
+  const retry = (ph: string): string => `zstack-cli plan new ${slug} ... --phase ${ph} --classes unit --proof <cmd>`
   const names = phases.map((ph) => ph.name)
   for (const [i, ph] of phases.entries()) {
     const set = sets[i] as { classes: ProofClass[] | null; proofs: string[] }
     if (set.proofs.length === 0) return refuse(ctx, REFUSALS.noProofs(ph.name, retry(ph.name)))
     if (set.classes === null) return refuse(ctx, REFUSALS.noClasses(ph.name, retry(ph.name)))
     const dep = ph.after.find((d) => !names.includes(d))
-    if (dep !== undefined) return refuse(ctx, REFUSALS.afterUnknown(ph.name, dep, `zhrn plan new ${slug} ... --phase ${dep} ...`))
+    if (dep !== undefined) return refuse(ctx, REFUSALS.afterUnknown(ph.name, dep, `zstack-cli plan new ${slug} ... --phase ${dep} ...`))
   }
 
   // Every value is checked before anything runs: names, after: graph, then the whole block on a placeholder base.
@@ -661,7 +661,7 @@ async function verbNew(args: string[], ctx: PlanContext, deps: VerbDeps): Promis
 
 async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   const { positional, flags } = parseFlags(rest, ['--verdict', '--mode', '--judge', '--judge-model', '--sha'])
-  if (positional.length > 1) throw new Usage('zhrn plan gate takes one phase')
+  if (positional.length > 1) throw new Usage('zstack-cli plan gate takes one phase')
   const verdict = oneOf(GATE_VERDICTS, flags.get('--verdict')?.[0], '--verdict')
   const mode: Mode = oneOf(MODES, flags.get('--mode')?.[0], '--mode')
   const judge: Judge = oneOf(JUDGES, flags.get('--judge')?.[0], '--judge')
@@ -678,7 +678,7 @@ async function verbGate(plan: Loaded, rest: string[], ctx: PlanContext, deps: Ve
   if (raised !== null) return refuse(ctx, REFUSALS.raisedLane(raised, p))
   const dep = after.find((d) => !phaseDone(block, d))
   if (dep !== undefined) return refuse(ctx, REFUSALS.afterNotApproved(phase, dep, p))
-  if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes unit --proof <cmd>${p}`))
+  if (set === null) return refuse(ctx, REFUSALS.noProofs(phase, `zstack-cli plan amend ${phase} --classes unit --proof <cmd>${p}`))
   const judgedSha = await commitId(plan, deps, 'gate', shaArg)
   append(plan, { kind: 'v', phase, seq: nextSeq(block, 'v', phase), verdict, mode, judge, judgeModel, judgedSha, proofHash: proofSetHash(set) })
   const checked = olderCheck(plan.root, judgeModel)
@@ -705,16 +705,16 @@ function olderCheck(root: string, judge: string): string | null {
 
 function verbAmend(plan: Loaded, rest: string[], ctx: PlanContext): number {
   const { positional, flags } = parseFlags(rest, ['--classes', '--proof'], ['--proof'])
-  if (positional.length > 1) throw new Usage('zhrn plan amend takes one phase')
+  if (positional.length > 1) throw new Usage('zstack-cli plan amend takes one phase')
   const classes = parseClasses(one(flags, '--classes'))
   const proofs = flags.get('--proof') ?? []
   const { block, p } = plan
   refuseEnded(block, p)
   const { name: phase, set: current } = phaseOf(plan, positional[0], 'amend')
-  if (proofs.length === 0) return refuse(ctx, REFUSALS.noProofs(phase, `zhrn plan amend ${phase} --classes ${classes.join(',')} --proof <cmd>${p}`))
+  if (proofs.length === 0) return refuse(ctx, REFUSALS.noProofs(phase, `zstack-cli plan amend ${phase} --classes ${classes.join(',')} --proof <cmd>${p}`))
   const set: ProofSet = { kind: 'p', phase, seq: nextSeq(block, 'p', phase), classes, proofs }
   if (current !== null && proofSetHash(current) === proofSetHash(set)) return refuse(ctx, REFUSALS.sameProofs(phase, p))
-  if (block.contract !== null) refuseMissingAcceptance(appendRecord(plan.text, plan.end, set), `zhrn plan amend ${phase} --classes <c> --proof <cmd>${p}`)
+  if (block.contract !== null) refuseMissingAcceptance(appendRecord(plan.text, plan.end, set), `zstack-cli plan amend ${phase} --classes <c> --proof <cmd>${p}`)
   return append(plan, set)
 }
 
@@ -735,7 +735,7 @@ async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: V
   refuseEnded(block, p)
   refuseUnjudged(plan)
   const missing = missingAcceptance(plan)
-  if (missing !== null) return refuse(ctx, REFUSALS.noAcceptance(missing.id, `zhrn plan amend <phase> --classes <c> --proof <cmd>${p}`))
+  if (missing !== null) return refuse(ctx, REFUSALS.noAcceptance(missing.id, `zstack-cli plan amend <phase> --classes <c> --proof <cmd>${p}`))
   const problem = closeProblem(plan, plan.slug, diffOf(plan.root, deps))
   if (problem !== null) return refuse(ctx, REFUSALS.closeEarly(problem, p))
   return append(plan, { kind: 'close', sha: await commitId(plan, deps, 'close') })
@@ -744,7 +744,7 @@ async function verbClose(plan: Loaded, rest: string[], ctx: PlanContext, deps: V
 /** Ends a plan the owner dropped. No phase is checked: the state it stops in is the record. */
 async function verbAbandon(plan: Loaded, rest: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   const { positional, flags } = parseFlags(rest, ['--reason'])
-  if (positional.length > 0) throw new Usage("zhrn plan abandon takes --reason '<text>' and no phase")
+  if (positional.length > 0) throw new Usage("zstack-cli plan abandon takes --reason '<text>' and no phase")
   const reason = one(flags, '--reason')
   if (!/^[\x20-\x7e]+$/.test(reason) || reason !== reason.trim()) throw new Usage('--reason must be one line of printable ASCII, not empty, with no space at either end')
   refuseEnded(plan.block, plan.p)
@@ -753,7 +753,7 @@ async function verbAbandon(plan: Loaded, rest: string[], ctx: PlanContext, deps:
 
 function verbBlock(plan: Loaded, rest: string[], ctx: PlanContext, verdict: 'BLOCKED' | 'UNBLOCKED'): number {
   const verb = verdict === 'BLOCKED' ? 'block' : 'unblock'
-  if (rest.length !== 1) throw new Usage(`zhrn plan ${verb} <phase>`)
+  if (rest.length !== 1) throw new Usage(`zstack-cli plan ${verb} <phase>`)
   const { block, p } = plan
   refuseEnded(block, p)
   const { name: phase, status } = phaseOf(plan, rest[0], verb)
@@ -787,7 +787,7 @@ function verbBase(plan: Loaded, rest: string[], ctx: PlanContext): number {
   if (block.base !== null) return refuse(ctx, REFUSALS.baseExists(p))
   const derived = baseFromLog(plan.text)
   if (!derived.ok) return refuse(ctx, derived.reason === 'rc-above-255' ? REFUSALS.baselineRc(derived.rc, p) : REFUSALS.noBaseline(p))
-  const why = `plan — decision — base: none → ${derived.sha} rc=${derived.rc} from ${derived.lines} Log baseline line(s) (zhrn plan base)`
+  const why = `plan — decision — base: none → ${derived.sha} rc=${derived.rc} from ${derived.lines} Log baseline line(s) (zstack-cli plan base)`
   writeLog(plan, why, REFUSALS.noBaseline(p), { ...block, base: { sha: derived.sha, rc: derived.rc } })
   ctx.stdout(`base: ${derived.sha} rc=${derived.rc}\n`)
   return EXIT.OK
@@ -800,7 +800,7 @@ function verbLog(plan: Loaded, rest: string[], ctx: PlanContext): number {
   const [where, kind, ...words] = rest
   const raw = words.join(' ')
   const text = raw.trim()
-  if (where === undefined || kind === undefined || text === '') throw new Usage('zhrn plan log <phase>[/<task>] start|done|blocked|decision <text>')
+  if (where === undefined || kind === undefined || text === '') throw new Usage('zstack-cli plan log <phase>[/<task>] start|done|blocked|decision <text>')
   if (!LOG_KINDS.includes(kind)) throw new Usage(`log kind must be one of ${LOG_KINDS.join('|')}, got ${kind}`)
   if (/[\r\n]/.test(where + raw)) throw new Usage('a Log line takes no line break')
   refuseEnded(plan.block, plan.p)
@@ -863,7 +863,7 @@ function confirmed(plan: Loaded, given: string | null, verb: string, args: strin
 async function verbLock(plan: Loaded, rest: string[], args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   const { positional, flags } = parseFlags(rest, ['--until', '--decides', '--accepts', '--by', '--confirm'])
   const { block, p } = plan
-  if (positional.length > 0) throw new Usage('zhrn plan lock takes no arguments besides its flags')
+  if (positional.length > 0) throw new Usage('zstack-cli plan lock takes no arguments besides its flags')
   if (!flags.has('--until')) return refuse(ctx, REFUSALS.lockUsage('--until', `missing, one of ${UNTIL.join(' ')}`, p))
   const contract: Contract = { until: oneOf(UNTIL, flags.get('--until')?.[0], '--until'), decides: roleFlag(flags, '--decides'), accepts: roleFlag(flags, '--accepts') }
   const by = roleFlag(flags, '--by')
@@ -880,7 +880,7 @@ async function verbLock(plan: Loaded, rest: string[], args: string[], ctx: PlanC
   return EXIT.OK
 }
 
-const ANSWER_USAGE = 'zhrn plan answer goal|deploy|accept yes|no --by <role>, or zhrn plan answer live --sha <sha> --version-cmd <cmd> -- <check>'
+const ANSWER_USAGE = 'zstack-cli plan answer goal|deploy|accept yes|no --by <role>, or zstack-cli plan answer live --sha <sha> --version-cmd <cmd> -- <check>'
 
 /** answer goal|deploy|accept: what a person said, or the agent about the Goal. */
 async function verbAnswer(plan: Loaded, rest: string[], args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
@@ -947,7 +947,7 @@ async function runningVersion(plan: Loaded, cmd: string, ctx: PlanContext, deps:
 async function verbMayDeploy(sel: Selected, rest: string[], args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   const starts = rest.includes('--start')
   const { positional, flags } = parseFlags(rest.filter((a) => a !== '--start'), ['--sha', '--onto', '--version-cmd'])
-  if (positional.length > 0) throw new Usage('zhrn plan may-deploy --sha <sha> [--onto <ref>] [--version-cmd <cmd>] [--start]')
+  if (positional.length > 0) throw new Usage('zstack-cli plan may-deploy --sha <sha> [--onto <ref>] [--version-cmd <cmd>] [--start]')
   const sha = shaFlag(flags)
   const ready = (): Loaded => {
     const plan = read(sel, ctx)
@@ -968,7 +968,7 @@ async function verbMayDeploy(sel: Selected, rest: string[], args: string[], ctx:
   }
   const cmd = flags.get('--version-cmd')?.[0]
   if (cmd !== undefined && (await runningVersion(plan, cmd, ctx, deps)) === sha) {
-    ctx.stdout(`${sha.slice(0, 7)} already running; next: zhrn plan answer live --sha <sha> --version-cmd <cmd>${plan.p} -- <check>\n`)
+    ctx.stdout(`${sha.slice(0, 7)} already running; next: zstack-cli plan answer live --sha <sha> --version-cmd <cmd>${plan.p} -- <check>\n`)
     return ALREADY_RUNNING
   }
   refuseUsed(plan)
@@ -990,7 +990,7 @@ async function verbMayDeploy(sel: Selected, rest: string[], args: string[], ctx:
 async function verbLive(sel: Selected, rest: string[], tail: string[] | null, args: string[], ctx: PlanContext, deps: VerbDeps): Promise<number> {
   const { positional, flags } = parseFlags(rest, ['--sha', '--version-cmd'])
   const check = tail?.length === 1 ? (tail[0] as string).trim() : ''
-  if (positional.length > 0 || check === '') throw new Usage('zhrn plan answer live --sha <sha> --version-cmd <cmd> -- <check>, the check as one string')
+  if (positional.length > 0 || check === '') throw new Usage('zstack-cli plan answer live --sha <sha> --version-cmd <cmd> -- <check>, the check as one string')
   const sha = shaFlag(flags)
   const versionCmd = one(flags, '--version-cmd')
   const ready = (): Loaded => {
@@ -1053,7 +1053,7 @@ async function verbLive(sel: Selected, rest: string[], tail: string[] | null, ar
 //   plan file comes back with the default mode, and a symlinked plan is replaced
 //   by a regular file instead of writing through the link.
 
-const BASELINE_USAGE = 'zhrn plan baseline [--plan <slug>] [--list] [-- <cmd>...]'
+const BASELINE_USAGE = 'zstack-cli plan baseline [--plan <slug>] [--list] [-- <cmd>...]'
 
 /**
  * `bash -c <cmd>` in root, as the script runs it, inside a bash that sends its
@@ -1174,7 +1174,7 @@ export async function runVerbWith(verb: VerbName, args: string[], ctx: PlanConte
     // baseline works on any plan with a ## Log, block or not, and selects its own plan (exit 2, as the script).
     if (verb === 'baseline') return await verbBaseline(args, ctx, deps)
     if (verb === 'migrate' && deps.migrate === undefined) {
-      ctx.stderr('error: zhrn plan migrate is not available in this build\n')
+      ctx.stderr('error: zstack-cli plan migrate is not available in this build\n')
       return EXIT.INTERNAL
     }
     // The live check after `--` is a command, never flags: it may itself hold --plan.

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Fixture test for "zhrn plan guard" in throwaway repositories (plan
+# Fixture test for "zstack-cli plan guard" in throwaway repositories (plan
 # zhrn-plan-state, guard/T3; R7, R8, R13).
 #
 #   bash scripts/ci/test-plan-guard.sh             staged diffs: hand edits refused, verb-made diffs accepted, C1-C8
 #   bash scripts/ci/test-plan-guard.sh --trailer   the commit trailer and the subject-only conventional check
 #   bash scripts/ci/test-plan-guard.sh --range     guard --range <base>..<head>
 #
-# zhrn is built from cli/ on this checkout, never taken from PATH: no release
+# zstack-cli is built from cli/ on this checkout, never taken from PATH: no release
 # carries "plan" (NG1). Every case prints PASS or FAIL; one FAIL exits 1.
 #
 # Q1 counterexamples, as decided (G4):
@@ -40,29 +40,29 @@ command -v bun >/dev/null 2>&1 || { echo "FAIL: bun is not on PATH" >&2; exit 1;
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# Nothing of the caller's git or zhrn setup leaks into the throwaway repositories.
+# Nothing of the caller's git or zstack-cli setup leaks into the throwaway repositories.
 export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/xdg" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE ZHRN_DEFAULT_BRANCH
 mkdir -p "$HOME" "$XDG_CONFIG_HOME"
 
-(cd "$ROOT/cli" && bun build src/cli.ts --target bun --outfile "$WORK/zhrn.js" >/dev/null) ||
-  { echo "FAIL: cannot build zhrn from cli/" >&2; exit 1; }
-zhrn() { bun "$WORK/zhrn.js" "$@"; }
-printf '#!/bin/sh\nexec bun "%s/zhrn.js" plan guard "$@"\n' "$WORK" > "$WORK/zhrn-guard"
-chmod +x "$WORK/zhrn-guard"
-guard() { zhrn plan guard "$@"; }
-# Proof commands run through sh -c, so the wrapper cases need zhrn on PATH.
+(cd "$ROOT/cli" && bun build src/cli.ts --target bun --outfile "$WORK/zstack-cli.js" >/dev/null) ||
+  { echo "FAIL: cannot build zstack-cli from cli/" >&2; exit 1; }
+zstack-cli() { bun "$WORK/zstack-cli.js" "$@"; }
+printf '#!/bin/sh\nexec bun "%s/zstack-cli.js" plan guard "$@"\n' "$WORK" > "$WORK/zstack-cli-guard"
+chmod +x "$WORK/zstack-cli-guard"
+guard() { zstack-cli plan guard "$@"; }
+# Proof commands run through sh -c, so the wrapper cases need zstack-cli on PATH.
 mkdir -p "$WORK/bin"
-printf '#!/bin/sh\nexec bun "%s/zhrn.js" "$@"\n' "$WORK" > "$WORK/bin/zhrn"
-chmod +x "$WORK/bin/zhrn"
+printf '#!/bin/sh\nexec bun "%s/zstack-cli.js" "$@"\n' "$WORK" > "$WORK/bin/zstack-cli"
+chmod +x "$WORK/bin/zstack-cli"
 export PATH="$WORK/bin:$PATH"
 # Never a skip: a build without the guard fails this script.
 git init -q "$WORK/probe"
 RC=0
 OUT=$(cd "$WORK/probe" && guard --staged 2>&1) || RC=$?
 if [ "$RC" -ne 0 ]; then
-  echo "FAIL: the zhrn built from cli/ has no working plan guard (exit $RC): $OUT" >&2
+  echo "FAIL: the zstack-cli built from cli/ has no working plan guard (exit $RC): $OUT" >&2
   exit 1
 fi
 
@@ -178,7 +178,7 @@ mode_default() {
   block normal "$rc1" "v: build 2 APPROVED gate same-session" | stage
   expect "malformed line refused" 1 "^refused: demo " guard
   block normal "$rc1" | sed 's/^zhrn-plan: 1$/zhrn-plan: 2/' | stage
-  expect "unknown format version refused" 1 "^refused: demo zhrn-plan: line 2: .*; next: zhrn --version" guard
+  expect "unknown format version refused" 1 "^refused: demo zhrn-plan: line 2: .*; next: zstack-cli --version" guard
   block normal "$rc1" "$(vline ship 1 APPROVED gate same-session)" | stage
   expect "after: ship waits for build" 1 "^refused: demo v ship 1: .*build" guard
   block normal "$rc1" "$(vline build 2 APPROVED full same-session)" | stage
@@ -282,7 +282,7 @@ mode_default() {
   git checkout -q HEAD -- "$PLAN"
 
   # R6: a plan without a block is refused until it is migrated; one already in history stops no other commit.
-  local migrate="next: zhrn plan migrate --plan old$"
+  local migrate="next: zstack-cli plan migrate --plan old$"
   PLAN=.monows/plans/active/old.md
   old_plan REQUEST_CHANGES "$PROOF" | stage
   expect "no block: a new plan refused, naming migrate" 1 "^refused: old block: .*$migrate" guard
@@ -307,23 +307,23 @@ mode_default() {
   # Verb-made diffs: what the verbs write, the guard accepts.
   PLAN=.monows/plans/active/demo.md
   new_repo "$WORK/verbs"
-  expect "verb: new" 0 "" zhrn plan new demo --lane normal --phase build --classes output,unit --proof "$PROOF"
+  expect "verb: new" 0 "" zstack-cli plan new demo --lane normal --phase build --classes output,unit --proof "$PROOF"
   add_plans
   expect "verb-made new accepted" 0 "" guard
   git commit -q -m "docs(plan): new" >/dev/null 2>&1 || true
-  expect "verb: amend" 0 "" zhrn plan amend build --classes output,unit --proof "test -f models.json"
+  expect "verb: amend" 0 "" zstack-cli plan amend build --classes output,unit --proof "test -f models.json"
   add_plans
   expect "verb-made amend accepted" 0 "" guard
   git commit -q -m "docs(plan): amend" >/dev/null 2>&1 || true
-  expect "verb: gate" 0 "" zhrn plan gate build --verdict APPROVED --mode gate --judge same-session --judge-model opus
+  expect "verb: gate" 0 "" zstack-cli plan gate build --verdict APPROVED --mode gate --judge same-session --judge-model opus
   add_plans
   expect "verb-made gate accepted, proofs re-run" 0 "test -f models.json" guard
   git commit -q -m "docs(plan): gate" >/dev/null 2>&1 || true
-  expect "verb: close" 0 "" zhrn plan close
+  expect "verb: close" 0 "" zstack-cli plan close
   add_plans
   expect "verb-made close accepted" 0 "" guard
 
-  # zhrn plan abandon: ends a plan whose phases are open or BLOCKED. Only an end line lets a plan leave active/.
+  # zstack-cli plan abandon: ends a plan whose phases are open or BLOCKED. Only an end line lets a plan leave active/.
   PLAN=.monows/plans/active/demo.md
   local ended=.monows/plans/completed/demo.md
   new_repo "$WORK/abandonverb"
@@ -333,10 +333,10 @@ mode_default() {
   git mv "$PLAN" "$ended"
   expect "abandon: a move to completed/ without an end line refused" 1 "^refused: demo close: a plan under completed/ needs a close or abandon line" guard
   git mv "$ended" "$PLAN"
-  expect "abandon: close refused while a phase is BLOCKED" 1 "^refused: " zhrn plan close
-  expect "abandon: no reason is a usage error" 2 "^usage: " zhrn plan abandon
-  expect "verb: abandon" 0 "" zhrn plan abandon --reason "owner dropped it"
-  expect "abandon: a gate on an abandoned plan refused" 1 "^refused: abandon: plan abandoned at " zhrn plan gate ship --verdict APPROVED --mode gate --judge same-session --judge-model opus
+  expect "abandon: close refused while a phase is BLOCKED" 1 "^refused: " zstack-cli plan close
+  expect "abandon: no reason is a usage error" 2 "^usage: " zstack-cli plan abandon
+  expect "verb: abandon" 0 "" zstack-cli plan abandon --reason "owner dropped it"
+  expect "abandon: a gate on an abandoned plan refused" 1 "^refused: abandon: plan abandoned at " zstack-cli plan gate ship --verdict APPROVED --mode gate --judge same-session --judge-model opus
   add_plans
   expect "verb-made abandon accepted, no proof run" 0 "" guard
   git mv "$PLAN" "$ended"
@@ -354,7 +354,7 @@ mode_default() {
   expect "abandon: deleting the abandoned plan refused" 1 "^refused: demo block: the plan was deleted" guard
   git checkout -q HEAD -- "$ended"
 
-  # zhrn plan base: a base-less block gains exactly the Log-derived base; the guard reads the staged body.
+  # zstack-cli plan base: a base-less block gains exactly the Log-derived base; the guard reads the staged body.
   PLAN=.monows/plans/active/demo.md
   new_repo "$WORK/baseverb"
   {
@@ -362,7 +362,7 @@ mode_default() {
     printf '\n## Log\n- 2026-01-01T00:00:00Z — build — decision — baseline: %s proof rc=1\n' "$BASE"
   } | stage
   commit "base-less plan"
-  expect "verb: base derives the first Log baseline" 0 "^base: $BASE rc=1$" zhrn plan base
+  expect "verb: base derives the first Log baseline" 0 "^base: $BASE rc=1$" zstack-cli plan base
   add_plans
   expect "verb-made base accepted on the staged diff" 0 "" guard
   sed "s/^base: .*/base: $SHA_C rc=1/" "$PLAN" >"$PLAN.new" && mv "$PLAN.new" "$PLAN"
@@ -388,7 +388,7 @@ contract_cases() {
   commit "new run"
   run_plan "$goal
 - non-goals: refunds" | stage
-  expect "contract R3: a Goal edit without a confirmation refused" 1 "^refused: run goal: .*zhrn plan answer goal <yes.no> --by owner" guard
+  expect "contract R3: a Goal edit without a confirmation refused" 1 "^refused: run goal: .*zstack-cli plan answer goal <yes.no> --by owner" guard
   run_plan "$goal" | sed 's/^until: live$/until: pr/' | stage
   expect "contract R3: a changed until refused" 1 "^refused: run contract: until or roles changed" guard
   run_plan "$goal" "$(printf 'p: build 2 output,unit\ttrue')" | stage
@@ -403,10 +403,10 @@ contract_cases() {
 
 # ── R7 (formal-gate): .monows/proof-policy.json ─────────────────────────────
 POLICY=.monows/proof-policy.json
-WVIOL="zhrn check formal --expect violation --violation-exit 1 -- false"
+WVIOL="zstack-cli check formal --expect violation --violation-exit 1 -- false"
 # The domain's own checks; WVIOL is one the policy does not name.
-DPASS="zhrn check formal --expect pass -- test -f README.md"
-DVIOL="zhrn check formal --expect violation --violation-exit 1 -- test -f absent"
+DPASS="zstack-cli check formal --expect pass -- test -f README.md"
+DVIOL="zstack-cli check formal --expect violation --violation-exit 1 -- test -f absent"
 domain() { # <glob> <class> [<checks, JSON strings>]: one policy entry named core
   printf '{"name":"core","globs":["%s"],"class":"%s","checks":[%s]}' "$1" "$2" "${3:-"\"$DPASS\",\"$DVIOL\""}"
 }
@@ -457,9 +457,9 @@ policy_findings() {
   pblock output,unit "$PROOF" | stage
   commit new
   gate_with output,unit "$PROOF"
-  expect "R7 policy: a matching path without the class refused" 1 "^refused: demo v build 1: POLICY: .*lacks class model.*; next: zhrn plan amend build --classes output,unit,model" guard
+  expect "R7 policy: a matching path without the class refused" 1 "^refused: demo v build 1: POLICY: .*lacks class model.*; next: zstack-cli plan amend build --classes output,unit,model" guard
   gate_with output,unit,model "$PROOF"
-  expect "R7 policy: the class without the domain checks passes at commit time, which names them for CI" 0 "^covered: core: not run at commit time, zhrn plan guard --range in CI runs it: $DVIOL\$" guard
+  expect "R7 policy: the class without the domain checks passes at commit time, which names them for CI" 0 "^covered: core: not run at commit time, zstack-cli plan guard --range in CI runs it: $DVIOL\$" guard
   gate_with output,unit,model "$DPASS" "$DVIOL"
   expect "R7 policy: the class with every domain check passes, proofs re-run" 0 "re-executing proof .*--expect violation" guard
   git reset -q --hard
@@ -529,23 +529,23 @@ pilot_fixes_findings() {
   # GIT_* pass-through: the caller's GIT_* variables never reach a re-run proof.
   pf_gate "! env | grep -q '^GIT_'"
   expect "GIT_*: a re-run proof sees no caller GIT_DIR, GIT_INDEX_FILE or GIT_WORK_TREE" 0 "re-executing proof" \
-    env GIT_DIR="$PWD/.git" GIT_INDEX_FILE="$PWD/.git/index" GIT_WORK_TREE="$PWD" GIT_ZHRN_PROBE=1 bun "$WORK/zhrn.js" plan guard
+    env GIT_DIR="$PWD/.git" GIT_INDEX_FILE="$PWD/.git/index" GIT_WORK_TREE="$PWD" GIT_ZHRN_PROBE=1 bun "$WORK/zstack-cli.js" plan guard
   git reset -q --hard
 
-  # wrapper-name: zhrn-<anything> is not the wrapper; zhrn-dev is.
-  printf '#!/bin/sh\nexec bun "%s/zhrn.js" "$@"\n' "$WORK" > "$WORK/bin/zhrn-dev"
-  cp "$WORK/bin/zhrn-dev" "$WORK/bin/zhrn-fake"
-  chmod +x "$WORK/bin/zhrn-dev" "$WORK/bin/zhrn-fake"
-  policy_repo "$WORK/pf-wrap" "$(policy_v2 "$(domain 'src/**' model "\"zhrn-fake check formal --expect pass -- true\",\"$DVIOL\"")")"
+  # wrapper-name: zstack-cli-<anything> is not the wrapper; zstack-cli-dev is.
+  printf '#!/bin/sh\nexec bun "%s/zstack-cli.js" "$@"\n' "$WORK" > "$WORK/bin/zstack-cli-dev"
+  cp "$WORK/bin/zstack-cli-dev" "$WORK/bin/zstack-cli-fake"
+  chmod +x "$WORK/bin/zstack-cli-dev" "$WORK/bin/zstack-cli-fake"
+  policy_repo "$WORK/pf-wrap" "$(policy_v2 "$(domain 'src/**' model "\"zstack-cli-fake check formal --expect pass -- true\",\"$DVIOL\"")")"
   pblock output,unit "$PROOF" | stage
   commit new
-  gate_with output,unit,model "zhrn-fake check formal --expect pass -- true" "$DVIOL"
-  expect "wrapper-name: zhrn-fake check formal is no wrapper, so the policy does not parse" 1 "^refused: demo v build 1: POLICY: .*domains\[0\]: checks lacks a zhrn check formal --expect pass command" guard
-  policy_repo "$WORK/pf-wrap2" "$(policy_v2 "$(domain 'src/**' model "\"zhrn-dev check formal --expect pass -- true\",\"$DVIOL\"")")"
+  gate_with output,unit,model "zstack-cli-fake check formal --expect pass -- true" "$DVIOL"
+  expect "wrapper-name: zstack-cli-fake check formal is no wrapper, so the policy does not parse" 1 "^refused: demo v build 1: POLICY: .*domains\[0\]: checks lacks a zstack-cli check formal --expect pass command" guard
+  policy_repo "$WORK/pf-wrap2" "$(policy_v2 "$(domain 'src/**' model "\"zstack-cli-dev check formal --expect pass -- true\",\"$DVIOL\"")")"
   pblock output,unit "$PROOF" | stage
   commit new
-  gate_with output,unit,model "zhrn-dev check formal --expect pass -- true" "$DVIOL"
-  expect "wrapper-name: zhrn-dev check formal counts" 0 "re-executing proof .*zhrn-dev" guard
+  gate_with output,unit,model "zstack-cli-dev check formal --expect pass -- true" "$DVIOL"
+  expect "wrapper-name: zstack-cli-dev check formal counts" 0 "re-executing proof .*zstack-cli-dev" guard
   git reset -q --hard
 }
 old_plan() { # <verdict> <command>: the five-section shape, one Validation entry
@@ -614,7 +614,7 @@ mode_range() {
   expect "range with an unknown format version refused" 1 "^refused: demo zhrn-plan: line 2: " guard --range "$c3..HEAD"
   expect "range from the empty tree (a new ref) accepted" 0 "" guard --range "$EMPTY_TREE..$c1"
   expect "range without a plan change passes" 0 "" guard --range "$c0..$c0"
-  expect "range with an unknown base exits 3" 3 "^error: zhrn plan guard: " guard --range "nope..$c1"
+  expect "range with an unknown base exits 3" 3 "^error: zstack-cli plan guard: " guard --range "nope..$c1"
   expect "range without .. is a usage error" 2 "^usage: " guard --range "$c1"
 
   new_repo "$WORK/range-base"
@@ -625,7 +625,7 @@ mode_range() {
   } | stage
   commit "base-less plan"
   b1=$(git rev-parse HEAD)
-  zhrn plan base >/dev/null
+  zstack-cli plan base >/dev/null
   add_plans
   commit "write base"
   b2=$(git rev-parse HEAD)

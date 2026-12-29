@@ -17,7 +17,7 @@
 #           in sequence. Same-phase concurrent gates must hit the M-c refusal; not counted.
 #           Kill condition: fewer than 50 trials on migrated blocks, or more than 1 conflict in 50.
 #           PLAN_MERGE_DIR=<dir with merge.ts, block.ts, types.ts> swaps in another driver.
-# Builds zhrn from cli/ unless ZHRN_BIN names a built one. Needs bun and git.
+# Builds zstack-cli from cli/ unless ZHRN_BIN names a built one. Needs bun and git.
 # Exit: 0 pass; 1 a check failed or the kill condition is crossed; 3 cannot run.
 set -euo pipefail
 export LC_ALL=C
@@ -38,15 +38,15 @@ command -v bun >/dev/null || cannot "bun is not on PATH"
 mkdir -p "$WORK/bin"
 if [ -n "${ZHRN_BIN:-}" ]; then
   [ -x "$ZHRN_BIN" ] || cannot "ZHRN_BIN=$ZHRN_BIN is not executable"
-  ln -s "$ZHRN_BIN" "$WORK/bin/zhrn"
+  ln -s "$ZHRN_BIN" "$WORK/bin/zstack-cli"
 else
-  (cd "$ROOT/cli" && bun build src/cli.ts --outfile "$WORK/bin/zhrn" --target bun >"$WORK/build.log" 2>&1) ||
+  (cd "$ROOT/cli" && bun build src/cli.ts --outfile "$WORK/bin/zstack-cli" --target bun >"$WORK/build.log" 2>&1) ||
     { cat "$WORK/build.log" >&2; cannot "bun build of cli/src/cli.ts failed"; }
-  chmod +x "$WORK/bin/zhrn"
+  chmod +x "$WORK/bin/zstack-cli"
 fi
 export PATH="$WORK/bin:$PATH"
-zhrn --version >/dev/null 2>&1 || cannot "the zhrn at $WORK/bin/zhrn does not run"
-zhrn plan --help >/dev/null 2>&1 || cannot "this zhrn has no 'plan' command"
+zstack-cli --version >/dev/null 2>&1 || cannot "the zstack-cli at $WORK/bin/zstack-cli does not run"
+zstack-cli plan --help >/dev/null 2>&1 || cannot "this zstack-cli has no 'plan' command"
 
 # Git that sees only what this script sets: no user config, no hooks, a fixed identity.
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
@@ -56,7 +56,7 @@ export GIT_COMMITTER_NAME=plan-merge GIT_COMMITTER_EMAIL=plan-merge@example.inva
 
 PLAN=.monows/plans/active/demo.md
 ATTR='.monows/plans/**/*.md merge=zhrn-plan'
-DRIVER='zhrn plan merge %O %A %B %P'
+DRIVER='zstack-cli plan merge %O %A %B %P'
 SHA_A=1111111111111111111111111111111111111111
 SHA_B=2222222222222222222222222222222222222222
 V_BUILD="v: build 1 APPROVED gate same-session model-a $SHA_A 0123456789ab"
@@ -129,7 +129,7 @@ merge_in() {
 unmerged() { git -C "$1" diff --name-only --diff-filter=U; }
 
 echo "== Part 1: two clones =="
-echo "zhrn: $(zhrn --version 2>/dev/null || echo unknown); $(git --version)"
+echo "zstack-cli: $(zstack-cli --version 2>/dev/null || echo unknown); $(git --version)"
 echo ".gitattributes: $ATTR"
 
 echo
@@ -183,7 +183,7 @@ for c in one two; do git -C "$WORK/baseadd/$c" config merge.zhrn-plan.driver "$D
 (
   cd "$WORK/baseadd/one"
   git checkout -q -b one
-  zhrn plan base >/dev/null
+  zstack-cli plan base >/dev/null
   edit_body "$PLAN" "$GOAL_OLD" "$GOAL_NEW"
   git add "$PLAN"
   git commit -q -m "feat: write base"

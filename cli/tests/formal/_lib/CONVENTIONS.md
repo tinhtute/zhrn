@@ -49,7 +49,7 @@ The pilot uses only cli devDependencies: `fast-check` and `tla`. It runs under `
   - each module-level `let` is a state variable;
   - each exported function is an action, and literal-union parameters set its domain;
   - each exported zero-argument function that returns a boolean is an invariant.
-- It cannot import zhrn modules, because their imports have no `.ts` extension and use `node:*`. A `.tlats` file therefore pulls the real code in at assembly time:
+- It cannot import zstack-cli modules, because their imports have no `.ts` extension and use `node:*`. A `.tlats` file therefore pulls the real code in at assembly time:
   - `// @section <cli-rel-path> ["start", "end"]` takes the lines from the one line that starts with `start` up to the one that starts with `end`.
   - `// @decl <cli-rel-path> name1 name2` takes top-level declarations by name.
   - `// @any T1 T2` declares `type T = any` for the types the extracted code names.
@@ -110,13 +110,13 @@ Each wave-2 module writes `cli/tests/formal/<module>/TRIAGE.md`. The fragment ho
 
 Check a fragment with `bash scripts/ci/test-formal-pilot.sh --check-report --fragment --readme cli/tests/formal/<module>/TRIAGE.md`. In T6, the lead joins the fragments into the README. Then `--check-report` with no other flag requires one row per file under `cli/src/`. `_lib/report.test.ts` (run by `bun test`) proves the check on the fixtures in `_lib/fixtures/report/`.
 
-## Where `zhrn check formal` slots in
+## Where `zstack-cli check formal` slots in
 
-Wave 1 calls each tool directly and checks its exit code. Once `zhrn check formal` lands (classes T2), each tool command in `run_check` can move behind the wrapper unchanged. There is no shell after `--`, so the script still does the `cd` into a temp dir and the assembly.
+Wave 1 calls each tool directly and checks its exit code. Once `zstack-cli check formal` lands (classes T2), each tool command in `run_check` can move behind the wrapper unchanged. There is no shell after `--`, so the script still does the `cd` into a temp dir and the assembly.
 
 | tool | pass | broken |
 |------|------|--------|
-| fast-check | `zhrn check formal --expect pass -- bun --bun <file>` | `zhrn check formal --expect violation --violation-exit 10 -- bun --bun <file>` |
-| TLA-ts | `zhrn check formal --expect pass -- bun --bun tla <stem>.tla.ts` | `… --expect violation --violation-exit 12 -- …` |
+| fast-check | `zstack-cli check formal --expect pass -- bun --bun <file>` | `zstack-cli check formal --expect violation --violation-exit 10 -- bun --bun <file>` |
+| TLA-ts | `zstack-cli check formal --expect pass -- bun --bun tla <stem>.tla.ts` | `… --expect violation --violation-exit 12 -- …` |
 
 The wrapper's exit codes match the ones used here: 0 pass, 10 violation, 20 inconclusive, 30 tool missing, 40 spec error, 2 usage.

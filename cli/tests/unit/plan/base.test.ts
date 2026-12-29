@@ -10,7 +10,7 @@ const OTHER = 'be78e52b8c8242d0b7b0c8ec15ff1bb5525f470b'
 const ACTIVE = '.monows/plans/active'
 
 function repo(): string {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-base-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-base-'))
   mkdirSync(join(root, '.git'))
   mkdirSync(join(root, ACTIVE), { recursive: true })
   return root
@@ -64,7 +64,7 @@ function seed(root: string, options: { base?: string; rc?: number; tail?: string
   return text
 }
 
-describe('zhrn plan base', () => {
+describe('zstack-cli plan base', () => {
   test('writes the derived base and appends one Log decision in one atomic write', async () => {
     const root = repo()
     const before = seed(root)
@@ -73,8 +73,8 @@ describe('zhrn plan base', () => {
     const afterBuffer = readFileSync(planPath(root))
     const after = afterBuffer.toString('utf8')
     expect(after).toContain(`base: ${SHA} rc=1\n`)
-    expect(after).toMatch(new RegExp(`- \\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z — plan — decision — base: none → ${SHA} rc=1 from 2 Log baseline line\\(s\\) \\(zhrn plan base\\)`))
-    const logLine = after.match(/^- .*zhrn plan base\)$/m)?.[0]
+    expect(after).toMatch(new RegExp(`- \\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z — plan — decision — base: none → ${SHA} rc=1 from 2 Log baseline line\\(s\\) \\(zstack-cli plan base\\)`))
+    const logLine = after.match(/^- .*zstack-cli plan base\)$/m)?.[0]
     expect(logLine).toBeDefined()
     expect(after.indexOf('## Validation')).toBeGreaterThan(after.indexOf(logLine as string))
     expect(after.indexOf(logLine as string)).toBeGreaterThan(after.indexOf('continuation of the second baseline entry'))

@@ -9,7 +9,7 @@ import { removeTempDirs, tempDir } from '../../helpers'
 afterAll(removeTempDirs)
 
 function root(): string {
-  return tempDir('zhrn-ownership-test-')
+  return tempDir('zstack-cli-ownership-test-')
 }
 
 function sha(content: string): string {

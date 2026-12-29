@@ -8,10 +8,10 @@ import { MigrateError, planMigration } from '../../../src/plan/migrate'
 import { EXIT, PLAN_VERBS, type VerbName } from '../../../src/plan/types'
 import { runVerbWith } from '../../../src/plan/verbs'
 
-// A plan in a format version this zhrn does not know is refused, never read as a plan without a block.
+// A plan in a format version this zstack-cli does not know is refused, never read as a plan without a block.
 const PATH = '.monows/plans/active/demo.md'
 const DONE = '.monows/plans/completed/demo.md'
-const RULE = 'this zhrn reads only zhrn-plan: 1 on line 2, install a newer zhrn; next: zhrn --version, then install the zhrn release that wrote this plan\n'
+const RULE = 'this zstack-cli reads only zhrn-plan: 1 on line 2, install a newer zstack-cli; next: zstack-cli --version, then install the zstack-cli release that wrote this plan\n'
 const refused = (where = ''): string => 'refused: demo zhrn-plan: line 2' + where + ': ' + RULE
 
 const plan = (version: string, body = '# demo\n'): string =>
@@ -21,7 +21,7 @@ const V2 = plan('2')
 const OLD_SHAPE = '---\nstatus: active\nlane: tiny\n---\n# demo\n\n## Validation\n'
 
 function repo() {
-  const dir = mkdtempSync(join(tmpdir(), 'zhrn-unsupported-'))
+  const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-unsupported-'))
   const env = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
   const git = (...args: string[]): string => {
     const run = Bun.spawnSync(['git', ...args], { cwd: dir, env, stdout: 'pipe', stderr: 'pipe' })
@@ -62,7 +62,7 @@ const SIDES: [string, string | null, string | null, string][] = [
   ['a committed one deleted', V2, null, ' of the deleted plan'],
 ]
 
-describe('zhrn plan guard refuses an unknown format version', () => {
+describe('zstack-cli plan guard refuses an unknown format version', () => {
   for (const [name, before, after, where] of SIDES) {
     test('--staged and --range: ' + name, async () => {
       const r = repo()
@@ -122,7 +122,7 @@ describe('zhrn plan guard refuses an unknown format version', () => {
     r.stage(V1)
     expect(await r.guard('--staged')).toEqual({ code: 0, err: '' })
     r.stage(OLD_SHAPE)
-    expect(await r.guard('--staged')).toEqual({ code: 1, err: 'refused: demo block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan demo\n' })
+    expect(await r.guard('--staged')).toEqual({ code: 1, err: 'refused: demo block: a plan without a zhrn-plan block cannot be added or changed; next: zstack-cli plan migrate --plan demo\n' })
   })
 })
 
@@ -144,7 +144,7 @@ describe('every plan verb refuses an unknown format version and leaves the file 
     'may-deploy': ['--sha', 'c'.repeat(40)],
   }
   const call = async (verb: VerbName, before: string, during: (path: string) => void = () => {}) => {
-    const root = mkdtempSync(join(tmpdir(), 'zhrn-unsupported-'))
+    const root = mkdtempSync(join(tmpdir(), 'zstack-cli-unsupported-'))
     const path = join(root, PATH)
     mkdirSync(join(root, '.git'))
     mkdirSync(join(path, '..'), { recursive: true })
@@ -156,7 +156,7 @@ describe('every plan verb refuses an unknown format version and leaves the file 
     const code = await runVerbWith(verb, args[verb], ctx, { resolveHead: async () => 'c'.repeat(40), runProof: proof, runBaseline: proof, migrate: planMigration })
     return { code, out, ran, files: readdirSync(join(path, '..')), text: readFileSync(path, 'utf8') }
   }
-  const REFUSED = { code: EXIT.REFUSED, out: 'refused: zhrn-plan: line 2: this zhrn reads only zhrn-plan: 1 on line 2, install a newer zhrn; next: zhrn --version\n', files: ['demo.md'], text }
+  const REFUSED = { code: EXIT.REFUSED, out: 'refused: zhrn-plan: line 2: this zstack-cli reads only zhrn-plan: 1 on line 2, install a newer zstack-cli; next: zstack-cli --version\n', files: ['demo.md'], text }
 
   for (const verb of PLAN_VERBS) {
     test(verb, async () => {
@@ -172,7 +172,7 @@ describe('every plan verb refuses an unknown format version and leaves the file 
 })
 
 test('merge refuses an unknown format version on any side, and leaves %A unchanged', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'zhrn-unsupported-'))
+  const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-unsupported-'))
   const [O, A, B] = ['o', 'a', 'b'].map((name) => join(dir, name)) as [string, string, string]
   for (const [name, o, a, b] of [['ancestor', V2, V1, V1], ['ours', V1, V2, V1], ['theirs', V1, V1, V2], ['ancestor', V2, V2, V2 + 'x\n'], ['theirs', '# demo\n', '# demo\n', V2]] as const) {
     writeFileSync(O, o)
@@ -180,7 +180,7 @@ test('merge refuses an unknown format version on any side, and leaves %A unchang
     writeFileSync(B, b)
     let err = ''
     expect(runMergeWith({ stderr: (text) => void (err += text) }, O, A, B, PATH)).toBe(EXIT.REFUSED)
-    expect(err).toStartWith('refused: zhrn-plan: ' + name + ' line 2: this zhrn reads only zhrn-plan: 1')
+    expect(err).toStartWith('refused: zhrn-plan: ' + name + ' line 2: this zstack-cli reads only zhrn-plan: 1')
     expect(readFileSync(A, 'utf8')).toBe(a)
   }
 })

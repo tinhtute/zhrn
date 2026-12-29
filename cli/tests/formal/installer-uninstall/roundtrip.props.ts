@@ -1,5 +1,5 @@
-// fast-check properties of `zhrn uninstall` (cli/src/installer/uninstall.ts) after the real
-// `zhrn install`, on throwaway repositories (git and not). Written against the uninstall
+// fast-check properties of `zstack-cli uninstall` (cli/src/installer/uninstall.ts) after the real
+// `zstack-cli install`, on throwaway repositories (git and not). Written against the uninstall
 // module, so the pass check runs the real file and the broken check a mutant of it, both
 // after the real install. Coverage: property, sampled, real code and real file system.
 

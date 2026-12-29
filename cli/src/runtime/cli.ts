@@ -6,7 +6,7 @@ function lines(label: string, profile: RuntimeProfile | undefined, none: string)
   return `${label}: ${profile.name}\n` + RUNTIME_OPS.map((op) => `  ${op}: ${profile.ops[op]}\n`).join('')
 }
 
-/** `zhrn runtime detect [--json]`; resolves the exit code. */
+/** `zstack-cli runtime detect [--json]`; resolves the exit code. */
 export function runDetect(json: boolean): number {
   let found: Detection
   try {

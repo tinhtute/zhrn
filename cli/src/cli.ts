@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Entry point. `zhrn plan` is dispatched before any other module loads, so a hook's
+// Entry point. `zstack-cli plan` is dispatched before any other module loads, so a hook's
 // guard call pays only for the plan code (R4 latency budget) and never for Effect.
 // No top-level await: the compiled --bytecode build does not support it.
 
@@ -15,7 +15,7 @@ if (argv[0] === 'plan') {
     .then(({ runPlan }) => runPlan(argv.slice(1)))
     .then((code) => process.exit(code), internalError)
 } else {
-  // A reader that closes early (`zhrn git group | head -1`) makes the next stdout write fail
+  // A reader that closes early (`zstack-cli git group | head -1`) makes the next stdout write fail
   // with EPIPE: exit quietly with 141 (128+SIGPIPE), as a program that signal kills does.
   process.stdout.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code === 'EPIPE' || error.code === 'EBADF') process.exit(141)

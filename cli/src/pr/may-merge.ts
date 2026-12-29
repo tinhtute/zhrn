@@ -1,4 +1,4 @@
-// `zhrn pr may-merge PR --plan SLUG [--fix]`: may an agent merge this pull request without the owner's label?
+// `zstack-cli pr may-merge PR --plan SLUG [--fix]`: may an agent merge this pull request without the owner's label?
 //
 // Four checks, all at the PR's head, and one that is missing counts as failed:
 //   review         every phase of the plan is approved, one by an independent full verdict with only the plan's own file changed since
@@ -10,7 +10,7 @@
 // --fix: the PR of a fix that a running job needed. The owner lets it merge on review and ci alone; its plan runs until merged.
 //
 // Reads only. Prints the head's commit id for `gh pr merge --match-head-commit`. It cannot tell who wrote a verdict or
-// an answer, and the proofs themselves are rerun by `zhrn plan guard` in the hook and in CI, not here.
+// an answer, and the proofs themselves are rerun by `zstack-cli plan guard` in the hook and in CI, not here.
 //
 // Exit 0 yes; 1 one `refused:` line per missing check; 2 usage.
 
@@ -35,30 +35,30 @@ export function planShortfall(plan: Plan, slug: string, head: string, diff: Diff
   const { contract, records } = plan.block
   const missing: Refusal[] = []
   const lacks = (field: string, rule: string, next: string): void => void missing.push({ field, rule, next: `${next} --plan ${slug}` })
-  if (records.some((r) => r.kind === 'abandon')) lacks('plan', 'it was abandoned', 'zhrn plan status')
+  if (records.some((r) => r.kind === 'abandon')) lacks('plan', 'it was abandoned', 'zstack-cli plan status')
   if (fix && contract?.until === 'live') {
-    lacks('until', '--fix is for a plan that runs until merged, a deploy needs all four checks', 'zhrn plan status')
+    lacks('until', '--fix is for a plan that runs until merged, a deploy needs all four checks', 'zstack-cli plan status')
   } else if (contract?.until !== 'merged' && contract?.until !== 'live') {
-    lacks('until', contract === null ? 'the plan has no run contract' : `the run goes until ${contract.until}, not to a merge`, 'ask the owner to merge, then zhrn plan status')
+    lacks('until', contract === null ? 'the plan has no run contract' : `the run goes until ${contract.until}, not to a merge`, 'ask the owner to merge, then zstack-cli plan status')
   } else {
     for (const ask of contract.until === 'live' ? (['goal', 'deploy', 'accept'] as const) : (['goal'] as const)) {
       const problem = answerProblem(plan, ask)
-      if (problem !== null) lacks(ask, problem, 'zhrn plan next')
+      if (problem !== null) lacks(ask, problem, 'zstack-cli plan next')
     }
     if (contract.until === 'live' && missing.length === 0 && changedSinceApproval(plan, slug, head, diff)?.length !== 0) {
-      lacks('deploy', 'the approved commit is not this head', 'zhrn plan next')
+      lacks('deploy', 'the approved commit is not this head', 'zstack-cli plan next')
     }
   }
   const own = [ACTIVE_PLANS_DIR, COMPLETED_PLANS_DIR].map((dir) => `${dir}/${slug}.md`)
   const judged = plan.phases().filter(({ last }) =>
     last?.mode === 'full' && last.judge === 'independent' && diff(last.judgedSha as string, head)?.every((path) => own.includes(path)) === true)
   const open = plan.phases().find(({ status }) => status !== 'done')
-  if (open !== undefined) lacks('review', `phase ${open.name} is not approved (${open.status})`, 'zhrn plan status')
-  else if (judged.length === 0) lacks('review', 'no independent full verdict covers this head', 'zhrn plan status')
+  if (open !== undefined) lacks('review', `phase ${open.name} is not approved (${open.status})`, 'zstack-cli plan status')
+  else if (judged.length === 0) lacks('review', 'no independent full verdict covers this head', 'zstack-cli plan status')
   if (judged.length === 0 || fix) return missing
   const classes = judged.flatMap(({ set }) => set?.classes ?? [])
-  if (!classes.includes('integration')) lacks('app verify', 'the judged proofs list no class integration', 'zhrn plan amend')
-  if (!classes.some((c) => c === 'property' || c === 'model' || c === 'proof')) lacks('formal checks', 'the judged proofs list no class property, model or proof', 'zhrn plan amend')
+  if (!classes.includes('integration')) lacks('app verify', 'the judged proofs list no class integration', 'zstack-cli plan amend')
+  if (!classes.some((c) => c === 'property' || c === 'model' || c === 'proof')) lacks('formal checks', 'the judged proofs list no class property, model or proof', 'zstack-cli plan amend')
   return missing
 }
 
@@ -106,7 +106,7 @@ export async function runMayMerge(pr: string, slug: string, fix: boolean): Promi
   const n = ciOf(checks)
   if (n.pass === 0 || n.fail > 0 || n.pending > 0) missing.push({ field: 'ci', rule: `${n.pass} succeeded, ${n.fail} failed, ${n.pending} pending`, next: `gh pr checks ${pr} --watch` })
   const plan = planAt(sha, slug)
-  if (typeof plan === 'string') missing.push({ field: 'plan', rule: plan, next: 'zhrn plan status' })
+  if (typeof plan === 'string') missing.push({ field: 'plan', rule: plan, next: 'zstack-cli plan status' })
   else missing.push(...planShortfall(plan, slug, sha, diff, fix))
   if (missing.length > 0) return refuse(missing)
   process.stdout.write(`${sha}\n`)

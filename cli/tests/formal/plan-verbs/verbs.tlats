@@ -48,15 +48,15 @@ const allClosable = () => PHASES.every((ph) => phaseDone(blk(), ph.name) && lane
 const depsDone = (ph: any) => ph.after.every((d: string) => phaseDone(blk(), d))
 
 /** close is suggested only when every phase is done and lane-ok (verbClose's guard). */
-export const closeOnlyWhenClosable = () => !line().includes('next: zhrn plan close') || allClosable()
+export const closeOnlyWhenClosable = () => !line().includes('next: zstack-cli plan close') || allClosable()
 
 /** gate X is suggested only when X's after-deps are done and X is not blocked (verbGate's guards). */
 export const gateOnlyWhenReady = () =>
-  PHASES.every((ph) => !line().includes(`next: zhrn plan gate ${ph.name} `) || (depsDone(ph) && !isBlocked(blk(), ph.name)))
+  PHASES.every((ph) => !line().includes(`next: zstack-cli plan gate ${ph.name} `) || (depsDone(ph) && !isBlocked(blk(), ph.name)))
 
 /** unblock X is suggested only when X is blocked (verbUnblock's guard). */
 export const unblockOnlyWhenBlocked = () =>
-  PHASES.every((ph) => !line().includes(`next: zhrn plan unblock ${ph.name}`) || isBlocked(blk(), ph.name))
+  PHASES.every((ph) => !line().includes(`next: zstack-cli plan unblock ${ph.name}`) || isBlocked(blk(), ph.name))
 
 /** An open plan always gets a suggestion; an abandoned one never does, and is never called closed. */
-export const neverStuck = () => (endLine(blk()) === null ? line().includes('next: zhrn plan ') : line() === 'abandoned c0ffee0; next: none\n')
+export const neverStuck = () => (endLine(blk()) === null ? line().includes('next: zstack-cli plan ') : line() === 'abandoned c0ffee0; next: none\n')

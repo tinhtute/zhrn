@@ -7,7 +7,7 @@ IGN={'compact','clear','rename','model','context','cost','resume','exit','config
 def ts(e):
     t=e.get('timestamp'); return datetime.fromisoformat(t.replace('Z','+00:00')).timestamp() if t else None
 def bash_cls(c):
-    for k,p in [('ship: CI wait (gh pr checks/watch)',r'gh (pr checks|run watch|run view)'),('ship: gh pr/merge',r'\bgh '),('tests: bun test / ci scripts',r'bun test|scripts/ci/|bun run|tsc'),('plan: zhrn plan',r'zhrn(-dev)? plan'),('git',r'\bgit '),]:
+    for k,p in [('ship: CI wait (gh pr checks/watch)',r'gh (pr checks|run watch|run view)'),('ship: gh pr/merge',r'\bgh '),('tests: bun test / ci scripts',r'bun test|scripts/ci/|bun run|tsc'),('plan: zstack-cli plan',r'zstack-cli(-dev)? plan'),('git',r'\bgit '),]:
         if re.search(p,c): return k
     return 'bash other'
 def tcls(name,inp):

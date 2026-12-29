@@ -12,7 +12,7 @@ def ts(e):
 def cls(name,inp):
     if name!='Bash': return name
     c=(inp or {}).get('command','')
-    for k,p in [('gh pr checks/watch',r'gh (pr checks|run watch)'),('bun test / test-zhrn-ts',r'bun test|test-zhrn-ts'),('scripts/ci other',r'scripts/ci/'),('git',r'^\s*(cd [^&]*&& )?git '),('gh',r'\bgh '),('zhrn plan',r'zhrn(-dev)? plan')]:
+    for k,p in [('gh pr checks/watch',r'gh (pr checks|run watch)'),('bun test / test-zstack-cli-ts',r'bun test|test-zstack-cli-ts'),('scripts/ci other',r'scripts/ci/'),('git',r'^\s*(cd [^&]*&& )?git '),('gh',r'\bgh '),('zstack-cli plan',r'zstack-cli(-dev)? plan')]:
         if re.search(p,c): return 'Bash: '+k
     return 'Bash: other'
 def walk(f,store,skill,spawn=None):

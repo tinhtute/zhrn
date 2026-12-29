@@ -11,7 +11,7 @@ metadata:
 A domain is one code area whose promises are checked by a machine on every change. This skill sets one up in any repository, in any language.
 
 ## Outcome Contract
-- Outcome: one domain has checks on its real code, a `verify-<domain>` skill that explains them, a rule file that points to them, and a policy entry that `zhrn` enforces.
+- Outcome: one domain has checks on its real code, a `verify-<domain>` skill that explains them, a rule file that points to them, and a policy entry that `zstack-cli` enforces.
 - Done when: every check passes on the real code, each broken variant is refused, a scratch copy of the repository with one promise broken fails the pass check, and the three records name the same globs and commands.
 - Evidence: each command with its exit code and time, and the failing property or trace of each broken variant.
 - Authorization: nothing is written in the repository before the owner's OK for that repository. After it: only the four outputs, committed on a branch, never on the default branch. No push, no PR.

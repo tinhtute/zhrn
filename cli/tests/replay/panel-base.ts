@@ -1,4 +1,4 @@
-// Compares `zhrn check panel` with the hand-written version it replaced, read from git at
+// Compares `zstack-cli check panel` with the hand-written version it replaced, read from git at
 // BASE: the 11 goldens, then generated reports. Verdict, stdout and exit code must match,
 // except the reason texts REWORDED lists. Two copies with a broken schema must differ.
 // Not a `bun test` file: a shallow CI checkout has no BASE commit.
@@ -31,7 +31,7 @@ const REWORDED: [was: RegExp, now: RegExp][] = [
 ]
 const REASON = /^ {6}"reason": (".*")$/
 
-const dir = mkdtempSync(join(tmpdir(), 'zhrn-panel-base-'))
+const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-panel-base-'))
 const text = (json: string): string => JSON.parse(json) as string
 
 function run(module: Panel, c: Case): { rc: number; stdout: string } {

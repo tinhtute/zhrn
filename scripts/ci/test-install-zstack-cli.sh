@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_UNDER_TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/install-zhrn.sh"
+SCRIPT_UNDER_TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/install-zstack-cli.sh"
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
 
@@ -38,7 +38,7 @@ case "${1:-}/${2:-}" in
       echo "stub gh: expected: gh release verify-asset <tag> <existing file> ..." >&2
       exit 2
     fi
-    STUB_REQUIRED="--repo tinhtute/zhrn" require_args "$@"
+    STUB_REQUIRED="--repo tinhtute/zstack" require_args "$@"
     printf 'verify-asset: %s %s\n' "$3" "$(basename "$4")" >>"$STUB_CALLS_LOG"
     if [ "${STUB_VERIFY_MODE:-pass}" != "pass" ]; then
       echo "stub gh: asset does not match any attestation" >&2
@@ -46,12 +46,12 @@ case "${1:-}/${2:-}" in
     fi
     ;;
   release/view)
-    STUB_REQUIRED="--repo tinhtute/zhrn" require_args "$@"
+    STUB_REQUIRED="--repo tinhtute/zstack" require_args "$@"
     case " $* " in
       *" --json name "*)
         # The release title a pinned tag resolves to; STUB_RELEASE_NAME overrides.
         printf 'view-name: %s\n' "${3:-}" >>"$STUB_CALLS_LOG"
-        echo "${STUB_RELEASE_NAME:-zhrn ${3:-}}"
+        echo "${STUB_RELEASE_NAME:-zstack-cli ${3:-}}"
         ;;
       *)
         STUB_REQUIRED="--json isImmutable" require_args "$@"
@@ -90,11 +90,11 @@ case "${1:-}/${2:-}" in
     for target_asset in "${assets[@]}"; do
       [ "$target_asset" != "checksums.txt" ] || continue
       payload_dir="$(mktemp -d)"
-      printf '#!/usr/bin/env bash\necho "zhrn 9.9.9-test"\n' >"$payload_dir/zhrn"
-      chmod +x "$payload_dir/zhrn"
+      printf '#!/usr/bin/env bash\necho "zstack-cli 9.9.9-test"\n' >"$payload_dir/zstack-cli"
+      chmod +x "$payload_dir/zstack-cli"
       # The same two files cli/scripts/release.ts packs.
       echo "notice" >"$payload_dir/NOTICE.md"
-      tar -czf "${target_dir}/${target_asset}" -C "$payload_dir" zhrn NOTICE.md
+      tar -czf "${target_dir}/${target_asset}" -C "$payload_dir" zstack-cli NOTICE.md
       rm -rf "$payload_dir"
       wrote_asset=1 archive_asset="$target_asset"
     done
@@ -115,7 +115,7 @@ case "${1:-}/${2:-}" in
         printf '%064d  %s\n' 0 "$archive_asset" >"${target_dir}/checksums.txt"
         ;;
       foreign)
-        printf '%064d  zhrn_other.tar.gz\n' 0 >"${target_dir}/checksums.txt"
+        printf '%064d  zstack-cli_other.tar.gz\n' 0 >"${target_dir}/checksums.txt"
         ;;
       *)
         echo "stub gh: unknown STUB_CHECKSUM_MODE" >&2
@@ -175,7 +175,7 @@ begin_scenario() {
 
 invoke_install() {
   (
-    # Install target first: a host zhrn elsewhere on PATH would trip the
+    # Install target first: a host zstack-cli elsewhere on PATH would trip the
     # shadow check (exit 2) that S5 covers on its own.
     export PATH="$INSTALL_TARGET_DIR:$BIN_DIR:$PATH"
     export ZHRN_INSTALL_DIR="$INSTALL_TARGET_DIR"
@@ -208,9 +208,9 @@ scenario_s2_stale_draft_installs_newest_published() {
   expect_eq "exit code" 0 "$exit_code" || failures=1
   expect_eq "exactly one download" 1 "$(count_downloads "$CALLS_LOG")" || failures=1
   expect_file_has "download targets newest published tag" "$CALLS_LOG" "downloaded-tag: v0.13.0" || failures=1
-  expect_eq "only the binary is installed, not the archive's NOTICE.md" zhrn "$(ls -A "$INSTALL_TARGET_DIR")" || failures=1
-  expect_file_has "lookup selects only zhrn releases" "$CALLS_LOG" 'startswith("zhrn ")' || failures=1
-  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zhrn 9.9.9-test" || failures=1
+  expect_eq "only the binary is installed, not the archive's NOTICE.md" zstack-cli "$(ls -A "$INSTALL_TARGET_DIR")" || failures=1
+  expect_file_has "lookup selects only zstack-cli releases" "$CALLS_LOG" 'startswith("zstack-cli ")' || failures=1
+  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zstack-cli 9.9.9-test" || failures=1
   return "$failures"
 }
 
@@ -224,7 +224,7 @@ scenario_s3_no_draft_installs_newest_published() {
   expect_eq "exit code" 0 "$exit_code" || failures=1
   expect_eq "exactly one download" 1 "$(count_downloads "$CALLS_LOG")" || failures=1
   expect_file_has "download targets newest published tag regardless of row order" "$CALLS_LOG" "downloaded-tag: v0.13.0" || failures=1
-  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zhrn 9.9.9-test" || failures=1
+  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zstack-cli 9.9.9-test" || failures=1
   return "$failures"
 }
 
@@ -240,7 +240,7 @@ scenario_s4_explicit_tag_skips_resolution() {
   expect_eq "exactly one download" 1 "$(count_downloads "$CALLS_LOG")" || failures=1
   expect_file_has "downloads requested tag" "$CALLS_LOG" "downloaded-tag: v0.12.0" || failures=1
   expect_file_has "pinned tag's release title checked" "$CALLS_LOG" "view-name: v0.12.0" || failures=1
-  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zhrn 9.9.9-test" || failures=1
+  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zstack-cli 9.9.9-test" || failures=1
   return "$failures"
 }
 
@@ -250,8 +250,8 @@ scenario_s7_missing_checksums_fails_before_install() {
   STUB_CHECKSUM_MODE=missing invoke_install v0.13.0 >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
   expect_ne "exit code must be non-zero" "$exit_code" "0" || failures=1
   expect_file_has "fails closed naming checksums" "$INSTALL_ERR" "does not include checksums.txt" || failures=1
-  if [ -e "$INSTALL_TARGET_DIR/zhrn" ]; then
-    printf '    assert: archive was not extracted\n      %s unexpectedly exists\n' "$INSTALL_TARGET_DIR/zhrn" >&2
+  if [ -e "$INSTALL_TARGET_DIR/zstack-cli" ]; then
+    printf '    assert: archive was not extracted\n      %s unexpectedly exists\n' "$INSTALL_TARGET_DIR/zstack-cli" >&2
     failures=1
   fi
   return "$failures"
@@ -263,8 +263,8 @@ scenario_s8_checksum_mismatch_fails_before_install() {
   STUB_CHECKSUM_MODE=mismatch invoke_install v0.13.0 >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
   expect_ne "exit code must be non-zero" "$exit_code" "0" || failures=1
   expect_file_has "fails closed on checksum mismatch" "$INSTALL_ERR" "checksum mismatch" || failures=1
-  if [ -e "$INSTALL_TARGET_DIR/zhrn" ]; then
-    printf '    assert: mismatched archive was not extracted\n      %s unexpectedly exists\n' "$INSTALL_TARGET_DIR/zhrn" >&2
+  if [ -e "$INSTALL_TARGET_DIR/zstack-cli" ]; then
+    printf '    assert: mismatched archive was not extracted\n      %s unexpectedly exists\n' "$INSTALL_TARGET_DIR/zstack-cli" >&2
     failures=1
   fi
   return "$failures"
@@ -276,16 +276,16 @@ scenario_s9_missing_asset_checksum_row_fails_before_install() {
   STUB_CHECKSUM_MODE=foreign invoke_install v0.13.0 >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
   expect_ne "exit code must be non-zero" "$exit_code" "0" || failures=1
   expect_file_has "fails closed when the asset row is absent" "$INSTALL_ERR" "exactly one entry" || failures=1
-  if [ -e "$INSTALL_TARGET_DIR/zhrn" ]; then
-    printf '    assert: unverified archive was not extracted\n      %s unexpectedly exists\n' "$INSTALL_TARGET_DIR/zhrn" >&2
+  if [ -e "$INSTALL_TARGET_DIR/zstack-cli" ]; then
+    printf '    assert: unverified archive was not extracted\n      %s unexpectedly exists\n' "$INSTALL_TARGET_DIR/zstack-cli" >&2
     failures=1
   fi
   return "$failures"
 }
 
 installed_binary_absent() {
-  if [ -e "$INSTALL_TARGET_DIR/zhrn" ]; then
-    printf '    assert: %s\n      %s unexpectedly exists\n' "$1" "$INSTALL_TARGET_DIR/zhrn" >&2
+  if [ -e "$INSTALL_TARGET_DIR/zstack-cli" ]; then
+    printf '    assert: %s\n      %s unexpectedly exists\n' "$1" "$INSTALL_TARGET_DIR/zstack-cli" >&2
     return 1
   fi
 }
@@ -298,7 +298,7 @@ expect_old_gh_fallback() {
   expect_file_has "warns that attestation is not verified" "$INSTALL_ERR" "older than 2.76.0" || failures=1
   expect_file_has "checksum still verified" "$INSTALL_OUT" "verified sha256" || failures=1
   expect_file_lacks "no verify-asset call" "$CALLS_LOG" "verify-asset:" || failures=1
-  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zhrn 9.9.9-test" || failures=1
+  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zstack-cli 9.9.9-test" || failures=1
   return "$failures"
 }
 
@@ -308,10 +308,10 @@ expect_new_gh_verified() {
   STUB_GH_VERSION="$1" invoke_install v0.13.0 >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
   expect_eq "exit code" 0 "$exit_code" || failures=1
   expect_file_has "checksum still verified" "$INSTALL_OUT" "verified sha256" || failures=1
-  expect_file_has "verify-asset checks the downloaded asset" "$CALLS_LOG" "verify-asset: v0.13.0 zhrn_" || failures=1
+  expect_file_has "verify-asset checks the downloaded asset" "$CALLS_LOG" "verify-asset: v0.13.0 zstack-cli_" || failures=1
   expect_file_has "release immutability queried for the tag" "$CALLS_LOG" "view-tag: v0.13.0" || failures=1
   expect_file_lacks "no old-gh warning" "$INSTALL_ERR" "older than 2.76.0" || failures=1
-  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zhrn 9.9.9-test" || failures=1
+  expect_file_has "installed binary answers --version" "$INSTALL_OUT" "zstack-cli 9.9.9-test" || failures=1
   return "$failures"
 }
 
@@ -383,13 +383,17 @@ scenario_s21_new_gh_keeps_checksum_check() {
 
 scenario_s23_pre_rename_tag_refuses() {
   local failures=0 exit_code=0
-  begin_scenario "s23"
-  STUB_RELEASE_NAME="zharness 0.40.1" invoke_install cli/v0.40.1 >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
-  expect_ne "exit code must be non-zero" "$exit_code" "0" || failures=1
-  expect_file_has "names the rename" "$INSTALL_ERR" "renamed to zhrn in 0.41.0" || failures=1
-  expect_file_has "tells the user to install a zhrn release" "$INSTALL_ERR" "install a zhrn release" || failures=1
-  expect_eq "zero release download calls" 0 "$(count_downloads "$CALLS_LOG")" || failures=1
-  installed_binary_absent "nothing installed" || failures=1
+  local old_version
+  for old_version in "zharness 0.40.1" "zhrn 0.51.0"; do
+    exit_code=0
+    begin_scenario "s23-${old_version%% *}"
+    STUB_RELEASE_NAME="$old_version" invoke_install "cli/v${old_version#* }" >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
+    expect_ne "exit code must be non-zero" "$exit_code" "0" || failures=1
+    expect_file_has "names the rename" "$INSTALL_ERR" "predates the rename" || failures=1
+    expect_file_has "tells the user to install a zstack-cli release" "$INSTALL_ERR" "install a zstack-cli release" || failures=1
+    expect_eq "zero release download calls" 0 "$(count_downloads "$CALLS_LOG")" || failures=1
+    installed_binary_absent "nothing installed" || failures=1
+  done
   return "$failures"
 }
 
@@ -405,13 +409,13 @@ scenario_s5_shadowed_binary_fails() {
   local failures=0 exit_code=0 stale_dir="$ROOT/s5-stale"
   begin_scenario "s5"
   mkdir -p "$stale_dir"
-  printf '#!/usr/bin/env bash\necho "zhrn 0.0.1-stale"\n' >"$stale_dir/zhrn"
-  chmod +x "$stale_dir/zhrn"
+  printf '#!/usr/bin/env bash\necho "zstack-cli 0.0.1-stale"\n' >"$stale_dir/zstack-cli"
+  chmod +x "$stale_dir/zstack-cli"
   invoke_install_with_path "$stale_dir:$INSTALL_TARGET_DIR" >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
   expect_eq "exit code" 2 "$exit_code" || failures=1
-  expect_file_has "fails naming the shadowing binary" "$INSTALL_ERR" "error: zhrn on PATH is $stale_dir/zhrn (zhrn 0.0.1-stale)" || failures=1
-  if [ ! -x "$INSTALL_TARGET_DIR/zhrn" ]; then
-    printf '    assert: installed binary stays in place\n      %s missing or not executable\n' "$INSTALL_TARGET_DIR/zhrn" >&2
+  expect_file_has "fails naming the shadowing binary" "$INSTALL_ERR" "error: zstack-cli on PATH is $stale_dir/zstack-cli (zstack-cli 0.0.1-stale)" || failures=1
+  if [ ! -x "$INSTALL_TARGET_DIR/zstack-cli" ]; then
+    printf '    assert: installed binary stays in place\n      %s missing or not executable\n' "$INSTALL_TARGET_DIR/zstack-cli" >&2
     failures=1
   fi
   return "$failures"
@@ -422,7 +426,7 @@ scenario_s6_unshadowed_binary_silent() {
   begin_scenario "s6"
   invoke_install_with_path "$INSTALL_TARGET_DIR" >"$INSTALL_OUT" 2>"$INSTALL_ERR" || exit_code=$?
   expect_eq "exit code" 0 "$exit_code" || failures=1
-  expect_file_lacks "no shadow error" "$INSTALL_ERR" "zhrn on PATH" || failures=1
+  expect_file_lacks "no shadow error" "$INSTALL_ERR" "zstack-cli on PATH" || failures=1
   return "$failures"
 }
 
@@ -454,8 +458,8 @@ main() {
   run_scenario "S2 stale draft older than newest published -> install proceeds" scenario_s2_stale_draft_installs_newest_published
   run_scenario "S3 no drafts -> install newest published" scenario_s3_no_draft_installs_newest_published
   run_scenario "S4 explicit tag -> skip resolution, download requested tag" scenario_s4_explicit_tag_skips_resolution
-  run_scenario "S5 older zhrn earlier on PATH -> fail (exit 2) with its path, binary stays installed" scenario_s5_shadowed_binary_fails
-  run_scenario "S6 installed zhrn first on PATH -> no shadow error" scenario_s6_unshadowed_binary_silent
+  run_scenario "S5 older zstack-cli earlier on PATH -> fail (exit 2) with its path, binary stays installed" scenario_s5_shadowed_binary_fails
+  run_scenario "S6 installed zstack-cli first on PATH -> no shadow error" scenario_s6_unshadowed_binary_silent
   run_scenario "S7 missing checksums -> fail closed before extraction" scenario_s7_missing_checksums_fails_before_install
   run_scenario "S8 checksum mismatch -> fail closed before extraction" scenario_s8_checksum_mismatch_fails_before_install
   run_scenario "S9 no checksum row for asset -> fail closed before extraction" scenario_s9_missing_asset_checksum_row_fails_before_install
@@ -472,7 +476,7 @@ main() {
   run_scenario "S20 gh 2.76.0, release not immutable -> refuse before install" scenario_s20_mutable_release_refuses
   run_scenario "S21 gh 2.76.0, checksum mismatch -> still refused" scenario_s21_new_gh_keeps_checksum_check
   run_scenario "S22 gh 2.76.0, gh release view fails -> refuse before install" scenario_s22_release_view_failure_refuses
-  run_scenario "S23 pinned pre-rename tag (release titled zharness) -> refuse before download" scenario_s23_pre_rename_tag_refuses
+  run_scenario "S23 pinned pre-rename tag (release titled zharness or zhrn) -> refuse before download" scenario_s23_pre_rename_tag_refuses
   printf 'summary: %d passed, %d failed\n' "$PASSED" "$FAILED"
   [ "$FAILED" -eq 0 ]
 }

@@ -4,7 +4,7 @@
 # Usage: bash scripts/ci/test-lint-tools.sh
 #
 # Each tool must pass on this checkout and fail on a scratch copy with one planted problem of its kind.
-# Pinned: knip in cli/bun.lock, the two below by version and hash. They are kept in ${XDG_CACHE_HOME:-~/.cache}/zhrn-lint.
+# Pinned: knip in cli/bun.lock, the two below by version and hash. They are kept in ${XDG_CACHE_HOME:-~/.cache}/zstack-cli-lint.
 # Needs bun with `bun install` done in cli/, python3 with pip (shellcheck) and go (actionlint).
 # Exit codes: 0 pass, 1 a tool failed or missed a planted problem, 3 a tool cannot be installed.
 
@@ -24,7 +24,7 @@ SHELLCHECK_HASHES=(
 ACTIONLINT=v1.7.12 # go checks the module against sum.golang.org
 
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
-BIN=${XDG_CACHE_HOME:-$HOME/.cache}/zhrn-lint/$SHELLCHECK-$ACTIONLINT
+BIN=${XDG_CACHE_HOME:-$HOME/.cache}/zstack-cli-lint/$SHELLCHECK-$ACTIONLINT
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 cannot() { echo "error: $*" >&2; exit 3; }

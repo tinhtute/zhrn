@@ -1,4 +1,4 @@
-// `zhrn check proof [-t SECONDS] -- <cmd>...`: a port of the retired record-check script.
+// `zstack-cli check proof [-t SECONDS] -- <cmd>...`: a port of the retired record-check script.
 // Same semantics: each command runs through `sh -c` with stdout and stderr merged,
 // a 300 s timeout per command, exit 0 when all pass, 1 when any fails, 2 on usage.
 // The timeout is enforced in process (the script needed timeout/gtimeout on PATH,
@@ -23,7 +23,7 @@ function tail(out: string, n: number): string {
   return lines.map((line) => `    ${line}\n`).join('')
 }
 
-/** `zhrn check proof -t <timeout> -- <commands>`; resolves the exit code. */
+/** `zstack-cli check proof -t <timeout> -- <commands>`; resolves the exit code. */
 export async function runProof(commands: readonly string[], timeout: number): Promise<number> {
   let failed = 0
   for (const command of commands) {

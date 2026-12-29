@@ -1,12 +1,12 @@
-export const TOOL_NAME = 'zhrn'
+export const TOOL_NAME = 'zstack-cli'
 export const STATE_DIR = '.zhrn'
 export const BASE_DIR = `${STATE_DIR}/base`
 export const RECOVERY_DIR = `${STATE_DIR}/recovery`
 export const LOCK_DIR = `${STATE_DIR}/mutation.lock`
 export const STATE_IGNORE_LINE = `/${STATE_DIR}/`
 export const MANIFEST_VERSION_KEY = 'zhrn_version'
-export const REGISTRY_DIR = TOOL_NAME
-export const TEMP_PREFIX = `.${TOOL_NAME}-tmp-`
+export const REGISTRY_DIR = 'zhrn'
+export const TEMP_PREFIX = `.${REGISTRY_DIR}-tmp-`
 export const ORIGINAL_DIR = `${BASE_DIR}/original`
 export const MANIFEST_FILE = `${BASE_DIR}/manifest.json`
 export const OWNERSHIP_FILE = `${BASE_DIR}/ownership.tsv`

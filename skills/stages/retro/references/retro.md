@@ -117,7 +117,7 @@ Pick the mode from the finding, not from preference:
   `.monows/plans/active/harness-improvement-{slug}.md` as `harness-improvement.md`
   (next to this file) says, make the one change, record
   native proof, and leave `Decision: pending fresh rerun`. Several plans
-  may be active; when more than one is, `zhrn plan` needs `--plan <slug>`.
+  may be active; when more than one is, `zstack-cli plan` needs `--plan <slug>`.
   A new skill, script, or global rule is built the way `codify.md` §§ 3–4 says.
 - **human** — the fix needs authority, access, or a policy call you lack. Say
   what and who; change nothing.

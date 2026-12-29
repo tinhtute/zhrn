@@ -72,7 +72,7 @@ describe('stale-gate: code that changed after the last gate is not deployed, who
     const later = r.commit()
     expect(await answer(r, 'deploy', later)).toEqual(OK)
     expect(await answer(r, 'accept', later)).toEqual(OK)
-    await refused(r, () => mayDeploy(r, later), 'changed after the last gate: app.txt; next: zhrn plan gate build ')
+    await refused(r, () => mayDeploy(r, later), 'changed after the last gate: app.txt; next: zstack-cli plan gate build ')
     await refused(r, () => live(r, later, 'touch ran'), 'changed after the last gate: app.txt')
     expect(await Bun.file(join(r.dir, 'ran')).exists()).toBe(false)
     // A live yes typed by hand does not close it either, for the verb and for the guard.
@@ -185,7 +185,7 @@ describe('ready-made-yes: nothing prints an answer for a person', () => {
     const printed: string[] = []
     const say = async (call: Promise<Result>): Promise<void> => {
       const { out, err } = await call
-      printed.push(...(out + err).split('\n').filter((line) => line.includes('zhrn plan answer')))
+      printed.push(...(out + err).split('\n').filter((line) => line.includes('zstack-cli plan answer')))
     }
     const { r, seen } = gated()
     await say(r.verb('next'))
@@ -206,7 +206,7 @@ describe('ready-made-yes: nothing prints an answer for a person', () => {
     await say(r.guard())
     expect(printed.length).toBe(8)
     for (const line of printed) {
-      expect(line).toMatch(/zhrn plan answer (goal|deploy|accept) <yes\|no> --by (owner|client)/)
+      expect(line).toMatch(/zstack-cli plan answer (goal|deploy|accept) <yes\|no> --by (owner|client)/)
       expect(line).not.toMatch(/answer \w+ (yes|no)\b/)
     }
   })
@@ -218,7 +218,7 @@ describe('failed-deploy: a deploy that was let go uses its yes up', () => {
     // Asking alone writes nothing, however often.
     for (let i = 0; i < 2; i++) expect(await mayDeploy(r, seen)).toEqual(OK)
     expect(answers(r).length).toBe(2)
-    expect(await next(r)).toMatch(/^waiting for live; next: zhrn plan may-deploy .* --start\n$/)
+    expect(await next(r)).toMatch(/^waiting for live; next: zstack-cli plan may-deploy .* --start\n$/)
     // The line names the commit that is deployed, not HEAD.
     r.commit()
     expect(await start(r, seen)).toEqual(OK)

@@ -61,7 +61,7 @@ Why check is slow but finds little:
 - **One diff gets 3–4 LLM passes:** wave review, PR verify, final judge and risk judge.
 - **About 32% of runs end without a parseable verdict.** Risk judges are the worst, at 18 of 30.
 - **75% of runs use opus** (71 of 94), including mechanical risk judging.
-- **The risk judge always starts an LLM.** `skills/stages/check/references/check-risk.md` § Checks says any `risk-facts.sh` hit (now `zhrn check risk`) already means needs-review, yet § Judge always starts a fresh LLM sub-agent.
+- **The risk judge always starts an LLM.** `skills/stages/check/references/check-risk.md` § Checks says any `risk-facts.sh` hit (now `zstack-cli check risk`) already means needs-review, yet § Judge always starts a fresh LLM sub-agent.
 
 ## Waste in the baseline
 
@@ -79,24 +79,24 @@ Only 28 of 94 runs (30%) reported a finding. Whether those findings were right w
 
 ## Proposals and status
 
-Follow-up research on reaching 10x: [`research/README.md`](research/README.md). Status as of zhrn 0.45.1 (PR #420, plan `check-stage-precision`), 2026-12-14.
+Follow-up research on reaching 10x: [`research/README.md`](research/README.md). Status as of zstack-cli 0.45.1 (PR #420, plan `check-stage-precision`), 2026-12-14.
 
 | Change | Expected effect | Status |
 |---|---|---|
-| A. When the risk facts (`zhrn check risk`, formerly `risk-facts.sh`) have a hit, return needs-review without an LLM judge | removes most risk-judge runs; a script run instead of about 3 min | done: `zhrn check risk` emits `hits`; any hit is needs-review with no judge |
+| A. When the risk facts (`zstack-cli check risk`, formerly `risk-facts.sh`) have a hit, return needs-review without an LLM judge | removes most risk-judge runs; a script run instead of about 3 min | done: `zstack-cli check risk` emits `hits`; any hit is needs-review with no judge |
 | B. Bookkeeping-only PRs (`docs(plan)`, 22% of commits in the last 30 days) get deterministic gates only | removes a class of reviews | not done |
 | C. One review per PR; wave review and final judge only on high-risk | −30–50% of runs | partial: one verdict per head SHA is reused across passes (patch-id); the extra independent `check full` runs only on high-risk |
 | D. Brief = diff + acceptance output + verdict JSON schema; about 10 turns at most; no repository exploration | from 7.5 to about 1–2 min per run; fewer runs without a verdict | partial: the verifier reads only the diff and the brief's files, writes its report by `maxTurns` − 8, and ends with a verdict block and `judged_sha`; still opus, `effort: high`, `maxTurns: 30` |
 | E. sonnet/haiku for verify and risk; opus only for the final high-risk judge | far fewer opus runs | not done |
 | F. Run checks in the background while the next wave works | less lead time in `Poll` | not done |
 
-Rough estimate: from 94 runs / 11h to about 20–25 runs / about 1h, roughly 10x. Getting close to 100x needs the deterministic gates (pre-commit proof re-execution, CI, `zhrn check risk`) to be the default check, with an LLM only on high-risk. A and D are the cheapest to measure first: track check minutes per PR over the next 10 PRs.
+Rough estimate: from 94 runs / 11h to about 20–25 runs / about 1h, roughly 10x. Getting close to 100x needs the deterministic gates (pre-commit proof re-execution, CI, `zstack-cli check risk`) to be the default check, with an LLM only on high-risk. A and D are the cheapest to measure first: track check minutes per PR over the next 10 PRs.
 
-## Status after zhrn 0.45
+## Status after zstack-cli 0.45
 
 - The always-review list now covers the check stage's own rules (`skills/stages/check/**`, `models.json`, `agents/**`). A new `High-risk paths:` key is the only list that raises a plan's lane, and review-exempt paths never raise it.
-- The eight check, git and PR scripts are now `zhrn check|git|pr` and `zhrn plan baseline` subcommands, with one shared path-list parser.
-- Evidence: `zhrn check risk` matches all 30 real-history goldens (`cd cli && bun tests/replay/risk-history.ts`, 1.9s in all); the check, paths and plan-guard tests pass (273 tests).
+- The eight check, git and PR scripts are now `zstack-cli check|git|pr` and `zstack-cli plan baseline` subcommands, with one shared path-list parser.
+- Evidence: `zstack-cli check risk` matches all 30 real-history goldens (`cd cli && bun tests/replay/risk-history.ts`, 1.9s in all); the check, paths and plan-guard tests pass (273 tests).
 - Not yet measured: check minutes and runs per PR after the change. Rerun these scripts after about 10 PRs and compare with the 94 runs / 11.0h baseline.
 
 ## Caveats

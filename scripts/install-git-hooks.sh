@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the git hooks: zhrn plan guard delegation, staged secrets, Bun
+# Install the git hooks: zstack-cli plan guard delegation, staged secrets, Bun
 # hollow tests and changed-skill validation.
 # Usage: ./install-git-hooks.sh [--force]
 
@@ -16,16 +16,16 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && git rev-parse --path-format=absolute --git-path 
 # core edit takes effect without a reinstall. Only the wrappers below are baked
 # in at install time.
 #   PLAN: every plan rule (proof re-execution, judge, lane, append-only, shape,
-#       baseline, phase-done, trailer) lives in `zhrn plan guard`. The hooks
+#       baseline, phase-done, trailer) lives in `zstack-cli plan guard`. The hooks
 #       only call it: --staged at pre-commit and pre-merge-commit, --trailer at
 #       prepare-commit-msg and commit-msg, --range <base>..<head> per pushed
 #       ref at pre-push. A pre-push of a branch proven not to be the default
 #       one adds --no-proofs: every structural rule still runs, the cited
 #       proofs are re-executed at pre-commit and by CI plan-guard-range, not
 #       again here (an 11-gate range re-ran ~40 suites, over 30 minutes, per
-#       push). Anything unproven keeps the full call, as does a zhrn too old
-#       for the flag (usage exit 2). Without a usable zhrn (not on PATH, or
-#       `zhrn plan --help` exits non-zero) a change that touches
+#       push). Anything unproven keeps the full call, as does a zstack-cli too old
+#       for the flag (usage exit 2). Without a usable zstack-cli (not on PATH, or
+#       `zstack-cli plan --help` exits non-zero) a change that touches
 #       .monows/plans/ is refused with the install command on one line; any
 #       other change passes.
 #   SECRETS: staged value-shaped secrets and secret-bearing filenames.
@@ -41,11 +41,11 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && git rev-parse --path-format=absolute --git-path 
 #       written to a temp dir and judged there, never the worktree file. A git
 #       or temp-dir failure refuses the commit.
 
-zhrn_plan_usable() {                   # 0 = zhrn on PATH answers `zhrn plan --help`
-  command -v zhrn >/dev/null 2>&1 && zhrn plan --help >/dev/null 2>&1
+zstack_cli_plan_usable() {                   # 0 = zstack-cli on PATH answers `zstack-cli plan --help`
+  command -v zstack-cli >/dev/null 2>&1 && zstack-cli plan --help >/dev/null 2>&1
 }
 
-zhrn_plan_touched() {                  # <base> <head>; ":" = index -> 0 = touches .monows/plans/
+zstack_cli_plan_touched() {                  # <base> <head>; ":" = index -> 0 = touches .monows/plans/
   # No diff filter: a deleted plan counts. A git error counts as touched.
   local base="$1" out
   git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1 || base=$(git hash-object -t tree /dev/null)
@@ -57,7 +57,7 @@ zhrn_plan_touched() {                  # <base> <head>; ":" = index -> 0 = touch
   [ -n "$out" ]
 }
 
-zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push may add --no-proofs
+zstack_cli_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push may add --no-proofs
   # Reads the pre-push wrapper's ZHRN_HOOK_FN, push_remote, push_url and its loop
   # variable remote_ref. Only a --range push of a refs/heads/ branch proven not to be the
   # default branch of the remote being pushed to skips proofs. The proof is
@@ -104,36 +104,36 @@ zhrn_push_skips_proofs() {             # <head> <first guard arg>; 0 = pre-push 
   [ "$remote_ref" != "refs/heads/$branch" ]
 }
 
-zhrn_guard_plan() {                    # <base> <head> <zhrn plan guard args...>
+zstack_cli_guard_plan() {                    # <base> <head> <zstack-cli plan guard args...>
   local base="$1" head="$2" rc err
   shift 2
-  if zhrn_plan_usable; then
-    if zhrn_push_skips_proofs "$head" "${1:-}"; then
-      # stdout passes through; stderr is held so an old zhrn's usage text is not shown.
-      { err=$(zhrn plan guard "$@" --no-proofs 2>&1 1>&3); rc=$?; } 3>&1
+  if zstack_cli_plan_usable; then
+    if zstack_cli_push_skips_proofs "$head" "${1:-}"; then
+      # stdout passes through; stderr is held so an old zstack-cli's usage text is not shown.
+      { err=$(zstack-cli plan guard "$@" --no-proofs 2>&1 1>&3); rc=$?; } 3>&1
       if [ "$rc" -ne 2 ]; then
         [ -z "$err" ] || printf '%s\n' "$err" >&2
         return "$rc"
       fi
-      echo "note: the zhrn on PATH predates --no-proofs, so the cited proofs are re-executed; a newer zhrn skips them at pre-push" >&2
+      echo "note: the zstack-cli on PATH predates --no-proofs, so the cited proofs are re-executed; a newer zstack-cli skips them at pre-push" >&2
     fi
-    zhrn plan guard "$@"
+    zstack-cli plan guard "$@"
     return
   fi
-  zhrn_plan_touched "$base" "$head" || return 0
+  zstack_cli_plan_touched "$base" "$head" || return 0
   local next
   # shellcheck disable=SC2016 # literal command lines for the user to paste
-  if [ -x "$HOME/.local/bin/zhrn" ] && "$HOME/.local/bin/zhrn" plan --help >/dev/null 2>&1; then
+  if [ -x "$HOME/.local/bin/zstack-cli" ] && "$HOME/.local/bin/zstack-cli" plan --help >/dev/null 2>&1; then
     next='export PATH="$HOME/.local/bin:$PATH"'
   else
-    next="gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash"
+    next="gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash"
   fi
   # shellcheck disable=SC2016 # the backticks are literal
-  printf 'refused: zhrn: `zhrn plan` is missing or too old and this change touches .monows/plans/; next: %s\n' "$next" >&2
+  printf 'refused: zstack-cli: `zstack-cli plan` is missing or too old and this change touches .monows/plans/; next: %s\n' "$next" >&2
   return 1
 }
 
-zhrn_guard_revspec() {                 # <staged|push|pr> -> "<base>\t<head>"
+zstack_cli_guard_revspec() {                 # <staged|push|pr> -> "<base>\t<head>"
   # The single source of the revision under test (ADR 0009). No call site
   # computes its own HEAD~1: a two-commit push, a squash-merge or a rebase
   # makes that window skip the very entries the guard exists to re-execute.
@@ -175,7 +175,7 @@ zhrn_guard_revspec() {                 # <staged|push|pr> -> "<base>\t<head>"
   printf '%s\t%s\n' "$base" "$head"
 }
 
-zhrn_bun_test_paths() {                # <base> <head>; ":" = index -> changed Bun test files
+zstack_cli_bun_test_paths() {                # <base> <head>; ":" = index -> changed Bun test files
   # Bun's discovery patterns: *.test.*, *_test.*, *.spec.*, *_spec.* (js/ts/jsx/tsx).
   if [ "$2" = ":" ]; then
     git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -M "$1" 2>/dev/null
@@ -184,13 +184,13 @@ zhrn_bun_test_paths() {                # <base> <head>; ":" = index -> changed B
   fi | grep -E '(^|/)[^/]+[._](test|spec)\.[cm]?[jt]sx?$' | grep -vE '(^|/)node_modules/'
 }
 
-zhrn_guard_bun_hollow_tests() {        # <base> <head>; ":" = index
+zstack_cli_guard_bun_hollow_tests() {        # <base> <head>; ":" = index
   # R7 for Bun: a property of the range, not of a Validation entry (Q18). A
   # range that changes no test file returns before bun is needed.
   local base="$1" head="$2" root scratch out rc checker=scripts/workflow/bun-hollow-tests.ts
   # A first commit has no HEAD: compare against the empty tree.
   git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1 || base=$(git hash-object -t tree /dev/null)
-  [ -n "$(zhrn_bun_test_paths "$base" "$head")" ] || return 0
+  [ -n "$(zstack_cli_bun_test_paths "$base" "$head")" ] || return 0
   root=$(git rev-parse --show-toplevel) || return 1
   scratch=$(mktemp -d)
   # The checker comes from the revision under test, as the guard core does.
@@ -217,7 +217,7 @@ zhrn_guard_bun_hollow_tests() {        # <base> <head>; ":" = index
   printf '%s\n' "$out" | sed 's/^/     /' >&2
   return 1
 }
-zhrn_guard_staged_secrets() {          # <repo-root>
+zstack_cli_guard_staged_secrets() {          # <repo-root>
   # SECRETS: reject staged value-shaped secrets and secret-bearing filenames.
   # Reports file:line and the pattern name only; the matched value is never
   # printed. *.example/*.sample/*.template files are fixtures by convention:
@@ -267,12 +267,12 @@ zhrn_guard_staged_secrets() {          # <repo-root>
   return 0
 }
 
-zhrn_guard_staged_commit() {           # the staged pass of pre-commit and pre-merge-commit
+zstack_cli_guard_staged_commit() {           # the staged pass of pre-commit and pre-merge-commit
   local failed=0 root="${ROOT:-$(git rev-parse --show-toplevel)}"
   echo "🔍 Plan guard, secrets and Bun hollow tests on the index..."
-  zhrn_guard_plan HEAD : --staged || failed=1
-  zhrn_guard_staged_secrets "$root" || failed=1
-  zhrn_guard_bun_hollow_tests HEAD : || failed=1
+  zstack_cli_guard_plan HEAD : --staged || failed=1
+  zstack_cli_guard_staged_secrets "$root" || failed=1
+  zstack_cli_guard_bun_hollow_tests HEAD : || failed=1
   if [ "$failed" -gt 0 ]; then
     echo ""
     echo "❌ Commit guards rejected this commit."
@@ -281,7 +281,7 @@ zhrn_guard_staged_commit() {           # the staged pass of pre-commit and pre-m
   echo "✅ Commit guards passed"
 }
 
-zhrn_validate_staged_skills() (        # changed SKILL.md files in the index
+zstack_cli_validate_staged_skills() (        # changed SKILL.md files in the index
   # A subshell: its EXIT trap removes the temp dir on every path and leaves the
   # hook wrapper's own trap alone.
   local dir tree validator f failed=0 files=()
@@ -341,7 +341,7 @@ function show_usage() {
   cat << 'USAGE'
 Usage: install-git-hooks.sh [options]
 
-Install the git hooks: zhrn plan guard delegation (pre-commit,
+Install the git hooks: zstack-cli plan guard delegation (pre-commit,
 prepare-commit-msg, commit-msg, pre-merge-commit, pre-push), staged secrets,
 Bun hollow tests and changed-skill validation.
 
@@ -363,7 +363,7 @@ function install_hook_file() {             # <new> <hook-file> <force>
   # A kept stale hook calls the guard core with an outdated signature and
   # fails open, so an older hook of ours is always replaced. A hook that is
   # not ours is never overwritten without --force. The commit-msg hook from
-  # before the zhrn plan guard carried no ZHRN_HOOK_SOURCE line; it is ours.
+  # before the zstack-cli plan guard carried no ZHRN_HOOK_SOURCE line; it is ours.
   if [ -f "$hook_file" ] && [ "$force" != "true" ]; then
     if cmp -s "$new" "$hook_file"; then
       rm -f "$new"
@@ -377,7 +377,7 @@ function install_hook_file() {             # <new> <hook-file> <force>
       echo "Use --force to overwrite"
       return 1
     fi
-    echo "🔄 replacing stale zhrn $name hook"
+    echo "🔄 replacing stale zstack-cli $name hook"
   fi
 
   mv "$new" "$hook_file" || return 1
@@ -387,11 +387,11 @@ function install_hook_file() {             # <new> <hook-file> <force>
 
 function create_pre_commit_hook() {
   local force="$1"
-  local new="$HOOKS_DIR/pre-commit.tmp-zhrn"
+  local new="$HOOKS_DIR/pre-commit.tmp-zstack-cli"
 
   cat > "$new" << 'HOOK_EOF'
 #!/bin/bash
-# Pre-commit hook: zhrn plan guard --staged, staged secrets, Bun hollow tests,
+# Pre-commit hook: zstack-cli plan guard --staged, staged secrets, Bun hollow tests,
 # then changed-skill validation.
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
 export ROOT
@@ -418,14 +418,14 @@ fi
 awk '$0=="# ZGUARD-CORE-BEGIN"{on=1;next} $0=="# ZGUARD-CORE-END"{on=0} on' "$GUARD_SRC" > "$_zhtmp/guard.sh" || {
   echo "❌ guard core extraction failed from $GUARD_SRC"; exit 1;
 }
-grep -q '^zhrn_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
+grep -q '^zstack_cli_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
 # shellcheck disable=SC1090
 source "$_zhtmp/guard.sh"
 
-zhrn_guard_staged_commit || exit 1
+zstack_cli_guard_staged_commit || exit 1
 echo ""
 echo "🔍 Validating changed skills..."
-zhrn_validate_staged_skills || exit 1
+zstack_cli_validate_staged_skills || exit 1
 exit 0
 HOOK_EOF
 
@@ -434,13 +434,13 @@ HOOK_EOF
 
 function create_prepare_commit_msg_hook() {
   local force="$1"
-  local new="$HOOKS_DIR/prepare-commit-msg.tmp-zhrn"
+  local new="$HOOKS_DIR/prepare-commit-msg.tmp-zstack-cli"
 
   cat > "$new" << 'HOOK_EOF'
 #!/bin/bash
-# Prepare-commit-msg hook: zhrn plan guard --trailer prepare adds the
+# Prepare-commit-msg hook: zstack-cli plan guard --trailer prepare adds the
 # "Plan: <slug> phase: <phase>" trailer from the staged plan block. Without a
-# usable zhrn there is nothing to add: pre-commit refuses a plan change then.
+# usable zstack-cli there is nothing to add: pre-commit refuses a plan change then.
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
 export ROOT
 ZHRN_HOOK_SOURCE="$ROOT/scripts/install-git-hooks.sh"
@@ -466,12 +466,12 @@ fi
 awk '$0=="# ZGUARD-CORE-BEGIN"{on=1;next} $0=="# ZGUARD-CORE-END"{on=0} on' "$GUARD_SRC" > "$_zhtmp/guard.sh" || {
   echo "❌ guard core extraction failed from $GUARD_SRC"; exit 1;
 }
-grep -q '^zhrn_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
+grep -q '^zstack_cli_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
 # shellcheck disable=SC1090
 source "$_zhtmp/guard.sh"
 
-zhrn_plan_usable || exit 0
-zhrn plan guard --trailer prepare "$1"
+zstack_cli_plan_usable || exit 0
+zstack-cli plan guard --trailer prepare "$1"
 HOOK_EOF
 
   install_hook_file "$new" "$HOOKS_DIR/prepare-commit-msg" "$force"
@@ -479,11 +479,11 @@ HOOK_EOF
 
 function create_commit_msg_hook() {
   local force="$1"
-  local new="$HOOKS_DIR/commit-msg.tmp-zhrn"
+  local new="$HOOKS_DIR/commit-msg.tmp-zstack-cli"
 
   cat > "$new" << 'HOOK_EOF'
 #!/bin/bash
-# Commit-msg hook: conventional-commit subject, then zhrn plan guard --trailer
+# Commit-msg hook: conventional-commit subject, then zstack-cli plan guard --trailer
 # check (a missing or mismatched plan trailer is refused).
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
 export ROOT
@@ -510,7 +510,7 @@ fi
 awk '$0=="# ZGUARD-CORE-BEGIN"{on=1;next} $0=="# ZGUARD-CORE-END"{on=0} on' "$GUARD_SRC" > "$_zhtmp/guard.sh" || {
   echo "❌ guard core extraction failed from $GUARD_SRC"; exit 1;
 }
-grep -q '^zhrn_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
+grep -q '^zstack_cli_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
 # shellcheck disable=SC1090
 source "$_zhtmp/guard.sh"
 
@@ -527,7 +527,7 @@ if ! printf '%s\n' "$subject" | grep -qE '^((feat|fix|docs|style|refactor|test|c
   echo "$subject"
   exit 1
 fi
-zhrn_guard_plan HEAD : --trailer check "$1" || exit 1
+zstack_cli_guard_plan HEAD : --trailer check "$1" || exit 1
 exit 0
 HOOK_EOF
 
@@ -536,13 +536,13 @@ HOOK_EOF
 
 function create_pre_merge_commit_hook() {
   local force="$1"
-  local new="$HOOKS_DIR/pre-merge-commit.tmp-zhrn"
+  local new="$HOOKS_DIR/pre-merge-commit.tmp-zstack-cli"
 
   cat > "$new" << 'HOOK_EOF'
 #!/bin/bash
 # Pre-merge-commit hook: a merge git commits by itself (a clean `git merge` or
 # `git pull`) runs this hook, never pre-commit. It runs the same staged pass
-# (zhrn plan guard --staged, secrets, Bun hollow tests) and validates the skills
+# (zstack-cli plan guard --staged, secrets, Bun hollow tests) and validates the skills
 # the merge brings in. A fast-forward makes no commit and runs no hook.
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
 export ROOT
@@ -569,12 +569,12 @@ fi
 awk '$0=="# ZGUARD-CORE-BEGIN"{on=1;next} $0=="# ZGUARD-CORE-END"{on=0} on' "$GUARD_SRC" > "$_zhtmp/guard.sh" || {
   echo "❌ guard core extraction failed from $GUARD_SRC"; exit 1;
 }
-grep -q '^zhrn_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
+grep -q '^zstack_cli_guard_staged_commit()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
 # shellcheck disable=SC1090
 source "$_zhtmp/guard.sh"
 
-zhrn_guard_staged_commit || exit 1
-zhrn_validate_staged_skills || exit 1
+zstack_cli_guard_staged_commit || exit 1
+zstack_cli_validate_staged_skills || exit 1
 exit 0
 HOOK_EOF
 
@@ -583,11 +583,11 @@ HOOK_EOF
 
 function create_pre_push_hook() {
   local force="$1"
-  local new="$HOOKS_DIR/pre-push.tmp-zhrn"
+  local new="$HOOKS_DIR/pre-push.tmp-zstack-cli"
 
   cat > "$new" << 'HOOK_EOF'
 #!/bin/bash
-# Pre-push hook: zhrn plan guard --range <base>..<head> once per pushed branch
+# Pre-push hook: zstack-cli plan guard --range <base>..<head> once per pushed branch
 # ref, base being the merge-base with the default branch (ADR 0009), plus the
 # Bun hollow-test guard over the same range. pre-commit sees one commit at a
 # time; the range catches what only the sequence breaks, before CI does.
@@ -617,7 +617,7 @@ git show "$head_sha:scripts/install-git-hooks.sh" > "$_zhtmp/src.sh" 2>/dev/null
 awk '$0=="# ZGUARD-CORE-BEGIN"{on=1;next} $0=="# ZGUARD-CORE-END"{on=0} on' "$_zhtmp/src.sh" > "$_zhtmp/guard.sh" || {
   echo "❌ guard core extraction failed"; exit 1;
 }
-grep -q '^zhrn_guard_plan()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
+grep -q '^zstack_cli_guard_plan()' "$_zhtmp/guard.sh" || { echo "❌ guard core incomplete"; exit 1; }
 # shellcheck disable=SC1090
 source "$_zhtmp/guard.sh"
 
@@ -629,7 +629,7 @@ while read -r local_ref local_sha remote_ref _ <&3; do
   # has no base: the range starts at the empty tree. Any other unresolved base
   # still fails closed.
   if revspec=$(ZHRN_BASE_REF="${ZHRN_DEFAULT_BRANCH:-origin/master}" \
-    ZHRN_HEAD_SHA="$local_sha" zhrn_guard_revspec pr 2>"$_zhtmp/rev.err"); then :
+    ZHRN_HEAD_SHA="$local_sha" zstack_cli_guard_revspec pr 2>"$_zhtmp/rev.err"); then :
   elif ! git rev-parse --verify --quiet "${ZHRN_DEFAULT_BRANCH:-origin/master}^{commit}" >/dev/null 2>&1; then
     revspec=$(printf '4b825dc642cb6eb9a060e54bf8d69288fbee4904\t%s' "$local_sha")
   else
@@ -637,9 +637,9 @@ while read -r local_ref local_sha remote_ref _ <&3; do
   fi
   gbase=$(printf '%s' "$revspec" | cut -f1)
   ghead=$(printf '%s' "$revspec" | cut -f2)
-  zhrn_guard_bun_hollow_tests "$gbase" "$ghead" || failed=1
+  zstack_cli_guard_bun_hollow_tests "$gbase" "$ghead" || failed=1
   echo "🔍 Plan guard on $local_ref ($gbase..$ghead)"
-  zhrn_guard_plan "$gbase" "$ghead" --range "$gbase..$ghead" || failed=1
+  zstack_cli_guard_plan "$gbase" "$ghead" --range "$gbase..$ghead" || failed=1
 done 3<<< "$refs"
 
 if [ "$failed" -gt 0 ]; then
@@ -692,11 +692,11 @@ function main() {
   echo "🎉 Git hooks installed successfully"
   echo ""
   echo "Hooks installed:"
-  echo "  - pre-commit: zhrn plan guard --staged, secrets, Bun hollow tests, changed-skill validation"
-  echo "  - prepare-commit-msg: zhrn plan guard --trailer prepare"
-  echo "  - commit-msg: conventional-commit subject, zhrn plan guard --trailer check"
+  echo "  - pre-commit: zstack-cli plan guard --staged, secrets, Bun hollow tests, changed-skill validation"
+  echo "  - prepare-commit-msg: zstack-cli plan guard --trailer prepare"
+  echo "  - commit-msg: conventional-commit subject, zstack-cli plan guard --trailer check"
   echo "  - pre-merge-commit: the pre-commit pass on a merge git commits itself"
-  echo "  - pre-push: zhrn plan guard --range and Bun hollow tests per pushed branch"
+  echo "  - pre-push: zstack-cli plan guard --range and Bun hollow tests per pushed branch"
 }
 
 main "$@"

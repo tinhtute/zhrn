@@ -15,7 +15,7 @@ v: build 1 REQUEST_CHANGES full independent claude-fable-5-2 4aba350e1f4aba350e1
 p: build 2 output,unit,integration	cd cli && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh --range	bash scripts/ci/test-plan-merge.sh
 v: build 2 APPROVED full independent claude-fable-5-2 e4d2c5aeace4d2c5aeace4d2c5aeace4d2c5aeac 964f94aaa2f3
 ---
-# zhrn plan: the plan state machine in the binary
+# zstack-cli plan: the plan state machine in the binary
 
 ## Goal
 - outcome: one call per transition

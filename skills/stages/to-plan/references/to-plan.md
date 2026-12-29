@@ -1,5 +1,5 @@
 # Playbook: to-plan
-Turn the locked `## Goal` of `.monows/plans/active/{slug}.md` into `## Phases and Verification` in that same file. `to-plan` runs only for `high-risk`; a `normal` plan → stop and route to `work full phase main` (lock already wrote its phase). Requires a non-empty active plan with a complete Goal; ambiguous → `brainstorm refine`; `zhrn plan next` prints `draft` → `brainstorm lock` first, since a plan with phases can no longer be locked. IF several are active and the request names none → list them and stop. Arguments: `full` (whole plan) or `phase {slug}` (write one phase; all phases enter the block in one call, step 7, and none can join later).
+Turn the locked `## Goal` of `.monows/plans/active/{slug}.md` into `## Phases and Verification` in that same file. `to-plan` runs only for `high-risk`; a `normal` plan → stop and route to `work full phase main` (lock already wrote its phase). Requires a non-empty active plan with a complete Goal; ambiguous → `brainstorm refine`; `zstack-cli plan next` prints `draft` → `brainstorm lock` first, since a plan with phases can no longer be locked. IF several are active and the request names none → list them and stop. Arguments: `full` (whole plan) or `phase {slug}` (write one phase; all phases enter the block in one call, step 7, and none can join later).
 ## Section Shape
 Add `constraints:` and `recovery:`, and waves per phase.
 
@@ -33,6 +33,6 @@ After a phase/task definition is written, it is immutable; work/check/handoff ma
 7. **Write** — replace `approach: not-planned`; set `exact_next_action: work full phase {first-slug}`; then put every phase into the block with one call, each `phase check:` span a `--proof` and each `depends_on:` an `--after`; never write the block by hand. It runs every proof once at HEAD for `base:` (failures are expected there), and refuses a locked plan whose acceptance command is in no proof.
 
    ```bash
-   zhrn plan new {slug} --phase <a> --classes output,unit,integration --proof '<cmd>' --phase <b> --after <a> --classes output,unit,integration --proof '<cmd>'
+   zstack-cli plan new {slug} --phase <a> --classes output,unit,integration --proof '<cmd>' --phase <b> --after <a> --classes output,unit,integration --proof '<cmd>'
    ```
-8. **Verify** — unique slugs, acyclic dependencies, statuses coherent with `## Log`, no second plan file; every requirement appears in some phase `goal:` and every `acceptance:` maps to a check; `zhrn plan next` lists the phases that can start.
+8. **Verify** — unique slugs, acyclic dependencies, statuses coherent with `## Log`, no second plan file; every requirement appears in some phase `goal:` and every `acceptance:` maps to a check; `zstack-cli plan next` lists the phases that can start.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Fixture tests for the git hooks scripts/install-git-hooks.sh installs and for
-# the shell guards in its ZGUARD-CORE block: zhrn plan guard delegation (a stub
-# zhrn records its argv), the missing/too-old zhrn refusal, staged secrets, staged
+# the shell guards in its ZGUARD-CORE block: zstack-cli plan guard delegation (a stub
+# zstack-cli records its argv), the missing/too-old zstack-cli refusal, staged secrets, staged
 # skills, Bun hollow tests, staleness, install/--force semantics, and the real
 # plan guard refusing a self-granted lane lowering or Review-exempt entry. The plan rules
-# themselves live in zhrn plan guard; their fixtures are scripts/ci/test-plan-guard.sh.
+# themselves live in zstack-cli plan guard; their fixtures are scripts/ci/test-plan-guard.sh.
 # Run: bash scripts/ci/test-guards.sh
 # shellcheck disable=SC2015,SC2016 # ok() never fails, so "A && ok || bad" is an if/else; backticks in fixtures are literal
 set -u
@@ -17,8 +17,8 @@ unset $(git rev-parse --local-env-vars)
 GUARD=$(mktemp)
 awk '$0=="# ZGUARD-CORE-BEGIN"{on=1;next} $0=="# ZGUARD-CORE-END"{on=0} on' \
 	scripts/install-git-hooks.sh > "$GUARD"
-for fn in zhrn_plan_usable zhrn_plan_touched zhrn_guard_plan zhrn_guard_staged_commit \
-	zhrn_guard_revspec zhrn_guard_bun_hollow_tests zhrn_guard_staged_secrets zhrn_validate_staged_skills; do
+for fn in zstack_cli_plan_usable zstack_cli_plan_touched zstack_cli_guard_plan zstack_cli_guard_staged_commit \
+	zstack_cli_guard_revspec zstack_cli_guard_bun_hollow_tests zstack_cli_guard_staged_secrets zstack_cli_validate_staged_skills; do
 	grep -q "^$fn()" "$GUARD" || { echo "FAIL - $fn missing from the guard core"; exit 1; }
 done
 # shellcheck disable=SC1090
@@ -30,8 +30,8 @@ tmp=$(mktemp -d)
 ok() { pass=$((pass + 1)); echo "  ok  - $1"; }
 bad() { fail=$((fail + 1)); echo "  FAIL - $1"; }
 
-# CORE: the plan parser is gone from the core; zhrn plan guard owns those rules.
-if grep -qE '^(zhuards_guard_plans|zhrn_guard_entries_of_file|zhrn_guard_append_only|zhrn_guard_baseline|zhrn_plan_shape_problems|zhrn_guard_completed_plan_phases_done)\(\)|_active_plan\(\)' "$GUARD"; then
+# CORE: the plan parser is gone from the core; zstack-cli plan guard owns those rules.
+if grep -qE '^(zhuards_guard_plans|zstack_cli_guard_entries_of_file|zstack_cli_guard_append_only|zstack_cli_guard_baseline|zstack_cli_plan_shape_problems|zstack_cli_guard_completed_plan_phases_done)\(\)|_active_plan\(\)' "$GUARD"; then
 	bad "CORE the shell plan parser must be removed from ZGUARD-CORE"
 else
 	ok "CORE no shell plan parser is left in ZGUARD-CORE"
@@ -44,18 +44,18 @@ gfix() { # <dir> — a repo with identity configured and nothing else
 	git -C "$1" config commit.gpgsign false
 }
 
-# NOZ: PATH without any zhrn, so "zhrn is missing" is real, not assumed.
+# NOZ: PATH without any zstack-cli, so "zstack-cli is missing" is real, not assumed.
 NOZ=""
 while IFS= read -r d; do
-	[ -n "$d" ] && [ ! -e "$d/zhrn" ] && NOZ="${NOZ:+$NOZ:}$d"
+	[ -n "$d" ] && [ ! -e "$d/zstack-cli" ] && NOZ="${NOZ:+$NOZ:}$d"
 done <<< "$(printf '%s\n' "$PATH" | tr ':' '\n')"
 ZSTUB="$tmp/zbin"
 # The stub answers "plan --help" and logs each "plan guard" argv to $ZLOG,
 # exiting ZRC_staged / ZRC_range / ZRC_prepare / ZRC_check (default 0). With
-# ZSTUB_OLD=1 it answers "plan" like zhrn 0.42.0: unknown command, rc 2. With
-# ZSTUB_NOFLAG=1 it refuses --no-proofs with usage rc 2, like zhrn 0.44.0.
+# ZSTUB_OLD=1 it answers "plan" like zstack-cli 0.42.0: unknown command, rc 2. With
+# ZSTUB_NOFLAG=1 it refuses --no-proofs with usage rc 2, like zstack-cli 0.44.0.
 mkdir -p "$ZSTUB"
-cat > "$ZSTUB/zhrn" <<'EOF'
+cat > "$ZSTUB/zstack-cli" <<'EOF'
 #!/bin/sh
 [ "$1" = plan ] || exit 2
 [ -n "${ZSTUB_OLD:-}" ] && { echo "error: unknown command 'plan'" >&2; exit 2; }
@@ -65,13 +65,13 @@ shift 2
 printf 'plan guard %s\n' "$*" >> "$ZLOG"
 case "$1" in
   --staged) exit "${ZRC_staged:-0}" ;;
-  --range) [ -n "${ZSTUB_NOFLAG:-}" ] && [ "$3" = --no-proofs ] && { echo 'usage: zhrn plan guard --range <base>..<head>' >&2; exit 2; }
+  --range) [ -n "${ZSTUB_NOFLAG:-}" ] && [ "$3" = --no-proofs ] && { echo 'usage: zstack-cli plan guard --range <base>..<head>' >&2; exit 2; }
     exit "${ZRC_range:-0}" ;;
   --trailer) [ "$2" = prepare ] && exit "${ZRC_prepare:-0}"; exit "${ZRC_check:-0}" ;;
 esac
 exit 2
 EOF
-chmod +x "$ZSTUB/zhrn"
+chmod +x "$ZSTUB/zstack-cli"
 
 # REVSPEC: pre-push resolves its range base here (ADR 0009); no base fails closed.
 rv=$(mktemp -d)
@@ -84,30 +84,30 @@ git -C "$rv" add -A >/dev/null && git -C "$rv" commit -qm one
 printf 'y\n' > "$rv/y.txt"
 git -C "$rv" add -A >/dev/null && git -C "$rv" commit -qm two
 rvhead=$(git -C "$rv" rev-parse HEAD)
-rvrev=$( cd "$rv" && ZHRN_BEFORE_SHA="$rvbase" ZHRN_HEAD_SHA="$rvhead" zhrn_guard_revspec push )
+rvrev=$( cd "$rv" && ZHRN_BEFORE_SHA="$rvbase" ZHRN_HEAD_SHA="$rvhead" zstack_cli_guard_revspec push )
 [ "$rvrev" = "$(printf '%s\t%s' "$rvbase" "$rvhead")" ] &&
 	ok "revspec push resolves the event's before-SHA as the base" ||
 	bad "revspec push returned '$rvrev'"
 git -C "$rv" branch base "$rvbase"
-rvrev=$( cd "$rv" && ZHRN_BASE_REF=base ZHRN_HEAD_SHA="$rvhead" zhrn_guard_revspec pr )
+rvrev=$( cd "$rv" && ZHRN_BASE_REF=base ZHRN_HEAD_SHA="$rvhead" zstack_cli_guard_revspec pr )
 [ "$rvrev" = "$(printf '%s\t%s' "$rvbase" "$rvhead")" ] &&
 	ok "revspec pr resolves the merge-base with the base ref" ||
 	bad "revspec pr returned '$rvrev'"
 rvfc=$( cd "$rv" && ZHRN_BEFORE_SHA="" ZHRN_HEAD_SHA="$rvhead" \
-	ZHRN_DEFAULT_BRANCH=origin/does-not-exist zhrn_guard_revspec push 2>&1 )
+	ZHRN_DEFAULT_BRANCH=origin/does-not-exist zstack_cli_guard_revspec push 2>&1 )
 rvfcrc=$?
 [ "$rvfcrc" -ne 0 ] && printf '%s' "$rvfc" | grep -q "FAILED CLOSED" &&
 	ok "revspec with no resolvable base fails closed instead of guessing" ||
 	bad "revspec must fail closed, exited $rvfcrc (out: $rvfc)"
-if ( cd "$rv" && zhrn_guard_revspec bogus ) >/dev/null 2>&1; then
+if ( cd "$rv" && zstack_cli_guard_revspec bogus ) >/dev/null 2>&1; then
 	bad "revspec must reject an unknown event"
 else
 	ok "revspec rejects an unknown event"
 fi
 rm -rf "$rv"
 
-# DELEGATE: the hooks hand every plan rule to zhrn plan guard and propagate its
-# refusal. A stub zhrn records the argv; with no usable zhrn a change touching
+# DELEGATE: the hooks hand every plan rule to zstack-cli plan guard and propagate its
+# refusal. A stub zstack-cli records the argv; with no usable zstack-cli a change touching
 # .monows/plans/ is refused with the install command, any other change passes.
 dg="$tmp/dg/w"
 git init -q --bare "$tmp/dg/remote.git"
@@ -127,41 +127,41 @@ for h in pre-commit prepare-commit-msg commit-msg pre-merge-commit pre-push; do
 done
 [ "$dg_all" = 1 ] && ok "INSTALL creates the five hooks, each marked as ours" ||
 	bad "INSTALL must create pre-commit, prepare-commit-msg, commit-msg, pre-merge-commit and pre-push"
-nz() { ( cd "$dg" && HOME="$tmp/home" PATH="$NOZ" "$@" ) > "$tmp/dg.out" 2>&1; }                     # no zhrn on PATH
+nz() { ( cd "$dg" && HOME="$tmp/home" PATH="$NOZ" "$@" ) > "$tmp/dg.out" 2>&1; }                     # no zstack-cli on PATH
 zs() { ( cd "$dg" && HOME="$tmp/home" PATH="$ZSTUB:$PATH" ZLOG="$tmp/zlog" "$@" ) > "$tmp/dg.out" 2>&1; } # the stub first on PATH
 dg_head() { git -C "$dg" rev-parse HEAD; }
 dg_plan() { mkdir -p "$dg/.monows/plans/active" && printf '%s\n' "$1" >> "$dg/.monows/plans/active/p.md"; }
 dg_refused() { # <label>: rc != 0, one refusal line naming the install command, HEAD unchanged since $dg_before
-	[ "$1" != 0 ] && [ "$(grep -c '^refused: zhrn: ' "$tmp/dg.out")" = 1 ] &&
-		grep -qF "next: gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash" "$tmp/dg.out" && [ "$(dg_head)" = "$dg_before" ]
+	[ "$1" != 0 ] && [ "$(grep -c '^refused: zstack-cli: ' "$tmp/dg.out")" = 1 ] &&
+		grep -qF "next: gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash" "$tmp/dg.out" && [ "$(dg_head)" = "$dg_before" ]
 }
 
-if ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1 || ! ( PATH="$NOZ" command -v git ) >/dev/null 2>&1; then
-	echo "  SKIP - ABSENT fixtures: no PATH without zhrn but with git could be built; the missing-zhrn rule is NOT tested here"
+if ( PATH="$NOZ" command -v zstack-cli ) >/dev/null 2>&1 || ! ( PATH="$NOZ" command -v git ) >/dev/null 2>&1; then
+	echo "  SKIP - ABSENT fixtures: no PATH without zstack-cli but with git could be built; the missing-zstack-cli rule is NOT tested here"
 else
 	printf 'b\n' > "$dg/b.txt"
 	nz git add -A && nz git commit -qm "chore: b"; rc=$?
-	[ "$rc" = 0 ] && ok "ABSENT a commit that touches no plan passes without zhrn" ||
-		bad "ABSENT a commit without plans must pass without zhrn: rc=$rc $(tail -3 "$tmp/dg.out")"
+	[ "$rc" = 0 ] && ok "ABSENT a commit that touches no plan passes without zstack-cli" ||
+		bad "ABSENT a commit without plans must pass without zstack-cli: rc=$rc $(tail -3 "$tmp/dg.out")"
 	dg_before=$(dg_head)
 	dg_plan "# p"
 	nz git add -A && nz git commit -qm "feat: plan"; rc=$?
 	dg_refused "$rc" && ok "ABSENT a plan commit is refused with the install command on one line" ||
-		bad "ABSENT a plan commit without zhrn must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
+		bad "ABSENT a plan commit without zstack-cli must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
 	zs env ZSTUB_OLD=1 git commit -qm "feat: plan"; rc=$?
-	dg_refused "$rc" && ok "OLD a plan commit with a zhrn lacking plan is refused the same way" ||
-		bad "OLD a plan commit with a too-old zhrn must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
-	mkdir -p "$tmp/hz/.local/bin" && cp "$ZSTUB/zhrn" "$tmp/hz/.local/bin/zhrn"
+	dg_refused "$rc" && ok "OLD a plan commit with a zstack-cli lacking plan is refused the same way" ||
+		bad "OLD a plan commit with a too-old zstack-cli must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
+	mkdir -p "$tmp/hz/.local/bin" && cp "$ZSTUB/zstack-cli" "$tmp/hz/.local/bin/zstack-cli"
 	( cd "$dg" && HOME="$tmp/hz" PATH="$NOZ" git commit -qm "feat: plan" ) > "$tmp/dg.out" 2>&1; rc=$?
 	[ "$rc" != 0 ] && [ "$(dg_head)" = "$dg_before" ] &&
 		grep -qF 'next: export PATH="$HOME/.local/bin:$PATH"' "$tmp/dg.out" &&
-		ok "OFF-PATH a usable ~/.local/bin/zhrn off PATH gets the PATH fix line" ||
+		ok "OFF-PATH a usable ~/.local/bin/zstack-cli off PATH gets the PATH fix line" ||
 		bad "OFF-PATH a plan commit must name the PATH fix: rc=$rc $(tail -3 "$tmp/dg.out")"
 	git -C "$dg" reset -q
 	printf 'c\n' > "$dg/c.txt"
 	zs env ZSTUB_OLD=1 sh -c 'git add c.txt && git commit -qm "chore: c"'; rc=$?
-	[ "$rc" = 0 ] && ok "OLD a commit that touches no plan passes with a too-old zhrn" ||
-		bad "OLD a commit without plans must pass with a too-old zhrn: rc=$rc $(tail -3 "$tmp/dg.out")"
+	[ "$rc" = 0 ] && ok "OLD a commit that touches no plan passes with a too-old zstack-cli" ||
+		bad "OLD a commit without plans must pass with a too-old zstack-cli: rc=$rc $(tail -3 "$tmp/dg.out")"
 fi
 
 git -C "$dg" checkout -qb feat
@@ -176,7 +176,7 @@ dg_log=$(cat "$tmp/zlog" 2>/dev/null)
 	ok "STUB a commit calls guard --staged, --trailer prepare, --trailer check, in that order" ||
 	bad "STUB commit argv: rc=$rc log: $(printf '%s' "$dg_log" | tr '\n' '|')"
 # rc 3 is the guard's internal error, e.g. a libc-dependent lane glob (GlobError):
-# it blocks like a refusal and is never read as "zhrn missing".
+# it blocks like a refusal and is never read as "zstack-cli missing".
 for kz in staged:1 check:1 staged:3; do
 	k=${kz%%:*} zrc=${kz#*:}
 	dg_before=$(dg_head)
@@ -188,11 +188,11 @@ for kz in staged:1 check:1 staged:3; do
 	git -C "$dg" checkout -q -- .monows 2>/dev/null; git -C "$dg" reset -q --hard
 done
 
-if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
+if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zstack-cli ) >/dev/null 2>&1; then
 	dg_before=$(dg_head)
 	nz git rm -q .monows/plans/active/p.md && nz git commit -qm "chore: drop plan"; rc=$?
 	dg_refused "$rc" && ok "ABSENT deleting a plan counts as touching .monows/plans/" ||
-		bad "ABSENT a plan deletion without zhrn must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
+		bad "ABSENT a plan deletion without zstack-cli must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
 	git -C "$dg" reset -q --hard
 fi
 
@@ -238,12 +238,12 @@ zs git push -q origin feat; rc=$?
 	[ "$(git -C "$tmp/dg/remote.git" rev-parse refs/heads/feat)" = "$dg_sha" ] &&
 	ok "PUSH calls guard --range <merge-base>..<pushed sha> --no-proofs once and pushes" ||
 	bad "PUSH argv: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
-# NOPROOFS: a zhrn without --no-proofs (usage rc 2) gets the full --range call;
+# NOPROOFS: a zstack-cli without --no-proofs (usage rc 2) gets the full --range call;
 # a refusal is not retried; a push to the default branch always gets the full call.
 rm -f "$tmp/zlog"
 zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old; rc=$?
 [ "$rc" = 0 ] && [ "$(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)" = "plan guard --range $dg_mb..$dg_sha --no-proofs|plan guard --range $dg_mb..$dg_sha|" ] &&
-	ok "NOPROOFS a zhrn too old for --no-proofs falls back to the full --range call" ||
+	ok "NOPROOFS a zstack-cli too old for --no-proofs falls back to the full --range call" ||
 	bad "NOPROOFS fallback: rc=$rc log: $(tr '\n' '|' < "$tmp/zlog" 2>/dev/null)"
 rm -f "$tmp/zlog"
 zs env ZRC_range=1 git push -q origin feat:refs/heads/feat-ref; rc=$?
@@ -258,16 +258,16 @@ zs env ZHRN_DEFAULT_BRANCH=origin/nope git push -q origin feat:refs/heads/feat-e
 rm -f "$tmp/zlog"
 zs env ZSTUB_NOFLAG=1 git push -q origin feat:refs/heads/feat-old2; rc=$?
 [ "$rc" = 0 ] && ! grep -q '^usage' "$tmp/dg.out" && grep -q 'predates --no-proofs' "$tmp/dg.out" &&
-	ok "NOPROOFS the fallback hides the old zhrn's usage text and says why proofs run" ||
+	ok "NOPROOFS the fallback hides the old zstack-cli's usage text and says why proofs run" ||
 	bad "NOPROOFS fallback output: $(tail -3 "$tmp/dg.out")"
-if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1; then
+if [ -n "$NOZ" ] && ! ( PATH="$NOZ" command -v zstack-cli ) >/dev/null 2>&1; then
 	nz git push -q origin feat:refs/heads/feat2; rc=$?
-	[ "$rc" != 0 ] && grep -q '^refused: zhrn: ' "$tmp/dg.out" &&
+	[ "$rc" != 0 ] && grep -q '^refused: zstack-cli: ' "$tmp/dg.out" &&
 		! git -C "$tmp/dg/remote.git" rev-parse -q --verify refs/heads/feat2 >/dev/null &&
-		ok "ABSENT a pushed range touching .monows/plans/ is refused without zhrn" ||
-		bad "ABSENT a plan range push without zhrn must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
+		ok "ABSENT a pushed range touching .monows/plans/ is refused without zstack-cli" ||
+		bad "ABSENT a plan range push without zstack-cli must be refused: rc=$rc $(tail -3 "$tmp/dg.out")"
 	nz git push -q origin master:refs/heads/side; rc=$?
-	[ "$rc" = 0 ] && ok "ABSENT a pushed range with no plan change passes without zhrn" ||
+	[ "$rc" = 0 ] && ok "ABSENT a pushed range with no plan change passes without zstack-cli" ||
 		bad "ABSENT a push without plan changes must pass: rc=$rc $(tail -3 "$tmp/dg.out")"
 fi
 # An indirect default (a symref, a revision expression, a case-folded name, or
@@ -361,7 +361,7 @@ zs git merge -q --no-ff -m "chore: merge feat" feat; rc=$?
 	bad "PMC a clean merge must run guard --staged and commit: rc=$rc $(tail -3 "$tmp/dg.out")"
 
 # ROOT: the first push to an empty remote (no default branch yet) starts its
-# range at the empty tree (S2); the missing-zhrn rule applies to it too.
+# range at the empty tree (S2); the missing-zstack-cli rule applies to it too.
 rt="$tmp/rt/w"
 git init -q --bare "$tmp/rt/remote.git"
 mkdir -p "$rt/scripts"
@@ -387,22 +387,22 @@ rt_run env PATH="$ZSTUB:$PATH" git push -q origin master; rc=$?
 [ "$rc" = 0 ] && [ "$(cat "$tmp/rtlog")" = "plan guard --range 4b825dc642cb6eb9a060e54bf8d69288fbee4904..$rt_sha" ] &&
 	ok "ROOT the first push to an empty remote calls --range from the empty tree" ||
 	bad "ROOT first push: rc=$rc argv=$(cat "$tmp/rtlog") $(tail -3 "$tmp/rt.out")"
-if ( PATH="$NOZ" command -v zhrn ) >/dev/null 2>&1 || ! ( PATH="$NOZ" command -v git ) >/dev/null 2>&1; then
-	echo "  SKIP - ROOT ABSENT fixtures: no PATH without zhrn but with git could be built"
+if ( PATH="$NOZ" command -v zstack-cli ) >/dev/null 2>&1 || ! ( PATH="$NOZ" command -v git ) >/dev/null 2>&1; then
+	echo "  SKIP - ROOT ABSENT fixtures: no PATH without zstack-cli but with git could be built"
 else
 	git -C "$rt" update-ref -d refs/remotes/origin/master
 	git --git-dir="$tmp/rt/remote.git" update-ref -d refs/heads/master
 	rt_run env PATH="$NOZ" git push -q origin master:refs/heads/plain; rc=$?
-	[ "$rc" = 0 ] && ok "ROOT ABSENT a root push with no plan change passes without zhrn" ||
+	[ "$rc" = 0 ] && ok "ROOT ABSENT a root push with no plan change passes without zstack-cli" ||
 		bad "ROOT ABSENT a root push without plans must pass: rc=$rc $(tail -3 "$tmp/rt.out")"
 	git -C "$rt" checkout -q --orphan fresh
 	mkdir -p "$rt/.monows/plans/active" && printf 'plan\n' > "$rt/.monows/plans/active/p.md"
 	rt_run env PATH="$ZSTUB:$PATH" sh -c 'git add -A && git commit -qm "feat: plan"'
 	git --git-dir="$tmp/rt/remote.git" update-ref -d refs/heads/plain
 	rt_run env PATH="$NOZ" git push -q origin fresh:refs/heads/master; rc=$?
-	[ "$rc" != 0 ] && grep -q '^refused: zhrn: ' "$tmp/rt.out" &&
+	[ "$rc" != 0 ] && grep -q '^refused: zstack-cli: ' "$tmp/rt.out" &&
 		! git --git-dir="$tmp/rt/remote.git" rev-parse -q --verify refs/heads/master >/dev/null &&
-		ok "ROOT ABSENT a root push carrying a plan is refused without zhrn" ||
+		ok "ROOT ABSENT a root push carrying a plan is refused without zstack-cli" ||
 		bad "ROOT ABSENT a root plan push must be refused: rc=$rc $(tail -3 "$tmp/rt.out")"
 fi
 
@@ -419,12 +419,12 @@ hk_want=$(shasum "$hk/.git/hooks/pre-commit" | cut -d' ' -f1)
 hk_install && [ "$(shasum "$hk/.git/hooks/pre-commit" | cut -d' ' -f1)" = "$hk_want" ] &&
 	ok "R16 re-install over a current hook exits 0 and keeps it" ||
 	bad "R16 re-install over a current hook failed"
-sed -i.bak 's/^zhrn_guard_staged_commit || exit 1$/zhrn_guard_staged_commit || true/' "$hk/.git/hooks/pre-commit"
+sed -i.bak 's/^zstack_cli_guard_staged_commit || exit 1$/zstack_cli_guard_staged_commit || true/' "$hk/.git/hooks/pre-commit"
 cmp -s "$hk/.git/hooks/pre-commit" "$hk/.git/hooks/pre-commit.bak" &&
 	bad "R16 fixture: the stale edit did not change the installed hook"
 hk_install && [ "$(shasum "$hk/.git/hooks/pre-commit" | cut -d' ' -f1)" = "$hk_want" ] &&
-	ok "R16 stale zhrn hook is replaced without --force" ||
-	bad "R16 stale zhrn hook was kept"
+	ok "R16 stale zstack-cli hook is replaced without --force" ||
+	bad "R16 stale zstack-cli hook was kept"
 # A hook that names only the pre-rename source variable is foreign now. The
 # old name is assembled at run time so this file holds no pre-rename literal.
 hk_olde="ZHAR""NESS"
@@ -446,7 +446,7 @@ else
 		ok "R16 foreign hook is refused and left in place" ||
 		bad "R16 foreign hook was modified"
 fi
-# The commit-msg hook from before the zhrn plan guard is ours: replaced
+# The commit-msg hook from before the zstack-cli plan guard is ours: replaced
 # without --force. A foreign prepare-commit-msg is refused and kept.
 printf '#!/bin/bash\n# Commit-msg hook: Validate conventional commit format\nexit 0\n' > "$hk/.git/hooks/commit-msg"
 hk_install --force
@@ -479,7 +479,7 @@ printf 'Pass the token in a header.\n' > "$stmp/doc.md"
 cred="u:pw"
 printf 'DB=postgres://%s@localhost/db\n' "$cred" > "$stmp/.env.example"
 git -C "$stmp" add app.cfg doc.md .env.example
-out=$(zhrn_guard_staged_secrets "$stmp" 2>&1); rc=$?
+out=$(zstack_cli_guard_staged_secrets "$stmp" 2>&1); rc=$?
 [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q 'app.cfg:1' &&
 	ok "SECRETS staged AWS key rejected by file:line" ||
 	bad "SECRETS expected rejection naming app.cfg:1, got rc=$rc: $out"
@@ -490,12 +490,12 @@ printf '%s' "$out" | grep -qE 'doc\.md|\.env\.example' &&
 	bad "SECRETS false positive on doc prose or an .example file" ||
 	ok "SECRETS prose mentioning token and .example files pass"
 git -C "$stmp" rm -q --cached app.cfg
-zhrn_guard_staged_secrets "$stmp" >/dev/null 2>&1 &&
+zstack_cli_guard_staged_secrets "$stmp" >/dev/null 2>&1 &&
 	ok "SECRETS clean index accepted" ||
 	bad "SECRETS clean index rejected"
 printf 'X=1\n' > "$stmp/.env"
 git -C "$stmp" add .env
-zhrn_guard_staged_secrets "$stmp" 2>&1 | grep -q '\.env' &&
+zstack_cli_guard_staged_secrets "$stmp" 2>&1 | grep -q '\.env' &&
 	ok "SECRETS staged .env filename rejected" ||
 	bad "SECRETS staged .env not rejected"
 git -C "$stmp" rm -q --cached .env
@@ -503,7 +503,7 @@ printf '++x\n+++ %s\n' "$key" > "$stmp/plus.txt"
 printf 'k=%s\n' "$key" > "$stmp/é.txt"
 printf 'bin\000k=%s\n' "$key" > "$stmp/blob.bin"
 git -C "$stmp" add plus.txt é.txt blob.bin
-out=$(zhrn_guard_staged_secrets "$stmp" 2>&1)
+out=$(zstack_cli_guard_staged_secrets "$stmp" 2>&1)
 printf '%s' "$out" | grep -q 'plus.txt:2' &&
 	ok "SECRETS added line starting ++ scanned with correct line number" ||
 	bad "SECRETS ++ line missed or misnumbered: $out"
@@ -516,19 +516,19 @@ printf '%s' "$out" | grep -q 'blob.bin:1' &&
 git -C "$stmp" rm -q --cached plus.txt é.txt blob.bin
 printf 'k=%s\n' "$key" > "$stmp/cfg.example"
 git -C "$stmp" add cfg.example
-zhrn_guard_staged_secrets "$stmp" 2>&1 | grep -q 'cfg.example:1' &&
+zstack_cli_guard_staged_secrets "$stmp" 2>&1 | grep -q 'cfg.example:1' &&
 	ok "SECRETS .example still rejects an AWS key" ||
 	bad "SECRETS .example exemption let an AWS key through"
 git -C "$stmp" rm -q --cached cfg.example
 printf 'k=%s\n' "$key" > "$stmp/err.cfg"
 git -C "$stmp" add err.cfg
 git -C "$stmp" config diff.algorithm nosuch
-zhrn_guard_staged_secrets "$stmp" >/dev/null 2>&1 &&
+zstack_cli_guard_staged_secrets "$stmp" >/dev/null 2>&1 &&
 	bad "SECRETS invalid diff.algorithm made the guard fail open" ||
 	ok "SECRETS git error (invalid diff.algorithm) fails closed"
 git -C "$stmp" config --unset diff.algorithm
 git -C "$stmp" config diff.orderFile "$stmp/nosuch-order"
-zhrn_guard_staged_secrets "$stmp" >/dev/null 2>&1 &&
+zstack_cli_guard_staged_secrets "$stmp" >/dev/null 2>&1 &&
 	bad "SECRETS missing diff.orderFile made the guard fail open" ||
 	ok "SECRETS git error (missing diff.orderFile) fails closed"
 git -C "$stmp" config --unset diff.orderFile
@@ -541,7 +541,7 @@ git -C "$stmp" add ctx.txt
 printf '*.txt diff=hide\n' > "$stmp/.git/info/attributes"
 git -C "$stmp" config diff.interHunkContext 10
 git -C "$stmp" config diff.hide.textconv 'sed s/AKIA/XXXX/'
-zhrn_guard_staged_secrets "$stmp" 2>&1 | grep -q 'ctx.txt:7' &&
+zstack_cli_guard_staged_secrets "$stmp" 2>&1 | grep -q 'ctx.txt:7' &&
 	ok "SECRETS ignores textconv and interHunkContext; line number exact" ||
 	bad "SECRETS textconv/interHunkContext hid or misnumbered the key"
 git -C "$stmp" reset -q ctx.txt; rm -f "$stmp/.git/info/attributes"
@@ -550,13 +550,13 @@ git -C "$stmp" add link
 git -C "$stmp" -c user.name=t -c user.email=t@t commit -qm link
 rm "$stmp/link"; printf 'k=%s\n' "$key" > "$stmp/link"
 git -C "$stmp" add link
-zhrn_guard_staged_secrets "$stmp" 2>&1 | grep -q 'link:1' &&
+zstack_cli_guard_staged_secrets "$stmp" 2>&1 | grep -q 'link:1' &&
 	ok "SECRETS symlink replaced by a file (type change) scanned" ||
 	bad "SECRETS type change bypassed the scan"
 git -C "$stmp" reset -q link
 printf 'k=%s\n' "$key" > "$stmp/:(literal)magic.cfg"
 git -C "$stmp" add -- ":(literal):(literal)magic.cfg"
-zhrn_guard_staged_secrets "$stmp" 2>&1 | grep -q 'magic.cfg:1' &&
+zstack_cli_guard_staged_secrets "$stmp" 2>&1 | grep -q 'magic.cfg:1' &&
 	ok "SECRETS filename with pathspec magic scanned literally" ||
 	bad "SECRETS pathspec-magic filename bypassed the scan"
 printf 'a\n' > "$stmp/old.txt"
@@ -565,7 +565,7 @@ git -C "$stmp" -c user.name=t -c user.email=t@t commit -qm base
 git -C "$stmp" mv old.txt new.txt
 printf 'k=%s\n' "$key" >> "$stmp/new.txt"
 git -C "$stmp" add new.txt
-zhrn_guard_staged_secrets "$stmp" 2>&1 | grep -q 'new.txt:2' &&
+zstack_cli_guard_staged_secrets "$stmp" 2>&1 | grep -q 'new.txt:2' &&
 	ok "SECRETS renamed file scanned at its new path" ||
 	bad "SECRETS renamed file missed"
 rm -rf "$stmp"
@@ -713,12 +713,12 @@ sk_write "$f" good "Edited"; sk_add "$f"
 sk_refused "an index that cannot be written out" "SKILL CHECK FAILED CLOSED: cannot write out the index"
 sk_write "$f" bad; sk_add "$f"
 git -C "$sk/w" config diff.orderFile "$sk/missing"
-sk_run zhrn_validate_staged_skills && bad "SKILLS a git diff failure must fail closed" ||
+sk_run zstack_cli_validate_staged_skills && bad "SKILLS a git diff failure must fail closed" ||
 	{ grep -q "FAILED CLOSED: git diff failed" "$sk/out" && ok "SKILLS a git diff failure fails closed" ||
 		bad "SKILLS a git diff failure refused for the wrong reason: $(tail -3 "$sk/out")"; }
 git -C "$sk/w" config --unset diff.orderFile
 # shellcheck disable=SC2317,SC2329 # the guard calls this mktemp
-( mktemp() { return 1; }; sk_run zhrn_validate_staged_skills ) && bad "SKILLS a mktemp failure must fail closed" ||
+( mktemp() { return 1; }; sk_run zstack_cli_validate_staged_skills ) && bad "SKILLS a mktemp failure must fail closed" ||
 	{ grep -q "FAILED CLOSED: no temp dir" "$sk/out" && ok "SKILLS a mktemp failure fails closed" ||
 		bad "SKILLS a mktemp failure refused for the wrong reason: $(tail -3 "$sk/out")"; }
 [ -z "$(ls -A "$sk/tmp")" ] && ok "SKILLS no temp dir is left behind" ||
@@ -744,7 +744,7 @@ r7bun() { # <new body of tests/a.test.ts, or - to edit only src.ts> [<base body>
 			{ [ -z "${2:-}" ] || printf '%s\n' "$2" > tests/a.test.ts; } &&
 			git add -A && git commit -qm base &&
 			if [ "$1" = "-" ]; then printf 'export const x = 2;\n' > src.ts; else printf '%s\n' "$1" > tests/a.test.ts; fi &&
-			git add -A && zhrn_guard_bun_hollow_tests HEAD : 2>&1
+			git add -A && zstack_cli_guard_bun_hollow_tests HEAD : 2>&1
 	)
 	rc=$?
 	rm -rf "$d"
@@ -823,7 +823,7 @@ test(\"old hollow\", () => {});"
 		cd "$r7c" && gfix "$r7c" && mkdir -p cli tests scripts/workflow && printf 'node_modules\n' > .gitignore &&
 			ln -s "$r7ts/node_modules" cli/node_modules && cp "$r7repo/scripts/workflow/bun-hollow-tests.ts" scripts/workflow/ &&
 			git add -A && git commit -qm base && printf '%s\n' "$BT" 'it("hollow", () => {});' > tests/b_spec.tsx &&
-			git add -A && git commit -qm hollow && zhrn_guard_bun_hollow_tests HEAD~1 HEAD 2>&1
+			git add -A && git commit -qm hollow && zstack_cli_guard_bun_hollow_tests HEAD~1 HEAD 2>&1
 	) && bad "R7 bun: a committed range adding a hollow test must be rejected" ||
 		{ printf '%s' "$r7cout" | grep -q "tests/b_spec.tsx:2: " && ok "R7 bun: a committed range adding a hollow test is rejected" ||
 			bad "R7 bun: committed range rejected for the wrong reason: $r7cout"; }
@@ -915,7 +915,7 @@ rm -rf "$fe"
 fi
 
 # SELF-GRANT (R6): a change never lowers its own plan's lane or widens the
-# Review-exempt paths on its own. The real zhrn plan guard, run from cli/src,
+# Review-exempt paths on its own. The real zstack-cli plan guard, run from cli/src,
 # judges a throwaway repository seeded from scripts/ci/fixtures/self-grant/.
 # A refusal is rc 1 with its rule; rc 2 or 3 would be a usage or internal error.
 sg="$tmp/sg"
@@ -926,7 +926,7 @@ sgg() { ( cd "$sg" && bun "$SGCLI" plan guard "$@" ) > "$tmp/sg.out" 2>&1; }
 sg_widen() { sed 's|^\(- Review-exempt paths: .*\)$|\1, scripts/ci/**|' "$SGFIX/AGENTS.md" > "$sg/AGENTS.md"; }
 sg_owner() { printf '%s\n' "- 2026-12-18T00:01:00Z — build — decision — owner 2026-12-18: approve Review-exempt $1" >> "$sg/$sgplan"; }
 if ! command -v bun >/dev/null 2>&1; then
-	bad "SELF-GRANT needs bun on PATH to run the real zhrn plan guard"
+	bad "SELF-GRANT needs bun on PATH to run the real zstack-cli plan guard"
 else
 	mkdir -p "$sg/.monows/plans/active"
 	gfix "$sg"

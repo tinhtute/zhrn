@@ -10,7 +10,7 @@ import { removeTempDirs, tempDir } from '../../helpers'
 afterAll(removeTempDirs)
 
 function fixtureRoot(): string {
-  return tempDir('zhrn-transaction-test-')
+  return tempDir('zstack-cli-transaction-test-')
 }
 
 function sha256(content: string): string {
@@ -46,7 +46,7 @@ describe('transaction filesystem core', () => {
 
   test('rejects symlink traversal before mutation', () => {
     const root = fixtureRoot()
-    const outside = tempDir('zhrn-transaction-outside-')
+    const outside = tempDir('zstack-cli-transaction-outside-')
     symlinkSync(outside, join(root, 'link'), 'dir')
     expect(() => executeTransaction(root, [
       { type: 'write', path: 'link/pwned.txt', content: 'bad' },
@@ -140,7 +140,7 @@ describe('transaction filesystem core', () => {
 describe('transaction lock contention between live writers', () => {
   test('a second writer fails cleanly while the first holds the lock, and the first completes', async () => {
     const root = fixtureRoot()
-    const scriptDir = tempDir('zhrn-transaction-writer-')
+    const scriptDir = tempDir('zstack-cli-transaction-writer-')
     const script = join(scriptDir, 'writer.ts')
     const planModule = join(import.meta.dir, '..', '..', '..', 'src', 'transaction', 'plan.ts')
     const count = 2000
@@ -258,7 +258,7 @@ describe('rollback removes the directories the plan created (rollback-dirs)', ()
 describe('a mutation lock left by a dead process (orphan-lock)', () => {
   test('a writer killed while it holds the lock does not block the next transaction', async () => {
     const root = fixtureRoot()
-    const scriptDir = tempDir('zhrn-transaction-killed-')
+    const scriptDir = tempDir('zstack-cli-transaction-killed-')
     const script = join(scriptDir, 'writer.ts')
     writeFileSync(script, [
       'import { executeTransaction } from ' + JSON.stringify(PLAN_MODULE),
@@ -368,7 +368,7 @@ describe('a mutation lock left by a dead process (orphan-lock)', () => {
   })
 
   test('of several contenders for one dead lock exactly one wins', async () => {
-    const scriptDir = tempDir('zhrn-transaction-contend-')
+    const scriptDir = tempDir('zstack-cli-transaction-contend-')
     const script = join(scriptDir, 'contender.ts')
     writeFileSync(script, [
       "import { existsSync, writeFileSync } from 'node:fs'",

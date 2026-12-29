@@ -1,19 +1,19 @@
 # check worktree
 
 ## Sub-features
-- `zhrn check worktree <sha>`: creates `$TMPDIR/verify-ro.XXXXXX/{tree,target,tmp}`, checks `<sha>` out detached in `tree`, makes it read-only and prints the tree path.
-- `zhrn check worktree --remove <path>`: restores write access, removes the linked worktree and its `verify-ro.*` dir. It refuses any path that does not fit that layout.
+- `zstack-cli check worktree <sha>`: creates `$TMPDIR/verify-ro.XXXXXX/{tree,target,tmp}`, checks `<sha>` out detached in `tree`, makes it read-only and prints the tree path.
+- `zstack-cli check worktree --remove <path>`: restores write access, removes the linked worktree and its `verify-ro.*` dir. It refuses any path that does not fit that layout.
 
 ## How to get to it (user POV)
 The `verifier` agent gets a read-only tree at the commit under review, so a proof cannot edit the tree it is checking.
 
-## Driving it with zhrn
+## Driving it with zstack-cli
 ```bash
-P=$(TMPDIR=$work/tmp zhrn check worktree "$(git rev-parse HEAD)")   # rc 0; prints …/verify-ro.XXXXXX/tree
+P=$(TMPDIR=$work/tmp zstack-cli check worktree "$(git rev-parse HEAD)")   # rc 0; prints …/verify-ro.XXXXXX/tree
 touch "$P/probe"                         # rc 1; "Permission denied"
 git -C "$P" rev-parse HEAD               # the sha passed in
-zhrn check worktree --remove "$P"        # rc 0; the verify-ro.* dir is gone; `git worktree list` no longer shows it
-zhrn check worktree --remove "$PWD"      # rc 2; "not a zhrn check worktree path: …"
+zstack-cli check worktree --remove "$P"        # rc 0; the verify-ro.* dir is gone; `git worktree list` no longer shows it
+zstack-cli check worktree --remove "$PWD"      # rc 2; "not a zstack-cli check worktree path: …"
 ```
 
 ## Gotchas

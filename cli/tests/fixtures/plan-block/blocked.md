@@ -15,7 +15,7 @@ v: build 1 BLOCKED - - - - -
 v: build 2 UNBLOCKED - - - - -
 v: build 3 APPROVED bounded independent claude-fable-5-2 4aba350e1f4aba350e1f4aba350e1f4aba350e1f 0bb5d1858db3
 ---
-# zhrn plan: the plan state machine in the binary
+# zstack-cli plan: the plan state machine in the binary
 
 ## Goal
 - outcome: one call per transition

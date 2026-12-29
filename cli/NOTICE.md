@@ -1,5 +1,5 @@
 # Notice
-`zhrn` binaries bundle parts of [`effect`](https://github.com/Effect-TS/effect), `@effect/platform-bun` and `@effect/platform-node-shared` 4.2.2 (npm, MIT), used in `src/commands.ts` and under `src/check/`. All three carry this license, unchanged:
+`zstack-cli` binaries bundle parts of [`effect`](https://github.com/Effect-TS/effect), `@effect/platform-bun` and `@effect/platform-node-shared` 4.2.2 (npm, MIT), used in `src/commands.ts` and under `src/check/`. All three carry this license, unchanged:
 
 > MIT License
 >

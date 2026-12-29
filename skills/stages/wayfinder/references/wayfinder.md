@@ -1,7 +1,7 @@
 # Playbook: wayfinder
 Use when the way to a lockable Goal is fogged: decisions hang on other decisions, facts, or prototypes, and resolving them takes more than one session. Keeps a decision map in one active plan at `.monows/plans/active/{slug}.md`, resolves it one decision at a time, then hands it to `brainstorm lock`. A map plans; it never builds. Until the lock, it owns only that plan's partial `## Goal` and `## Map`.
 ## Map
-A new map starts as a draft, `zhrn plan new {slug} --lane <lane>`, with the lane per `brainstorm` § Lanes (the lock may revise it with approval). It writes the `zhrn-plan` block, without which the guard refuses the plan; write this under it:
+A new map starts as a draft, `zstack-cli plan new {slug} --lane <lane>`, with the lane per `brainstorm` § Lanes (the lock may revise it with approval). It writes the `zhrn-plan` block, without which the guard refuses the plan; write this under it:
 
 ```markdown
 # <Title>

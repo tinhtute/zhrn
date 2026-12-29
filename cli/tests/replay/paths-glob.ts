@@ -22,7 +22,7 @@ function git(...args: string[]): string {
   return r.stdout
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'zhrn-glob-base-'))
+const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-glob-base-'))
 const EXTMATCH = /private extmatch\([^\n]*\{\n/
 const base = git('show', `${BASE}:cli/src/paths/index.ts`)
 if (!EXTMATCH.test(base)) throw new Error('BASE has no extmatch to watch')
@@ -39,7 +39,7 @@ function ask(match: Match, glob: string, path: string): string {
   }
 }
 
-const EXTENDED = /uses the extended glob "[!@?+*]\(", which zhrn does not support; list each path as its own glob$/
+const EXTENDED = /uses the extended glob "[!@?+*]\(", which zstack-cli does not support; list each path as its own glob$/
 const REFUSED = 'refused as an extended glob'
 /** The answer for a path, or REFUSED when even the empty path is refused as an extended glob. */
 const verdict = (match: Match, glob: string, path: string): string => (EXTENDED.test(ask(match, glob, '')) ? REFUSED : ask(match, glob, path))

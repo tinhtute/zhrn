@@ -13,10 +13,10 @@ import { TOOL_NAME } from './paths'
 export const CI_TEMPLATE_TARGET = '.github/workflows/zhrn-plan-guard.yml'
 
 export const CI_TEMPLATE = `# zhrn-managed CI workflow template: written by \`${TOOL_NAME} install\`, removed by \`${TOOL_NAME} uninstall\` while unchanged.
-# It replays \`zhrn plan guard --range\` over the pull-request range, so a push made with
+# It replays \`zstack-cli plan guard --range\` over the pull-request range, so a push made with
 # --no-verify is still guarded. The guard re-runs the proofs the plans cite: add the setup
 # steps those proofs need before the last step. An edited copy is kept on uninstall.
-name: zhrn plan guard
+name: zstack-cli plan guard
 
 on:
   pull_request:
@@ -32,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install zhrn
+      - name: Install zstack-cli
         env:
           GH_TOKEN: \${{ github.token }}
         run: |
@@ -46,7 +46,7 @@ jobs:
         run: |
           # The fork point, as the pre-push hook uses: the base tip would count its later plans as deleted.
           base=$(git merge-base "$PR_BASE" "$PR_HEAD")
-          zhrn plan guard --range "$base..$PR_HEAD"
+          zstack-cli plan guard --range "$base..$PR_HEAD"
 `
 
 const TEMPLATE_HASH = sha256(CI_TEMPLATE)
@@ -66,9 +66,10 @@ function present(root: string): boolean {
 }
 
 /** Install: write the template where nothing exists, refresh an unchanged older copy, leave anything else untouched. */
-export function ciTemplateInstallOperations(root: string, ledger: OwnershipLedger, files: Map<string, string>): { operations: Operation[]; output: string } {
+export function ciTemplateInstallOperations(root: string, ledger: OwnershipLedger, files: Map<string, string>, mode: 'install' | 'update' = 'install'): { operations: Operation[]; output: string } {
   const bytes = current(root)
   if (!present(root)) {
+    if (mode === 'update') return { operations: [], output: '' }
     ledger.set(KIND_FILE, CI_TEMPLATE_TARGET, ORIGIN_CREATED)
     files.set(CI_TEMPLATE_TARGET, TEMPLATE_HASH)
     return { operations: [{ type: 'write', path: CI_TEMPLATE_TARGET, content: CI_TEMPLATE, expectAbsent: true }], output: `installed  ${CI_TEMPLATE_TARGET}\n` }

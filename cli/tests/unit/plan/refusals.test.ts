@@ -16,11 +16,11 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   planExists: () => REFUSALS.planExists('post-cutover-hardening'),
   blockAbsent: () => REFUSALS.blockAbsent(p),
   blockMalformed: () => REFUSALS.blockMalformed('v.seq', 17, 'must be a positive integer without a leading zero', '.monows/plans/active/post-cutover-hardening.md'),
-  blockUnsupported: () => REFUSALS.blockUnsupported('zhrn-plan', 12, 'this zhrn reads only zhrn-plan: 1 on line 2, install a newer zhrn'),
+  blockUnsupported: () => REFUSALS.blockUnsupported('zhrn-plan', 12, 'this zstack-cli reads only zhrn-plan: 1 on line 2, install a newer zstack-cli'),
   unknownPhase: () => REFUSALS.unknownPhase('shp', ['build', 'ship'], p),
-  noProofs: () => REFUSALS.noProofs(ph, `zhrn plan amend ${ph} --classes unit --proof <cmd>${p}`),
-  noClasses: () => REFUSALS.noClasses(ph, `zhrn plan new post-cutover-hardening ... --phase ${ph} --classes unit --proof <cmd>`),
-  afterUnknown: () => REFUSALS.afterUnknown(ph, 'buld', 'zhrn plan new post-cutover-hardening ... --phase buld ...'),
+  noProofs: () => REFUSALS.noProofs(ph, `zstack-cli plan amend ${ph} --classes unit --proof <cmd>${p}`),
+  noClasses: () => REFUSALS.noClasses(ph, `zstack-cli plan new post-cutover-hardening ... --phase ${ph} --classes unit --proof <cmd>`),
+  afterUnknown: () => REFUSALS.afterUnknown(ph, 'buld', 'zstack-cli plan new post-cutover-hardening ... --phase buld ...'),
   noBase: () => REFUSALS.noBase(p),
   baseExists: () => REFUSALS.baseExists(p),
   noBaseline: () => REFUSALS.noBaseline(p),
@@ -39,8 +39,8 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   headUnresolved: () => REFUSALS.headUnresolved(),
   alreadyMigrated: () => REFUSALS.alreadyMigrated(p),
   notMigratable: () => REFUSALS.notMigratable('p.proofs', 'phase merge-migrate has no backticked proof', 'post-cutover-hardening', null),
-  laneLowered: () => REFUSALS.laneLowered('high-risk', 'zhrn plan new post-cutover-hardening --lane high-risk'),
-  afterCycle: () => REFUSALS.afterCycle(ph, `zhrn plan new post-cutover-hardening ... --phase ${ph} ...`),
+  laneLowered: () => REFUSALS.laneLowered('high-risk', 'zstack-cli plan new post-cutover-hardening --lane high-risk'),
+  afterCycle: () => REFUSALS.afterCycle(ph, `zstack-cli plan new post-cutover-hardening ... --phase ${ph} ...`),
   goalUnfit: () => REFUSALS.goalUnfit('line 12: R1 has no acceptance command in backticks', p),
   lockUsage: () => REFUSALS.lockUsage('--until', 'missing, one of verified pr merged live', p),
   alreadyLocked: () => REFUSALS.alreadyLocked(p),
@@ -62,7 +62,7 @@ const SAMPLES: Record<RefusalName, () => Refusal> = {
   notOnto: () => REFUSALS.notOnto('origin/master', 'a'.repeat(40)),
   versionCmd: () => REFUSALS.versionCmd('it exited 127, so the running commit is unknown', p),
   checkFailed: () => REFUSALS.checkFailed(127, p),
-  noAcceptance: () => REFUSALS.noAcceptance('R12', `zhrn plan amend ${ph} --classes <c> --proof <cmd>${p}`),
+  noAcceptance: () => REFUSALS.noAcceptance('R12', `zstack-cli plan amend ${ph} --classes <c> --proof <cmd>${p}`),
   closeEarly: () => REFUSALS.closeEarly('the plan has no phases', p),
   laneLocked: () => REFUSALS.laneLocked('high-risk', p),
   planUnwritable: () => REFUSALS.planUnwritable('EACCES', '.monows/plans/active/post-cutover-hardening.md'),
@@ -92,7 +92,7 @@ const WORST: [string, () => Refusal][] = [
   ['notMigratable without phases', () => REFUSALS.notMigratable('phase', 'no - phase_slug: line', 'post-cutover-hardening', 'high-risk')],
 ]
 
-const LINE = /^refused: ([^:\n]+): ([^;\n]+); next: ((?:zhrn|git|chmod) [^\n]+)\n$/
+const LINE = /^refused: ([^:\n]+): ([^;\n]+); next: ((?:zstack-cli|git|chmod) [^\n]+)\n$/
 
 describe('every refusal names field, rule and next (R6)', () => {
   test('the sample table covers every constructor', () => {
@@ -110,7 +110,7 @@ describe('every refusal names field, rule and next (R6)', () => {
       expect(m?.[1]).toBe(r.field)
       expect(m?.[2]).toBe(r.rule)
       expect(m?.[3]).toBe(r.next)
-      // R3: what zhrn prints per transition stays <= 40 tokens, tokens = ceil(bytes/4) (bench-plan.sh rule).
+      // R3: what zstack-cli prints per transition stays <= 40 tokens, tokens = ceil(bytes/4) (bench-plan.sh rule).
       expect(Math.ceil(Buffer.byteLength(line) / 4)).toBeLessThanOrEqual(40)
     })
   }
@@ -118,8 +118,8 @@ describe('every refusal names field, rule and next (R6)', () => {
 
 describe('formatRefusal and refuse', () => {
   test('control characters cannot split the line', () => {
-    const line = formatRefusal({ field: 'a\nb', rule: 'x\r\ny', next: 'zhrn plan\tnext' })
-    expect(line).toBe('refused: a b: x y; next: zhrn plan next\n')
+    const line = formatRefusal({ field: 'a\nb', rule: 'x\r\ny', next: 'zstack-cli plan\tnext' })
+    expect(line).toBe('refused: a b: x y; next: zstack-cli plan next\n')
   })
   test('refuse writes one stderr line, nothing on stdout, and returns 1', () => {
     const out: string[] = []

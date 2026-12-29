@@ -45,7 +45,7 @@ describe('runtime detect', () => {
     expect(none.terminal).toBeUndefined()
   })
 
-  test('zhrn runtime detect --json prints the matched profiles and their ops', () => {
+  test('zstack-cli runtime detect --json prints the matched profiles and their ops', () => {
     const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', CLAUDECODE: '1', T3CODE_THREAD_ID: 't', REX_BLOCK: 'block:1' }
     const run = spawnSync('bun', [CLI, 'runtime', 'detect', '--json'], { env, encoding: 'utf8' })
     expect(run.status).toBe(0)
@@ -64,7 +64,7 @@ describe('runtime detect', () => {
     expect(bad.stderr).toContain('ZHRN_HOST')
   })
 
-  test('zhrn runtime detect prints readable lines, and nothing matched is not an error', () => {
+  test('zstack-cli runtime detect prints readable lines, and nothing matched is not an error', () => {
     const run = spawnSync('bun', [CLI, 'runtime', 'detect'], { env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' }, encoding: 'utf8' })
     expect(run.status).toBe(0)
     expect(run.stdout).toContain('host: unknown')

@@ -6,15 +6,15 @@
 #   --quiet        nothing waits for a person between the goal answer and that stop (R2)
 #   --environment  a check command that exits 127 is recorded as a broken environment (R3)
 #   --approved     only the approved commit is deployed; the plan file alone may differ (R7)
-#   --merge        zhrn pr may-merge: all four checks present, then each one missing; a fix PR needs two (R8)
+#   --merge        zstack-cli pr may-merge: all four checks present, then each one missing; a fix PR needs two (R8)
 #   --limit        a failed check is rerun at most twice per unit, then the run stops (R9)
 #   --live         a failed live check rolls back and records no, a passing one records yes (R10)
 #   --selftest     each mode fails on a copy with its rule broken
 #
 # The repository, the remote, the pull request and the deploy are throwaway: deploy.sh writes the
-# commit it was given to a marker file. zhrn is built from cli/, never taken from PATH, and the bash
+# commit it was given to a marker file. zstack-cli is built from cli/, never taken from PATH, and the bash
 # blocks under "## Commands" of the playbook are run as they stand there.
-# It proves what zhrn decides and records and what those blocks do. It does not prove that an agent
+# It proves what zstack-cli decides and records and what those blocks do. It does not prove that an agent
 # follows the playbook, or that a person typed the deploy yes: this script types it too.
 # AUTONOMOUS_RUN_ROOT points at another tree holding cli/ and skills/ (the self-test uses it).
 # Exit codes: 0 pass, 1 a check failed, 2 usage.
@@ -57,8 +57,8 @@ play() {
 
 build() {
   mkdir -p "$T/bin"
-  (cd "$ROOT/cli" && bun build src/cli.ts --target bun --outfile "$T/bin/zhrn") >"$T/build.log" 2>&1 || { cat "$T/build.log" >&2; exit 1; }
-  chmod +x "$T/bin/zhrn"
+  (cd "$ROOT/cli" && bun build src/cli.ts --target bun --outfile "$T/bin/zstack-cli") >"$T/build.log" 2>&1 || { cat "$T/build.log" >&2; exit 1; }
+  chmod +x "$T/bin/zstack-cli"
   cat >"$T/bin/gh" <<'GH'
 #!/bin/sh
 [ "$1 $2 $4" = "pr view --json" ] || { echo "fake gh: unsupported call: $*" >&2; exit 1; }
@@ -82,7 +82,7 @@ export slug=demo base=main pr=7 unit=main plan_file=.monows/plans/active/demo.md
 export MARKER='' FAKE_PR='' fix='' sha='' deploy='' rollback='' version_cmd='' live_check=''
 CLASSES=output,unit,integration,property
 
-next() { zhrn plan next | tee -a "$R/next.log"; }
+next() { zstack-cli plan next | tee -a "$R/next.log"; }
 commit() { git add -A && git commit -q -m "chore: $1" && git rev-parse HEAD; }
 
 # start UNTIL: a fresh repository with a confirmed goal, one phase and nothing built.
@@ -102,7 +102,7 @@ start() {
   MARKER=$R/marker
   version_cmd="cat '$MARKER' 2>/dev/null || echo none"
   live_check="grep -q ready app.txt"
-  zhrn plan new "$slug" --lane normal >/dev/null
+  zstack-cli plan new "$slug" --lane normal >/dev/null
   cat >>"$plan_file" <<'PLAN'
 
 ## Goal
@@ -117,10 +117,10 @@ start() {
 ## Validation
 PLAN
   local lock=(plan lock --until "$1" --decides owner --accepts client --by agent) hash
-  hash=$(zhrn "${lock[@]}" 2>&1 | grep -oE '[-]-confirm [0-9a-f]{12}' | head -1 | cut -d' ' -f2) || true
+  hash=$(zstack-cli "${lock[@]}" 2>&1 | grep -oE '[-]-confirm [0-9a-f]{12}' | head -1 | cut -d' ' -f2) || true
   [ -n "$hash" ] || die "lock printed no hash"
-  zhrn "${lock[@]}" --confirm "$hash"
-  zhrn plan new "$slug" --phase main --classes "$CLASSES" --proof 'grep -q ready app.txt' >/dev/null
+  zstack-cli "${lock[@]}" --confirm "$hash"
+  zstack-cli plan new "$slug" --phase main --classes "$CLASSES" --proof 'grep -q ready app.txt' >/dev/null
   grep -q '^base: .* rc=1$' "$plan_file" || die "the exit condition was not seen false first"
   next >/dev/null
 }
@@ -137,12 +137,12 @@ iterate() {
 }
 # gate [MODE JUDGE]: the verdict on HEAD, committed on its own.
 gate() {
-  zhrn plan gate main --verdict APPROVED --mode "${1:-full}" --judge "${2:-independent}" --judge-model opus --sha "$(git rev-parse HEAD)"
+  zstack-cli plan gate main --verdict APPROVED --mode "${1:-full}" --judge "${2:-independent}" --judge-model opus --sha "$(git rev-parse HEAD)"
   commit 'gate the phase' >/dev/null
 }
 approve() { # approve SHA: this script plays the owner and the client
-  zhrn plan answer deploy yes --by owner --sha "$1"
-  zhrn plan answer accept yes --by client --sha "$1"
+  zstack-cli plan answer deploy yes --by owner --sha "$1"
+  zstack-cli plan answer accept yes --by client --sha "$1"
   commit 'record the answers' >/dev/null
 }
 # land: the merge commit on the base; sha names it.
@@ -192,7 +192,7 @@ mode_quiet() {
   start live
   iterate
   gate
-  [ "$(grep -c . "$R/next.log")" -ge 3 ] || die "the run asked zhrn plan next fewer than 3 times"
+  [ "$(grep -c . "$R/next.log")" -ge 3 ] || die "the run asked zstack-cli plan next fewer than 3 times"
   if grep -E '^(goal not confirmed|waiting for)| BLOCKED;' "$R/next.log"; then die "a step before the stop waits for a person"; fi
   [ "$(grep -c '^a: ' "$plan_file")" = 1 ] || die "an answer besides the goal's is on record: $(grep '^a: ' "$plan_file")"
   if grep -q ' — blocked — ' "$plan_file"; then die "the Log holds a blocker"; fi
@@ -240,13 +240,13 @@ mode_live() {
   deploy='exit 1'
   play Deploy || die "a commit that already runs was not just checked: $(cat "$OUT")"
   [ "$(grep '^a: live ' "$plan_file" | tail -1 | cut -d' ' -f4)" = yes ] || die "no live yes after the second check"
-  zhrn plan close || die "the run does not close after a live yes"
+  zstack-cli plan close || die "the run does not close after a live yes"
   ship_ready
   live_check='exit 1'
   if play Deploy; then die "a bad deploy passed"; fi
   grep -q "^a: live 1 no agent $sha " "$plan_file" || die "no live no for $sha"
   [ "$(running)" = "$old" ] || die "running $(running) after a bad deploy, want $old"
-  if zhrn plan close 2>/dev/null; then die "the run closes after a live no"; fi
+  if zstack-cli plan close 2>/dev/null; then die "the run closes after a live no"; fi
   # The check fails on a commit that already ran: the version before it is not known, so nothing was rolled back.
   ship_ready
   sh deploy.sh "$sha"
@@ -272,9 +272,9 @@ mode_live() {
     if play Deploy; then die "deploy '$broken' was tried again on the same yes"; fi
     grep -q 'was started on the last deploy yes' "$OUT" || die "refused for another reason: $(cat "$OUT")"
     [ "$(running)" = "$old" ] || die "running $(running) after a refusal, want $old"
-    zhrn plan answer deploy yes --by owner --sha "$sha"
+    zstack-cli plan answer deploy yes --by owner --sha "$sha"
     play Deploy || die "a new yes was refused: $(cat "$OUT")"
-    zhrn plan close || die "the run does not close after a new yes and a passing check"
+    zstack-cli plan close || die "the run does not close after a new yes and a passing check"
   done
   ok "a pass records yes, a failure records no and rolls back"
 }
@@ -315,7 +315,7 @@ mode_merge() {
   job() { CLASSES=$1; start merged; iterate; gate "${2:-full}" "${3:-independent}"; rollup "$green"; }
 
   job output,unit,integration,property; allowed 'all four present'
-  zhrn plan close
+  zstack-cli plan close
   mkdir -p .monows/plans/completed
   git mv "$plan_file" .monows/plans/completed/
   commit 'close the plan' >/dev/null
@@ -341,8 +341,8 @@ mode_merge() {
   sed -i.bak -e 's/^phase: main$/&\nphase: docs/' -e 's/^p: main .*/&\np: docs 1 output\ttest -e docs.txt/' "$plan_file"
   rm "$plan_file.bak"
   iterate; gate; rollup "$green"; refused 'a phase without a verdict' review
-  zhrn plan gate docs --verdict REQUEST_CHANGES --mode full --judge independent --judge-model opus --sha "$(git rev-parse HEAD)"
-  zhrn plan block docs; zhrn plan unblock docs; commit 'send docs back' >/dev/null
+  zstack-cli plan gate docs --verdict REQUEST_CHANGES --mode full --judge independent --judge-model opus --sha "$(git rev-parse HEAD)"
+  zstack-cli plan block docs; zstack-cli plan unblock docs; commit 'send docs back' >/dev/null
   rollup "$green"; refused 'a phase that was sent back' review
   # A fix PR has its own plan and needs the verdict and green CI.
   fix=1

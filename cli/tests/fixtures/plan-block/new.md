@@ -11,7 +11,7 @@ p: measure 1 output	bash scripts/ci/bench-plan.sh --check
 p: build 1 output,unit,integration	cd cli && bun test tests/unit/plan	bash scripts/ci/test-plan-guard.sh
 p: ship 1 output,unit	cd cli && bun test && ! git grep -n -e 'old-step.sh' -e 'No such CLI' -- ':!.monows/plans'	bash -c 'd=$(mktemp -d) && bash cli/tests/fixtures/plan-corpus/reconstruct.sh "$d"'	gh pr checks | grep -c pass
 ---
-# zhrn plan: the plan state machine in the binary
+# zstack-cli plan: the plan state machine in the binary
 
 ## Goal
 - outcome: one call per transition

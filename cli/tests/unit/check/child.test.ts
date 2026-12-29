@@ -11,7 +11,7 @@ import { CLI_ROOT, replayEnv } from './replay'
 // clone, which has no BASE, still checks the behavior, but not the comparison.
 
 const BASE = '8797b0649da34c997ae4f69a398abf11ba88db14'
-const work = mkdtempSync(join(tmpdir(), 'zhrn-child-'))
+const work = mkdtempSync(join(tmpdir(), 'zstack-cli-child-'))
 const hasBase = spawnSync('git', ['cat-file', '-e', `${BASE}^{commit}`], { cwd: CLI_ROOT }).status === 0
 
 beforeAll(() => {
@@ -104,9 +104,9 @@ describe('child runner: the same as the two runners it replaced', () => {
   }, 20_000)
 
   test('missing command: 127, and tool missing', async () => {
-    expect((await proof('zhrn-no-such-command 2>/dev/null')).stdout).toContain('FAIL (exit 127)')
+    expect((await proof('zstack-cli-no-such-command 2>/dev/null')).stdout).toContain('FAIL (exit 127)')
     expect((await proof('true', { path: '/nonexistent' })).stdout).toContain('FAIL (exit 127)')
-    const r = await same('formal', ['--', 'zhrn-no-such-command'])
+    const r = await same('formal', ['--', 'zstack-cli-no-such-command'])
     expect(r.stdout).toContain('tool missing (not found or not executable)')
     expect(r.rc).toBe(30)
   }, 20_000)
@@ -161,14 +161,14 @@ describe('child runner: the same as the two runners it replaced', () => {
     expect((await formal("printf '\\303'; sleep 0.2; printf '\\251\\n'; exit 3", {}, '--violation-match', '^é$')).rc).toBe(10)
   }, 60_000)
 
-  test('stdin: the child reads the stdin of zhrn', async () => {
+  test('stdin: the child reads the stdin of zstack-cli', async () => {
     expect((await proof('cat', { stdin: 'hello\n' })).stdout).toContain('PASS\n    hello\n')
     expect((await formal('cat', { stdin: 'hello\n' })).stdout).toContain('pass (exit 0)\n    hello\n')
   }, 20_000)
 
-  test('interrupt: a signal to zhrn reaches the group, and zhrn exits 128 + signal', async () => {
+  test('interrupt: a signal to zstack-cli reaches the group, and zstack-cli exits 128 + signal', async () => {
     for (const [signal, rc] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]] as const) {
-      // no stderr: zhrn may have closed the pipe when the shell reports its stopped sleep
+      // no stderr: zstack-cli may have closed the pipe when the shell reports its stopped sleep
       const script = `exec 2>/dev/null; trap "echo ${signal} > got; exit" ${signal.slice(3)}; echo $$ > pid; while :; do sleep 0.1; done`
       for (const verb of [proof, formal]) {
         const r = await verb(script, { signal })
@@ -186,7 +186,7 @@ describe('child runner: the same as the two runners it replaced', () => {
     }
   }, 60_000)
 
-  test('repeat: a finished command leaves no signal handler that ends zhrn before the next one is stopped', async () => {
+  test('repeat: a finished command leaves no signal handler that ends zstack-cli before the next one is stopped', async () => {
     const script = 'exec 2>/dev/null; trap "echo next > got; exit" TERM; echo $$ > pid; while :; do sleep 0.1; done'
     const r = await same('proof', ['--', 'true', script], { signal: 'SIGTERM' })
     expect([r.rc, r.got, r.alive]).toEqual([143, 'next', false])

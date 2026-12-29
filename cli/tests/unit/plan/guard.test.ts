@@ -116,7 +116,7 @@ describe('checkBlock: what a verb could have produced', () => {
     const old = block(...withoutBase, ...P)
     const next = block(HEAD[0]!, 'base: ' + SHA2 + ' rc=1', ...HEAD.slice(2), ...P)
     const baseline = '- 2026-12-08T05:31:00Z — build — decision — baseline: ' + SHA2 + ' proof rc=1'
-    const decision = '- 2026-12-08T10:00:00Z — plan — decision — base: none → ' + SHA2 + ' rc=1 from 1 Log baseline line(s) (zhrn plan base)'
+    const decision = '- 2026-12-08T10:00:00Z — plan — decision — base: none → ' + SHA2 + ' rc=1 from 1 Log baseline line(s) (zstack-cli plan base)'
     const text = ['# demo', '', '## Log', baseline, decision, '', '## Validation', ''].join('\n')
     expect(rules(old, next, probe(), text)).toEqual([])
     expect(rules(old, next, probe(), text.replace(decision + '\n', ''))).toEqual(['demo base: changed; only new writes base'])
@@ -130,7 +130,7 @@ describe('checkBlock: what a verb could have produced', () => {
     const old = block(HEAD[0]!, ...HEAD.slice(2), ...P)
     const next = block(HEAD[0]!, 'base: ' + SHA2 + ' rc=1', ...HEAD.slice(2), ...P)
     const baseline = '- 2026-12-08T05:31:00Z — build — decision — baseline: ' + SHA2 + ' proof rc=1'
-    const decision = '- 2026-12-08T10:00:00Z — plan — decision — base: none → ' + SHA2 + ' rc=1 from 1 Log baseline line(s) (zhrn plan base)'
+    const decision = '- 2026-12-08T10:00:00Z — plan — decision — base: none → ' + SHA2 + ' rc=1 from 1 Log baseline line(s) (zstack-cli plan base)'
     const refusal = ['demo base: changed; only new writes base']
     const answer = (...lines: string[]): string[] => rules(old, next, probe(), ['# demo', '', '## Log', baseline, ...lines, '', '## Validation', ''].join('\n'))
     expect(answer(decision)).toEqual([])
@@ -532,7 +532,7 @@ interface Repo {
 
 /** A throwaway repository; origin/master sits at the first commit unless origin is false. */
 function repo(origin = true): Repo {
-  const dir = mkdtempSync(join(tmpdir(), 'zhrn-guard-'))
+  const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-guard-'))
   const env: Record<string, string | undefined> = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
   const git = (...args: string[]): string => {
     const result = Bun.spawnSync(['git', ...args], { cwd: dir, env, stdout: 'pipe', stderr: 'pipe' })
@@ -1225,7 +1225,7 @@ describe('runGuard', () => {
     withOwner('approve Review-exempt scripts/ci/**.. ')
     expect((await code()).code).toBe(1)
     withOwner()
-    // Moving a glob from Always-review to High-risk alone is not a tightening: zhrn check risk reads only Always-review.
+    // Moving a glob from Always-review to High-risk alone is not a tightening: zstack-cli check risk reads only Always-review.
     put('- Always-review paths: AGENTS.md\n' + HIGH + EXEMPT)
     const moved = await code()
     expect(moved.code).toBe(1)
@@ -1266,7 +1266,7 @@ describe('runGuard', () => {
   })
 
   test('R6 SELF-GRANT: a first AGENTS.md on an unborn HEAD passes', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'zhrn-guard-unborn-'))
+    const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-guard-unborn-'))
     const env: Record<string, string | undefined> = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1' }
     Bun.spawnSync(['git', 'init', '-q', '-b', 'master'], { cwd: dir, env })
     writeFileSync(join(dir, 'AGENTS.md'), '- Review-exempt paths: scripts/ci/**\n')
@@ -1449,7 +1449,7 @@ describe('runGuard', () => {
     r.plan(oldPlan('normal', [ENTRY.replace('bun test', 'test -f README.md')]), '.monows/plans/active/old.md')
     r.git('commit', '-q', '-m', 'docs(plan): old shape')
     r.plan('', '.monows/plans/active/old.md')
-    expect((await r.guard()).err).toContain('refused: old block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan old')
+    expect((await r.guard()).err).toContain('refused: old block: a plan without a zhrn-plan block cannot be added or changed; next: zstack-cli plan migrate --plan old')
     // A block on top of a rewritten old body would hide the rewrite.
     const oldBody = oldPlan('normal', [ENTRY.replace('bun test', 'test -f README.md')])
     r.plan(planText(...HEAD, ...OKP).replace(/\n*$/, '\n') + oldBody.replace('APPROVED', 'REQUEST_CHANGES'), '.monows/plans/active/old.md')
@@ -1534,8 +1534,8 @@ describe('runGuard', () => {
     r.plan(planText('lane: tiny', 'base: ' + SHA + ' rc=0', 'phase: build', 'p: build 1 output\ttest -f README.md', 'close: ' + SHA2).replace(/# demo\n$/, '') + body, OLD)
     const unmig = await r.guard()
     expect(unmig.code).toBe(1)
-    expect(unmig.err).toContain('refused: old block: a block was added over an old-shape plan that zhrn plan migrate refuses')
-    expect(unmig.err).toContain('then zhrn plan migrate --plan old')
+    expect(unmig.err).toContain('refused: old block: a block was added over an old-shape plan that zstack-cli plan migrate refuses')
+    expect(unmig.err).toContain('then zstack-cli plan migrate --plan old')
   })
 
   test('usage errors exit 2 and a git failure exits 3', async () => {
@@ -1545,7 +1545,7 @@ describe('runGuard', () => {
     expect((await r.guard('--trailer', 'check')).code).toBe(2)
     const bad = await r.guard('--range', 'nope..HEAD')
     expect(bad.code).toBe(3)
-    expect(bad.err).toStartWith('error: zhrn plan guard: git diff')
+    expect(bad.err).toStartWith('error: zstack-cli plan guard: git diff')
   })
 
   test('--trailer prepare adds the trailer from the staged block and check enforces it', async () => {
@@ -1565,8 +1565,8 @@ describe('runGuard', () => {
 })
 
 describe('R7 proof policy', () => {
-  const WP = 'zhrn check formal --expect pass -- true'
-  const WV = 'zhrn check formal --expect violation --violation-exit 1 -- false'
+  const WP = 'zstack-cli check formal --expect pass -- true'
+  const WV = 'zstack-cli check formal --expect violation --violation-exit 1 -- false'
 
   const DOMAIN: PolicyDomain = { name: 'core', globs: ['src/**'], class: 'model', checks: [WP, WV] }
 
@@ -1574,16 +1574,16 @@ describe('R7 proof policy', () => {
     const at = (c: string): string[] => [...wrapperExpects(c)].sort()
     expect(at(WP)).toEqual(['pass'])
     expect(at(WV)).toEqual(['violation'])
-    expect(at('zhrn check formal -- true')).toEqual([])
-    expect(at("zhrn check formal --expect violation --violation-match 'a|b;c' -t 30 -- sh -c 'exit 1'")).toEqual(['violation'])
+    expect(at('zstack-cli check formal -- true')).toEqual([])
+    expect(at("zstack-cli check formal --expect violation --violation-match 'a|b;c' -t 30 -- sh -c 'exit 1'")).toEqual(['violation'])
     expect(at('cd cli && bun src/cli.ts check formal --expect pass -- true && ' + WV)).toEqual(['pass', 'violation'])
-    expect(at('zhrn check formal --expect violation -- false')).toEqual([])
-    expect(at('zhrn check formal --expect violation --violation-exit 127 -- false')).toEqual([])
-    expect(at('zhrn check formal --expect pass --expect violation --violation-exit 1 -- x')).toEqual([])
-    expect(at('echo zhrn check formal --expect pass -- true')).toEqual([])
-    expect(at('true -- zhrn check formal --expect pass -- true')).toEqual([])
-    expect(at('zhrn check formal --expect pass')).toEqual([])
-    expect(at('$(zhrn check formal --expect pass -- true)')).toEqual([])
+    expect(at('zstack-cli check formal --expect violation -- false')).toEqual([])
+    expect(at('zstack-cli check formal --expect violation --violation-exit 127 -- false')).toEqual([])
+    expect(at('zstack-cli check formal --expect pass --expect violation --violation-exit 1 -- x')).toEqual([])
+    expect(at('echo zstack-cli check formal --expect pass -- true')).toEqual([])
+    expect(at('true -- zstack-cli check formal --expect pass -- true')).toEqual([])
+    expect(at('zstack-cli check formal --expect pass')).toEqual([])
+    expect(at('$(zstack-cli check formal --expect pass -- true)')).toEqual([])
     // a chain that lets the wrapper's exit status go unseen never counts
     for (const thrown of [WV + ' || true', WV + '; true', WV + ' | cat', WV + ' &', 'true || ' + WV, WV + '\ntrue']) {
       expect(at(thrown)).toEqual([])
@@ -1618,7 +1618,7 @@ describe('R7 proof policy', () => {
     }
     const out = checkBlock(...gate('output,unit'), probe(env).env)
     expect(out).toHaveLength(1)
-    const words = Bun.spawnSync(['sh', '-c', 'printf "%s\\n" ' + out[0]!.next.slice('zhrn plan amend '.length)]).stdout.toString().trimEnd().split('\n')
+    const words = Bun.spawnSync(['sh', '-c', 'printf "%s\\n" ' + out[0]!.next.slice('zstack-cli plan amend '.length)]).stdout.toString().trimEnd().split('\n')
     expect(words).toEqual(['build', '--classes', 'output,unit,model', '--proof', proof])
     expect(rules(...gate('output,unit,model'), probe(env))).toEqual([])
   })
@@ -1704,18 +1704,18 @@ describe('pilot-fixes R4: guard and wrapper gaps', () => {
     expect(p.ran).toEqual([])
   })
 
-  test('wrapper-name: only zhrn, zhrn-dev or bun running cli.ts or zhrn*.js count as the wrapper', () => {
+  test('wrapper-name: only zstack-cli, zstack-cli-dev or bun running cli.ts or zstack-cli*.js count as the wrapper', () => {
     const at = (c: string): string[] => [...wrapperExpects(c)].sort()
     const tail = ' check formal --expect pass -- true'
-    for (const word of ['zhrn', '/usr/local/bin/zhrn', 'zhrn-dev', 'dist/zhrn-dev', 'bun src/cli.ts', 'bun run --bun dist/zhrn.js', 'bun zhrn-0.49.0.js']) {
+    for (const word of ['zstack-cli', '/usr/local/bin/zstack-cli', 'zstack-cli-dev', 'dist/zstack-cli-dev', 'bun src/cli.ts', 'bun run --bun dist/zstack-cli.js', 'bun zstack-cli-0.49.0.js']) {
       expect(at(word + tail), word).toEqual(['pass'])
     }
-    for (const word of ['zhrn-fake', 'zhrn-guard', '/tmp/zhrn-x', 'zhrnx', 'bun x.ts']) {
+    for (const word of ['zstack-cli-fake', 'zstack-cli-guard', '/tmp/zstack-cli-x', 'zstack-clix', 'bun x.ts']) {
       expect(at(word + tail), word).toEqual([])
     }
   })
 
-  test('one parser: the guard counts a wrapper exactly when zhrn check formal parses its options', () => {
+  test('one parser: the guard counts a wrapper exactly when zstack-cli check formal parses its options', () => {
     const quote = (w: string): string => "'" + w.replace(/'/g, "'\\''") + "'"
     for (const argv of [
       ['--expect', 'pass', '--', 'true'],
@@ -1734,7 +1734,7 @@ describe('pilot-fixes R4: guard and wrapper gaps', () => {
     ]) {
       const parsed = formal.parseFormalArgs(argv)
       const want = parsed === null || parsed.help || parsed.expect === undefined ? [] : [parsed.expect]
-      expect([...wrapperExpects('zhrn check formal ' + argv.map(quote).join(' '))], JSON.stringify(argv)).toEqual(want)
+      expect([...wrapperExpects('zstack-cli check formal ' + argv.map(quote).join(' '))], JSON.stringify(argv)).toEqual(want)
     }
     // one function, not two copies: the wrapper re-exports the guard's parser
     expect(formal.parseFormalArgs).toBe(guardModule.parseFormalArgs)
@@ -1750,7 +1750,7 @@ describe('pilot-fixes R4: guard and wrapper gaps', () => {
     expect(deps.runProof('git rev-parse --show-toplevel').output.trim()).toBe(realpathSync(r.dir))
   })
 
-  test('zhrn plan --help lists every proof class in PROOF_CLASSES order', () => {
+  test('zstack-cli plan --help lists every proof class in PROOF_CLASSES order', () => {
     expect(PLAN_HELP).toContain('--classes <' + PROOF_CLASSES.join(',') + '>')
   })
 })

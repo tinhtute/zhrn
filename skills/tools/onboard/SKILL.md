@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: "Assess a consumer repo and set up what the zhrn lifecycle lacks: zhrn, skills, agents, docs, hooks, gates, a verify skill. Use for onboard, \"set up zhrn here\", \"make this repo agent-ready\"."
+description: "Assess a consumer repo and set up what the zstack lifecycle lacks: zstack-cli, skills, agents, docs, hooks, gates, a verify skill. Use for onboard, \"set up zstack-cli here\", \"make this repo agent-ready\"."
 argument-hint: "[--report]"
 metadata:
   version: "0.2.0"
@@ -11,16 +11,16 @@ metadata:
 ## Outcome Contract
 - Outcome: a consumer repository is ready for the lifecycle (`recall` → `brainstorm` → `work` → `check` → `git`), and the owner can see what changed and why.
 - Done when: every row in [references/rows.md](references/rows.md) is ✓, `–`, or ✗ with a concrete `needs <action>`; a second run writes nothing.
-- Evidence: the final row table, `git status --porcelain`, and the hooks and git config `zhrn install` reported (they never show in porcelain).
-- Authorization: the owner reviews every write. So onboard commits nothing and runs no `git init` or `--force`. It edits a consumer file only by appending a missing line or section, or by filling a scaffold placeholder. It moves no hook zhrn did not write.
+- Evidence: the final row table, `git status --porcelain`, and the hooks and git config `zstack-cli install` reported (they never show in porcelain).
+- Authorization: the owner reviews every write. So onboard commits nothing and runs no `git init` or `--force`. It edits a consumer file only by appending a missing line or section, or by filling a scaffold placeholder. It moves no hook zstack-cli did not write.
 
 ## Modes
 | Mode | When | Stops after |
 |---|---|---|
-| run (default) | "onboard", "set up zhrn here" | Prove |
+| run (default) | "onboard", "set up zstack-cli here" | Prove |
 | `--report` | "what would onboard change?" | Assess |
 
-The zhrn repository itself (its root holds `cli/src/installer/`) is the source, not a consumer: stop.
+The zstack repository itself (its root holds `cli/src/installer/`) is the source, not a consumer: stop.
 
 ## Flow
 1. **Assess:** read [references/rows.md](references/rows.md). Collect its findings, then evaluate each row's ✓ check. Read only; cite the file behind each finding.

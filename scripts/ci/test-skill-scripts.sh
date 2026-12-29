@@ -376,13 +376,13 @@ lacks "shipping.md merge block has no --auto" "$(cat "$docs/ship.tpl")" "--auto"
 # shellcheck disable=SC2016 # literal Markdown code spans
 has "shipping.md gives the squash revert line" "$ship_text" '`git revert <merged SHA>` without `-m 1` for `squash`'
 
-# Claims about zhrn plan. The behaviour is tested in cli/tests/unit/plan: select.test.ts
+# Claims about zstack-cli plan. The behaviour is tested in cli/tests/unit/plan: select.test.ts
 # (R15, several active plans) and guard.test.ts (R6, which paths raise the lane).
 # shellcheck disable=SC2016 # literal Markdown code spans
 {
 	retro_text=$(flat "$root/skills/stages/retro/references/retro.md")
 	lacks "retro.md drops the one-active-plan claim" "$retro_text" "guard allows one"
-	has "retro.md: several active plans need --plan" "$retro_text" 'Several plans may be active; when more than one is, `zhrn plan` needs `--plan <slug>`'
+	has "retro.md: several active plans need --plan" "$retro_text" 'Several plans may be active; when more than one is, `zstack-cli plan` needs `--plan <slug>`'
 	check_text=$(flat "$root/skills/stages/check/references/check.md")
 	lacks "check.md: an always-review path alone raises no lane" "$check_text" "touches an always-review path"
 	has "check.md: High-risk paths raise the lane" "$check_text" 'an `AGENTS.md` `- High-risk paths:` glob raises the declared lane to `high-risk`'

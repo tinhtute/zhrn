@@ -9,7 +9,7 @@
   "ignoreIssues": {
     // Names the types of the CLI's contract; MERGE_DRIVER_NAME here has no reader.
     "src/plan/types.ts": ["exports", "types"],
-    // Re-exports, so that this module stays the surface of `zhrn check formal`.
+    // Re-exports, so that this module stays the surface of `zstack-cli check formal`.
     "src/check/formal.ts": ["exports", "types"],
     // moveLegacyRegistry has no caller.
     "src/installer/registry.ts": ["exports"],

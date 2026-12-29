@@ -15,7 +15,7 @@ v: measure 1 APPROVE_WITH_REQUESTS full independent claude-fable-5-2 d0a5287b83d
 v: measure 2 APPROVED gate same-session claude-fable-5-2 e4d2c5aeace4d2c5aeace4d2c5aeace4d2c5aeac 6adddb9e5e12
 p: ship 1 output,unit	cd cli && bun test && ! git grep -n -e 'old-step.sh' -e 'No such CLI' -- ':!.monows/plans'	bash -c 'd=$(mktemp -d) && bash cli/tests/fixtures/plan-corpus/reconstruct.sh "$d"'	gh pr checks | grep -c pass
 ---
-# zhrn plan: the plan state machine in the binary
+# zstack-cli plan: the plan state machine in the binary
 
 ## Goal
 - outcome: one call per transition

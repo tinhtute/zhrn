@@ -1,4 +1,4 @@
-// Refusals of `zhrn plan` (plan zhrn-plan-state, block-verbs/T2; R6).
+// Refusals of `zstack-cli plan` (plan zhrn-plan-state, block-verbs/T2; R6).
 // Every refusal names the field at fault, the rule it broke and one valid next
 // command, and prints as one stderr line:
 //   refused: <field>: <rule>; next: <one valid command>
@@ -51,7 +51,7 @@ function some(items: string[], n: number, sep: string): string {
 
 /** The command that records what a person said. It leaves the answer open: a printed yes would be one that nobody gave. */
 export function askCommand(ask: 'goal' | 'deploy' | 'accept', by: string, p: string): string {
-  return `zhrn plan answer ${ask} <yes|no> --by ${by}${ask === 'goal' ? '' : ' --sha <sha>'}${p}`
+  return `zstack-cli plan answer ${ask} <yes|no> --by ${by}${ask === 'goal' ? '' : ' --sha <sha>'}${p}`
 }
 
 /** Print one refusal on stderr and return the refusal exit code. */
@@ -64,11 +64,11 @@ const refusal = (field: string, rule: string, next: string): Refusal => ({ field
 
 /** p = ` --plan <slug>` or '' (see planFlag). */
 export const REFUSALS = {
-  noActivePlan: (): Refusal => refusal('plan', 'no plan in .monows/plans/active', 'zhrn plan new <slug> --lane normal --phase <name> --classes unit --proof <cmd>'),
-  planAmbiguous: (active: string[]): Refusal => fit(refusal('--plan', `${active.length} plans are active (${some(active, 2, ', ')})`, `zhrn plan status --plan ${active[0] ?? '<slug>'}`)),
-  planUnknown: (slug: string, active: string[]): Refusal => refusal('--plan', `no active plan ${slug}`, active.length > 0 ? `zhrn plan status --plan ${active[0]}` : `zhrn plan new ${slug} --lane normal --phase <name> --classes unit --proof <cmd>`),
-  planExists: (slug: string): Refusal => refusal('slug', `plan ${slug} already exists`, `zhrn plan status --plan ${slug}`),
-  blockAbsent: (p: string): Refusal => refusal('zhrn-plan', 'plan has no block (old shape)', `zhrn plan migrate${p}`),
+  noActivePlan: (): Refusal => refusal('plan', 'no plan in .monows/plans/active', 'zstack-cli plan new <slug> --lane normal --phase <name> --classes unit --proof <cmd>'),
+  planAmbiguous: (active: string[]): Refusal => fit(refusal('--plan', `${active.length} plans are active (${some(active, 2, ', ')})`, `zstack-cli plan status --plan ${active[0] ?? '<slug>'}`)),
+  planUnknown: (slug: string, active: string[]): Refusal => refusal('--plan', `no active plan ${slug}`, active.length > 0 ? `zstack-cli plan status --plan ${active[0]}` : `zstack-cli plan new ${slug} --lane normal --phase <name> --classes unit --proof <cmd>`),
+  planExists: (slug: string): Refusal => refusal('slug', `plan ${slug} already exists`, `zstack-cli plan status --plan ${slug}`),
+  blockAbsent: (p: string): Refusal => refusal('zhrn-plan', 'plan has no block (old shape)', `zstack-cli plan migrate${p}`),
   // Stashing works whether the plan is tracked or not: back to HEAD, or out of the tree.
   // path: relative to the cwd, as git reads a pathspec.
   blockMalformed: (field: string, line: number, rule: string, path: string): Refusal => fit({
@@ -76,71 +76,71 @@ export const REFUSALS = {
       rule: `line ${line}: ${rule}`,
       next: `git stash push -u -- ${path}`,
     }),
-  // zhrn cannot update itself, and the plan is not at fault: the next shows which zhrn reads it.
-  blockUnsupported: (field: string, line: number, rule: string): Refusal => fit(refusal(field, `line ${line}: ${rule}`, 'zhrn --version')),
-  unknownPhase: (phase: string, phases: string[], p: string): Refusal => fit(refusal('phase', `no phase ${phase} (phases: ${some(phases, 3, ',')})`, `zhrn plan status${p}`)),
+  // zstack-cli cannot update itself, and the plan is not at fault: the next shows which zstack-cli reads it.
+  blockUnsupported: (field: string, line: number, rule: string): Refusal => fit(refusal(field, `line ${line}: ${rule}`, 'zstack-cli --version')),
+  unknownPhase: (phase: string, phases: string[], p: string): Refusal => fit(refusal('phase', `no phase ${phase} (phases: ${some(phases, 3, ',')})`, `zstack-cli plan status${p}`)),
   // retry: the caller's command line with the missing part filled in.
   noProofs: (phase: string, retry: string): Refusal => refusal('proof', `${phase} has no --proof`, retry),
   noClasses: (phase: string, retry: string): Refusal => refusal('proof_classes', `${phase} has no --classes`, retry),
   afterUnknown: (phase: string, dep: string, retry: string): Refusal => refusal('after', `phase ${phase} is after undeclared phase ${dep}`, retry),
-  noBase: (p: string): Refusal => refusal('base', 'proofs never ran on HEAD (no base: line), gate needs one', `zhrn plan base${p}`),
-  baseExists: (p: string): Refusal => refusal('base', 'the block already has a base', `zhrn plan status${p}`),
-  noBaseline: (p: string): Refusal => refusal('baseline', 'no baseline: line in ## Log', `zhrn plan status${p}`),
-  noLog: (p: string): Refusal => refusal('log', 'the plan has no ## Log section', `zhrn plan status${p}`),
-  twoLogs: (line: number, p: string): Refusal => refusal('log', `the plan has two ## Log sections (second at line ${line})`, `zhrn plan status${p}`),
-  baselineRc: (rc: number, p: string): Refusal => refusal('baseline', `derived rc=${rc} is above 255`, `zhrn plan status${p}`),
-  ended: (end: EndLine, p: string): Refusal => refusal(end.kind, `plan ${END_WORD[end.kind]} at ${end.sha.slice(0, 7)}`, `zhrn plan status${p}`),
-  afterNotApproved: (phase: string, dep: string, p: string): Refusal => refusal('after', `phase ${phase} needs an APPROVED v line on ${dep}`, `zhrn plan next${p}`),
-  phaseBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is BLOCKED`, `zhrn plan unblock ${phase}${p}`),
-  ownJudge: (what: string, p: string): Refusal => refusal('--judge', `${what} needs an independent judge`, `zhrn plan next${p}`),
-  raisedLane: (path: string, p: string): Refusal => fit(refusal('--judge', `needs an independent judge, the lane is high-risk for ${plain(path)}`, `zhrn plan next${p}`)),
-  phaseNotBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is not BLOCKED`, `zhrn plan next${p}`),
-  notApproved: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} has no current APPROVED v line`, `zhrn plan next${p}`),
-  staleApproval: (phase: string, p: string): Refusal => refusal('proof_hash', `phase ${phase} was amended after its APPROVED v line`, `zhrn plan next${p}`),
-  highRiskClose: (phase: string, p: string): Refusal => refusal('judge', `high-risk close needs ${phase} gated full, independent`, `zhrn plan next${p}`),
-  normalCloseMode: (phase: string, p: string): Refusal => refusal('mode', `close needs ${phase} gated in mode gate or full`, `zhrn plan next${p}`),
-  sameProofs: (phase: string, p: string): Refusal => refusal('proof', `phase ${phase} already has this proof set`, `zhrn plan next${p}`),
+  noBase: (p: string): Refusal => refusal('base', 'proofs never ran on HEAD (no base: line), gate needs one', `zstack-cli plan base${p}`),
+  baseExists: (p: string): Refusal => refusal('base', 'the block already has a base', `zstack-cli plan status${p}`),
+  noBaseline: (p: string): Refusal => refusal('baseline', 'no baseline: line in ## Log', `zstack-cli plan status${p}`),
+  noLog: (p: string): Refusal => refusal('log', 'the plan has no ## Log section', `zstack-cli plan status${p}`),
+  twoLogs: (line: number, p: string): Refusal => refusal('log', `the plan has two ## Log sections (second at line ${line})`, `zstack-cli plan status${p}`),
+  baselineRc: (rc: number, p: string): Refusal => refusal('baseline', `derived rc=${rc} is above 255`, `zstack-cli plan status${p}`),
+  ended: (end: EndLine, p: string): Refusal => refusal(end.kind, `plan ${END_WORD[end.kind]} at ${end.sha.slice(0, 7)}`, `zstack-cli plan status${p}`),
+  afterNotApproved: (phase: string, dep: string, p: string): Refusal => refusal('after', `phase ${phase} needs an APPROVED v line on ${dep}`, `zstack-cli plan next${p}`),
+  phaseBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is BLOCKED`, `zstack-cli plan unblock ${phase}${p}`),
+  ownJudge: (what: string, p: string): Refusal => refusal('--judge', `${what} needs an independent judge`, `zstack-cli plan next${p}`),
+  raisedLane: (path: string, p: string): Refusal => fit(refusal('--judge', `needs an independent judge, the lane is high-risk for ${plain(path)}`, `zstack-cli plan next${p}`)),
+  phaseNotBlocked: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} is not BLOCKED`, `zstack-cli plan next${p}`),
+  notApproved: (phase: string, p: string): Refusal => refusal('verdict', `phase ${phase} has no current APPROVED v line`, `zstack-cli plan next${p}`),
+  staleApproval: (phase: string, p: string): Refusal => refusal('proof_hash', `phase ${phase} was amended after its APPROVED v line`, `zstack-cli plan next${p}`),
+  highRiskClose: (phase: string, p: string): Refusal => refusal('judge', `high-risk close needs ${phase} gated full, independent`, `zstack-cli plan next${p}`),
+  normalCloseMode: (phase: string, p: string): Refusal => refusal('mode', `close needs ${phase} gated in mode gate or full`, `zstack-cli plan next${p}`),
+  sameProofs: (phase: string, p: string): Refusal => refusal('proof', `phase ${phase} already has this proof set`, `zstack-cli plan next${p}`),
   headUnresolved: (): Refusal => refusal('HEAD', 'HEAD does not resolve to a commit', 'git commit'),
-  alreadyMigrated: (p: string): Refusal => refusal('block', 'the plan already has a zhrn-plan block', `zhrn plan next${p}`),
+  alreadyMigrated: (p: string): Refusal => refusal('block', 'the plan already has a zhrn-plan block', `zstack-cli plan next${p}`),
   // lane: given for a plan with nothing to migrate, which new turns into a draft. Any other plan is fixed by hand first.
   notMigratable: (field: string, rule: string, slug: string, lane: string | null): Refusal =>
-    fit(refusal(field, rule, lane === null ? `zhrn plan migrate --plan ${slug}` : `zhrn plan new ${slug} --lane ${lane}`)),
+    fit(refusal(field, rule, lane === null ? `zstack-cli plan migrate --plan ${slug}` : `zstack-cli plan new ${slug} --lane ${lane}`)),
   laneLowered: (lane: string, next: string): Refusal => refusal('--lane', `the old header of the plan counts as lane ${lane}`, next),
   afterCycle: (phase: string, retry: string): Refusal => fit(refusal('after', `after: lines form a cycle through ${phase}`, retry)),
   // ── Run contract. rule in goalUnfit and closeEarly comes from contract.ts. ──
-  goalUnfit: (rule: string, p: string): Refusal => fit(refusal('Goal', rule, `zhrn plan next${p}`)),
-  lockUsage: (field: string, rule: string, p: string): Refusal => fit(refusal(field, rule, `zhrn plan lock --until live --decides <role> --accepts <role> --by <role>${p}`)),
-  alreadyLocked: (p: string): Refusal => refusal('contract', 'the plan is locked, until and roles do not change', `zhrn plan status${p}`),
-  lockAfterPhases: (p: string): Refusal => refusal('contract', 'a plan that has phases cannot be locked', `zhrn plan status${p}`),
-  notLocked: (p: string): Refusal => refusal('contract', 'the plan has no run contract', `zhrn plan status${p}`),
+  goalUnfit: (rule: string, p: string): Refusal => fit(refusal('Goal', rule, `zstack-cli plan next${p}`)),
+  lockUsage: (field: string, rule: string, p: string): Refusal => fit(refusal(field, rule, `zstack-cli plan lock --until live --decides <role> --accepts <role> --by <role>${p}`)),
+  alreadyLocked: (p: string): Refusal => refusal('contract', 'the plan is locked, until and roles do not change', `zstack-cli plan status${p}`),
+  lockAfterPhases: (p: string): Refusal => refusal('contract', 'a plan that has phases cannot be locked', `zstack-cli plan status${p}`),
+  notLocked: (p: string): Refusal => refusal('contract', 'the plan has no run contract', `zstack-cli plan status${p}`),
   // verb, args: the caller's command line without --confirm. A wrong hash is never
   // answered with the right one: the next shows the Goal again.
   confirmGoal: (given: string | null, hash: string, verb: string, args: string[]): Refusal => {
-    const again = `zhrn plan ${verb}${args.map((a) => ` ${shellQuote(a)}`).join('')}`
+    const again = `zstack-cli plan ${verb}${args.map((a) => ` ${shellQuote(a)}`).join('')}`
     const make = (same: string): Refusal => given === null
-      ? refusal('--confirm', 'read the Goal, then confirm its hash', `${same} --confirm ${hash}`)
+      ? refusal('--confirm', 'read Goal and confirm its hash', `${same} --confirm ${hash}`)
       : refusal('--confirm', 'not the hash of the Goal, until and roles as they are now', same)
     const full = make(again)
-    return fit(Buffer.byteLength(formatRefusal(full)) <= MAX_LINE_BYTES ? full : make(`zhrn plan ${verb} <same arguments>`))
+    return fit(Buffer.byteLength(formatRefusal(full)) <= MAX_LINE_BYTES ? full : make(`zstack-cli plan ${verb} <same arguments>`))
   },
-  mayNotAnswer: (ask: string, by: string, who: string, p: string): Refusal => fit(refusal('--by', `${ask} is answered by ${who}, not ${by}`, `zhrn plan next${p}`)),
-  notAsked: (ask: string, until: string, p: string): Refusal => refusal(ask, `a run until ${until} has no ${ask} answer`, `zhrn plan next${p}`),
-  noApproval: (ask: string, p: string): Refusal => refusal(ask, `no current yes to ${ask}`, `zhrn plan next${p}`),
+  mayNotAnswer: (ask: string, by: string, who: string, p: string): Refusal => fit(refusal('--by', `${ask} is answered by ${who}, not ${by}`, `zstack-cli plan next${p}`)),
+  notAsked: (ask: string, until: string, p: string): Refusal => refusal(ask, `a run until ${until} has no ${ask} answer`, `zstack-cli plan next${p}`),
+  noApproval: (ask: string, p: string): Refusal => refusal(ask, `no current yes to ${ask}`, `zstack-cli plan next${p}`),
   liveNo: (sha: string, by: string, p: string): Refusal => fit(refusal('live', `the check of ${sha.slice(0, 7)} said no`, askCommand('deploy', by, p))),
   // One deploy yes, one deploy: what the last one was used for.
   deployUsed: (used: 'deploying' | 'live', sha: string, by: string, p: string): Refusal => fit(refusal('deploy', used === 'live' ? `${sha.slice(0, 7)} was checked live on the last deploy yes` : `a deploy of ${sha.slice(0, 7)} was started on the last deploy yes`, askCommand('deploy', by, p))),
   commitUnresolved: (field: string, rev: string): Refusal => fit(refusal(field, `git cannot resolve ${plain(rev)}`, 'git fetch')),
   changedSince: (paths: string[], by: string, p: string): Refusal => fit(refusal('--sha', `changed after the approval: ${some(paths.map(plain), 2, ', ')}`, askCommand('deploy', by, p))),
-  changedSinceGate: (paths: string[], phase: string, p: string): Refusal => fit(refusal('--sha', `changed after the last gate: ${some(paths.map(plain), 2, ', ')}`, `zhrn plan gate ${phase} --verdict <v> --mode <m> --judge <j> --judge-model <id> --sha <sha>${p}`)),
+  changedSinceGate: (paths: string[], phase: string, p: string): Refusal => fit(refusal('--sha', `changed after the last gate: ${some(paths.map(plain), 2, ', ')}`, `zstack-cli plan gate ${phase} --verdict <v> --mode <m> --judge <j> --judge-model <id> --sha <sha>${p}`)),
   notOnto: (ref: string, sha: string): Refusal => fit(refusal('--onto', `${plain(ref)} is not in ${sha.slice(0, 7)}, approve a commit that has it`, `git merge ${shellQuote(ref)}`)),
-  versionCmd: (rule: string, p: string): Refusal => fit(refusal('--version-cmd', rule, `zhrn plan may-deploy --sha <sha>${p}`)),
-  checkFailed: (rc: number, p: string): Refusal => refusal('live', `the check exited ${rc}, no is recorded, roll the deploy back`, `zhrn plan next${p}`),
-  liveCrossed: (p: string): Refusal => refusal('live', 'another deploy or live answer was written during the check', `zhrn plan next${p}`),
-  versionMoved: (p: string): Refusal => refusal('live', 'after the check another version runs, or none can be read, no is recorded', `zhrn plan next${p}`),
+  versionCmd: (rule: string, p: string): Refusal => fit(refusal('--version-cmd', rule, `zstack-cli plan may-deploy --sha <sha>${p}`)),
+  checkFailed: (rc: number, p: string): Refusal => refusal('live', `the check exited ${rc}, no is recorded, roll the deploy back`, `zstack-cli plan next${p}`),
+  liveCrossed: (p: string): Refusal => refusal('live', 'another deploy or live answer was written during the check', `zstack-cli plan next${p}`),
+  versionMoved: (p: string): Refusal => refusal('live', 'after the check another version runs, or none can be read, no is recorded', `zstack-cli plan next${p}`),
   // The Goal's command is not repeated: it can be longer than the line.
   noAcceptance: (id: string, retry: string): Refusal => fit(refusal('acceptance', `no --proof is exactly the acceptance command of ${id}`, retry)),
-  closeEarly: (rule: string, p: string): Refusal => fit(refusal('contract', rule, `zhrn plan next${p}`)),
-  laneLocked: (lane: string, p: string): Refusal => refusal('--lane', `the plan is locked in lane ${lane}`, `zhrn plan next${p}`),
+  closeEarly: (rule: string, p: string): Refusal => fit(refusal('contract', rule, `zstack-cli plan next${p}`)),
+  laneLocked: (lane: string, p: string): Refusal => refusal('--lane', `the plan is locked in lane ${lane}`, `zstack-cli plan next${p}`),
   // target, relative to the cwd: the plan when the file is read-only, else the nearest
   // existing directory on its path (lock, temp file or plans directory not creatable).
   planUnwritable: (code: string, target: string): Refusal => fit(refusal('plan', `${code}: cannot write ${target}`, `chmod u+w ${target}`)),
@@ -149,9 +149,9 @@ export const REFUSALS = {
   // never a removal, which would let two writers rename over each other.
   planLocked: (lock: string, staleSeconds: number, verb: string, args: string[]): Refusal => {
     const head = `held by another writer, expires ${staleSeconds}s after its mtime:`
-    const same = `zhrn plan ${verb}${args.map((a) => ` ${shellQuote(a)}`).join('')}`
+    const same = `zstack-cli plan ${verb}${args.map((a) => ` ${shellQuote(a)}`).join('')}`
     const fits = Buffer.byteLength(formatRefusal({ field: 'lock', rule: head, next: same })) <= MAX_LINE_BYTES
-    return fit({ field: 'lock', rule: `${head} ${lock}`, next: fits ? same : `zhrn plan ${verb} <same arguments>` })
+    return fit({ field: 'lock', rule: `${head} ${lock}`, next: fits ? same : `zstack-cli plan ${verb} <same arguments>` })
   },
 } as const
 

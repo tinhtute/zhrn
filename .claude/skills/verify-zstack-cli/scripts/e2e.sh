@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-zhrn e2e: build zhrn from this repository's cli/, drive one feature per
+# verify-zstack-cli e2e: build zstack-cli from this repository's cli/, drive one feature per
 # area in a throwaway git repository, write evidence outside it, clean up, and
 # print `evidence: <path>` as the last line. Exit 0 only when every drive matched.
 #
@@ -21,18 +21,18 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 LC_ALL=C TZ=UTC
 export ZHRN_DEFAULT_BRANCH=main
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)
-[ -f "$root/cli/src/cli.ts" ] || { echo "verify-zhrn: no cli/src/cli.ts under $root" >&2; exit 2; }
-command -v bun >/dev/null 2>&1 || { echo "verify-zhrn: bun is not on PATH" >&2; exit 2; }
+[ -f "$root/cli/src/cli.ts" ] || { echo "verify-zstack-cli: no cli/src/cli.ts under $root" >&2; exit 2; }
+command -v bun >/dev/null 2>&1 || { echo "verify-zstack-cli: bun is not on PATH" >&2; exit 2; }
 
 tmp_base=${TMPDIR:-/tmp}
 tmp_base=${tmp_base%/}
 ev_base=${VERIFY_ZHRN_EVIDENCE_BASE:-$tmp_base}
 ev_base=${ev_base%/}
-evidence=$(mktemp -d "$ev_base/verify-zhrn-evidence.XXXXXX")
-work=$(mktemp -d "$tmp_base/verify-zhrn-work.XXXXXX")
+evidence=$(mktemp -d "$ev_base/verify-zstack-cli-evidence.XXXXXX")
+work=$(mktemp -d "$tmp_base/verify-zstack-cli-work.XXXXXX")
 repo=$work/repo
 bin=$work/bin
-Z=$bin/zhrn
+Z=$bin/zstack-cli
 ro_tree=
 fails=0
 n=0
@@ -40,7 +40,7 @@ n=0
 cleanup() {
   local rc=$?
   set +e
-  # The read-only tree refuses plain deletion; undo it with zhrn first.
+  # The read-only tree refuses plain deletion; undo it with zstack-cli first.
   if [ -n "$ro_tree" ] && [ -d "$ro_tree" ]; then
     (cd "$repo" && "$Z" check worktree --remove "$ro_tree") >>"$evidence/cleanup.log" 2>&1
   fi
@@ -92,7 +92,7 @@ reject() {
 # ── Launch: build once, own XDG config, fresh repo ───────────────────────────
 mkdir -p "$bin" "$repo" "$work/xdg" "$work/tmp"
 export XDG_CONFIG_HOME=$work/xdg
-# The installed hooks call `zhrn` from PATH: this build must be the one they find.
+# The installed hooks call `zstack-cli` from PATH: this build must be the one they find.
 export PATH="$bin:$PATH"
 # A copy, because the packages have to be installed and the tree under test may be read-only.
 if ! {
@@ -105,57 +105,57 @@ if ! {
   exit 1
 fi
 git -C "$repo" init -q -b main
-git -C "$repo" config user.name verify-zhrn
-git -C "$repo" config user.email verify-zhrn@example.invalid
+git -C "$repo" config user.name verify-zstack-cli
+git -C "$repo" config user.email verify-zstack-cli@example.invalid
 git -C "$repo" config commit.gpgsign false
 echo "# throwaway" >"$repo/README.md"
 git -C "$repo" add README.md
 git -C "$repo" commit -qm "chore(repo): init"
 
 # ── Doctor: the binary under test is this build ─────────────────────────────
-drive doctor-version 0 zhrn --version
-expect out "zhrn version 0.0.0-dev"
-drive doctor-which 0 sh -c 'command -v zhrn'
+drive doctor-version 0 zstack-cli --version
+expect out "zstack-cli version 0.0.0-dev"
+drive doctor-which 0 sh -c 'command -v zstack-cli'
 expect out "$Z"
-drive doctor-check-help 0 zhrn check --help
+drive doctor-check-help 0 zstack-cli check --help
 [ "$fails" -eq 0 ] || { fail "doctor failed: not driving"; exit 1; }
 
 # ── install / uninstall ─────────────────────────────────────────────────────
-drive install 0 zhrn install
+drive install 0 zstack-cli install
 expect out "installed  .monows/WORKFLOW.md"
 expect out "installed  .git/hooks/pre-commit (plan hook)"
 drive install-files 0 test -f .monows/PROJECT.md -a -f AGENTS.md -a -x .git/hooks/pre-commit
-drive uninstall 0 zhrn uninstall
+drive uninstall 0 zstack-cli uninstall
 expect out "uninstall complete"
 drive uninstall-clean 0 sh -c 'test -z "$(git status --porcelain)" && test ! -e .git/hooks/pre-commit'
-drive reinstall 0 zhrn install
-drive commit-harness 0 sh -c 'git add -A && git commit -qm "chore(harness): install zhrn"'
+drive reinstall 0 zstack-cli install
+drive commit-harness 0 sh -c 'git add -A && git commit -qm "chore(harness): install zstack-cli"'
 
 # ── plan new → baseline → gate → close (plan-lifecycle, plan-baseline) ─────
 plan=.monows/plans/active/demo.md
-drive plan-new 0 zhrn plan new demo --lane normal --phase p1 --classes output,unit --proof "test -f README.md"
+drive plan-new 0 zstack-cli plan new demo --lane normal --phase p1 --classes output,unit --proof "test -f README.md"
 expect out "base: "
 drive plan-new-file 0 grep -qx "$(printf 'p: p1 1 output,unit\ttest -f README.md')" "$plan"
-drive plan-baseline-no-gate-cmds 2 zhrn plan baseline --plan demo
+drive plan-baseline-no-gate-cmds 2 zstack-cli plan baseline --plan demo
 expect err "baseline: no gate commands found"
 printf '\n## Log\n' >>"$repo/$plan"
-drive plan-baseline 0 zhrn plan baseline --plan demo -- true 'exit 3'
+drive plan-baseline 0 zstack-cli plan baseline --plan demo -- true 'exit 3'
 drive plan-baseline-log 0 grep -c 'decision — baseline: [0-9a-f]\{40\} exit 3 rc=3$' "$plan"
 expect out "1"
 drive commit-plan-open 0 sh -c 'git add -A && git commit -qm "docs(plan): open demo"'
-drive plan-next 0 zhrn plan next
-expect out "next: zhrn plan gate p1"
-drive plan-gate 0 zhrn plan gate p1 --verdict APPROVED --mode gate --judge same-session --judge-model verify-model
-drive plan-close 0 zhrn plan close
+drive plan-next 0 zstack-cli plan next
+expect out "next: zstack-cli plan gate p1"
+drive plan-gate 0 zstack-cli plan gate p1 --verdict APPROVED --mode gate --judge same-session --judge-model verify-model
+drive plan-close 0 zstack-cli plan close
 drive plan-close-line 0 grep -q '^close: [0-9a-f]\{40\}$' "$plan"
-drive plan-status 0 zhrn plan status
+drive plan-status 0 zstack-cli plan status
 expect out "p1 done"
 
 # ── plan guard: accept the legitimate close, refuse a rewritten block line ──
-drive guard-accept 0 sh -c 'git add -A && zhrn plan guard --staged'
+drive guard-accept 0 sh -c 'git add -A && zstack-cli plan guard --staged'
 drive commit-plan-close 0 git commit -qm "docs(plan): close demo"
 perl -pi -e 's/^(p: p1 1 output,unit\t)test -f README.md$/${1}test -f AGENTS.md/' "$repo/$plan"
-drive guard-refuse 1 sh -c 'git add -A && zhrn plan guard --staged'
+drive guard-refuse 1 sh -c 'git add -A && zstack-cli plan guard --staged'
 expect err "line changed or removed"
 drive guard-hook-refuse 1 git commit -qm "docs(plan): rewrite proof"
 expect err "line changed or removed"
@@ -164,10 +164,10 @@ drive guard-restore 0 sh -c 'git reset -q && git checkout -- . && test -z "$(git
 # ── check risk ──────────────────────────────────────────────────────────────
 base=$(git -C "$repo" rev-list --max-parents=0 HEAD)
 head=$(git -C "$repo" rev-parse HEAD)
-drive check-risk 0 zhrn check risk "$base" "$head"
+drive check-risk 0 zstack-cli check risk "$base" "$head"
 expect out '"always_review_hits": ["AGENTS.md"]'
 expect out '"ci_config_touched": true'
-drive check-risk-bad-sha 2 zhrn check risk 0000000000000000000000000000000000000000 "$head"
+drive check-risk-bad-sha 2 zstack-cli check risk 0000000000000000000000000000000000000000 "$head"
 
 # ── check panel: three handwritten reviewer reports ─────────────────────────
 pa=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -180,32 +180,32 @@ done
 printf '{"reviewer":"r3","model":"m","base_sha":"%s","head_sha":"%s","tokens":100,"status":"ok","findings":[]}\n' \
   "$pa" "$pb" >"$work/reports/r3.json"
 cp "$work"/reports/*.json "$evidence/"
-drive check-panel 0 zhrn check panel --base "$pa" --head "$pb" --budget 1000 \
+drive check-panel 0 zstack-cli check panel --base "$pa" --head "$pb" --budget 1000 \
   "$work/reports/r1.json" "$work/reports/r2.json" "$work/reports/r3.json"
 expect out '"agreed": "2/3"'
 expect err "panel: ok"
-drive check-panel-sha-mismatch 0 zhrn check panel --base "$pa" --head "$head" --budget 1000 \
+drive check-panel-sha-mismatch 0 zstack-cli check panel --base "$pa" --head "$head" --budget 1000 \
   "$work/reports/r1.json" "$work/reports/r2.json"
 expect err "panel: degraded (0/2)"
 expect out '"reason": "sha mismatch"'
 
 # ── check proof ─────────────────────────────────────────────────────────────
-drive check-proof 0 zhrn check proof -t 10 -- true 'echo proof-ran'
+drive check-proof 0 zstack-cli check proof -t 10 -- true 'echo proof-ran'
 expect out "2 proof command(s) passed"
-drive check-proof-fail 1 zhrn check proof -t 10 -- true 'exit 4'
+drive check-proof-fail 1 zstack-cli check proof -t 10 -- true 'exit 4'
 expect out "FAIL (exit 4)"
 
 # ── check worktree: create read-only, prove it, remove ──────────────────────
-drive check-worktree 0 env TMPDIR="$work/tmp" zhrn check worktree "$head"
+drive check-worktree 0 env TMPDIR="$work/tmp" zstack-cli check worktree "$head"
 ro_tree=$(tail -n 1 "$cur.out")
 case $ro_tree in "$work/tmp/verify-ro."*/tree | "$work/tmp//verify-ro."*/tree) ;; *) fail "worktree path outside $work/tmp: $ro_tree" ;; esac
 drive check-worktree-readonly 1 touch "$ro_tree/probe"
 drive check-worktree-head 0 git -C "$ro_tree" rev-parse HEAD
 expect out "$head"
-drive check-worktree-remove 0 zhrn check worktree --remove "$ro_tree"
+drive check-worktree-remove 0 zstack-cli check worktree --remove "$ro_tree"
 drive check-worktree-gone 0 sh -c 'test ! -e "$1" && ! git worktree list | grep -qF "$(basename "$1")"' _ "$(dirname "$ro_tree")"
 ro_tree=
-drive check-worktree-refuse 2 zhrn check worktree --remove "$repo"
+drive check-worktree-refuse 2 zstack-cli check worktree --remove "$repo"
 
 # ── git scan / group on staged files ────────────────────────────────────────
 mkdir -p "$repo/src"
@@ -213,16 +213,16 @@ echo 'export const x = 1' >"$repo/src/a.ts"
 echo '{"name":"x"}' >"$repo/package.json"
 echo '# doc' >"$repo/docs.md"
 git -C "$repo" add src/a.ts package.json docs.md
-drive git-group 0 zhrn git group
+drive git-group 0 zstack-cli git group
 expect out "code: src/a.ts"
 expect out "deps: package.json"
 expect out "docs: docs.md"
-drive git-scan-clean 0 zhrn git scan
+drive git-scan-clean 0 zstack-cli git scan
 expect out "ok"
 key="AKIA""IOSFODNN7""EXAMPLQ"   # assembled at runtime so this file holds no key
 printf 'aws_key = "%s"\n' "$key" >"$repo/src/creds.ts"
 git -C "$repo" add src/creds.ts
-drive git-scan-hit 1 zhrn git scan
+drive git-scan-hit 1 zstack-cli git scan
 expect out "secret: src/creds.ts:1"
 reject out "$key"
 reject err "$key"
@@ -243,9 +243,9 @@ printf '{"__typename":"CheckRun","workflowName":"ci","name":"build","startedAt":
 printf '{"__typename":"StatusContext","context":"lint","startedAt":"2026-12-12T00:00:00Z","state":"PENDING"}]}\n'
 GH
 chmod +x "$work/fakegh/gh"
-drive pr-state 0 env PATH="$work/fakegh:$PATH" zhrn pr state 7
+drive pr-state 0 env PATH="$work/fakegh:$PATH" zstack-cli pr state 7
 expect out "$(printf '7\tOPEN\t1111111111111111111111111111111111111111\t1\t0\t1\t2026-12-12T00:00:00Z')"
-drive pr-state-error 1 env PATH="$work/fakegh:$PATH" zhrn pr state 7 404
+drive pr-state-error 1 env PATH="$work/fakegh:$PATH" zstack-cli pr state 7 404
 expect out "$(printf '404\tERROR\tGraphQL: Could not resolve')"
 cp "$work/fakegh/calls.log" "$evidence/gh-calls.log"
 drive pr-state-gh-args 0 grep -c '^pr view 404 --json number,state,headRefOid,statusCheckRollup,updatedAt$' "$work/fakegh/calls.log"

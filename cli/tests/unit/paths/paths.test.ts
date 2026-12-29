@@ -123,11 +123,11 @@ describe('globMatches', () => {
     for (const opener of ['!(', '@(', '?(', '+(', '*(']) {
       for (const glob of [`${opener}a|b)`, `src/${opener}a).ts`, `**${opener}a)`, `${opener}a`, `[${opener}a)`, `[]${opener}a)`, `[${opener}[.-.]`, `\\\\${opener}a)`]) {
         for (const path of ['', 'a', glob]) {
-          expect(() => globMatches(glob, path), glob).toThrow(new GlobError(glob, `uses the extended glob "${opener}", which zhrn does not support; list each path as its own glob`))
+          expect(() => globMatches(glob, path), glob).toThrow(new GlobError(glob, `uses the extended glob "${opener}", which zstack-cli does not support; list each path as its own glob`))
         }
       }
     }
-    expect(() => globMatches('src/@(a|b)', 'x')).toThrow('glob "src/@(a|b)": uses the extended glob "@(", which zhrn does not support; list each path as its own glob')
+    expect(() => globMatches('src/@(a|b)', 'x')).toThrow('glob "src/@(a|b)": uses the extended glob "@(", which zstack-cli does not support; list each path as its own glob')
   })
 
   test('an extended glob past a bracket that closes early for some character is refused', () => {

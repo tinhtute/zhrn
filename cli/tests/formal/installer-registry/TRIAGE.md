@@ -14,7 +14,7 @@
 
 registry-race: fixed (plan pilot-fixes, R2). `register` and `unregister` used to read the
 per-user registry and then rewrite all of it with no lock, outside the per-repo mutation
-lock. Two `zhrn install` runs in repos A and B could interleave: A reads [], B reads [],
+lock. Two `zstack-cli install` runs in repos A and B could interleave: A reads [], B reads [],
 A writes [A], B writes [B], and A was lost. Both now do the whole read-modify-write, the
 fold of the pre-rename registry included, while holding a lock directory beside the
 registry (`repos.lock` under the XDG config dir; acquireLock of

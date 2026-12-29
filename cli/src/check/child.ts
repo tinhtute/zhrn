@@ -1,5 +1,5 @@
-// The one child runner of `zhrn check proof` and `zhrn check formal`, on Effect's process module.
-// Nothing under src/plan may import it: Effect stays out of the latency-gated `zhrn plan` path.
+// The one child runner of `zstack-cli check proof` and `zstack-cli check formal`, on Effect's process module.
+// Nothing under src/plan may import it: Effect stays out of the latency-gated `zstack-cli plan` path.
 
 import { layer as spawner } from '@effect/platform-bun/BunChildProcessSpawner'
 import * as Effect from 'effect/Effect'
@@ -36,8 +36,8 @@ export async function runChild(argv: string[], timeoutSec: number): Promise<Run>
       // the group is already gone
     }
   }
-  // An interrupt of zhrn itself is forwarded, or the group would outlive it. The handlers
-  // are set before the spawn: a signal in between would kill zhrn alone.
+  // An interrupt of zstack-cli itself is forwarded, or the group would outlive it. The handlers
+  // are set before the spawn: a signal in between would kill zstack-cli alone.
   const forward = (signal: NodeJS.Signals) => {
     killGroup(signal)
     process.exit(128 + constants.signals[signal])
@@ -45,7 +45,7 @@ export async function runChild(argv: string[], timeoutSec: number): Promise<Run>
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
   for (const signal of signals) process.on(signal, forward)
   // An unref'd child that closed its output leaves nothing for Bun to wait on: without this,
-  // zhrn would exit 0 before the child does, and print no result.
+  // zstack-cli would exit 0 before the child does, and print no result.
   const alive = setInterval(() => {}, 2 ** 30)
   const program = Effect.gen(function* () {
     // The shell puts both streams on one pipe before argv starts: merging two pipes here loses their order.

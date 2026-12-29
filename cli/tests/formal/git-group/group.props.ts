@@ -1,4 +1,4 @@
-// fast-check properties of `zhrn git group` (cli/src/git/group.ts groupLines/kindOf),
+// fast-check properties of `zstack-cli git group` (cli/src/git/group.ts groupLines/kindOf),
 // written against the module so the pass check runs them on the real file and the
 // broken check on a mutant of it. Coverage: property, sampled, real code.
 

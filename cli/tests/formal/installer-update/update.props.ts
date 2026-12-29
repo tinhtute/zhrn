@@ -1,4 +1,4 @@
-// fast-check properties of `zhrn update` (cli/src/installer/update.ts) after the real
+// fast-check properties of `zstack-cli update` (cli/src/installer/update.ts) after the real
 // install, on throwaway repositories (git and not): update right after install changes
 // nothing but the install time, and a hand-edited AGENTS.md block is refused with nothing
 // written. Coverage: property, sampled, real code and real file system.

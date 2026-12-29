@@ -1,4 +1,4 @@
-// The git reader for `zhrn plan`: one long-running `git cat-file --batch-command` answers every
+// The git reader for `zstack-cli plan`: one long-running `git cat-file --batch-command` answers every
 // blob and revision read, so git itself is the only code that knows the repository's layout.
 //
 // `null` means git answered that there is no such blob or revision. Every failure of the git
@@ -106,7 +106,7 @@ class CatFile {
     const { done, value } = await reader.read().finally(() => reader.releaseLock())
     if (!done) return Buffer.from(value.buffer, value.byteOffset, value.byteLength)
     const code = await this.proc.exited
-    if (code === USAGE_EXIT) throw new Error('zhrn plan needs git 2.36 or newer (git cat-file --batch-command); the git on PATH is older')
+    if (code === USAGE_EXIT) throw new Error('zstack-cli plan needs git 2.36 or newer (git cat-file --batch-command); the git on PATH is older')
     throw new Error('git cat-file failed (' + (this.proc.signalCode ?? 'exit ' + code) + '): ' + (await new Response(this.proc.stderr).text()).trim())
   }
 }

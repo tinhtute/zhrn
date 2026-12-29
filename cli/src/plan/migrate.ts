@@ -1,4 +1,4 @@
-// `zhrn plan migrate`: the one reader of the old five-section plan shape (R12, Q12).
+// `zstack-cli plan migrate`: the one reader of the old five-section plan shape (R12, Q12).
 //
 // It builds the state block from the old body and puts it in front of the
 // original text, so the migrated file is serializeBlock(block) + original and
@@ -143,7 +143,7 @@ function entryProofs(subs: string[]): string[] {
 }
 
 /**
- * The lane an old plan names in its frontmatter, or above its first section without a closed one; null when none; one zhrn does not know counts as high-risk.
+ * The lane an old plan names in its frontmatter, or above its first section without a closed one; null when none; one zstack-cli does not know counts as high-risk.
  * Read more loosely than migrate reads a header (case, quotes, comments, CRLF): the highest counts.
  */
 export function oldLane(text: string): Lane | null {
@@ -156,7 +156,7 @@ export function oldLane(text: string): Lane | null {
 /** A block over old text may raise its lane, never lower it. */
 export const lowersLane = (text: string, lane: Lane): boolean => LANES.indexOf(lane) < LANES.indexOf(oldLane(text) ?? 'tiny')
 
-/** The old text holds no phase and no verdict, in any spelling, and body keeps its decision and blocked entries whole: `zhrn plan new` may write the block over it. */
+/** The old text holds no phase and no verdict, in any spelling, and body keeps its decision and blocked entries whole: `zstack-cli plan new` may write the block over it. */
 export function noHistory(text: string, body: string): boolean {
   if (/phase_slug|verdict\W*[:|]/i.test(text) || readOld(text).entries.length > 0) return false
   // An entry runs to the next line at the left edge. A Goal line that only speaks of a decision is no entry.

@@ -1,4 +1,4 @@
-// `zhrn check formal`: runs one checker command and classifies its result as one of
+// `zstack-cli check formal`: runs one checker command and classifies its result as one of
 // five outcomes, each with its own exit code (R6). Generic: no tool's exit codes are
 // built in. Checkers share exit codes between a counterexample and a broken setup
 // (`bun test` exits 1 for a failing property and for a file that does not parse), so
@@ -16,7 +16,7 @@ export { DEFAULT_FORMAL_TIMEOUT, parseFormalArgs, type FormalArgs }
 
 export const FORMAL_HELP = `Run one model or property checker and classify its result.
 
-Usage: zhrn check formal [--expect pass|violation] [-t SECONDS]
+Usage: zstack-cli check formal [--expect pass|violation] [-t SECONDS]
                          [--violation-exit N] [--violation-match REGEX]
                          [--source PATH... --synced SHA256] -- <cmd> [args...]
 
@@ -52,7 +52,7 @@ Exit codes: 0 pass (or the expected outcome); 1 not the expected outcome;
 `
 
 const USAGE =
-  'usage: zhrn check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] [--source path... --synced sha256] -- cmd [args...]\n'
+  'usage: zstack-cli check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] [--source path... --synced sha256] -- cmd [args...]\n'
 
 export type Outcome = 'pass' | 'violation' | 'inconclusive' | 'tool missing' | 'spec error'
 export const OUTCOME_EXIT: Record<Outcome, number> = {
@@ -112,7 +112,7 @@ function ended(run: Run, timeout: number): string {
   return run.signal !== null ? `killed by ${run.signal}` : `exit ${run.code}`
 }
 
-/** `zhrn check formal <argv>`; resolves the exit code. */
+/** `zstack-cli check formal <argv>`; resolves the exit code. */
 export async function runFormal(argv: string[]): Promise<number> {
   const parsed = parseFormalArgs(argv)
   if (parsed === null) {

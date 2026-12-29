@@ -15,9 +15,9 @@ Loaded by [check-durable.md](check-durable.md) step 8.
   - judged_sha: <full SHA of the commit the judge reviewed>
 ```
 
-Every Validation entry must include timestamp, stable phase slug, exact command/result and concise output, plus every field above. The entry is the evidence a person reads; the commit-time guard never reads it. It judges the block: the `v:` line `zhrn plan gate` writes and the phase's current `p:` proof set, so keep the two in step. (Only `zhrn plan migrate` reads entries, to build `v:` lines for an older plan; there the first line must carry `verdict: <VERDICT>`.) What the guard holds an approvable `v:` line to:
+Every Validation entry must include timestamp, stable phase slug, exact command/result and concise output, plus every field above. The entry is the evidence a person reads; the commit-time guard never reads it. It judges the block: the `v:` line `zstack-cli plan gate` writes and the phase's current `p:` proof set, so keep the two in step. (Only `zstack-cli plan migrate` reads entries, to build `v:` lines for an older plan; there the first line must carry `verdict: <VERDICT>`.) What the guard holds an approvable `v:` line to:
 
-- The phase's proof set lists every class the lane requires (`--classes` of `zhrn plan new` or `amend`); a missing class is refused by name.
+- The phase's proof set lists every class the lane requires (`--classes` of `zstack-cli plan new` or `amend`); a missing class is refused by name.
 - When the range's changed paths match a domain of `.monows/proof-policy.json` at the base, the gated phase's proof set also lists that domain's class (`property`, `model` or `proof`; [check.md](check.md) § Lane Matrix); a missing class is rejected as `POLICY:`. The domain's `checks` run again under `--range`, in CI, whether the set holds them or not; run them before the gate, since a commit only names them.
 - Every proof of the set re-runs and exits 0. Cite the same commands in the entry, each a sub-bullet that starts with the bare command in single backticks.
 - On a plan with a run contract, each acceptance command of the Goal is, character for character, a proof in the current set of some phase, and the Goal is the one last confirmed.

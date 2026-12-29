@@ -1,4 +1,4 @@
-// fast-check properties of `zhrn plan migrate` (cli/src/plan/migrate.ts planMigration),
+// fast-check properties of `zstack-cli plan migrate` (cli/src/plan/migrate.ts planMigration),
 // written against the module so the pass check runs them on the real file and the broken
 // check on a mutant of it. Coverage: property, sampled, real code.
 

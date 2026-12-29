@@ -1,18 +1,18 @@
 # plan baseline
 
 ## Sub-features
-- `zhrn plan baseline [--plan <slug>] [-- <cmd>...]`: runs each command at HEAD and appends `- <UTC> — <phase> — decision — baseline: <sha> <cmd> rc=<n>` to the plan's `## Log`.
+- `zstack-cli plan baseline [--plan <slug>] [-- <cmd>...]`: runs each command at HEAD and appends `- <UTC> — <phase> — decision — baseline: <sha> <cmd> rc=<n>` to the plan's `## Log`.
 - Without `-- <cmd>`, it runs the `## Gate Commands` bash block of `AGENTS.md`.
 - `--list`: prints those commands without running them.
 
 ## How to get to it (user POV)
-Before a phase changes code, the work stage (`work-full.md`) records which gates already pass or fail at the base. `zhrn plan base` later derives the block `base:` from these lines.
+Before a phase changes code, the work stage (`work-full.md`) records which gates already pass or fail at the base. `zstack-cli plan base` later derives the block `base:` from these lines.
 
-## Driving it with zhrn
+## Driving it with zstack-cli
 ```bash
-zhrn plan baseline --plan demo              # rc 2; stderr "baseline: no gate commands found" (the installed AGENTS.md has none)
+zstack-cli plan baseline --plan demo              # rc 2; stderr "baseline: no gate commands found" (the installed AGENTS.md has none)
 printf '\n## Log\n' >> .monows/plans/active/demo.md
-zhrn plan baseline --plan demo -- true 'exit 3'   # rc 0; stderr "🧪 baseline: exit 3" / "   rc=3"
+zstack-cli plan baseline --plan demo -- true 'exit 3'   # rc 0; stderr "🧪 baseline: exit 3" / "   rc=3"
 grep -c 'decision — baseline: [0-9a-f]\{40\} exit 3 rc=3$' .monows/plans/active/demo.md   # "1"
 ```
 

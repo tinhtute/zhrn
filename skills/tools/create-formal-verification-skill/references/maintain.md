@@ -2,7 +2,7 @@
 Keep a domain's checks true to its code. The pass itself is read-only; an edit needs the same OK per repository as `create`, and goes on a branch.
 
 ## Pass
-1. **Records.** Compare the globs and commands in the policy entry, the rule file and the verify skill. The policy entry is the one `zhrn` enforces.
+1. **Records.** Compare the globs and commands in the policy entry, the rule file and the verify skill. The policy entry is the one `zstack-cli` enforces.
 2. **Scope.** List files added, moved or deleted under the area since the verify skill last changed. Each new file matches a glob, or the verify skill says why it needs none.
 3. **Run.** Run every command. Each broken variant is still refused as a violation, not as a crash.
 4. **Break it.** In a scratch copy, break one promise in the source and run the pass check. Pick a different promise from the last audit.

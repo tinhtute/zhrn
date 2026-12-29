@@ -10,11 +10,11 @@ const repoRoot = resolve(import.meta.dir, '..', '..')
 const cli = join(repoRoot, 'src', 'cli.ts')
 
 function fixtureRoot(): string {
-  return tempDir('zhrn-ts-lifecycle-')
+  return tempDir('zstack-cli-ts-lifecycle-')
 }
 
 function configHome(): string {
-  return tempDir('zhrn-ts-config-')
+  return tempDir('zstack-cli-ts-config-')
 }
 
 function run(args: string[], config: string) {

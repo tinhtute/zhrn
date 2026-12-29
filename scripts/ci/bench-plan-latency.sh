@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Latency harness for zhrn plan verbs (plan zhrn-plan-state, requirement R4).
+# Latency harness for zstack-cli plan verbs (plan zhrn-plan-state, requirement R4).
 #
 # Measures per-command p95 against the p95 of a Bun hello-world binary built and
 # run on the same host, at the 17 KB and 100 KB replay plans reconstructed from
-# cli/tests/fixtures/plan-corpus/ (no git history, no zhrn on PATH needed).
+# cli/tests/fixtures/plan-corpus/ (no git history, no zstack-cli on PATH needed).
 #
 # Usage:
 #   bash scripts/ci/bench-plan-latency.sh --report [-- CMD ARG...]
@@ -43,14 +43,14 @@
 # Percentiles by nearest rank: value at rank ceil(p/100 * n) of the sorted
 # samples; 20 is the smallest n whose p95 rank is below n, so fewer samples
 # would report the maximum as p95. Writing commands get a fresh copy of the
-# plan before each sample, outside the timed window. hello and zhrn are built
+# plan before each sample, outside the timed window. hello and zstack-cli are built
 # with the release flags, read from cli/scripts/release.ts (release_flags); the
 # target is this host's own, so an x64 Linux host does not time the baseline
 # build a release ships.
 set -euo pipefail
 export LC_ALL=C
 
-# ---- zhrn plan verbs timed by --gate (and by --report once 'plan' exists) ----
+# ---- zstack-cli plan verbs timed by --gate (and by --report once 'plan' exists) ----
 # One entry per verb: "label|source|args", args split on spaces. Each call runs
 # in a scratch git repository (one per plan size) holding the plan at
 # .monows/plans/active/bench.md; every verb shares that file, so the source is
@@ -371,21 +371,21 @@ unset ZHRN_DEFAULT_BRANCH
 command -v bun >/dev/null || { echo "bun not found on PATH" >&2; exit 2; }
 command -v perl >/dev/null || { echo "perl not found on PATH" >&2; exit 2; }
 
-# Build hello and zhrn with the release flags.
+# Build hello and zstack-cli with the release flags.
 load_flags || exit 2
 printf 'console.log("hello")\n' >"$T/hello.ts"
 BUILD_MODE="${FLAGS[*]}"
 (cd "$T" && bench_build "$T/hello.ts" "$T/hello" >"$T/build.log" 2>&1) || { cat "$T/build.log" >&2; exit 2; }
 PLAN_OK=0
 if [ "$MODE" != before ]; then
-  (cd "$T" && bench_build "$ROOT/cli/src/cli.ts" "$T/zhrn" >"$T/build.log" 2>&1) || { cat "$T/build.log" >&2; exit 2; }
-  ZHRN=$T/zhrn
-  # zhrn plan exists when 'zhrn plan' is not rejected as an unknown command.
+  (cd "$T" && bench_build "$ROOT/cli/src/cli.ts" "$T/zstack-cli" >"$T/build.log" 2>&1) || { cat "$T/build.log" >&2; exit 2; }
+  ZHRN=$T/zstack-cli
+  # zstack-cli plan exists when 'zstack-cli plan' is not rejected as an unknown command.
   PLAN_OK=1
   plan_probe=$("$ZHRN" plan --help 2>&1 || true)
   case "$plan_probe" in *"unknown command 'plan'"*) PLAN_OK=0 ;; esac
   if [ "$MODE" = gate ] && [ "$PLAN_OK" = 0 ]; then
-    echo "zhrn plan not available: build from cli/ after phase block-verbs" >&2
+    echo "zstack-cli plan not available: build from cli/ after phase block-verbs" >&2
     exit 1
   fi
 fi
@@ -520,7 +520,7 @@ WS_LABEL="write-script start"
 if [ "$MODE" = before ]; then
   add_slot "$WS_LABEL" 1 -reopened bash "$WSCRIPT" start "{phase}" "{plan}"
 else
-  add_slot "zhrn --version" 0 "" "$ZHRN" --version
+  add_slot "zstack-cli --version" 0 "" "$ZHRN" --version
   add_slot "proof floor" 0 "" sh -c "$BENCH_PROOF"
 fi
 if [ "$PLAN_OK" = 1 ]; then
@@ -541,7 +541,7 @@ run_timer "$T/slots.tsv" "$WARMUP" "$SAMPLES" >"$T/results.tsv"
 
 # Table.
 {
-  echo "### zhrn plan latency ($MODE)"
+  echo "### zstack-cli plan latency ($MODE)"
   echo
   echo "Host: $(uname -srm); Bun $(bun --version); builds: bun build $BUILD_MODE; $SAMPLES samples per row after $WARMUP warm-up rounds, round-robin with the 17KB/100KB order swapped every round, p95 by nearest rank."
   echo "Plans: 17KB = split-monoclaudian last snapshot ($(bytes "$PLAN_17") B), 100KB = post-cutover-hardening last snapshot ($(bytes "$PLAN_100") B)."
@@ -559,7 +559,7 @@ run_timer "$T/slots.tsv" "$WARMUP" "$SAMPLES" >"$T/results.tsv"
     END { for (i = 1; i <= NR; i++) { split(r[i], f, "\t"); printf "| %s | %s | %.2f | %.2f | %+.2f | %d |\n", f[1], f[2], f[4], f[5], f[5] - h[f[2]], f[6] } }' "$T/results.tsv"
   echo
   if [ "$MODE" != before ] && [ "$PLAN_OK" = 0 ]; then
-    echo "zhrn plan not available yet (this build rejects 'plan' as an unknown command): only hello and zhrn --version are timed."
+    echo "zstack-cli plan not available yet (this build rejects 'plan' as an unknown command): only hello and zstack-cli --version are timed."
   fi
 } >"$T/table.md"
 
@@ -601,7 +601,7 @@ if [ "$MODE" = before ]; then
   cat "$T/table.md" >&2
   ws_blob=$(git hash-object "$WSCRIPT")
   host=$(uname -sm); bunv=$(bun --version); bashv=$(bash -c 'echo "$BASH_VERSION"'); day=$(date -u +%Y-%m-%d)
-  echo "# latency-before.tsv: p95 of one call of the work stage's write script (removed at cutover), the before row for the zhrn plan verbs; hello is the Bun floor timed in the same loop."
+  echo "# latency-before.tsv: p95 of one call of the work stage's write script (removed at cutover), the before row for the zstack-cli plan verbs; hello is the Bun floor timed in the same loop."
   echo "# write script: git blob $ws_blob (find it: git log --all --find-object=$ws_blob; it lives under skills/stages/work/scripts/ until cutover)."
   echo "# regenerate: git cat-file -p $ws_blob >ws.sh && bash scripts/ci/bench-plan-latency.sh --before ws.sh >lb.tmp && mv lb.tmp cli/tests/fixtures/plan-corpus/latency-before.tsv"
   echo "# method: one sample = one fork/exec of 'bash SCRIPT start <last phase> <plan>' timed by one perl process (Time::HiRes), stdio on /dev/null, a fresh copy of the plan (last phase reopened as planned) written before each sample outside the timed window; slots round-robin with the 17KB/100KB order swapped every round; $WARMUP warm-up rounds dropped; p50/p95 by nearest rank; build: bun build $BUILD_MODE for hello."

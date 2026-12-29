@@ -4,9 +4,9 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { groupLines, hasSource, kindOf } from '../../../src/git/group'
 import { CLI, replayEnv } from '../check/replay'
-import { git, goldens, replay, withSandbox, zhrn } from './golden'
+import { git, goldens, replay, withSandbox, zstackCli } from './golden'
 
-// Golden parity for `zhrn git scan` and `zhrn git group` against the scan/group
+// Golden parity for `zstack-cli git scan` and `zstack-cli git group` against the scan/group
 // goldens in cli/tests/fixtures/git, byte for byte (stdout, stderr, rc).
 // Named differences, and the only ones:
 //   1. scan: a hit or risky file whose path holds a space (or a glob character) prints
@@ -20,7 +20,7 @@ import { git, goldens, replay, withSandbox, zhrn } from './golden'
 //   5. scan: a secret grep that cannot run exits 3 (the shell printed ok).
 // Paths are bytes on both sides: a name that is not valid UTF-8 is scanned and printed
 // unchanged, and output larger than a pipe buffer arrives whole; a reader that closes
-// early ends zhrn with 141 and no error text.
+// early ends zstack-cli with 141 and no error text.
 // The extra cases' expected strings were checked against the shell originals once.
 
 const cases = goldens('git')
@@ -34,10 +34,10 @@ function subOf(name: string): string[] {
 const KEY = `AKIA${'A'.repeat(16)}`
 
 function run(repo: string, ...args: string[]) {
-  return zhrn(args, repo, replayEnv())
+  return zstackCli(args, repo, replayEnv())
 }
 
-describe('zhrn git: golden parity', () => {
+describe('zstack-cli git: golden parity', () => {
   test('the six git goldens are present', () => {
     expect(cases.map((c) => c.name)).toEqual([
       'group-staged-hit', 'group-staged-miss', 'group-staged-usage',
@@ -55,7 +55,7 @@ describe('zhrn git: golden parity', () => {
   }
 })
 
-describe('zhrn git scan', () => {
+describe('zstack-cli git scan', () => {
   test('a staged .env.example is not a risky file, a staged .env is', () => {
     withSandbox((_tmp, repo) => {
       git(repo, 'init', '-q')
@@ -127,14 +127,14 @@ function stageBytes(repo: string, path: Buffer, content: string): void {
   expect(spawnSync('git', ['update-index', '--add', '-z', '--index-info'], { cwd: repo, env: replayEnv(), input: line }).status).toBe(0)
 }
 
-/** zhrn's stdout as raw bytes, with git's core.quotepath set to `quote`. */
+/** zstack-cli's stdout as raw bytes, with git's core.quotepath set to `quote`. */
 function rawRun(repo: string, quote: boolean, ...args: string[]): { stdout: Buffer; rc: number | null } {
   const env = { ...replayEnv(), GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.quotepath', GIT_CONFIG_VALUE_0: String(quote) }
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env })
   return { stdout: r.stdout, rc: r.status }
 }
 
-/** git init plus 4000 staged code paths, over 200 KB of `zhrn git group` output; returns the names. */
+/** git init plus 4000 staged code paths, over 200 KB of `zstack-cli git group` output; returns the names. */
 function stageMany(repo: string): string[] {
   git(repo, 'init', '-q')
   const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, env: replayEnv(), input: 'x\n', encoding: 'utf8' }).stdout.trim()
@@ -146,7 +146,7 @@ function stageMany(repo: string): string[] {
 
 const BAD = Buffer.from([0x62, 0x61, 0x64, 0xff, 0x6e, 0x2e, 0x74, 0x78, 0x74]) // "bad\xffn.txt", not UTF-8
 
-describe('zhrn git: paths are bytes', () => {
+describe('zstack-cli git: paths are bytes', () => {
   test('scan finds a secret in a file whose name is not valid UTF-8, quoted or raw', () => {
     withSandbox((_tmp, repo) => {
       git(repo, 'init', '-q')
@@ -212,13 +212,13 @@ describe('zhrn git: paths are bytes', () => {
       const names = stageMany(repo)
       const want = names.map((n) => `code: ${n}\n`).join('')
       expect(want.length).toBeGreaterThan(200_000)
-      // A slow reader: the pipe fills while zhrn is about to exit.
+      // A slow reader: the pipe fills while zstack-cli is about to exit.
       const r = spawnSync('bash', ['-c', `"${process.execPath}" "${CLI}" git group | (sleep 1; cat); echo "rc=\${PIPESTATUS[0]}"`], { cwd: repo, env: replayEnv(), encoding: 'utf8', maxBuffer: 1 << 26 })
       expect(r.stdout).toBe(`${want}rc=0\n`)
     })
   }, 30000)
 
-  test('a reader that closes early ends zhrn quietly with 141, as SIGPIPE ended the shell', () => {
+  test('a reader that closes early ends zstack-cli quietly with 141, as SIGPIPE ended the shell', () => {
     withSandbox((_tmp, repo) => {
       stageMany(repo)
       const r = spawnSync('bash', ['-c', `"${process.execPath}" "${CLI}" git group | head -1 >/dev/null; echo "rc=\${PIPESTATUS[0]}"`], { cwd: repo, env: replayEnv(), encoding: 'utf8' })
@@ -227,7 +227,7 @@ describe('zhrn git: paths are bytes', () => {
   }, 30000)
 })
 
-describe('zhrn git group', () => {
+describe('zstack-cli git group', () => {
   test('a co-located test is code, an orphan test is test', () => {
     withSandbox((_tmp, repo) => {
       git(repo, 'init', '-q')
@@ -274,21 +274,21 @@ describe('zhrn git group', () => {
   })
 })
 
-describe('zhrn git: dispatch', () => {
+describe('zstack-cli git: dispatch', () => {
   test('--help prints usage, exit 0; no or unknown subcommand prints usage, exit 2', () => {
     withSandbox((tmp) => {
       const env = replayEnv()
       for (const flag of ['--help', '-h']) {
-        const got = zhrn(['git', flag], tmp, env)
+        const got = zstackCli(['git', flag], tmp, env)
         expect(got.rc).toBe(0)
-        expect(got.stdout).toContain('zhrn git <subcommand> [flags]')
+        expect(got.stdout).toContain('zstack-cli git <subcommand> [flags]')
       }
-      const none = zhrn(['git'], tmp, env)
+      const none = zstackCli(['git'], tmp, env)
       expect(none.rc).toBe(2)
-      expect(none.stderr).toContain('zhrn git <subcommand> [flags]')
-      const bad = zhrn(['git', 'nope'], tmp, env)
+      expect(none.stderr).toContain('zstack-cli git <subcommand> [flags]')
+      const bad = zstackCli(['git', 'nope'], tmp, env)
       expect(bad.rc).toBe(2)
-      expect(bad.stderr).toStartWith('error: Unknown subcommand "nope" for "zhrn git"\nusage: zhrn git <subcommand>')
+      expect(bad.stderr).toStartWith('error: Unknown subcommand "nope" for "zstack-cli git"\nusage: zstack-cli git <subcommand>')
     })
   })
 })

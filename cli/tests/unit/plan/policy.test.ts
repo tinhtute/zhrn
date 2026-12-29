@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { runGuard } from '../../../src/plan/guard'
 import { coveredDomains, lackedClasses, matchedDomains, parseProofPolicy, POLICY_FILE, policyLosses, type PolicyDomain } from '../../../src/plan/policy'
 
-const PASS = 'zhrn check formal --expect pass -- bun a.fc.ts'
-const VIOLATION = 'zhrn check formal --expect violation --violation-exit 10 -- bun a_broken.fc.ts'
+const PASS = 'zstack-cli check formal --expect pass -- bun a.fc.ts'
+const VIOLATION = 'zstack-cli check formal --expect violation --violation-exit 10 -- bun a_broken.fc.ts'
 const CORE: PolicyDomain = { name: 'core', globs: ['src/**'], class: 'property', checks: [PASS, VIOLATION] }
 const text = (...domains: unknown[]): string => JSON.stringify({ version: 2, domains })
 const V1 = '{"version":1,"rules":[{"glob":"src/**","class":"model"}]}'
@@ -37,10 +37,10 @@ describe('R1: the version 2 record', () => {
     ['a glob the matcher refuses', text({ ...CORE, globs: ['[[=a=]]'] }), 'domains[0]: glob [[=a=]]: '],
     ['an unknown class', text({ ...CORE, class: 'modle' }), 'domains[0]: class modle is not one of'],
     ['no check', text({ ...CORE, checks: [] }), 'domains[0]: checks is not a list'],
-    ['no --expect pass', text({ ...CORE, checks: [VIOLATION] }), 'domains[0]: checks lacks a zhrn check formal --expect pass command'],
-    ['no --expect violation', text({ ...CORE, checks: [PASS] }), 'domains[0]: checks lacks a zhrn check formal --expect violation command'],
-    ['a violation check with no declared signal', text({ ...CORE, checks: [PASS, 'zhrn check formal --expect violation -- x'] }), 'domains[0]: checks lacks a zhrn check formal --expect violation command'],
-    ['a wrapper whose exit status is thrown away', text({ ...CORE, checks: [PASS + ' || true', VIOLATION] }), 'domains[0]: checks lacks a zhrn check formal --expect pass command'],
+    ['no --expect pass', text({ ...CORE, checks: [VIOLATION] }), 'domains[0]: checks lacks a zstack-cli check formal --expect pass command'],
+    ['no --expect violation', text({ ...CORE, checks: [PASS] }), 'domains[0]: checks lacks a zstack-cli check formal --expect violation command'],
+    ['a violation check with no declared signal', text({ ...CORE, checks: [PASS, 'zstack-cli check formal --expect violation -- x'] }), 'domains[0]: checks lacks a zstack-cli check formal --expect violation command'],
+    ['a wrapper whose exit status is thrown away', text({ ...CORE, checks: [PASS + ' || true', VIOLATION] }), 'domains[0]: checks lacks a zstack-cli check formal --expect pass command'],
     ['a check no p line can hold', text({ ...CORE, checks: [PASS + '\n', VIOLATION] }), 'domains[0]: check '],
   ])('%s is refused', (_name, policy, why) => {
     const parsed = parseProofPolicy(policy)
@@ -76,7 +76,7 @@ describe('matching, demand and losses', () => {
   })
 
   test('policyLosses: a new digest is no loss; another source, a dropped source, a dropped digest or a changed command is', () => {
-    const wrap = (options: string, cmd = 'true'): string => 'zhrn check formal' + options + ' --expect pass -- ' + cmd
+    const wrap = (options: string, cmd = 'true'): string => 'zstack-cli check formal' + options + ' --expect pass -- ' + cmd
     const digest = (c: string): string => ' --synced ' + c.repeat(64)
     const lost = (old: string, now: string): boolean => policyLosses([{ ...CORE, checks: [old, VIOLATION] }], [{ ...CORE, checks: [now, VIOLATION] }]).length > 0
     expect(lost(wrap(' --source a.ts' + digest('1')), wrap(' --source a.ts' + digest('2')))).toBe(false)
@@ -115,7 +115,7 @@ describe('R2: a version 1 file', () => {
    * and runs the guard, over the committed change with `range` (without the checks: covered.test.ts). `owner` adds a plan with that owner decision line.
    */
   function staged(base: string | null): (next: string | null, change?: Change) => Promise<{ code: number; err: string }> {
-    const dir = mkdtempSync(join(tmpdir(), 'zhrn-policy-'))
+    const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-policy-'))
     dirs.push(dir)
     const env = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
     const git = (...args: string[]): string => {
@@ -173,7 +173,7 @@ describe('R2: a version 1 file', () => {
       const bare = await staged(V1)(next, { range })
       expect(bare.code).toBe(1)
       expect(bare.err).toStartWith('refused: ' + POLICY_FILE + ': POLICY WEAKEN: removes the version 1 rules without an owner decision line "' + approval + '"')
-      expect(bare.err).toContain('; next: write them as version 2 domains in ' + POLICY_FILE + ', or the owner runs zhrn plan log <phase> decision "owner <date>: ' + approval + '"')
+      expect(bare.err).toContain('; next: write them as version 2 domains in ' + POLICY_FILE + ', or the owner runs zstack-cli plan log <phase> decision "owner <date>: ' + approval + '"')
       expect((await staged(V1)(next, { range, owner: 'approve removing core from ' + POLICY_FILE })).code).toBe(1)
       expect(await staged(V1)(next, { range, owner: approval })).toEqual({ code: 0, err: '' })
     })

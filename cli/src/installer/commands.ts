@@ -1,4 +1,4 @@
-// `zhrn install|update|uninstall`: each resolves the exit code, 1 with one `error:` line when it fails.
+// `zstack-cli install|update|uninstall`: each resolves the exit code, 1 with one `error:` line when it fails.
 
 import { spawnSync } from 'node:child_process'
 import { ERR_DRIFT, runCheck } from './check'

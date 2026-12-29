@@ -48,7 +48,7 @@ type Outcome = { kind: 'ok' | 'reported' | 'failed'; before: string; after: stri
 
 /** Runs ops on a fresh root holding `files` (bytes "0"); the tree before and after, and how it ended. */
 function run(m: PlanModule, files: string[], ops: Operation[], withDirs: boolean): Outcome {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-tx-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-tx-'))
   try {
     for (const f of files) {
       mkdirSync(dirname(join(root, f)), { recursive: true })

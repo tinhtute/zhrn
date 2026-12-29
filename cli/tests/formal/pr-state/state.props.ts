@@ -1,4 +1,4 @@
-// fast-check properties of `zhrn pr state` (cli/src/pr/state.ts): the check rollup,
+// fast-check properties of `zstack-cli pr state` (cli/src/pr/state.ts): the check rollup,
 // jq's value order and the printed row, written against the module so the pass check
 // runs them on the real file and the broken check on a mutant of it.
 // Coverage: property, sampled, real code (gh is never run; rows are built from payloads).

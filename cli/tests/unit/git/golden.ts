@@ -1,4 +1,4 @@
-// Golden replay for the `zhrn git` and `zhrn pr` families (cli/tests/fixtures/{git,pr}),
+// Golden replay for the `zstack-cli git` and `zstack-cli pr` families (cli/tests/fixtures/{git,pr}),
 // per cli/tests/fixtures/check/MANIFEST.md § Replay contract.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
@@ -29,14 +29,14 @@ export function goldens(family: 'git' | 'pr'): Golden[] {
     .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Golden)
 }
 
-export function zhrn(args: string[], cwd: string, env: Record<string, string>) {
+export function zstackCli(args: string[], cwd: string, env: Record<string, string>) {
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: 'utf8' })
   return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
 }
 
 /** A fresh `<TMP>` with an empty `<TMP>/repo`; removed after `fn`. */
 export function withSandbox<T>(fn: (tmp: string, repo: string) => T): T {
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-stage-')))
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zstack-cli-stage-')))
   const repo = join(tmp, 'repo')
   mkdirSync(repo)
   try {
@@ -46,7 +46,7 @@ export function withSandbox<T>(fn: (tmp: string, repo: string) => T): T {
   }
 }
 
-/** Replay one golden through `zhrn <subcommand...>`; stdout/stderr come back with the sandbox as `<TMP>`. */
+/** Replay one golden through `zstack-cli <subcommand...>`; stdout/stderr come back with the sandbox as `<TMP>`. */
 export function replay(family: 'git' | 'pr', c: Golden, subcommand: string[]) {
   return withSandbox((tmp, repo) => {
     const famDir = join(FIXTURE_ROOT, family)
@@ -57,7 +57,7 @@ export function replay(family: 'git' | 'pr', c: Golden, subcommand: string[]) {
       const r = spawnSync('bash', [join(famDir, c.recipe)], { cwd: tmp, env: { ...env, REPO: repo }, encoding: 'utf8' })
       if (r.status !== 0) throw new Error(`recipe ${c.recipe} failed: ${r.stderr}`)
     }
-    const got = zhrn([...subcommand, ...c.argv], c.cwd === 'repo' ? repo : tmp, env)
+    const got = zstackCli([...subcommand, ...c.argv], c.cwd === 'repo' ? repo : tmp, env)
     return { ...got, stdout: got.stdout.replaceAll(tmp, '<TMP>'), stderr: got.stderr.replaceAll(tmp, '<TMP>') }
   })
 }

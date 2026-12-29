@@ -19,5 +19,5 @@ sends SIGKILL to the group 3 s after the SIGTERM (KILL_GRACE_MS). Not a property
 ends a checker that ignores SIGTERM" and proof.test.ts "-t ends a command that ignores SIGTERM".
 The repro against e933d35f, from cli/:
 
-    bun build src/cli.ts --outfile /tmp/zhrn-dev --target bun >/dev/null
-    time /tmp/zhrn-dev check formal -t 1 -- sh -c 'trap "" TERM; sleep 6'   # before the fix: after 6 s, rc 20 (never with `sleep infinity`); now after about 4 s
+    bun build src/cli.ts --outfile /tmp/zstack-cli-dev --target bun >/dev/null
+    time /tmp/zstack-cli-dev check formal -t 1 -- sh -c 'trap "" TERM; sleep 6'   # before the fix: after 6 s, rc 20 (never with `sleep infinity`); now after about 4 s

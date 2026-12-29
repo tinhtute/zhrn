@@ -13,17 +13,17 @@
 #                                 per-plan transition counts (pinned below), and
 #                                 stats.tsv (totals, and the three replayed plans'
 #                                 rows against their last snapshot)
-#   bench-plan.sh --check effort  R2: one zhrn call per transition on a migrated replay plan,
+#   bench-plan.sh --check effort  R2: one zstack-cli call per transition on a migrated replay plan,
 #                                 each call at most 200 bytes of argv, diff bytes per writing
-#                                 transition reported (not gated); builds zhrn from cli/ (needs
-#                                 bun and git) or uses $ZHRN; exits 2 when zhrn has no plan verbs
-#   bench-plan.sh --check tokens  R3: what zhrn prints per transition (next output plus any
+#                                 transition reported (not gated); builds zstack-cli from cli/ (needs
+#                                 bun and git) or uses $ZHRN; exits 2 when zstack-cli has no plan verbs
+#   bench-plan.sh --check tokens  R3: what zstack-cli prints per transition (next output plus any
 #                                 refusal) is at most 40 tokens, ceil(bytes/4), same rule as
 #                                 tokens_read; exits 2 like --check effort
 #   bench-plan.sh --report        before table, then the after columns (writes, argv, diff,
-#                                 tokens, wall_ms of one zhrn call) and the latency-before.tsv
+#                                 tokens, wall_ms of one zstack-cli call) and the latency-before.tsv
 #                                 rows beside bench-plan-latency.sh --report's after rows; the
-#                                 after part says "needs zhrn plan" and exits 0 until zhrn
+#                                 after part says "needs zstack-cli plan" and exits 0 until zstack-cli
 #                                 has plan verbs
 #   bench-plan.sh --recompute     print the computed columns (no wall_ms), the
 #                                 input used to regenerate before.tsv
@@ -55,14 +55,14 @@
 #   writes          transitions with diff_bytes > 0. Medians are taken over the
 #                   writes after index 000 (the creation commit is not a step).
 #
-#   after tokens    ceil(bytes/4) of what zhrn prints during one transition: the next output
+#   after tokens    ceil(bytes/4) of what zstack-cli prints during one transition: the next output
 #                   plus the refusal text of a refused call (stdout and stderr, both counted).
-#   after argv_B    bytes of the command line the agent emits for one transition, "zhrn" and
+#   after argv_B    bytes of the command line the agent emits for one transition, "zstack-cli" and
 #                   the spaces included. R2 gates it at 200 bytes, not the diff bytes.
 #   after diff_B    same counting rule as diff_bytes, over the plan's git diff in a scratch
 #                   repository, one writing transition (gate, close) at a time. Reported only.
 #
-# Exit codes: 0 ok; 1 check failed; 2 usage, or a check that needs zhrn plan.
+# Exit codes: 0 ok; 1 check failed; 2 usage, or a check that needs zstack-cli plan.
 set -euo pipefail
 export LC_ALL=C
 # Run from a git hook, the scratch repositories must not write to the caller's.
@@ -83,7 +83,7 @@ REF_WORK_FULL=10320     # skills/stages/work/references/work-full.md
 REF_BYTES=$((REF_WORK_SKILL + REF_WORK_MD + REF_WORK_FULL))
 LOG_TAIL=5
 EFFORT_MAX_B=200     # R2: bytes the agent emits per transition
-TOKENS_MAX=40        # R3: tokens zhrn prints per transition
+TOKENS_MAX=40        # R3: tokens zstack-cli prints per transition
 LATENCY_BEFORE="$CORPUS/latency-before.tsv"
 
 # Pinned transition counts per replay plan (the one place; capture.sh REPLAY holds the same).
@@ -211,7 +211,7 @@ print_table() {
   print_stats
 }
 
-# ---- after: zhrn plan, driven in a scratch repository --------------------------------------
+# ---- after: zstack-cli plan, driven in a scratch repository --------------------------------------
 # The one place that spells the verbs' argv (decisions.md "Verb argv"). the scratch plan has one phase, main; every proof is `true` so the run is deterministic.
 # label|writes|args      writes=1: the call appends one line to the block (gate, close)
 AFTER_NEW="plan new bench --lane normal --phase main --classes output,unit --proof true"
@@ -223,15 +223,15 @@ AFTER_STEPS=(
 AFTER_REFUSAL="plan close"
 AFTER_PLAN=bench
 
-# zhrn_setup DIR: sets ZHRN_CMD; 2 when zhrn has no plan verbs.
+# zhrn_setup DIR: sets ZHRN_CMD; 2 when zstack-cli has no plan verbs.
 zhrn_setup() {
   if [ -n "${ZHRN:-}" ]; then ZHRN_CMD=("$ZHRN")
   else
-    command -v bun >/dev/null 2>&1 || { echo "bench-plan: bun not found; set ZHRN to a zhrn binary" >&2; return 2; }
-    bun build "$ROOT/cli/src/cli.ts" --outfile "$1/zhrn.js" --target bun >/dev/null 2>&1 || { echo "bench-plan: bun build of cli/src/cli.ts failed" >&2; return 1; }
-    ZHRN_CMD=(bun "$1/zhrn.js")
+    command -v bun >/dev/null 2>&1 || { echo "bench-plan: bun not found; set ZHRN to a zstack-cli binary" >&2; return 2; }
+    bun build "$ROOT/cli/src/cli.ts" --outfile "$1/zstack-cli.js" --target bun >/dev/null 2>&1 || { echo "bench-plan: bun build of cli/src/cli.ts failed" >&2; return 1; }
+    ZHRN_CMD=(bun "$1/zstack-cli.js")
   fi
-  "${ZHRN_CMD[@]}" plan --help >/dev/null 2>&1 || { echo "bench-plan: needs zhrn plan: 'zhrn plan --help' exits non-zero" >&2; return 2; }
+  "${ZHRN_CMD[@]}" plan --help >/dev/null 2>&1 || { echo "bench-plan: needs zstack-cli plan: 'zstack-cli plan --help' exits non-zero" >&2; return 2; }
 }
 
 # diff_bytes_of: stdin is a unified diff; prints bytes by the diff_bytes rule above.
@@ -256,7 +256,7 @@ after_run() {
   git -C "$repo" commit -q --allow-empty -m base
   plan=".monows/plans/active/$AFTER_PLAN.md"
   # shellcheck disable=SC2086
-  ( cd "$repo" && "${ZHRN_CMD[@]}" $AFTER_NEW >/dev/null 2>&1 ) || { echo "bench-plan: zhrn $AFTER_NEW failed" >&2; return 1; }
+  ( cd "$repo" && "${ZHRN_CMD[@]}" $AFTER_NEW >/dev/null 2>&1 ) || { echo "bench-plan: zstack-cli $AFTER_NEW failed" >&2; return 1; }
   git -C "$repo" add -A && git -C "$repo" commit -q -m new
   : > "$out"
   i=0
@@ -271,7 +271,7 @@ after_run() {
     db=0; rb=0
     [ "$rc" -ne 0 ] && rb=$(wc -c < "$dir/res.$i" | tr -d ' ')
     [ "$w" = 1 ] && db=$(git -C "$repo" diff --no-color -U0 -- "$plan" | diff_bytes_of)
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$label" "$rc" "$w" "$(printf 'zhrn %s' "$args" | wc -c | tr -d ' ')" \
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$label" "$rc" "$w" "$(printf 'zstack-cli %s' "$args" | wc -c | tr -d ' ')" \
       "$(wc -c < "$dir/next.$i" | tr -d ' ')" "$rb" "$db" "$(cat "$dir/ms.$i")" >> "$out"
     if [ "$w" = 1 ] && [ "$rc" -eq 0 ]; then git -C "$repo" add -A; git -C "$repo" commit -qm "$label"; fi
   done
@@ -309,10 +309,10 @@ after_check() {
 report_after() {
   local tmp rc=0 writes=0 label rcx w argv nextb refb diffb ms
   echo
-  echo "after: zhrn plan on a scratch plan (one phase, proofs true) (counting rules: bench-plan.sh --rules)"
+  echo "after: zstack-cli plan on a scratch plan (one phase, proofs true) (counting rules: bench-plan.sh --rules)"
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' RETURN
   zhrn_setup "$tmp" || rc=$?
-  if [ "$rc" -ne 0 ]; then echo "  after: not available: needs zhrn plan"; else
+  if [ "$rc" -ne 0 ]; then echo "  after: not available: needs zstack-cli plan"; else
     after_run "$tmp" "$tmp/after.tsv" || return 1
     printf '%-8s %5s %7s %7s %10s %10s %8s\n' call rc writes argv_B next_B refusal_B diff_B
     while IFS=$'\t' read -r label rcx w argv nextb refb diffb ms; do
@@ -326,7 +326,7 @@ report_after() {
   [ -f "$LATENCY_BEFORE" ] || { echo "bench-plan: missing $LATENCY_BEFORE" >&2; return 1; }
   grep -v '^#' "$LATENCY_BEFORE"
   echo "latency, after (bench-plan-latency.sh --report)"
-  if [ "$rc" -ne 0 ]; then echo "  not available: needs zhrn plan"; else
+  if [ "$rc" -ne 0 ]; then echo "  not available: needs zstack-cli plan"; else
     bash "$ROOT/scripts/ci/bench-plan-latency.sh" --report || return 1
   fi
 }

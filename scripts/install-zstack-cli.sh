@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Installs the zhrn CLI from a GitHub release into ~/.local/bin.
+# Installs zstack-cli from a GitHub release into ~/.local/bin.
 #
-# Usage: install-zhrn.sh [tag]
-#   tag defaults to the latest zhrn release. Releases are triggered by
+# Usage: install-zstack-cli.sh [tag]
+#   tag defaults to the latest zstack-cli release. Releases are triggered by
 #   pushing a "cli/vX.Y.Z" tag, and the release is published under that same
-#   tag with the name "zhrn X.Y.Z" — the name is what the default lookup
+#   tag with the name "zstack-cli X.Y.Z" — the name is what the default lookup
 #   below matches on, so the tag prefix stays free to change. A pinned tag
-#   from before the rename (0.41.0) is refused: those releases ship another
+#   from before the rename is refused: those releases ship another
 #   binary and asset name.
 #
 # Verification: the sha256 in the release's checksums.txt must always match.
@@ -18,7 +18,7 @@
 # Requires: gh (authenticated against this repo), tar.
 set -euo pipefail
 
-REPO="tinhtute/zhrn"
+REPO="tinhtute/zstack"
 INSTALL_DIR="${ZHRN_INSTALL_DIR:-${HOME}/.local/bin}"
 
 if ! command -v gh >/dev/null 2>&1; then
@@ -74,7 +74,7 @@ esac
 tag="${1:-}"
 if [ -z "$tag" ]; then
   rows=$(gh release list --repo "$REPO" --limit 50 --json tagName,name,isDraft,createdAt \
-    --jq '[.[] | select(.name | startswith("zhrn ")) | [.isDraft, .createdAt, .tagName] | @tsv] | .[]')
+    --jq '[.[] | select(.name | startswith("zstack-cli ")) | [.isDraft, .createdAt, .tagName] | @tsv] | .[]')
   newest_published_tag=""
   newest_published_at=""
   newest_draft_at=""
@@ -90,7 +90,7 @@ if [ -z "$tag" ]; then
     fi
   done <<<"$rows"
   if [ -z "$newest_published_tag" ]; then
-    echo "error: no zhrn release found on $REPO" >&2
+    echo "error: no zstack-cli release found on $REPO" >&2
     exit 1
   fi
   if [[ -n "$newest_draft_at" && "$newest_draft_at" > "$newest_published_at" ]]; then
@@ -99,21 +99,21 @@ if [ -z "$tag" ]; then
   fi
   tag="$newest_published_tag"
 else
-  # The CLI was renamed in 0.41.0; earlier releases are titled "zharness X.Y.Z".
+  # Older archives contain zharness or zhrn, not zstack-cli.
   release_name=$(gh release view "$tag" --repo "$REPO" --json name --jq .name)
   case "$release_name" in
-    "zharness "*)
-      echo "error: release ${tag} (${release_name}) predates the rename: the CLI was renamed to zhrn in 0.41.0; install a zhrn release (0.41.0 or later)" >&2
+    "zharness "*|"zhrn "*)
+      echo "error: release ${tag} (${release_name}) predates the rename: install a zstack-cli release" >&2
       exit 1
       ;;
   esac
 fi
 
-asset="zhrn_${os}_${arch}.tar.gz"
+asset="zstack-cli_${os}_${arch}.tar.gz"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
-echo "installing zhrn ${tag} (${os}/${arch}) from ${REPO}..."
+echo "installing zstack-cli ${tag} (${os}/${arch}) from ${REPO}..."
 gh release download "$tag" --repo "$REPO" --pattern "$asset" --pattern checksums.txt --dir "$work_dir"
 
 checksum_file="${work_dir}/checksums.txt"
@@ -161,27 +161,27 @@ if [ "$verify_attestation" -eq 1 ]; then
 fi
 
 mkdir -p "$INSTALL_DIR"
-tar -xzf "${work_dir}/${asset}" -C "$work_dir" zhrn
-install -m 0755 "${work_dir}/zhrn" "${INSTALL_DIR}/zhrn"
+tar -xzf "${work_dir}/${asset}" -C "$work_dir" zstack-cli
+install -m 0755 "${work_dir}/zstack-cli" "${INSTALL_DIR}/zstack-cli"
 
-echo "installed to ${INSTALL_DIR}/zhrn"
+echo "installed to ${INSTALL_DIR}/zstack-cli"
 case ":${PATH}:" in
   *":${INSTALL_DIR}:"*) ;;
   *) echo "warning: ${INSTALL_DIR} is not on PATH" >&2 ;;
 esac
 
-installed_version="$("${INSTALL_DIR}/zhrn" --version)"
+installed_version="$("${INSTALL_DIR}/zstack-cli" --version)"
 echo "$installed_version"
 
-# An older zhrn earlier on PATH would keep answering;
+# An older zstack-cli earlier on PATH would keep answering;
 # fail so the shadowing is fixed. The new binary stays installed.
-if command -v zhrn >/dev/null 2>&1; then
-  path_version="$(zhrn --version 2>/dev/null || true)"
+if command -v zstack-cli >/dev/null 2>&1; then
+  path_version="$(zstack-cli --version 2>/dev/null || true)"
   if [ "$path_version" != "$installed_version" ]; then
-    echo "error: zhrn on PATH is $(command -v zhrn) (${path_version:-unknown}), not ${INSTALL_DIR}/zhrn (${installed_version}); remove or reorder it" >&2
+    echo "error: zstack-cli on PATH is $(command -v zstack-cli) (${path_version:-unknown}), not ${INSTALL_DIR}/zstack-cli (${installed_version}); remove or reorder it" >&2
     exit 2
   fi
 fi
 
 # A new binary may ship newer playbooks than the repositories it manages.
-"${INSTALL_DIR}/zhrn" update --check --all || true
+"${INSTALL_DIR}/zstack-cli" update --check --all || true

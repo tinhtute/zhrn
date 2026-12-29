@@ -11,7 +11,7 @@ const repoRoot = resolve(import.meta.dir, '..', '..', '..')
 const cli = join(repoRoot, 'src', 'cli.ts')
 
 function fixtureRoot(): string {
-  return tempDir('zhrn-ts-install-test-')
+  return tempDir('zstack-cli-ts-install-test-')
 }
 
 function snapshot(root: string, rel = ''): Map<string, string> {
@@ -26,7 +26,7 @@ function snapshot(root: string, rel = ''): Map<string, string> {
 }
 
 function runInstall(root: string) {
-  const configHome = tempDir('zhrn-ts-config-')
+  const configHome = tempDir('zstack-cli-ts-config-')
   return spawnSync(process.execPath, [cli, 'install', '--root', root], { cwd: repoRoot, encoding: 'utf8', env: testEnv({ XDG_CONFIG_HOME: configHome }) })
 }
 
@@ -140,7 +140,7 @@ describe('install active-plan boundary', () => {
 describe('check drift summary', () => {
   test('a current repository prints no drift summary', () => {
     const root = fixtureRoot()
-    const config = tempDir('zhrn-ts-config-')
+    const config = tempDir('zstack-cli-ts-config-')
     expect(runCli(['install', '--root', root], config).status).toBe(0)
     const check = runCli(['update', '--root', root, '--check'], config)
     expect(check.status).toBe(0)
@@ -149,17 +149,17 @@ describe('check drift summary', () => {
 
   test('one drifted repository prints the summary and fails', () => {
     const root = fixtureRoot()
-    const config = tempDir('zhrn-ts-config-')
+    const config = tempDir('zstack-cli-ts-config-')
     expect(runCli(['install', '--root', root], config).status).toBe(0)
     writeFileSync(join(root, '.monows/WORKFLOW.md'), 'edited\n')
     const check = runCli(['update', '--root', root, '--check'], config)
     expect(check.status).toBe(1)
-    expect(check.stdout).toBe(`drift    ${root}\n  stale    .monows/WORKFLOW.md\n1 repository(ies) drifted — run \`zhrn update\` in each.\n`)
-    expect(check.stderr).toContain('managed docs drift from this zhrn binary')
+    expect(check.stdout).toBe(`drift    ${root}\n  stale    .monows/WORKFLOW.md\n1 repository(ies) drifted — run \`zstack-cli update\` in each.\n`)
+    expect(check.stderr).toContain('managed docs drift from this zstack-cli binary')
   })
 
   test('check --all counts every drifted repository and skips current ones', () => {
-    const config = tempDir('zhrn-ts-config-')
+    const config = tempDir('zstack-cli-ts-config-')
     const roots = [fixtureRoot(), fixtureRoot(), fixtureRoot()]
     for (const root of roots) expect(runCli(['install', '--root', root], config).status).toBe(0)
     writeFileSync(join(roots[0] as string, '.monows/WORKFLOW.md'), 'edited\n')
@@ -167,7 +167,7 @@ describe('check drift summary', () => {
     const check = runCli(['update', '--check', '--all'], config)
     expect(check.status).toBe(1)
     expect(check.stdout).toContain(`current  ${roots[2]}\n`)
-    expect(check.stdout.endsWith('2 repository(ies) drifted — run `zhrn update` in each.\n')).toBe(true)
+    expect(check.stdout.endsWith('2 repository(ies) drifted — run `zstack-cli update` in each.\n')).toBe(true)
   })
 })
 

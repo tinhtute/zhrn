@@ -7,7 +7,7 @@ import { KIND_FILE, ORIGIN_CREATED, ORIGIN_PREEXISTING, OwnershipLedger } from '
 import { originalFileNames, ORIGINAL_DIR, TEMP_PREFIX, TOOL_NAME } from './paths'
 import { statePath } from './legacy'
 
-// Consumer wiring for `zhrn plan` (R9): five thin git hooks, one .gitattributes line and the
+// Consumer wiring for `zstack-cli plan` (R9): five thin git hooks, one .gitattributes line and the
 // merge driver in the repository's local git config. Hooks live outside the transaction root
 // (worktrees and core.hooksPath move them): a marker line marks them, and ledger rows hold their hashes.
 
@@ -15,16 +15,16 @@ export const GITATTRIBUTES_TARGET = '.gitattributes'
 // \`*\` never crosses \`/\` in .gitattributes, so \`.monows/plans/*.md\` would miss active/ and completed/.
 export const PLAN_ATTRIBUTE_LINE = '.monows/plans/**/*.md merge=zhrn-plan'
 export const KIND_GITATTRIBUTES = 'gitattributes'
-// Ledger rows `hook <name> <sha256>`: the bytes zhrn last wrote to each hook slot.
+// Ledger rows `hook <name> <sha256>`: the bytes zstack-cli last wrote to each hook slot.
 export const KIND_HOOK = 'hook'
 export const HOOK_MARKER = '# zhrn-managed plan hook'
 export const MERGE_SECTION = 'merge.zhrn-plan'
-export const MERGE_DRIVER_NAME = 'zhrn plan merge driver'
-export const MERGE_DRIVER_COMMAND = 'zhrn plan merge %O %A %B %P'
+export const MERGE_DRIVER_NAME = 'zstack-cli plan merge driver'
+export const MERGE_DRIVER_COMMAND = 'zstack-cli plan merge %O %A %B %P'
 export const PLAN_HOOKS = ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'pre-merge-commit', 'pre-push'] as const
 export type PlanHook = (typeof PLAN_HOOKS)[number]
 
-export const INSTALL_COMMAND = "gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash"
+export const INSTALL_COMMAND = "gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash"
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
 export class ConsumerWiringError extends Error {
@@ -122,30 +122,30 @@ export function isZhrnHook(content: string | undefined): boolean {
 const STAGED_TOUCH = 'plans_touched() { [ -n "$(git diff --cached --name-only -- .monows/plans/)" ]; }'
 
 const GUARD: Record<Exclude<PlanHook, 'pre-push'>, string> = {
-  'pre-commit': 'exec zhrn plan guard --staged',
-  'pre-merge-commit': 'exec zhrn plan guard --staged',
-  'prepare-commit-msg': 'exec zhrn plan guard --trailer prepare "$1"',
-  'commit-msg': 'exec zhrn plan guard --trailer check "$1"',
+  'pre-commit': 'exec zstack-cli plan guard --staged',
+  'pre-merge-commit': 'exec zstack-cli plan guard --staged',
+  'prepare-commit-msg': 'exec zstack-cli plan guard --trailer prepare "$1"',
+  'commit-msg': 'exec zstack-cli plan guard --trailer check "$1"',
 }
 
 function preamble(name: PlanHook): string {
   return `#!/bin/sh
 ${HOOK_MARKER} (${name}): written by \`${TOOL_NAME} install\`, removed by \`${TOOL_NAME} uninstall\`.
-# It calls \`zhrn plan guard\`. Without zhrn on PATH, or with a zhrn too old to have \`plan\`,
+# It calls \`zstack-cli plan guard\`. Without zstack-cli on PATH, or with a zstack-cli too old to have \`plan\`,
 # it refuses only changes that touch .monows/plans/ and lets every other change through.
-if command -v zhrn >/dev/null 2>&1; then
-  if zhrn plan --help </dev/null >/dev/null 2>&1; then
+if command -v zstack-cli >/dev/null 2>&1; then
+  if zstack-cli plan --help </dev/null >/dev/null 2>&1; then
     zhrn_ok=1
   else
     zhrn_ok=0
-    zhrn_reason="the zhrn on PATH is too old to have the plan command"
+    zhrn_reason="the zstack-cli on PATH is too old to have the plan command"
   fi
 else
   zhrn_ok=0
-  zhrn_reason="zhrn is not on PATH"
+  zhrn_reason="zstack-cli is not on PATH"
 fi
 refuse() {
-  if [ "$zhrn_reason" = "zhrn is not on PATH" ] && [ -x "$HOME/.local/bin/zhrn" ] && "$HOME/.local/bin/zhrn" plan --help </dev/null >/dev/null 2>&1; then
+  if [ "$zhrn_reason" = "zstack-cli is not on PATH" ] && [ -x "$HOME/.local/bin/zstack-cli" ] && "$HOME/.local/bin/zstack-cli" plan --help </dev/null >/dev/null 2>&1; then
     zhrn_next='export PATH="$HOME/.local/bin:$PATH"'
   else
     zhrn_next="${INSTALL_COMMAND}"
@@ -213,16 +213,16 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       case "$remote_ref" in refs/heads/?*) [ "$remote_ref" = "$default_ref" ] || skip_proofs=1 ;; esac
     fi
     if [ "$skip_proofs" = 1 ]; then
-      # stdout passes through; stderr is held so a zhrn that predates --no-proofs shows no usage text.
-      { zhrn_err=$(zhrn plan guard --range "$base..$local_sha" --no-proofs </dev/null 2>&1 1>&3); zhrn_rc=$?; } 3>&1
+      # stdout passes through; stderr is held so a zstack-cli that predates --no-proofs shows no usage text.
+      { zhrn_err=$(zstack-cli plan guard --range "$base..$local_sha" --no-proofs </dev/null 2>&1 1>&3); zhrn_rc=$?; } 3>&1
       if [ "$zhrn_rc" -ne 2 ]; then
         [ -z "$zhrn_err" ] || printf '%s\n' "$zhrn_err" >&2
         [ "$zhrn_rc" -eq 0 ] || exit "$zhrn_rc"
         continue
       fi
-      echo "note: the zhrn on PATH predates --no-proofs, so the cited proofs are re-executed" >&2
+      echo "note: the zstack-cli on PATH predates --no-proofs, so the cited proofs are re-executed" >&2
     fi
-    zhrn plan guard --range "$base..$local_sha" </dev/null || exit $?
+    zstack-cli plan guard --range "$base..$local_sha" </dev/null || exit $?
   else
     if ! changed=$(git diff --name-only "$base" "$local_sha" -- .monows/plans/ </dev/null); then
       echo "refused: $remote_ref: git diff $base $local_sha failed, so plan changes cannot be checked; next: git fetch $remote_name" >&2
@@ -237,7 +237,7 @@ exit 0
 
 export type HookHashes = ReadonlyMap<PlanHook, ReadonlySet<string>>
 
-// The hashes zhrn recorded for each hook slot when it last wrote it: this root's ledger and,
+// The hashes zstack-cli recorded for each hook slot when it last wrote it: this root's ledger and,
 // since linked worktrees share one hooks dir, the ledger of every other worktree of the repository.
 export function recordedHookHashes(root: string, ledger: OwnershipLedger): HookHashes {
   const hashes = new Map<PlanHook, Set<string>>()
@@ -260,7 +260,7 @@ export function recordedHookHashes(root: string, ledger: OwnershipLedger): HookH
       try {
         add(OwnershipLedger.load(path))
       } catch {
-        // An unreadable sibling ledger only means fewer hooks are recognised as zhrn's.
+        // An unreadable sibling ledger only means fewer hooks are recognised as zstack-cli's.
       }
     }
   }
@@ -282,7 +282,7 @@ export function forgetHookHashes(ledger: OwnershipLedger): void {
 
 type HookState = 'absent' | 'foreign' | 'managed' | 'edited'
 
-// managed: the bytes this zhrn writes, or the bytes zhrn recorded when it wrote the slot.
+// managed: the bytes this zstack-cli writes, or the bytes zstack-cli recorded when it wrote the slot.
 function hookState(name: PlanHook, content: string | undefined, recorded: HookHashes): HookState {
   if (content === undefined) return 'absent'
   if (!isZhrnHook(content)) return 'foreign'
@@ -290,7 +290,7 @@ function hookState(name: PlanHook, content: string | undefined, recorded: HookHa
   return recorded.get(name)?.has(sha256(content)) === true ? 'managed' : 'edited'
 }
 
-// Hook slots that carry the marker but not this zhrn's bytes: an older template or an edited hook.
+// Hook slots that carry the marker but not this zstack-cli's bytes: an older template or an edited hook.
 export function staleHooks(root: string, wiring: GitWiring, recorded: HookHashes): string[] {
   const stale: string[] = []
   for (const name of PLAN_HOOKS) {
@@ -313,13 +313,13 @@ export function uninstallWiring(wiring: GitWiring): GitWiring {
 function editedRefusal(root: string, path: string, verb: 'overwrites' | 'deletes', command: 'install' | 'uninstall'): ConsumerWiringError {
   const shown = displayPath(root, path)
   return new ConsumerWiringError(
-    `refused: git hooks: ${shown} carries the zhrn marker but differs from the hook ${TOOL_NAME} wrote; ${TOOL_NAME} never ${verb} an edited hook; ` +
+    `refused: git hooks: ${shown} carries the zstack-cli marker but differs from the hook ${TOOL_NAME} wrote; ${TOOL_NAME} never ${verb} an edited hook; ` +
     `next: mv ${shown} ${shown}.edited, then rerun ${TOOL_NAME} ${command}`,
   )
 }
 
 // Refuse before any mutation when the hooks dir is shared with other repositories, a hook slot
-// holds a hook zhrn did not write, or a hook zhrn wrote was edited since. Returns the recorded hashes.
+// holds a hook zstack-cli did not write, or a hook zstack-cli wrote was edited since. Returns the recorded hashes.
 export function assertNoForeignHooks(root: string, wiring: GitWiring): HookHashes {
   if (wiring.sharedHooksPath !== undefined) {
     throw new ConsumerWiringError(
@@ -332,10 +332,10 @@ export function assertNoForeignHooks(root: string, wiring: GitWiring): HookHashe
   const foreign = states.filter((hook) => hook.state === 'foreign').map((hook) => displayPath(root, hook.path))
   if (foreign.length > 0) {
     const one = foreign.length === 1
-    const move = foreign.map((path) => `mv ${path} ${path}.pre-zhrn`).join(' && ')
+    const move = foreign.map((path) => `mv ${path} ${path}.pre-zstack-cli`).join(' && ')
     throw new ConsumerWiringError(
       `refused: git hooks: ${foreign.join(', ')} exist${one ? 's' : ''} and ${one ? 'was' : 'were'} not written by ${TOOL_NAME}; ` +
-      `${TOOL_NAME} never overwrites or chains a foreign hook, and nothing after \`exec zhrn plan guard\` runs; ` +
+      `${TOOL_NAME} never overwrites or chains a foreign hook, and nothing after \`exec zstack-cli plan guard\` runs; ` +
       `next: ${move}, then rerun ${TOOL_NAME} install (the moved hook${one ? '' : 's'} no longer run${one ? 's' : ''})`,
     )
   }
@@ -344,7 +344,7 @@ export function assertNoForeignHooks(root: string, wiring: GitWiring): HookHashe
   return recorded
 }
 
-// Uninstall's pre-mutation check: an edited zhrn hook is never deleted.
+// Uninstall's pre-mutation check: an edited zstack-cli hook is never deleted.
 export function assertHooksRemovable(root: string, wiring: GitWiring, recorded: HookHashes): void {
   for (const name of PLAN_HOOKS) {
     const path = join(wiring.hooksDir, name)
@@ -409,6 +409,15 @@ export function setMergeDriver(root: string): string {
   return `installed  git config ${MERGE_SECTION}.driver\n`
 }
 
+// Only replace the exact driver installed before the CLI rename. Keep local overrides.
+export function upgradeMergeDriver(root: string): string {
+  const current = git(root, ['config', '--local', '--get-all', MERGE_SECTION + '.driver'])
+  if (current.status !== 0 || current.stdout !== 'zhrn plan merge %O %A %B %P\n') return ''
+  const result = git(root, ['config', '--local', MERGE_SECTION + '.driver', MERGE_DRIVER_COMMAND])
+  if (result.status !== 0) throw new ConsumerWiringError(`git config ${MERGE_SECTION} failed: ${result.stderr.trim()}`)
+  return `updated    git config ${MERGE_SECTION}.driver\n`
+}
+
 export function unsetMergeDriver(root: string): string {
   const present = git(root, ['config', '--local', '--get-regexp', '^merge\\.zhrn-plan\\.'])
   if (present.status !== 0 || present.stdout.trim().length === 0) {
@@ -468,7 +477,7 @@ function dropLine(blob: string, line: string): string {
   return output === '\n' ? '' : output
 }
 
-// Drops the attribute line zhrn added (and the file zhrn created, once empty); clears the ledger rows.
+// Drops the attribute line zstack-cli added (and the file zstack-cli created, once empty); clears the ledger rows.
 export function attributeUninstallOperations(root: string, ledger: OwnershipLedger): { operations: Operation[]; output: string } {
   if (!ledger.has(KIND_GITATTRIBUTES, PLAN_ATTRIBUTE_LINE)) return { operations: [], output: '' }
   const lineOrigin = ledger.get(KIND_GITATTRIBUTES, PLAN_ATTRIBUTE_LINE)
