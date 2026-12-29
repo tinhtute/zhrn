@@ -1,6 +1,6 @@
 ---
 name: verify-run-flow
-description: "Formal checks for `zhrn plan` runs: approvals, deploy, live check and close. What each check proves and what a failure means. Use after a change to cli/src/plan, or to audit those checks."
+description: "Formal checks for `zstack-cli plan` runs: approvals, deploy, live check and close. What each check proves and what a failure means. Use after a change to cli/src/plan, or to audit those checks."
 metadata:
   version: "0.1.0"
   internal: "true"
@@ -8,7 +8,7 @@ metadata:
 
 # Verify run flow
 
-A formal verify skill: it binds the plan code to checks that must pass on the real code and fail on a broken copy. It does not launch `zhrn`; to drive the CLI, use the project's app verify skill, `verify-zhrn`.
+A formal verify skill: it binds the plan code to checks that must pass on the real code and fail on a broken copy. It does not launch `zstack-cli`; to drive the CLI, use the project's app verify skill, `verify-zstack-cli`.
 
 ## Scope
 
@@ -31,7 +31,7 @@ bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pil
 bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
 ```
 
-`zhrn check formal` prints only the last lines. To see every check, run the command after `--` alone.
+`zstack-cli check formal` prints only the last lines. To see every check, run the command after `--` alone.
 
 ## What is proven
 
@@ -56,8 +56,8 @@ A run here goes until live: a deploy yes from one role, an accept yes from the o
 - **The steps of `flow.tlats` are hand-written:** `deploy`, `startLive`, `finishLive` and `close` restate the order in which `verbs.ts` asks its rules, and stay green when the code changes there. `flow.fc.ts` covers that order on sampled runs. After a change to `refuseUnapproved`, `verbMayDeploy`, `verbLive` or `verbClose`, compare the four by hand. No digest reminds you (`--synced`): `verbs.ts` changes in most plan changes, so a digest over it would be renewed without a look. The same holds for `plan-guard/repeat.tla`, which restates `repeatRefusal` and `phaseDone`.
 - Bound of the model: one phase, one edit of the Goal, three commits, one live check at a time.
 - `flow.fc.ts` has one plan with one phase, and samples: most of its runs are the right run with up to five steps put in. In it, git, the version command and the live check are faked. `cli/tests/unit/plan/stop.test.ts` runs them against a real repository.
-- An answer is a declaration: neither check, nor zhrn, knows who typed it. zhrn cannot stop a deploy that does not ask `may-deploy --start`, and records none.
-- The guard on a hand-edited plan is not part of the run here; `plan-contract` checks the close rule it shares with `zhrn plan close`.
+- An answer is a declaration: neither check, nor zstack-cli, knows who typed it. zstack-cli cannot stop a deploy that does not ask `may-deploy --start`, and records none.
+- The guard on a hand-edited plan is not part of the run here; `plan-contract` checks the close rule it shares with `zstack-cli plan close`.
 
 No gap found in the code is open (`cli/tests/formal/run-flow/TRIAGE.md` lists the fixed ones). The lane that a changed path raises is not part of the run here; `cli/tests/unit/plan/raised-lane.test.ts` covers it.
 
@@ -76,4 +76,4 @@ No gap found in the code is open (`cli/tests/formal/run-flow/TRIAGE.md` lists th
 
 To add a check, follow `cli/tests/formal/_lib/CONVENTIONS.md`.
 
-Defer to: `verify-zhrn` (driving the CLI in a sandbox); the check stage (`skills/stages/check/`) for when to run and how to report.
+Defer to: `verify-zstack-cli` (driving the CLI in a sandbox); the check stage (`skills/stages/check/`) for when to run and how to report.

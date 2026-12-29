@@ -11,7 +11,7 @@ paths:
 ---
 # Installer: formal checks
 
-A change to these files can lose a user's own files in a repository zhrn is installed in. After a change, run both commands from the repository root, after `bun install` in `cli/`:
+A change to these files can lose a user's own files in a repository zstack-cli is installed in. After a change, run both commands from the repository root, after `bun install` in `cli/`:
 
 ```bash checks
 bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents

@@ -1,6 +1,6 @@
 ---
 name: verify-risk
-description: "Formal checks for `zhrn check risk` and the AGENTS.md path lists: what each one proves and what a failure means. Use after a change to cli/src/check/risk.ts or cli/src/paths, or to audit them."
+description: "Formal checks for `zstack-cli check risk` and the AGENTS.md path lists: what each one proves and what a failure means. Use after a change to cli/src/check/risk.ts or cli/src/paths, or to audit them."
 metadata:
   version: "0.1.0"
   internal: "true"
@@ -8,7 +8,7 @@ metadata:
 
 # Verify risk
 
-A formal verify skill: it binds the risk facts and the path-list parser to checks that must pass on the real code and fail on a broken copy. It does not launch `zhrn`; to drive the CLI, use the project's app verify skill, `verify-zhrn`.
+A formal verify skill: it binds the risk facts and the path-list parser to checks that must pass on the real code and fail on a broken copy. It does not launch `zstack-cli`; to drive the CLI, use the project's app verify skill, `verify-zstack-cli`.
 
 ## Scope
 
@@ -32,11 +32,11 @@ bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pil
 bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/check-risk/facts_broken.fc.ts
 ```
 
-`zhrn check formal` prints only the last lines. To see every check, run the command after `--` alone.
+`zstack-cli check formal` prints only the last lines. To see every check, run the command after `--` alone.
 
 ## What is proven
 
-The source of each promise is the text of `zhrn check risk --help` and `skills/stages/check/references/check-risk.md`. Every check runs the real code on sampled input; the `risk.ts` ones build a git repository per case.
+The source of each promise is the text of `zstack-cli check risk --help` and `skills/stages/check/references/check-risk.md`. Every check runs the real code on sampled input; the `risk.ts` ones build a git repository per case.
 
 | Behavior | Check |
 |---|---|
@@ -76,4 +76,4 @@ The source of each promise is the text of `zhrn check risk --help` and `skills/s
 
 To add a check, follow `cli/tests/formal/_lib/CONVENTIONS.md`.
 
-Defer to: `verify-zhrn` (driving the CLI in a sandbox); the check stage (`skills/stages/check/`) for when to run and how to report.
+Defer to: `verify-zstack-cli` (driving the CLI in a sandbox); the check stage (`skills/stages/check/`) for when to run and how to report.

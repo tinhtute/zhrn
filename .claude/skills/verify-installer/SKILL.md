@@ -1,6 +1,6 @@
 ---
 name: verify-installer
-description: "Formal checks for the zhrn installer: what each one proves and what a failure means. Use after a change to cli/src/installer, transaction or projection, or to audit those checks."
+description: "Formal checks for the zstack-cli installer: what each one proves and what a failure means. Use after a change to cli/src/installer, transaction or projection, or to audit those checks."
 metadata:
   version: "0.1.0"
   internal: "true"
@@ -8,7 +8,7 @@ metadata:
 
 # Verify installer
 
-A formal verify skill: it binds the installer code to checks that must pass on the real code and fail on a broken copy. It does not launch `zhrn`; to drive the CLI, use the project's app verify skill, `verify-zhrn`.
+A formal verify skill: it binds the installer code to checks that must pass on the real code and fail on a broken copy. It does not launch `zstack-cli`; to drive the CLI, use the project's app verify skill, `verify-zstack-cli`.
 
 ## Scope
 
@@ -35,7 +35,7 @@ bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --
 bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3adff53449520c2c3f3fe9f087b1ed8b520b27fe873164eeb4d3b6b6725abc36 --expect pass -- bash scripts/ci/test-formal-pilot.sh --only transaction-plan
 ```
 
-`zhrn check formal` prints only the last lines. To see every check, run the command after `--` alone.
+`zstack-cli check formal` prints only the last lines. To see every check, run the command after `--` alone.
 
 ## What is proven
 
@@ -50,7 +50,7 @@ bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3a
 | the manifest, ledger, saved names, registry, consumer files and legacy markers keep their format | `installer-manifest/`, `installer-ownership/`, `installer-paths/`, `installer-registry/`, `installer-consumer/`, `installer-legacy/` | real code, sampled |
 | the text outside the managed block of `AGENTS.md` survives | `projection-documents/` | real code, sampled |
 | a failed transaction puts files and directories back | `transaction-plan/plan.fc.ts` | real code and file system, sampled |
-| the CI template never touches bytes zhrn did not write | `installer-ci-template/template.tlats` | extracted real code with stubs, exhaustive to 4 steps |
+| the CI template never touches bytes zstack-cli did not write | `installer-ci-template/template.tlats` | extracted real code with stubs, exhaustive to 4 steps |
 | one mutation at a time; a dead holder's lock is taken over | `transaction-plan/lock.tlats` | **hand-written model**, exhaustive over three processes |
 
 ## Limits
@@ -74,4 +74,4 @@ bun cli/src/cli.ts check formal --source cli/src/transaction/plan.ts --synced 3a
 
 To add a check, follow `cli/tests/formal/_lib/CONVENTIONS.md`.
 
-Defer to: `verify-zhrn` (driving the CLI in a sandbox); the check stage (`skills/stages/check/`) for when to run and how to report.
+Defer to: `verify-zstack-cli` (driving the CLI in a sandbox); the check stage (`skills/stages/check/`) for when to run and how to report.
