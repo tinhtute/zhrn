@@ -65,7 +65,7 @@ describe('baseFromLog', () => {
   })
 })
 
-// ── zhrn plan baseline (R15): replays the retired baseline script's goldens ──
+// ── zstack-cli plan baseline (R15): replays the retired baseline script's goldens ──
 
 const CLI_ROOT = resolve(import.meta.dir, '..', '..', '..')
 const CLI = join(CLI_ROOT, 'src', 'cli.ts')
@@ -94,7 +94,7 @@ function env(extra: Record<string, string> = {}): Record<string, string> {
 
 /** <TMP>/repo built by the golden recipe repo.sh (AGENTS.md and plan.md committed). */
 function recipeRepo(): { tmp: string; repo: string } {
-  const tmp = tempDir('zhrn-baseline-')
+  const tmp = tempDir('zstack-cli-baseline-')
   const repo = join(tmp, 'repo')
   mkdirSync(repo)
   const r = spawnSync('bash', [join(GOLDEN, 'repo.sh')], { cwd: tmp, env: env({ REPO: repo }), encoding: 'utf8' })
@@ -108,7 +108,7 @@ function git(repo: string, ...args: string[]): string {
   return r.stdout.trim()
 }
 
-/** A plan under .monows/plans/active/ (zhrn selects by slug, not by file). */
+/** A plan under .monows/plans/active/ (zstack-cli selects by slug, not by file). */
 function activePlan(repo: string, slug: string, text: string): string {
   mkdirSync(join(repo, ACTIVE), { recursive: true })
   const path = join(repo, ACTIVE, `${slug}.md`)
@@ -132,7 +132,7 @@ function normalise(text: string, sha: string): string {
 const PLAN_BEFORE = (): string => readFileSync(join(GOLDEN, 'plan-before.md'), 'utf8')
 const UTC = /^- \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ — /
 
-describe('zhrn plan baseline: goldens', () => {
+describe('zstack-cli plan baseline: goldens', () => {
   test('--list replays baseline-list.json: the Gate Commands, no plan needed', () => {
     const g = golden('baseline-list.json')
     const { repo } = recipeRepo()
@@ -165,7 +165,7 @@ describe('zhrn plan baseline: goldens', () => {
     expect(normalise(readFileSync(path, 'utf8'), sha)).toBe(g.plan_after as string)
   })
 
-  test('the appended lines are what baseFromLog (zhrn plan base, the BASELINE guard) accepts', () => {
+  test('the appended lines are what baseFromLog (zstack-cli plan base, the BASELINE guard) accepts', () => {
     const { repo } = recipeRepo()
     const path = activePlan(repo, 'plan', PLAN_BEFORE())
     const sha = git(repo, 'rev-parse', 'HEAD')
@@ -174,16 +174,16 @@ describe('zhrn plan baseline: goldens', () => {
   })
 })
 
-describe('zhrn plan baseline: cases', () => {
+describe('zstack-cli plan baseline: cases', () => {
   test('no AGENTS.md and no -- cmd: exit 2, nothing run', () => {
-    const repo = tempDir('zhrn-baseline-')
+    const repo = tempDir('zstack-cli-baseline-')
     git(repo, 'init', '-q')
     const r = baseline(repo, [])
     expect(r).toEqual({ stdout: '', stderr: 'baseline: no AGENTS.md and no -- cmd given\n', rc: 2 })
   })
 
   test('an AGENTS.md without ## Gate Commands: exit 2', () => {
-    const repo = tempDir('zhrn-baseline-')
+    const repo = tempDir('zstack-cli-baseline-')
     git(repo, 'init', '-q')
     writeFileSync(join(repo, 'AGENTS.md'), '# Agents\n\n## Other\n\n```bash\necho not a gate\n```\n')
     expect(baseline(repo, ['--list'])).toEqual({ stdout: '', stderr: 'baseline: no gate commands found\n', rc: 2 })
@@ -218,7 +218,7 @@ describe('zhrn plan baseline: cases', () => {
       const path = activePlan(repo, 'plan', text)
       const r = baseline(repo, ['--', 'touch ran'])
       expect([r.rc, r.stdout]).toEqual([1, ''])
-      expect(r.stderr).toBe(`refused: ${says} at ${sha.slice(0, 7)}; next: zhrn plan status\n`)
+      expect(r.stderr).toBe(`refused: ${says} at ${sha.slice(0, 7)}; next: zstack-cli plan status\n`)
       expect(spawnSync('test', ['-e', join(repo, 'ran')]).status).toBe(1)
       expect(readFileSync(path, 'utf8')).toBe(text)
     }
@@ -256,7 +256,7 @@ describe('zhrn plan baseline: cases', () => {
   })
 
   test('no HEAD commit: exit 2', () => {
-    const repo = tempDir('zhrn-baseline-')
+    const repo = tempDir('zstack-cli-baseline-')
     git(repo, 'init', '-q')
     activePlan(repo, 'plan', PLAN_BEFORE())
     expect(baseline(repo, ['--', 'true'])).toEqual({ stdout: '', stderr: 'baseline: no HEAD commit to baseline\n', rc: 2 })
@@ -357,12 +357,12 @@ describe('zhrn plan baseline: cases', () => {
     expect(baseline(repo, ['--bogus']).rc).toBe(2)
   })
 
-  test('zhrn plan --help names baseline', () => {
+  test('zstack-cli plan --help names baseline', () => {
     expect(PLAN_HELP).toContain('baseline [--list] [-- <cmd>...]')
   })
 
   test('SHA-256: baseline, base, gate and close keep the full Git commit id', () => {
-    const repo = tempDir('zhrn-baseline-')
+    const repo = tempDir('zstack-cli-baseline-')
     git(repo, 'init', '-q', '--object-format=sha256')
     git(repo, 'commit', '-q', '--allow-empty', '-m', 'init')
     const sha = git(repo, 'rev-parse', 'HEAD')

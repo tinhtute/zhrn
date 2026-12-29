@@ -17,7 +17,7 @@ legacy-name (latent; refused): `originalFileNames` also returns the pre-rename n
 share `a__b.orig`, and `a/b` and `a_2Fb` share `a_2Fb.orig`: a saved original of one could be
 read as the other's. No managed path holds `_` today. The owner chose to keep the mapping and
 the saved names and refuse the collision: `assertDistinctOriginalNames` (paths.ts) throws when
-two paths share a saved name, and `zhrn install` and `zhrn update` run it over
+two paths share a saved name, and `zstack-cli install` and `zstack-cli update` run it over
 `managedOriginalPaths()` (install.ts) before anything is read or written.
 Checks: `disjointOrRefused` (any two paths get disjoint names exactly when the guard accepts the
 pair; the strict `disjointAny` restated, since the mapping stays) and `managedPasses` in

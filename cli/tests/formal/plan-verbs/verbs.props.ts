@@ -1,4 +1,4 @@
-// fast-check properties of the `zhrn plan` writing verbs (cli/src/plan/verbs.ts),
+// fast-check properties of the `zstack-cli plan` writing verbs (cli/src/plan/verbs.ts),
 // driven through the real runVerbWith with fake deps in a temp repository, as
 // tests/unit/plan/verbs.test.ts does. Written against the module, so the pass
 // check runs them on the real file and the broken check on a mutant of it.
@@ -41,7 +41,7 @@ const nearClose = tuple(...['build', 'ship'].map((phase) => record({ mode: const
 const scenario = record({ lane: constantFrom(...LANES), cmds: oneof({ weight: 2, arbitrary: array(cmdArb, { minLength: 1, maxLength: 14 }) }, { weight: 1, arbitrary: nearClose }) })
 
 class Plan {
-  readonly root = mkdtempSync(join(tmpdir(), 'zhrn-formal-verbs-'))
+  readonly root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-verbs-'))
   readonly path = join(this.root, '.monows/plans/active/alpha.md')
   constructor(private readonly m: VerbModule) {
     mkdirSync(join(this.root, '.git'))
@@ -100,7 +100,7 @@ function stepFault(m: VerbModule, cmd: Cmd, code: number, before: { block: Block
 
 /** The command `nextLine` prints, as verb and args; null when it says next: none. */
 function suggested(line: string): Cmd | null {
-  const m = /next: zhrn plan (\S+)(.*)$/.exec(line.trim())
+  const m = /next: zstack-cli plan (\S+)(.*)$/.exec(line.trim())
   if (m === null) return null
   const args = (m[2] as string).trim().split(/\s+/).filter((x) => x !== '').map((x) => (x === '<id>' ? 'opus' : x))
   return { verb: m[1] as VerbName, args }
@@ -135,7 +135,7 @@ export function verbsProps(m: VerbModule): Record<string, Prop> {
         plan.dispose()
       }
     }),
-    // From any reachable state, the command `zhrn plan next` prints is accepted (exit 0), and the line lists
+    // From any reachable state, the command `zstack-cli plan next` prints is accepted (exit 0), and the line lists
     // every phase that can run now (R12: listsReady).
     nextIsAccepted: asyncProperty(scenario, async ({ lane, cmds }) => {
       const plan = await fresh(m, lane, true)

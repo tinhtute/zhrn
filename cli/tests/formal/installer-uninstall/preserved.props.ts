@@ -20,7 +20,7 @@ type Command = 'install' | 'update' | 'uninstall'
 type Step = Command | { readonly edit: typeof WORKFLOW | typeof PROJECT; readonly text: string | null }
 
 const command: Arbitrary<Command> = constantFrom('install', 'update', 'uninstall')
-/** What brings zhrn into the repository: update does it too. */
+/** What brings zstack-cli into the repository: update does it too. */
 const first: Arbitrary<Command> = constantFrom('install', 'update')
 /** The user writes the file or, with null, deletes it. */
 const edit: Arbitrary<Step> = record({ edit: constantFrom(WORKFLOW, PROJECT), text: constantFrom('edited\n', 'edited again\n', null) })

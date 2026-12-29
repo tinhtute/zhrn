@@ -82,7 +82,7 @@ const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1)
 const OPEN = '---\nzhrn-plan: 1\n'
 const CLOSE = '---\n'
 
-const dir = mkdtempSync(join(tmpdir(), 'zhrn-merge-test-'))
+const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-merge-test-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 let run = 0
 /** Runs the driver on three texts the way git does; returns the exit code, %A afterwards and stderr. */
@@ -352,7 +352,7 @@ describe('runMergeWith', () => {
     let err = ''
     const code = runMergeWith({ stderr: (t) => void (err += t) }, join(dir, 'missing'), join(dir, 'missing'), join(dir, 'missing'), 'p.md')
     expect(code).toBe(3)
-    expect(err).toStartWith('zhrn plan merge: ')
+    expect(err).toStartWith('zstack-cli plan merge: ')
   })
 })
 

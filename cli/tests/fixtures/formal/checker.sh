@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fake model checker for `zhrn check formal` tests; run as `sh checker.sh <mode>`.
+# Fake model checker for `zstack-cli check formal` tests; run as `sh checker.sh <mode>`.
 # `violation` and `parse` exit with the same code and differ only in their output,
 # as `bun test` does for a failing property and a test file that does not parse.
 case "$1" in

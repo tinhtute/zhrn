@@ -10,7 +10,7 @@ import { boolean, constantFrom, oneof, constant, record, type Arbitrary } from '
 
 // Hermetic before any installer call: no real registry, no global or system git config
 // (a global core.hooksPath would make install refuse here and not in CI).
-process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), 'zhrn-formal-xdg-'))
+process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-xdg-'))
 process.env.GIT_CONFIG_GLOBAL = '/dev/null'
 process.env.GIT_CONFIG_NOSYSTEM = '1'
 
@@ -58,7 +58,7 @@ export const scenario: Arbitrary<Scenario> = record({
 })
 
 export function makeRepo(s: Scenario): string {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-repo-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-repo-'))
   if (s.git) {
     const r = spawnSync('git', ['init', '-q', root], { encoding: 'utf8' })
     if (r.status !== 0) throw new Error(`git init failed: ${r.stderr}`)

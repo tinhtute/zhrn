@@ -13,7 +13,7 @@
 | `cli/src/installer/manifest.ts` | fast-check | real code, sampled 200 runs x 5 properties: round trip, canonical bytes, refuses with ManifestError only, refuses null, non-vacuous | 0.04s | yes | null-manifest (fixed) |
 
 null-manifest (fixed): a `.zhrn/base/manifest.json` that held the JSON literal `null` escaped
-`parseBaseManifest` as a TypeError, not a ManifestError, so `zhrn update` printed
+`parseBaseManifest` as a TypeError, not a ManifestError, so `zstack-cli update` printed
 `error: null is not an object …`. `parseBaseManifest` now refuses any non-object root (null, an
 array, a scalar) with the `parse .zhrn/base/manifest.json: expected …` message `{}` gets.
 Checks: `refusesNull` and the unfiltered `refusesCleanly` in `manifestProps` are in the pass check

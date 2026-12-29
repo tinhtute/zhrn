@@ -10,7 +10,7 @@ import { EXIT, WRITING_VERBS, type PlanContext, type VerbName, type WritingVerb 
 
 const HEAD = 'c0ffee'.padEnd(40, '0')
 const ACTIVE = '.monows/plans/active'
-const REFUSAL = /^refused: [^:\n]+: [^;\n]+; next: (zhrn|git|chmod) [^\n]+\n$/
+const REFUSAL = /^refused: [^:\n]+: [^;\n]+; next: (zstack-cli|git|chmod) [^\n]+\n$/
 
 function fakeDeps(rcs: Record<string, number> = {}): VerbDeps & { ran: string[] } {
   const ran: string[] = []
@@ -25,7 +25,7 @@ function fakeDeps(rcs: Record<string, number> = {}): VerbDeps & { ran: string[] 
 }
 
 function repo(): string {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-verbs-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-verbs-'))
   mkdirSync(join(root, '.git'))
   mkdirSync(join(root, ACTIVE), { recursive: true })
   return root
@@ -215,7 +215,7 @@ describe('each writing verb makes exactly one locked transition (R5)', () => {
       if (verb === 'base') {
         expect(r).toEqual({ code: 0, out: `base: ${HEAD} rc=1\n`, err: '' })
         expect(bytes(root)).toContain(`base: ${HEAD} rc=1\n`)
-        expect(bytes(root)).toContain('(zhrn plan base)')
+        expect(bytes(root)).toContain('(zstack-cli plan base)')
         expect(bytes(root)).toContain('body keeps its bytes\n')
       } else if (verb === 'log') {
         // The block is untouched; one line lands right after the last Log line, before the next section.
@@ -251,8 +251,8 @@ async function expectRefused(root: string, verb: VerbName, args: string[], field
   expect(bytes(root)).toBe(before)
   // The suggested next command must be runnable: not a usage error (exit 2).
   const next = r.err.slice(r.err.indexOf('; next: ') + 8).trim()
-  if (next.startsWith('zhrn plan ') && !next.includes('<') && !next.includes('...')) {
-    const [nv, ...nargs] = next.slice('zhrn plan '.length).split(' ')
+  if (next.startsWith('zstack-cli plan ') && !next.includes('<') && !next.includes('...')) {
+    const [nv, ...nargs] = next.slice('zstack-cli plan '.length).split(' ')
     const probe = await run(root, nv as VerbName, nargs)
     expect(probe.code).not.toBe(EXIT.USAGE)
   }
@@ -479,19 +479,19 @@ describe('next (R3: <= 40 tokens) and status', () => {
       seen.push(r.out)
       return r.out
     }
-    expect(await next()).toBe('build open; next: zhrn plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>\n')
+    expect(await next()).toBe('build open; next: zstack-cli plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>\n')
     await run(root, 'block', ['build'])
-    expect(await next()).toBe('build BLOCKED; next: zhrn plan unblock build\n')
+    expect(await next()).toBe('build BLOCKED; next: zstack-cli plan unblock build\n')
     await run(root, 'unblock', ['build'])
     await run(root, 'gate', GATE('build', 'REQUEST_CHANGES'))
-    expect(await next()).toStartWith('build changes; next: zhrn plan gate build ')
+    expect(await next()).toStartWith('build changes; next: zstack-cli plan gate build ')
     await run(root, 'gate', GATE('build'))
-    expect(await next()).toStartWith('ship open; next: zhrn plan gate ship ')
+    expect(await next()).toStartWith('ship open; next: zstack-cli plan gate ship ')
     await run(root, 'gate', GATE('ship'))
     await run(root, 'amend', ['ship', '--classes', 'unit', '--proof', 'x'])
-    expect(await next()).toStartWith('ship stale; next: zhrn plan gate ship ')
+    expect(await next()).toStartWith('ship stale; next: zstack-cli plan gate ship ')
     await run(root, 'gate', GATE('ship'))
-    expect(await next()).toBe('all phases done; next: zhrn plan close\n')
+    expect(await next()).toBe('all phases done; next: zstack-cli plan close\n')
     await run(root, 'close', [])
     expect(await next()).toBe('closed c0ffee0; next: none\n')
   })
@@ -510,11 +510,11 @@ describe('next (R3: <= 40 tokens) and status', () => {
     await run(root, 'gate', GATE('build', 'APPROVED', 'gate'))
     await run(root, 'gate', GATE('ship'))
     const r = await run(root, 'next', [])
-    expect(r.out).toBe('build lane; next: zhrn plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>\n')
+    expect(r.out).toBe('build lane; next: zstack-cli plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>\n')
     expect((await run(root, 'close', [])).code).toBe(EXIT.REFUSED)
     const n = await fresh('normal')
     await run(n, 'gate', GATE('build', 'APPROVED', 'bounded', 'same-session'))
-    expect((await run(n, 'next', [])).out).toStartWith('build lane, ship open; next: zhrn plan gate build ')
+    expect((await run(n, 'next', [])).out).toStartWith('build lane, ship open; next: zstack-cli plan gate build ')
   })
   /** A plan of the given phases (name, or [name, after]) as new leaves it. */
   async function parallel(...phases: (string | [string, string])[]): Promise<string> {
@@ -524,7 +524,7 @@ describe('next (R3: <= 40 tokens) and status', () => {
     return root
   }
   const next = async (root: string): Promise<string> => (await run(root, 'next', [])).out
-  const gateLine = (phase: string): string => `; next: zhrn plan gate ${phase} --verdict APPROVED --mode gate --judge same-session --judge-model <id>\n`
+  const gateLine = (phase: string): string => `; next: zstack-cli plan gate ${phase} --verdict APPROVED --mode gate --judge same-session --judge-model <id>\n`
   test('R12: lists every phase that can run now, each with its state, and the command for the first', async () => {
     const root = await parallel('build', 'docs', ['ship', 'build'], 'site')
     expect(await next(root)).toBe('build open, docs open, site open' + gateLine('build'))
@@ -536,24 +536,24 @@ describe('next (R3: <= 40 tokens) and status', () => {
     expect(await next(root)).toBe('docs changes, ship open, site stale' + gateLine('docs'))
     // Each phase the line lists takes a gate now.
     for (const phase of ['docs', 'ship', 'site']) expect((await run(root, 'gate', GATE(phase, 'APPROVED', 'gate', 'same-session'))).code).toBe(EXIT.OK)
-    expect(await next(root)).toBe('all phases done; next: zhrn plan close\n')
+    expect(await next(root)).toBe('all phases done; next: zstack-cli plan close\n')
   })
   test('R12: a blocked phase hides none that can run, and is named only when nothing else can', async () => {
     const root = await parallel('build', 'docs', ['ship', 'build'])
     await run(root, 'block', ['build'])
     expect(await next(root)).toBe('docs open' + gateLine('docs'))
     await run(root, 'gate', GATE('docs', 'APPROVED', 'gate', 'same-session'))
-    expect(await next(root)).toBe('build BLOCKED; next: zhrn plan unblock build\n')
+    expect(await next(root)).toBe('build BLOCKED; next: zstack-cli plan unblock build\n')
     await run(root, 'unblock', ['build'])
     expect(await next(root)).toBe('build open' + gateLine('build'))
   })
   test('R12: phases that do not fit in 40 tokens are counted, never cut', async () => {
     const names = Array.from({ length: 30 }, (_, i) => `phase-${i + 10}`)
     const line = await next(await parallel(...names))
-    expect(line).toBe('phase-10 open, phase-11 open, phase-12 open, +27 more' + gateLine('phase-10'))
+    expect(line).toBe('phase-10 open, phase-11 open, +28 more' + gateLine('phase-10'))
     expect(Buffer.byteLength(line)).toBeLessThanOrEqual(160)
-    // A fourth name would pass the limit.
-    expect(Buffer.byteLength(line) + 'phase-13 open, '.length).toBeGreaterThan(160)
+    // A third name would pass the limit.
+    expect(Buffer.byteLength(line) + 'phase-12 open, '.length).toBeGreaterThan(160)
   })
   test('next stays <= 40 tokens with the longest corpus slug and --plan', async () => {
     const root = repo()
@@ -592,7 +592,7 @@ describe('--plan selection (R15)', () => {
     writeFileSync(plan(root, 'beta'), bytes(root))
     const r = await run(root, 'next', [])
     expect(r.code).toBe(EXIT.REFUSED)
-    expect(r.err).toBe('refused: --plan: 2 plans are active (alpha, beta); next: zhrn plan status --plan alpha\n')
+    expect(r.err).toBe('refused: --plan: 2 plans are active (alpha, beta); next: zstack-cli plan status --plan alpha\n')
     const before = bytes(root, 'beta')
     expect((await run(root, 'gate', [...GATE('build'), '--plan', 'alpha'])).code).toBe(0)
     expect(bytes(root, 'beta')).toBe(before)
@@ -660,7 +660,7 @@ describe('usage', () => {
 
 describe('outside a repository', () => {
   test('exit 3 (git error), nothing written', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'zhrn-norepo-'))
+    const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-norepo-'))
     expect((await run(dir, 'next', [])).code).toBe(EXIT.INTERNAL)
     expect((await run(dir, 'new', ['alpha', '--lane', 'tiny', '--phase', 'a', '--classes', 'unit', '--proof', 'true'])).code).toBe(EXIT.INTERNAL)
     expect(readdirSync(dir)).toEqual([])
@@ -686,7 +686,7 @@ describe('migrate seam', () => {
 
 describe('default deps against real git', () => {
   test('new runs the proofs on HEAD: base is HEAD and the highest rc', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'zhrn-verbs-git-'))
+    const root = mkdtempSync(join(tmpdir(), 'zstack-cli-verbs-git-'))
     // Strip GIT_* so a run from inside a git hook cannot touch the outer repository.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')))
     const git = (...a: string[]) => Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: root, env, stdout: 'pipe' })
@@ -745,13 +745,13 @@ describe('migrate (real migrate.ts)', () => {
     expect(parsed.ok).toBe(true)
     if (parsed.ok) expect(after.subarray(parsed.end).equals(old)).toBe(true)
   })
-  test('R6: an already-migrated plan is refused with zhrn plan next, file unchanged', async () => {
+  test('R6: an already-migrated plan is refused with zstack-cli plan next, file unchanged', async () => {
     const root = await fresh()
     const before = bytes(root)
     const r = await run(root, 'migrate', [], deps())
     expect(r.code).toBe(EXIT.REFUSED)
     expect(r.err).toMatch(REFUSAL)
-    expect(r.err).toEndWith('; next: zhrn plan next\n')
+    expect(r.err).toEndWith('; next: zstack-cli plan next\n')
     expect(bytes(root)).toBe(before)
   })
   test('R6: an unmigratable plan with a phase is refused with migrate as next, after the fix', async () => {
@@ -760,7 +760,7 @@ describe('migrate (real migrate.ts)', () => {
     const r = await run(root, 'migrate', [], deps())
     expect(r.code).toBe(EXIT.REFUSED)
     expect(r.err).toMatch(REFUSAL)
-    expect(r.err).toEndWith('; next: zhrn plan migrate --plan alpha\n')
+    expect(r.err).toEndWith('; next: zstack-cli plan migrate --plan alpha\n')
     expect(Math.ceil(Buffer.byteLength(r.err) / 4)).toBeLessThanOrEqual(40)
   })
   test('the migrate report goes to stderr, rc 0', async () => {
@@ -872,7 +872,7 @@ describe('new validates before it runs anything', () => {
 describe('blockMalformed next runs on a tracked and an untracked plan', () => {
   for (const tracked of [true, false]) {
     test(tracked ? 'tracked' : 'untracked', async () => {
-      const root = mkdtempSync(join(tmpdir(), 'zhrn-verbs-git-'))
+      const root = mkdtempSync(join(tmpdir(), 'zstack-cli-verbs-git-'))
       const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')))
       const git = (...a: string[]) => Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
       git('init', '-q')
@@ -935,7 +935,7 @@ describe('a printed next runs from a subdirectory (N1)', () => {
   })
   for (const tracked of [true, false]) {
     test(`git stash next restores a malformed ${tracked ? 'tracked' : 'untracked'} plan from a subdirectory`, async () => {
-      const root = mkdtempSync(join(tmpdir(), 'zhrn-verbs-git-'))
+      const root = mkdtempSync(join(tmpdir(), 'zstack-cli-verbs-git-'))
       const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
       const git = (...a: string[]) => Bun.spawnSync(['git', ...a], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
       git('init', '-q')
@@ -977,7 +977,7 @@ describe('new checks write access before anything runs (N2, N5)', () => {
     }
   })
   test('a missing plans directory under a read-only parent names that parent, and the next works', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'zhrn-verbs-'))
+    const root = mkdtempSync(join(tmpdir(), 'zstack-cli-verbs-'))
     mkdirSync(join(root, '.git'))
     mkdirSync(join(root, '.monows'))
     chmodSync(join(root, '.monows'), 0o555)
@@ -1015,15 +1015,15 @@ describe('lock expiry (N3, N4)', () => {
     expect(r.code).toBe(EXIT.REFUSED)
     expect(r.err).toMatch(REFUSAL)
     expect(r.err).toContain('expires 30s after its mtime')
-    expect(r.err).toEndWith('; next: zhrn plan block ship\n')
+    expect(r.err).toEndWith('; next: zstack-cli plan block ship\n')
     // Arguments are quoted for the shell; --plan is kept as given.
     const a = await run(root, 'amend', ['build', '--classes', 'unit', '--proof', "it's ok", '--plan', 'alpha'], deps)
     expect(a.err).toMatch(REFUSAL)
-    expect(a.err).toEndWith(`; next: zhrn plan amend build --classes unit --proof 'it'\\''s ok' --plan alpha\n`)
+    expect(a.err).toEndWith(`; next: zstack-cli plan amend build --classes unit --proof 'it'\\''s ok' --plan alpha\n`)
     // A command too long for the 40-token line keeps the verb and asks for the same arguments.
     const long = await run(root, 'amend', ['build', '--classes', 'unit', '--proof', `echo ${'x'.repeat(150)}`], deps)
     expect(long.err).toMatch(REFUSAL)
-    expect(long.err).toEndWith('; next: zhrn plan amend <same arguments>\n')
+    expect(long.err).toEndWith('; next: zstack-cli plan amend <same arguments>\n')
     expect(Math.ceil(Buffer.byteLength(long.err) / 4)).toBeLessThanOrEqual(40)
     expect(readFileSync(lock, 'latin1')).toBe(`${process.pid}\n`)
   })

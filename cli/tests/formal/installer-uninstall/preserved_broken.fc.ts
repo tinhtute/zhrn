@@ -1,4 +1,4 @@
-// fast-check, broken variant: a second install saves the file again, so zhrn's bytes replace
+// fast-check, broken variant: a second install saves the file again, so zstack-cli's bytes replace
 // the consumer's saved original. One install and uninstall still works; `preserved` must fail.
 import type * as Install from '../../../src/installer/install'
 import { uninstallProject } from '../../../src/installer/uninstall'

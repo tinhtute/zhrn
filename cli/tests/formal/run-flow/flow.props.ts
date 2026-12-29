@@ -1,4 +1,4 @@
-// fast-check properties of a run until live, driven through the real `zhrn plan` verbs in a temp
+// fast-check properties of a run until live, driven through the real `zstack-cli plan` verbs in a temp
 // directory: real files and locks, with git, the version command and the live check faked. What
 // people said and what really ran is kept beside the plan and never read back from it.
 // Coverage: property, sampled, real code. flow.tlats checks the same promises on every order of steps.
@@ -86,7 +86,7 @@ type Said = { at: number; goal: number } | null
 
 /** One run: the plan file under the real verbs, and the world around it. */
 class Run {
-  readonly root = mkdtempSync(join(tmpdir(), 'zhrn-formal-flow-'))
+  readonly root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-flow-'))
   readonly path = join(this.root, '.monows/plans/active/demo.md')
   goal = 0
   said: Record<Ask, Said> = { goal: { at: 0, goal: 0 }, deploy: null, accept: null }
@@ -134,7 +134,7 @@ class Run {
         return a == null || b == null ? null : from === to ? [] : ['.monows/plans/active/demo.md', ...(a === b ? [] : [a, b].filter((path) => path !== ''))]
       },
     })
-    if ((code === 3 && !this.killed) || code === 2) throw new Error(`zhrn plan ${verb} ${args.join(' ')} exited ${code}`)
+    if ((code === 3 && !this.killed) || code === 2) throw new Error(`zstack-cli plan ${verb} ${args.join(' ')} exited ${code}`)
     return { code, out }
   }
   count(what: string): void {

@@ -6,7 +6,7 @@ import { formatRefusal } from '../../../src/plan/refuse'
 import { findRoot, listActive, planPath, selectPlan, takePlanFlag } from '../../../src/plan/select'
 
 function repo(slugs: string[]): string {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-select-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-select-'))
   mkdirSync(join(root, '.git'))
   mkdirSync(join(root, '.monows/plans/active'), { recursive: true })
   for (const s of slugs) writeFileSync(join(root, '.monows/plans/active', `${s}.md`), '')
@@ -24,7 +24,7 @@ describe('selectPlan (R15)', () => {
   test('several active plans: --plan required', () => {
     const s = selectPlan(['a', 'b'], null)
     expect(s.ok).toBe(false)
-    if (!s.ok) expect(formatRefusal(s.refusal)).toBe('refused: --plan: 2 plans are active (a, b); next: zhrn plan status --plan a\n')
+    if (!s.ok) expect(formatRefusal(s.refusal)).toBe('refused: --plan: 2 plans are active (a, b); next: zstack-cli plan status --plan a\n')
   })
   test('several active plans: --plan picks one', () => {
     expect(selectPlan(['a', 'b'], 'b')).toEqual({ ok: true, slug: 'b', flagNeeded: true })
@@ -32,7 +32,7 @@ describe('selectPlan (R15)', () => {
   test('no active plan: refused, next is new', () => {
     const s = selectPlan([], null)
     expect(s.ok).toBe(false)
-    if (!s.ok) expect(s.refusal.next.startsWith('zhrn plan new ')).toBe(true)
+    if (!s.ok) expect(s.refusal.next.startsWith('zstack-cli plan new ')).toBe(true)
   })
   test('unknown slug: refused, names it', () => {
     const s = selectPlan(['a'], 'z')
@@ -62,7 +62,7 @@ describe('filesystem', () => {
     expect(listActive(repo(['b', 'a']))).toEqual(['a', 'b'])
   })
   test('listActive on a repo without plans is empty', () => {
-    const root = mkdtempSync(join(tmpdir(), 'zhrn-select-'))
+    const root = mkdtempSync(join(tmpdir(), 'zstack-cli-select-'))
     expect(listActive(root)).toEqual([])
   })
   test('findRoot walks up to .git', () => {

@@ -1,4 +1,4 @@
-// fast-check properties of `zhrn install` (cli/src/installer/install.ts) on throwaway
+// fast-check properties of `zstack-cli install` (cli/src/installer/install.ts) on throwaway
 // repositories (git and not), with pre-existing consumer files from the installer-uninstall
 // generator: a second install changes nothing, and install twice → real uninstall still
 // gives back the starting tree. Coverage: property, sampled, real code and real file system.

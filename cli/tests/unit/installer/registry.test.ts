@@ -14,7 +14,7 @@ let config: string
 
 beforeEach(() => {
   saved = process.env.XDG_CONFIG_HOME
-  config = tempDir('zhrn-registry-config-')
+  config = tempDir('zstack-cli-registry-config-')
   process.env.XDG_CONFIG_HOME = config
 })
 afterEach(() => {
@@ -32,8 +32,8 @@ async function deadPid(): Promise<number> {
 
 describe('repo registry', () => {
   test('register and unregister keep a set of canonical roots and leave no lock or temp file', () => {
-    const a = tempDir('zhrn-registry-a-')
-    const b = tempDir('zhrn-registry-b-')
+    const a = tempDir('zstack-cli-registry-a-')
+    const b = tempDir('zstack-cli-registry-b-')
     expect(registry.register(a)).toBeUndefined()
     expect(registry.register(b)).toBeUndefined()
     expect(registry.register(a)).toBeUndefined()
@@ -44,12 +44,12 @@ describe('repo registry', () => {
   })
 
   test('unregister with no registry writes nothing', () => {
-    expect(registry.unregister(tempDir('zhrn-registry-a-'))).toBeUndefined()
+    expect(registry.unregister(tempDir('zstack-cli-registry-a-'))).toBeUndefined()
     expect(readdirSync(config)).toEqual([])
   })
 
   test('concurrent registers from several processes lose no entry (registry-race)', async () => {
-    const scriptDir = tempDir('zhrn-registry-writer-')
+    const scriptDir = tempDir('zstack-cli-registry-writer-')
     const script = join(scriptDir, 'writer.ts')
     writeFileSync(script, [
       "import { existsSync, mkdirSync } from 'node:fs'",
@@ -67,7 +67,7 @@ describe('repo registry', () => {
     ].join('\n'))
     const writers = 6
     const each = 25
-    const repos = tempDir('zhrn-registry-repos-')
+    const repos = tempDir('zstack-cli-registry-repos-')
     const go = join(repos, 'go')
     const children = Array.from({ length: writers }, (_, index) =>
       Bun.spawn([process.execPath, script, join(repos, 'w' + index), go, String(each)], { stdout: 'pipe', stderr: 'pipe', env: testEnv({ XDG_CONFIG_HOME: config }) }))
@@ -84,7 +84,7 @@ describe('repo registry', () => {
   }, 60000)
 
   test('a registry lock left by a dead process is taken over', async () => {
-    const a = tempDir('zhrn-registry-a-')
+    const a = tempDir('zstack-cli-registry-a-')
     mkdirSync(lockDir(), { recursive: true })
     writeFileSync(join(lockDir(), plan.lockOwnerName(ID, await deadPid())), '')
     expect(registry.register(a)).toBeUndefined()
@@ -93,8 +93,8 @@ describe('repo registry', () => {
   })
 
   test('a registry lock held by a live process is waited for, then reported, and nothing is written', () => {
-    const a = tempDir('zhrn-registry-a-')
-    const b = tempDir('zhrn-registry-b-')
+    const a = tempDir('zstack-cli-registry-a-')
+    const b = tempDir('zstack-cli-registry-b-')
     expect(registry.register(a)).toBeUndefined()
     const before = readFileSync(registry.registryPath(), 'utf8')
     mkdirSync(lockDir())

@@ -152,7 +152,7 @@ describe('may-deploy: every exit code', () => {
     expect(await mayDeploy(r, seen, '--version-cmd', 'echo ' + SHA)).toEqual(OK)
     const running = await mayDeploy(r, seen, '--version-cmd', 'echo ' + seen)
     expect(running).toMatchObject({ code: 4, err: '' })
-    expect(running.out).toStartWith(seen.slice(0, 7) + ' already running; next: zhrn plan answer live ')
+    expect(running.out).toStartWith(seen.slice(0, 7) + ' already running; next: zstack-cli plan answer live ')
     expect(r.read()).toBe(before)
   })
   test('1 while an answer is missing, taken back or older than the Goal', async () => {
@@ -203,7 +203,7 @@ describe('may-deploy: every exit code', () => {
   test('2 on usage, 3 outside a repository', async () => {
     const { r, seen } = await approved()
     for (const args of [[], ['--sha', seen.slice(0, 7)], ['--sha', 'HEAD'], ['now', '--sha', seen], ['--sha', seen, '--onto']]) expect((await r.verb('may-deploy', ...args)).code).toBe(2)
-    const outside = { cwd: tempDir('zhrn-outside-'), env: {}, stdout: () => {}, stderr: () => {} }
+    const outside = { cwd: tempDir('zstack-cli-outside-'), env: {}, stdout: () => {}, stderr: () => {} }
     expect(await runVerb('may-deploy', ['--sha', seen], outside)).toBe(3)
   })
 })
@@ -333,8 +333,8 @@ describe('one run from draft to closed, every step committed past the guard', ()
   test('next asks for the Goal again after an edit, and for a new deploy yes after a live no', async () => {
     const { r, seen } = await approved()
     await live(r, seen, 'false')
-    expect((await r.verb('next')).out).toBe('live no; next: zhrn plan answer deploy <yes|no> --by owner --sha <sha>\n')
+    expect((await r.verb('next')).out).toBe('live no; next: zstack-cli plan answer deploy <yes|no> --by owner --sha <sha>\n')
     writeFileSync(join(r.dir, PLAN), r.read().replace(body(), body(goal('- non-goals: refunds'))))
-    expect((await r.verb('next')).out).toBe('goal not confirmed; next: zhrn plan answer goal <yes|no> --by owner\n')
+    expect((await r.verb('next')).out).toBe('goal not confirmed; next: zstack-cli plan answer goal <yes|no> --by owner\n')
   })
 })

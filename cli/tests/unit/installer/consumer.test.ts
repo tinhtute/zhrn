@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { CI_TEMPLATE, CI_TEMPLATE_TARGET } from '../../../src/installer/ci-template'
 import { HOOK_MARKER, INSTALL_COMMAND, MERGE_DRIVER_COMMAND, PLAN_ATTRIBUTE_LINE, PLAN_HOOKS } from '../../../src/installer/consumer'
@@ -21,7 +21,7 @@ interface Fixture {
 }
 
 // Every spawn gets an explicit PATH (a temp bin holding git, then /usr/bin:/bin) and no
-// global or system git config: the session's own zhrn and hooksPath must never leak in.
+// global or system git config: the session's own zstack-cli and hooksPath must never leak in.
 function env(fixture: Fixture, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   return testEnv({
     PATH: `${fixture.bin}:/usr/bin:/bin`,
@@ -42,7 +42,7 @@ function ok(result: { status: number | null; stdout: string; stderr: string }): 
   return result.stdout
 }
 
-function zhrn(fixture: Fixture, command: 'install' | 'uninstall', extra: Record<string, string> = {}) {
+function zstackCli(fixture: Fixture, command: 'install' | 'uninstall', extra: Record<string, string> = {}) {
   return spawnSync(process.execPath, [cli, command, '--root', fixture.root], { cwd: repoRoot, encoding: 'utf8', env: env(fixture, extra) })
 }
 
@@ -50,10 +50,10 @@ function zhrnArgs(fixture: Fixture, args: string[], extra: Record<string, string
   return spawnSync(process.execPath, [cli, ...args, '--root', fixture.root], { cwd: repoRoot, encoding: 'utf8', env: env(fixture, extra) })
 }
 
-// Rewrites one installed hook as an older zhrn would have left it, hash recorded on the ledger at ledgerRoot.
+// Rewrites one installed hook as an older zstack-cli would have left it, hash recorded on the ledger at ledgerRoot.
 function olderTemplate(f: Fixture, name: string, ledgerRoot = f.root): string {
   const path = join(hooksDir(f), name)
-  const older = readFileSync(path, 'utf8').replace('exec zhrn plan guard', 'exec zhrn plan guard --older')
+  const older = readFileSync(path, 'utf8').replace('exec zstack-cli plan guard', 'exec zstack-cli plan guard --older')
   writeFileSync(path, older)
   const hash = new Bun.CryptoHasher('sha256').update(older).digest('hex')
   const ownershipPath = join(ledgerRoot, '.zhrn/base/ownership.tsv')
@@ -63,10 +63,10 @@ function olderTemplate(f: Fixture, name: string, ledgerRoot = f.root): string {
 
 function fixture(): Fixture {
   const f: Fixture = {
-    root: tempDir('zhrn-consumer-repo-'),
-    home: tempDir('zhrn-consumer-home-'),
-    bin: tempDir('zhrn-consumer-bin-'),
-    config: tempDir('zhrn-consumer-config-'),
+    root: tempDir('zstack-cli-consumer-repo-'),
+    home: tempDir('zstack-cli-consumer-home-'),
+    bin: tempDir('zstack-cli-consumer-bin-'),
+    config: tempDir('zstack-cli-consumer-config-'),
   }
   symlinkSync(realGit, join(f.bin, 'git'))
   ok(git(f, ['init', '-q', '-b', 'main']))
@@ -91,7 +91,7 @@ function stub(path: string, body: string): void {
   chmodSync(path, 0o755)
 }
 
-// A zhrn new enough to have `plan`: logs every call, guard always passes.
+// A zstack-cli new enough to have `plan`: logs every call, guard always passes.
 function recordingZhrn(path: string, log: string): void {
   stub(path, `printf '%s\\n' "$*" >> '${log}'\nexit 0`)
 }
@@ -104,13 +104,13 @@ function commit(f: Fixture, path: string, content: string) {
 }
 
 describe('consumer wiring: install and uninstall', () => {
-  test('no zhrn on the fixture PATH', () => {
-    expect(Bun.which('zhrn', { PATH: '/usr/bin:/bin' })).toBeNull()
+  test('no zstack-cli on the fixture PATH', () => {
+    expect(Bun.which('zstack-cli', { PATH: '/usr/bin:/bin' })).toBeNull()
   })
 
   test('install writes five hooks, the attribute and the driver; uninstall removes them and leaves git status clean', () => {
     const f = fixture()
-    const installed = zhrn(f, 'install')
+    const installed = zstackCli(f, 'install')
     expect(installed.stderr).toBe('')
     expect(installed.status).toBe(0)
     for (const name of PLAN_HOOKS) {
@@ -120,19 +120,19 @@ describe('consumer wiring: install and uninstall', () => {
       const body = readFileSync(path, 'utf8')
       expect(body.startsWith('#!/bin/sh\n')).toBe(true)
       expect(body).toContain(HOOK_MARKER)
-      expect(body).toContain('zhrn plan guard')
+      expect(body).toContain('zstack-cli plan guard')
       expect(installed.stdout).toContain(`installed  .git/hooks/${name} (plan hook)`)
     }
     expect(readFileSync(join(f.root, '.gitattributes'), 'utf8')).toBe(`${PLAN_ATTRIBUTE_LINE}\n`)
-    expect(driverConfig(f)).toBe(`merge.zhrn-plan.name zhrn plan merge driver\nmerge.zhrn-plan.driver ${MERGE_DRIVER_COMMAND}\n`)
+    expect(driverConfig(f)).toBe(`merge.zhrn-plan.name zstack-cli plan merge driver\nmerge.zhrn-plan.driver ${MERGE_DRIVER_COMMAND}\n`)
     expect(git(f, ['check-attr', 'merge', '--', '.monows/plans/active/x.md']).stdout).toBe('.monows/plans/active/x.md: merge: zhrn-plan\n')
 
-    const again = zhrn(f, 'install')
+    const again = zstackCli(f, 'install')
     expect(again.status).toBe(0)
     expect(again.stdout).toContain('current    .git/hooks/pre-commit (plan hook)')
     expect(again.stdout).toContain('current    .gitattributes (plan merge attribute present)')
 
-    const removed = zhrn(f, 'uninstall')
+    const removed = zstackCli(f, 'uninstall')
     expect(removed.stderr).toBe('')
     expect(removed.status).toBe(0)
     for (const name of PLAN_HOOKS) expect(existsSync(join(hooksDir(f), name)), name).toBe(false)
@@ -142,14 +142,24 @@ describe('consumer wiring: install and uninstall', () => {
     expect(git(f, ['status', '--porcelain']).stdout).toBe('')
   })
 
+  test('update upgrades the old merge command and preserves a custom driver', () => {
+    const f = fixture()
+    ok(zstackCli(f, 'install'))
+    for (const driver of ['zhrn plan merge %O %A %B %P', 'custom-merge %A']) {
+      ok(git(f, ['config', '--local', 'merge.zhrn-plan.driver', driver]))
+      ok(zhrnArgs(f, ['update']))
+      expect(git(f, ['config', '--local', 'merge.zhrn-plan.driver']).stdout.trim()).toBe(driver.startsWith('custom') ? driver : MERGE_DRIVER_COMMAND)
+    }
+  })
+
   test('a consumer .gitattributes keeps its own lines and comes back byte-identical', () => {
     const f = fixture()
     writeFileSync(join(f.root, '.gitattributes'), '*.png binary')
     ok(git(f, ['add', '.gitattributes']))
     ok(git(f, ['commit', '-q', '-m', 'attrs']))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     expect(readFileSync(join(f.root, '.gitattributes'), 'utf8')).toBe(`*.png binary\n${PLAN_ATTRIBUTE_LINE}\n`)
-    expect(zhrn(f, 'uninstall').status).toBe(0)
+    expect(zstackCli(f, 'uninstall').status).toBe(0)
     expect(readFileSync(join(f.root, '.gitattributes'), 'utf8')).toBe('*.png binary')
     expect(existsSync(join(f.root, '.zhrn'))).toBe(false)
     expect(git(f, ['status', '--porcelain']).stdout).toBe('')
@@ -160,9 +170,9 @@ describe('consumer wiring: install and uninstall', () => {
     writeFileSync(join(f.root, '.gitattributes'), '*.png binary\n\n')
     ok(git(f, ['add', '.gitattributes']))
     ok(git(f, ['commit', '-q', '-m', 'attrs']))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     expect(readFileSync(join(f.root, '.gitattributes'), 'utf8')).toContain(PLAN_ATTRIBUTE_LINE)
-    expect(zhrn(f, 'uninstall').status).toBe(0)
+    expect(zstackCli(f, 'uninstall').status).toBe(0)
     expect(readFileSync(join(f.root, '.gitattributes'), 'utf8')).toBe('*.png binary\n\n')
     expect(git(f, ['status', '--porcelain']).stdout).toBe('')
   })
@@ -172,22 +182,22 @@ describe('consumer wiring: install and uninstall', () => {
     const foreign = '#!/bin/sh\necho consumer hook\n'
     writeFileSync(join(hooksDir(f), 'commit-msg'), foreign)
     chmodSync(join(hooksDir(f), 'commit-msg'), 0o755)
-    const result = zhrn(f, 'install')
+    const result = zstackCli(f, 'install')
     expect(result.status).toBe(1)
-    expect(result.stderr).toBe('error: refused: git hooks: .git/hooks/commit-msg exists and was not written by zhrn; zhrn never overwrites or chains a foreign hook, and nothing after `exec zhrn plan guard` runs; next: mv .git/hooks/commit-msg .git/hooks/commit-msg.pre-zhrn, then rerun zhrn install (the moved hook no longer runs)\n')
+    expect(result.stderr).toBe('error: refused: git hooks: .git/hooks/commit-msg exists and was not written by zstack-cli; zstack-cli never overwrites or chains a foreign hook, and nothing after `exec zstack-cli plan guard` runs; next: mv .git/hooks/commit-msg .git/hooks/commit-msg.pre-zstack-cli, then rerun zstack-cli install (the moved hook no longer runs)\n')
     expect(readFileSync(join(hooksDir(f), 'commit-msg'), 'utf8')).toBe(foreign)
     for (const name of PLAN_HOOKS.filter((name) => name !== 'commit-msg')) expect(existsSync(join(hooksDir(f), name)), name).toBe(false)
     for (const path of ['AGENTS.md', '.gitattributes', '.zhrn']) expect(existsSync(join(f.root, path)), path).toBe(false)
     expect(driverConfig(f)).toBe('')
   })
 
-  test('uninstall removes only zhrn hooks and reports a foreign one as kept', () => {
+  test('uninstall removes only zstack-cli hooks and reports a foreign one as kept', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     writeFileSync(join(hooksDir(f), 'pre-push'), '#!/bin/sh\nexit 0\n')
-    const result = zhrn(f, 'uninstall')
+    const result = zstackCli(f, 'uninstall')
     expect(result.status).toBe(0)
-    expect(result.stdout).toContain('KEPT      .git/hooks/pre-push (not written by zhrn)')
+    expect(result.stdout).toContain('KEPT      .git/hooks/pre-push (not written by zstack-cli)')
     expect(readFileSync(join(hooksDir(f), 'pre-push'), 'utf8')).toBe('#!/bin/sh\nexit 0\n')
     expect(existsSync(join(hooksDir(f), 'pre-commit'))).toBe(false)
   })
@@ -195,28 +205,28 @@ describe('consumer wiring: install and uninstall', () => {
   test('the hooks land where git looks for them (core.hooksPath)', () => {
     const f = fixture()
     ok(git(f, ['config', 'core.hooksPath', '.githooks']))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     for (const name of PLAN_HOOKS) expect(existsSync(join(f.root, '.githooks', name)), name).toBe(true)
     expect(existsSync(join(hooksDir(f), 'pre-commit'))).toBe(false)
-    expect(zhrn(f, 'uninstall').status).toBe(0)
+    expect(zstackCli(f, 'uninstall').status).toBe(0)
     for (const name of PLAN_HOOKS) expect(existsSync(join(f.root, '.githooks', name)), name).toBe(false)
   })
 
   test('a marker-carrying hook edited after install is neither overwritten by install nor deleted by uninstall', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const path = join(hooksDir(f), 'pre-commit')
-    const edited = readFileSync(path, 'utf8').replace('  exec zhrn plan guard --staged', '  echo my check\n  exec zhrn plan guard --staged')
+    const edited = readFileSync(path, 'utf8').replace('  exec zstack-cli plan guard --staged', '  echo my check\n  exec zstack-cli plan guard --staged')
     expect(edited).toContain('echo my check')
     writeFileSync(path, edited)
-    const reinstall = zhrn(f, 'install')
+    const reinstall = zstackCli(f, 'install')
     expect(reinstall.status).toBe(1)
-    expect(reinstall.stderr).toBe('error: refused: git hooks: .git/hooks/pre-commit carries the zhrn marker but differs from the hook zhrn wrote; zhrn never overwrites an edited hook; next: mv .git/hooks/pre-commit .git/hooks/pre-commit.edited, then rerun zhrn install\n')
+    expect(reinstall.stderr).toBe('error: refused: git hooks: .git/hooks/pre-commit carries the zstack-cli marker but differs from the hook zstack-cli wrote; zstack-cli never overwrites an edited hook; next: mv .git/hooks/pre-commit .git/hooks/pre-commit.edited, then rerun zstack-cli install\n')
     expect(readFileSync(path, 'utf8')).toBe(edited)
     const ownership = readFileSync(join(f.root, '.zhrn/base/ownership.tsv'), 'utf8')
-    const removed = zhrn(f, 'uninstall')
+    const removed = zstackCli(f, 'uninstall')
     expect(removed.status).toBe(1)
-    expect(removed.stderr).toBe('error: refused: git hooks: .git/hooks/pre-commit carries the zhrn marker but differs from the hook zhrn wrote; zhrn never deletes an edited hook; next: mv .git/hooks/pre-commit .git/hooks/pre-commit.edited, then rerun zhrn uninstall\n')
+    expect(removed.stderr).toBe('error: refused: git hooks: .git/hooks/pre-commit carries the zstack-cli marker but differs from the hook zstack-cli wrote; zstack-cli never deletes an edited hook; next: mv .git/hooks/pre-commit .git/hooks/pre-commit.edited, then rerun zstack-cli uninstall\n')
     expect(readFileSync(path, 'utf8')).toBe(edited)
     // Refused before any mutation: the ledger, the attribute and the other hooks are all still there.
     expect(readFileSync(join(f.root, '.zhrn/base/ownership.tsv'), 'utf8')).toBe(ownership)
@@ -227,48 +237,48 @@ describe('consumer wiring: install and uninstall', () => {
 
   test('install records the hash of each hook it writes, so a hook from an older template is updated', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const ownershipPath = join(f.root, '.zhrn/base/ownership.tsv')
     for (const name of PLAN_HOOKS) {
       const hash = new Bun.CryptoHasher('sha256').update(readFileSync(join(hooksDir(f), name))).digest('hex')
       expect(readFileSync(ownershipPath, 'utf8')).toContain(`hook\t${name}\t${hash}\n`)
     }
-    // Simulate an older zhrn: other hook bytes, with their hash on the ledger.
+    // Simulate an older zstack-cli: other hook bytes, with their hash on the ledger.
     const path = join(hooksDir(f), 'commit-msg')
-    const older = readFileSync(path, 'utf8').replace('exec zhrn plan guard', 'exec zhrn plan guard --older')
+    const older = readFileSync(path, 'utf8').replace('exec zstack-cli plan guard', 'exec zstack-cli plan guard --older')
     writeFileSync(path, older)
     const olderHash = new Bun.CryptoHasher('sha256').update(older).digest('hex')
     writeFileSync(ownershipPath, readFileSync(ownershipPath, 'utf8').replace(/^hook\tcommit-msg\t[0-9a-f]+$/m, `hook\tcommit-msg\t${olderHash}`))
-    const again = zhrn(f, 'install')
+    const again = zstackCli(f, 'install')
     expect(again.stderr).toBe('')
     expect(again.status).toBe(0)
     expect(again.stdout).toContain('updated    .git/hooks/commit-msg (plan hook)')
     expect(readFileSync(path, 'utf8')).not.toContain('--older')
-    expect(zhrn(f, 'uninstall').status).toBe(0)
+    expect(zstackCli(f, 'uninstall').status).toBe(0)
     expect(existsSync(join(f.root, '.zhrn'))).toBe(false)
     expect(git(f, ['status', '--porcelain']).stdout).toBe('')
   })
 
   test('a core.hooksPath outside the repository (a global one) is refused before any mutation', () => {
     const f = fixture()
-    const shared = realpathSync(tempDir('zhrn-consumer-shared-hooks-'))
+    const shared = realpathSync(tempDir('zstack-cli-consumer-shared-hooks-'))
     const globalConfig = join(f.config, 'gitconfig')
     writeFileSync(globalConfig, `[core]\n\thooksPath = ${shared}\n`)
-    const result = zhrn(f, 'install', { GIT_CONFIG_GLOBAL: globalConfig })
+    const result = zstackCli(f, 'install', { GIT_CONFIG_GLOBAL: globalConfig })
     expect(result.status).toBe(1)
-    expect(result.stderr).toBe(`error: refused: core.hooksPath: ${shared} is outside this repository, so plan hooks there would run in every repository that shares it; next: git config --local core.hooksPath "$(git rev-parse --path-format=absolute --git-common-dir)/hooks", then rerun zhrn install\n`)
+    expect(result.stderr).toBe(`error: refused: core.hooksPath: ${shared} is outside this repository, so plan hooks there would run in every repository that shares it; next: git config --local core.hooksPath "$(git rev-parse --path-format=absolute --git-common-dir)/hooks", then rerun zstack-cli install\n`)
     for (const name of PLAN_HOOKS) expect(existsSync(join(shared, name)), name).toBe(false)
     for (const path of ['AGENTS.md', '.gitattributes', '.zhrn']) expect(existsSync(join(f.root, path)), path).toBe(false)
     expect(driverConfig(f)).toBe('')
   })
 
-  test('uninstall after a global core.hooksPath appeared still removes the hooks zhrn wrote in the git dir', () => {
+  test('uninstall after a global core.hooksPath appeared still removes the hooks zstack-cli wrote in the git dir', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
-    const shared = realpathSync(tempDir('zhrn-consumer-shared-hooks-'))
+    expect(zstackCli(f, 'install').status).toBe(0)
+    const shared = realpathSync(tempDir('zstack-cli-consumer-shared-hooks-'))
     const globalConfig = join(f.config, 'gitconfig')
     writeFileSync(globalConfig, `[core]\n\thooksPath = ${shared}\n`)
-    const result = zhrn(f, 'uninstall', { GIT_CONFIG_GLOBAL: globalConfig })
+    const result = zstackCli(f, 'uninstall', { GIT_CONFIG_GLOBAL: globalConfig })
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
     for (const name of PLAN_HOOKS) {
@@ -280,13 +290,13 @@ describe('consumer wiring: install and uninstall', () => {
 
   test('a linked worktree recognises a hook whose hash only the main worktree recorded', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     ok(git(f, ['add', '-A']))
-    ok(git(f, ['commit', '-q', '--no-verify', '-m', 'chore: install zhrn']))
+    ok(git(f, ['commit', '-q', '--no-verify', '-m', 'chore: install zstack-cli']))
     const path = olderTemplate(f, 'commit-msg')
-    const linked = join(tempDir('zhrn-consumer-linked-'), 'wt')
+    const linked = join(tempDir('zstack-cli-consumer-linked-'), 'wt')
     ok(git(f, ['worktree', 'add', '-q', '-b', 'side', linked]))
-    const again = zhrn({ ...f, root: linked }, 'install')
+    const again = zstackCli({ ...f, root: linked }, 'install')
     expect(again.stderr).toBe('')
     expect(again.status).toBe(0)
     expect(readFileSync(path, 'utf8')).not.toContain('--older')
@@ -294,7 +304,7 @@ describe('consumer wiring: install and uninstall', () => {
 
   test('update --check reports an older-template hook as stale and update rewrites it', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     expect(zhrnArgs(f, ['update', '--check']).status).toBe(0)
     const path = olderTemplate(f, 'commit-msg')
     const check = zhrnArgs(f, ['update', '--check'])
@@ -312,7 +322,7 @@ describe('consumer wiring: install and uninstall', () => {
 
   test('a root that is not a git work tree gets no wiring', () => {
     const f = fixture()
-    const plain = tempDir('zhrn-consumer-plain-')
+    const plain = tempDir('zstack-cli-consumer-plain-')
     const result = spawnSync(process.execPath, [cli, 'install', '--root', plain], { cwd: repoRoot, encoding: 'utf8', env: env(f) })
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('skipped    plan hooks, .gitattributes and merge driver (not the top level of a git work tree)')
@@ -326,14 +336,14 @@ describe('consumer wiring: the CI workflow template (R4)', () => {
   test('install writes it, update and a second install keep it, uninstall removes it and leaves git status clean', () => {
     const f = fixture()
     const path = join(f.root, CI_TEMPLATE_TARGET)
-    expect(ok(zhrn(f, 'install'))).toContain(`installed  ${CI_TEMPLATE_TARGET}\n`)
+    expect(ok(zstackCli(f, 'install'))).toContain(`installed  ${CI_TEMPLATE_TARGET}\n`)
     expect(readFileSync(path, 'utf8')).toBe(CI_TEMPLATE)
     expect(CI_TEMPLATE).toContain('pull_request:')
-    expect(CI_TEMPLATE).toContain('zhrn plan guard --range "$base..$PR_HEAD"')
+    expect(CI_TEMPLATE).toContain('zstack-cli plan guard --range "$base..$PR_HEAD"')
     ok(zhrnArgs(f, ['update']))
     expect(readFileSync(path, 'utf8')).toBe(CI_TEMPLATE)
-    expect(ok(zhrn(f, 'install'))).toContain(`current    ${CI_TEMPLATE_TARGET}\n`)
-    expect(ok(zhrn(f, 'uninstall'))).toContain(`removed    ${CI_TEMPLATE_TARGET}\n`)
+    expect(ok(zstackCli(f, 'install'))).toContain(`current    ${CI_TEMPLATE_TARGET}\n`)
+    expect(ok(zstackCli(f, 'uninstall'))).toContain(`removed    ${CI_TEMPLATE_TARGET}\n`)
     expect(existsSync(join(f.root, '.github'))).toBe(false)
     expect(ok(git(f, ['status', '--porcelain']))).toBe('')
   })
@@ -342,68 +352,86 @@ describe('consumer wiring: the CI workflow template (R4)', () => {
     const f = fixture()
     const theirs = 'name: theirs\non: push\n'
     ok(commit(f, CI_TEMPLATE_TARGET, theirs))
-    expect(ok(zhrn(f, 'install'))).toContain(`kept       ${CI_TEMPLATE_TARGET} (exists; never overwritten)\n`)
-    ok(zhrn(f, 'uninstall'))
+    expect(ok(zstackCli(f, 'install'))).toContain(`kept       ${CI_TEMPLATE_TARGET} (exists; never overwritten)\n`)
+    ok(zstackCli(f, 'uninstall'))
     expect(readFileSync(join(f.root, CI_TEMPLATE_TARGET), 'utf8')).toBe(theirs)
     expect(ok(git(f, ['status', '--porcelain']))).toBe('')
+  })
+
+  test('update refreshes a recorded pre-rename workflow but respects edits and deletion', () => {
+    const f = fixture()
+    ok(zstackCli(f, 'install'))
+    const path = join(f.root, CI_TEMPLATE_TARGET)
+    const manifest = join(f.root, '.zhrn/base/manifest.json')
+    const old = CI_TEMPLATE.replaceAll('zstack-cli', 'zhrn')
+    writeFileSync(path, old)
+    writeFileSync(manifest, readFileSync(manifest, 'utf8').replace(sha(CI_TEMPLATE), sha(old)))
+    ok(zhrnArgs(f, ['update']))
+    expect(readFileSync(path, 'utf8')).toBe(CI_TEMPLATE)
+    writeFileSync(path, old + '# custom\n')
+    ok(zhrnArgs(f, ['update']))
+    expect(readFileSync(path, 'utf8')).toBe(old + '# custom\n')
+    rmSync(path)
+    ok(zhrnArgs(f, ['update']))
+    expect(existsSync(path)).toBe(false)
   })
 
   test('install refreshes an unchanged older copy; an edited copy is kept by install and by uninstall', () => {
     const f = fixture()
     const path = join(f.root, CI_TEMPLATE_TARGET)
-    ok(zhrn(f, 'install'))
-    const older = CI_TEMPLATE.replace('name: zhrn plan guard', 'name: zhrn plan guard (older)')
+    ok(zstackCli(f, 'install'))
+    const older = CI_TEMPLATE.replace('name: zstack-cli plan guard', 'name: zstack-cli plan guard (older)')
     writeFileSync(path, older)
     const manifest = join(f.root, '.zhrn/base/manifest.json')
     const recorded = readFileSync(manifest, 'utf8')
     expect(recorded).toContain(sha(CI_TEMPLATE))
     writeFileSync(manifest, recorded.replace(sha(CI_TEMPLATE), sha(older)))
-    expect(ok(zhrn(f, 'install'))).toContain(`updated    ${CI_TEMPLATE_TARGET}\n`)
+    expect(ok(zstackCli(f, 'install'))).toContain(`updated    ${CI_TEMPLATE_TARGET}\n`)
     expect(readFileSync(path, 'utf8')).toBe(CI_TEMPLATE)
 
     const edited = CI_TEMPLATE + '# local edit\n'
     writeFileSync(path, edited)
-    expect(ok(zhrn(f, 'install'))).toContain(`kept       ${CI_TEMPLATE_TARGET} (exists; never overwritten)\n`)
-    ok(zhrn(f, 'uninstall'))
+    expect(ok(zstackCli(f, 'install'))).toContain(`kept       ${CI_TEMPLATE_TARGET} (exists; never overwritten)\n`)
+    ok(zstackCli(f, 'uninstall'))
     expect(readFileSync(path, 'utf8')).toBe(edited)
   })
 })
 
 describe('consumer wiring: hooks at commit and push time', () => {
-  test('without zhrn on PATH only commits touching .monows/plans/ are refused, with the install command', () => {
+  test('without zstack-cli on PATH only commits touching .monows/plans/ are refused, with the install command', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     expect(commit(f, 'src/a.txt', 'a\n').status).toBe(0)
     const refused = commit(f, '.monows/plans/active/p.md', '# p\n')
     expect(refused.status).toBe(1)
-    expect(refused.stderr).toBe(`refused: .monows/plans/: zhrn is not on PATH, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
+    expect(refused.stderr).toBe(`refused: .monows/plans/: zstack-cli is not on PATH, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
     expect(git(f, ['log', '--format=%s']).stdout).toBe('chore: src/a.txt\ninit\n')
   })
 
-  test('zhrn installed but off PATH: the refusal names the PATH fix', () => {
+  test('zstack-cli installed but off PATH: the refusal names the PATH fix', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
-    recordingZhrn(join(f.home, '.local', 'bin', 'zhrn'), join(f.home, 'calls.log'))
+    expect(zstackCli(f, 'install').status).toBe(0)
+    recordingZhrn(join(f.home, '.local', 'bin', 'zstack-cli'), join(f.home, 'calls.log'))
     const refused = commit(f, '.monows/plans/active/p.md', '# p\n')
     expect(refused.status).toBe(1)
-    expect(refused.stderr).toBe('refused: .monows/plans/: zhrn is not on PATH, so plan changes cannot be guarded; next: export PATH="$HOME/.local/bin:$PATH"\n')
+    expect(refused.stderr).toBe('refused: .monows/plans/: zstack-cli is not on PATH, so plan changes cannot be guarded; next: export PATH="$HOME/.local/bin:$PATH"\n')
   })
 
-  test('a zhrn too old to have plan refuses only plan commits, with the upgrade command', () => {
+  test('a zstack-cli too old to have plan refuses only plan commits, with the upgrade command', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
-    stub(join(f.bin, 'zhrn'), "echo \"error: unknown command '$1'\" >&2\nexit 2")
+    expect(zstackCli(f, 'install').status).toBe(0)
+    stub(join(f.bin, 'zstack-cli'), "echo \"error: unknown command '$1'\" >&2\nexit 2")
     expect(commit(f, 'src/a.txt', 'a\n').status).toBe(0)
     const refused = commit(f, '.monows/plans/active/p.md', '# p\n')
     expect(refused.status).toBe(1)
-    expect(refused.stderr).toBe(`refused: .monows/plans/: the zhrn on PATH is too old to have the plan command, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
+    expect(refused.stderr).toBe(`refused: .monows/plans/: the zstack-cli on PATH is too old to have the plan command, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
   })
 
-  test('with zhrn on PATH each hook calls zhrn plan guard with its arguments', () => {
+  test('with zstack-cli on PATH each hook calls zstack-cli plan guard with its arguments', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const log = join(f.home, 'calls.log')
-    recordingZhrn(join(f.bin, 'zhrn'), log)
+    recordingZhrn(join(f.bin, 'zstack-cli'), log)
     expect(commit(f, '.monows/plans/active/p.md', '# p\n').status).toBe(0)
     expect(readFileSync(log, 'utf8')).toBe([
       'plan --help', 'plan guard --staged',
@@ -415,25 +443,25 @@ describe('consumer wiring: hooks at commit and push time', () => {
 
   test('pre-merge-commit guards a merge commit', () => {
     const f = fixture()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const log = join(f.home, 'calls.log')
     ok(git(f, ['checkout', '-q', '-b', 'side']))
     expect(commit(f, 'side.txt', 's\n').status).toBe(0)
     ok(git(f, ['checkout', '-q', 'main']))
     expect(commit(f, 'main.txt', 'm\n').status).toBe(0)
-    recordingZhrn(join(f.bin, 'zhrn'), log)
+    recordingZhrn(join(f.bin, 'zstack-cli'), log)
     ok(git(f, ['merge', '-q', '--no-edit', 'side']))
     expect(readFileSync(log, 'utf8').split('\n').filter((line) => line === 'plan guard --staged')).toHaveLength(1)
   })
 
   test('pre-push passes the pushed range: empty-tree base for a new root branch, the remote sha after', () => {
     const f = fixture()
-    const remote = tempDir('zhrn-consumer-remote-')
+    const remote = tempDir('zstack-cli-consumer-remote-')
     ok(git(f, ['init', '-q', '--bare', remote], remote))
     ok(git(f, ['remote', 'add', 'origin', remote]))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const log = join(f.home, 'calls.log')
-    recordingZhrn(join(f.bin, 'zhrn'), log)
+    recordingZhrn(join(f.bin, 'zstack-cli'), log)
     const first = ok(git(f, ['rev-parse', 'HEAD'])).trim()
     ok(git(f, ['push', '-q', 'origin', 'main']))
     expect(readFileSync(log, 'utf8')).toContain(`plan guard --range ${EMPTY_TREE}..${first}\n`)
@@ -450,11 +478,11 @@ describe('consumer wiring: hooks at commit and push time', () => {
 
   test('pre-push guards every ref of a multi-ref push', () => {
     const f = fixture()
-    const remote = tempDir('zhrn-consumer-remote-')
+    const remote = tempDir('zstack-cli-consumer-remote-')
     ok(git(f, ['init', '-q', '--bare', remote], remote))
     ok(git(f, ['remote', 'add', 'origin', remote]))
     ok(git(f, ['push', '-q', 'origin', 'main']))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const base = ok(git(f, ['rev-parse', 'HEAD'])).trim()
     ok(git(f, ['branch', 'two']))
     expect(commit(f, 'a.txt', 'a\n').status).toBe(0)
@@ -464,7 +492,7 @@ describe('consumer wiring: hooks at commit and push time', () => {
     const two = ok(git(f, ['rev-parse', 'HEAD'])).trim()
     const log = join(f.home, 'calls.log')
     // A guard that drains stdin must not swallow the remaining refs.
-    stub(join(f.bin, 'zhrn'), `cat >/dev/null\nprintf '%s\\n' "$*" >> '${log}'\nexit 0`)
+    stub(join(f.bin, 'zstack-cli'), `cat >/dev/null\nprintf '%s\\n' "$*" >> '${log}'\nexit 0`)
     ok(git(f, ['push', '-q', 'origin', 'main', 'two']))
     const ranges = readFileSync(log, 'utf8').split('\n').filter((line) => line.startsWith('plan guard --range'))
     expect(ranges.sort()).toEqual([`plan guard --range ${base}..${main}`, `plan guard --range ${base}..${two}`].sort())
@@ -472,14 +500,14 @@ describe('consumer wiring: hooks at commit and push time', () => {
 
   test('pre-push re-runs proofs for the default branch and passes --no-proofs for every other branch', () => {
     const f = fixture()
-    const remote = tempDir('zhrn-consumer-remote-')
+    const remote = tempDir('zstack-cli-consumer-remote-')
     // The remote's HEAD names main, so the push URL proves which branch is the default.
     ok(git(f, ['init', '-q', '--bare', '--initial-branch=main', remote], remote))
     ok(git(f, ['remote', 'add', 'origin', remote]))
     ok(git(f, ['push', '-q', 'origin', 'main']))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const log = join(f.home, 'calls.log')
-    recordingZhrn(join(f.bin, 'zhrn'), log)
+    recordingZhrn(join(f.bin, 'zstack-cli'), log)
     const base = ok(git(f, ['rev-parse', 'HEAD'])).trim()
     expect(commit(f, 'a.txt', 'a\n').status).toBe(0)
     const main = ok(git(f, ['rev-parse', 'HEAD'])).trim()
@@ -494,15 +522,15 @@ describe('consumer wiring: hooks at commit and push time', () => {
 
   test('pre-push: ZHRN_DEFAULT_BRANCH proves the default only as an existing tracking ref of the pushed remote', () => {
     const f = fixture()
-    const remote = tempDir('zhrn-consumer-remote-')
+    const remote = tempDir('zstack-cli-consumer-remote-')
     // An unborn remote HEAD proves nothing, so only the override can skip proofs.
     ok(git(f, ['init', '-q', '--bare', '--initial-branch=trunk', remote], remote))
     ok(git(f, ['remote', 'add', 'origin', remote]))
     ok(git(f, ['push', '-q', 'origin', 'main']))
     ok(git(f, ['fetch', '-q', 'origin']))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const log = join(f.home, 'calls.log')
-    recordingZhrn(join(f.bin, 'zhrn'), log)
+    recordingZhrn(join(f.bin, 'zstack-cli'), log)
     ok(git(f, ['checkout', '-q', '-b', 'topic']))
     expect(commit(f, 'c.txt', 'c\n').status).toBe(0)
     const push = (override: string) => {
@@ -519,11 +547,11 @@ describe('consumer wiring: hooks at commit and push time', () => {
 
   test('pre-push behind an unfetched remote tip refuses with git fetch as next, without calling the guard', () => {
     const f = fixture()
-    const remote = tempDir('zhrn-consumer-remote-')
+    const remote = tempDir('zstack-cli-consumer-remote-')
     ok(git(f, ['init', '-q', '--bare', remote], remote))
     ok(git(f, ['remote', 'add', 'origin', remote]))
     ok(git(f, ['push', '-q', 'origin', 'main']))
-    const other = tempDir('zhrn-consumer-other-')
+    const other = tempDir('zstack-cli-consumer-other-')
     ok(git(f, ['clone', '-q', '-b', 'main', remote, other], other))
     for (const [key, value] of [['user.name', 'o'], ['user.email', 'o@o'], ['commit.gpgsign', 'false']]) ok(git(f, ['config', key as string, value as string], other))
     writeFileSync(join(other, 'theirs.txt'), 'theirs\n')
@@ -531,9 +559,9 @@ describe('consumer wiring: hooks at commit and push time', () => {
     ok(git(f, ['commit', '-q', '-m', 'theirs'], other))
     ok(git(f, ['push', '-q', 'origin', 'main'], other))
     const theirs = ok(git(f, ['rev-parse', 'HEAD'], other)).trim()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     const log = join(f.home, 'calls.log')
-    recordingZhrn(join(f.bin, 'zhrn'), log)
+    recordingZhrn(join(f.bin, 'zstack-cli'), log)
     expect(commit(f, 'mine.txt', 'mine\n').status).toBe(0)
     for (const args of [['push', '-q', 'origin', 'main'], ['push', '-q', '--force', 'origin', 'main']]) {
       const refused = git(f, args)
@@ -545,13 +573,13 @@ describe('consumer wiring: hooks at commit and push time', () => {
     expect(ok(git(f, ['rev-parse', 'main'], remote)).trim()).toBe(theirs)
   })
 
-  test('pre-push --force over an unfetched remote tip without zhrn fails closed, then names the install command once fetched', () => {
+  test('pre-push --force over an unfetched remote tip without zstack-cli fails closed, then names the install command once fetched', () => {
     const f = fixture()
-    const remote = tempDir('zhrn-consumer-remote-')
+    const remote = tempDir('zstack-cli-consumer-remote-')
     ok(git(f, ['init', '-q', '--bare', remote], remote))
     ok(git(f, ['remote', 'add', 'origin', remote]))
     ok(git(f, ['push', '-q', 'origin', 'main']))
-    const other = tempDir('zhrn-consumer-other-')
+    const other = tempDir('zstack-cli-consumer-other-')
     ok(git(f, ['clone', '-q', '-b', 'main', remote, other], other))
     for (const [key, value] of [['user.name', 'o'], ['user.email', 'o@o'], ['commit.gpgsign', 'false']]) ok(git(f, ['config', key as string, value as string], other))
     writeFileSync(join(other, 'theirs.txt'), 'theirs\n')
@@ -559,7 +587,7 @@ describe('consumer wiring: hooks at commit and push time', () => {
     ok(git(f, ['commit', '-q', '-m', 'theirs'], other))
     ok(git(f, ['push', '-q', 'origin', 'main'], other))
     const theirs = ok(git(f, ['rev-parse', 'HEAD'], other)).trim()
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     mkdirSync(join(f.root, '.monows/plans/active'), { recursive: true })
     writeFileSync(join(f.root, '.monows/plans/active/p.md'), '# p\n')
     ok(git(f, ['add', '.monows/plans/active/p.md']))
@@ -572,17 +600,17 @@ describe('consumer wiring: hooks at commit and push time', () => {
     ok(git(f, ['fetch', '-q', 'origin']))
     const fetched = git(f, ['push', '-q', '--force', 'origin', 'main'])
     expect(fetched.status).not.toBe(0)
-    expect(fetched.stderr).toContain(`refused: .monows/plans/: zhrn is not on PATH, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
+    expect(fetched.stderr).toContain(`refused: .monows/plans/: zstack-cli is not on PATH, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
     expect(ok(git(f, ['rev-parse', 'main'], remote)).trim()).toBe(theirs)
   })
 
-  test('pre-push without zhrn refuses only a push carrying plan changes', () => {
+  test('pre-push without zstack-cli refuses only a push carrying plan changes', () => {
     const f = fixture()
-    const remote = tempDir('zhrn-consumer-remote-')
+    const remote = tempDir('zstack-cli-consumer-remote-')
     ok(git(f, ['init', '-q', '--bare', remote], remote))
     ok(git(f, ['remote', 'add', 'origin', remote]))
     ok(git(f, ['push', '-q', 'origin', 'main']))
-    expect(zhrn(f, 'install').status).toBe(0)
+    expect(zstackCli(f, 'install').status).toBe(0)
     expect(commit(f, 'src/a.txt', 'a\n').status).toBe(0)
     expect(git(f, ['push', '-q', 'origin', 'main']).status).toBe(0)
     mkdirSync(join(f.root, '.monows/plans/active'), { recursive: true })
@@ -592,6 +620,6 @@ describe('consumer wiring: hooks at commit and push time', () => {
     expect(git(f, ['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'plan']).status).toBe(0)
     const refused = git(f, ['push', '-q', 'origin', 'main'])
     expect(refused.status).not.toBe(0)
-    expect(refused.stderr).toContain(`refused: .monows/plans/: zhrn is not on PATH, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
+    expect(refused.stderr).toContain(`refused: .monows/plans/: zstack-cli is not on PATH, so plan changes cannot be guarded; next: ${INSTALL_COMMAND}\n`)
   })
 })

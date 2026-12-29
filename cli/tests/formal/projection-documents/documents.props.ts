@@ -47,7 +47,7 @@ const blob: Arbitrary<string> = array(oneof(line, piece), { maxLength: 5 }).map(
 
 export function documentsProps(m: DocumentsModule): Record<string, Prop> {
   return {
-    // `zhrn update` twice is `zhrn update` once: the second apply reports no change and keeps the bytes.
+    // `zstack-cli update` twice is `zstack-cli update` once: the second apply reports no change and keeps the bytes.
     applyIdempotent: property(wellFormed, body, (content, b) => {
       const once = m.applyAgentsBlock(content, b)
       const twice = m.applyAgentsBlock(once.content, b)

@@ -14,7 +14,7 @@ const TIMEOUT = 60_000
 const READER = resolve(import.meta.dir, '../../../src/plan/gitread.ts')
 const CLI = resolve(import.meta.dir, '../../../src/cli.ts')
 const GIT = Bun.which('git') ?? 'git'
-const ROOT = mkdtempSync(join(realpathSync(tmpdir()), 'zhrn-gitread-'))
+const ROOT = mkdtempSync(join(realpathSync(tmpdir()), 'zstack-cli-gitread-'))
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }))
 
 // This test may itself run inside a git hook: drop every inherited GIT_* variable.
@@ -397,15 +397,15 @@ describe('a failing git is an error on every read, never "absent"', () => {
     }
   }, TIMEOUT)
 
-  test('zhrn plan guard refuses with each of them', () => {
+  test('zstack-cli plan guard refuses with each of them', () => {
     const dir = repo('guard')
-    const zhrn = (env: Record<string, string>, ...args: string[]) => spawnSync(process.execPath, [CLI, 'plan', ...args], { cwd: dir, env, encoding: 'utf8' })
-    const made = zhrn(ENV, 'new', 'alpha', '--lane', 'high-risk', '--phase', 'one', '--classes', 'unit', '--proof', 'true')
+    const zstackCli = (env: Record<string, string>, ...args: string[]) => spawnSync(process.execPath, [CLI, 'plan', ...args], { cwd: dir, env, encoding: 'utf8' })
+    const made = zstackCli(ENV, 'new', 'alpha', '--lane', 'high-risk', '--phase', 'one', '--classes', 'unit', '--proof', 'true')
     expect(made.stderr + made.stdout + made.status).toEndWith('0')
     git(dir, 'add', '.')
-    expect(zhrn(ENV, 'guard', '--staged').status).toBe(0)
+    expect(zstackCli(ENV, 'guard', '--staged').status).toBe(0)
     for (const [name, env] of failures.slice(1)) {
-      const r = zhrn(env(), 'guard', '--staged')
+      const r = zstackCli(env(), 'guard', '--staged')
       expect([name, r.status === 0]).toEqual([name, false])
     }
   }, TIMEOUT)

@@ -59,7 +59,7 @@ const besideArb = constantFrom<[string, string] | null>(null, null, ['b', ''], [
 
 /** riskFacts of one commit that changes package.json's version from a to b and `beside`, package.json Always-review and Review-exempt. */
 function exempt(m: RiskModule, a: string, b: string, beside: [string, string] | null): boolean {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-risk-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-risk-'))
   const cwd = process.cwd()
   const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=f@example.com', '-c', 'user.name=f', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' })
   try {
@@ -81,7 +81,7 @@ function exempt(m: RiskModule, a: string, b: string, beside: [string, string] | 
 
 /** runRisk of one commit under an AGENTS.md whose `list` holds `glob`: its exit code and what it printed. */
 function refusal(m: RiskModule, list: string, glob: string): [code: number, printed: string] {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-risk-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-risk-'))
   const cwd = process.cwd()
   const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=f@example.com', '-c', 'user.name=f', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' })
   const [out, err] = [process.stdout.write, process.stderr.write]

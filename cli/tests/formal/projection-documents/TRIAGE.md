@@ -17,7 +17,7 @@ not idempotent under apply: `agentsSpan` found no span, so `applyAgentsBlock` ap
 block, and on the next apply took the orphan BEGIN as the start and deleted the owner's text up to
 the appended END. The owner chose refusal, no auto-repair: `applyAgentsBlock` now throws
 `AgentsMarkerError` naming the line when the first BEGIN has no END after it (`orphanBeginLine`),
-`zhrn install` fails with that message before its transaction, and `zhrn update` refuses with it
+`zstack-cli install` fails with that message before its transaction, and `zstack-cli update` refuses with it
 (also under `--force`); neither writes anything.
 Checks: `applyIdempotentAnyMarkers` (restated: refuses exactly an orphan BEGIN, naming its line,
 otherwise idempotent) and `nonVacuousMarkers` in `documentsProps` are in the pass check

@@ -1,10 +1,10 @@
-// zhrn pr may-merge: the rows scripts/ci/test-autonomous-run.sh --merge does not reach end to end.
+// zstack-cli pr may-merge: the rows scripts/ci/test-autonomous-run.sh --merge does not reach end to end.
 import { afterAll, describe, expect, test } from 'bun:test'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { removeTempDirs } from '../../helpers'
 import { replayEnv } from '../check/replay'
-import { zhrn } from '../git/golden'
+import { zstackCli } from '../git/golden'
 import { CHECK, pHash, PLAN, planText, repo, SHA, wantHash, type Repo } from '../plan/contract-fixture'
 
 afterAll(removeTempDirs)
@@ -32,10 +32,10 @@ function mayMerge(r: Repo, pr: object | string = {}, args = ['7', '--plan', 'alp
   writeFileSync(join(bin, 'body'), body)
   writeFileSync(join(bin, 'gh'), '#!/bin/sh\ncat "' + join(bin, 'body') + '"\n')
   chmodSync(join(bin, 'gh'), 0o755)
-  return zhrn(['pr', 'may-merge', ...args], r.dir, { ...replayEnv(), PATH: bin + ':' + (process.env.PATH ?? '') })
+  return zstackCli(['pr', 'may-merge', ...args], r.dir, { ...replayEnv(), PATH: bin + ':' + (process.env.PATH ?? '') })
 }
 
-describe('zhrn pr may-merge', () => {
+describe('zstack-cli pr may-merge', () => {
   test('all checks at the head: exit 0 and only the head on stdout', () => {
     const r = judged()
     expect(mayMerge(r)).toMatchObject({ rc: 0, stdout: r.git('rev-parse', 'HEAD') + '\n', stderr: '' })
@@ -49,7 +49,7 @@ describe('zhrn pr may-merge', () => {
     const head = r.commit()
     r.put(PLAN, r.read().replace(/^---\n(?=# alpha)/m, 'v: build 2 APPROVED full independent opus ' + head + ' ' + pHash(ALL, CHECK) + '\n---\n'))
     r.commit()
-    expect(mayMerge(r).stderr).toBe('refused: deploy: the approved commit is not this head; next: zhrn plan next --plan alpha\n')
+    expect(mayMerge(r).stderr).toBe('refused: deploy: the approved commit is not this head; next: zstack-cli plan next --plan alpha\n')
   })
   test('a run that does not go to a merge is the owner\'s', () => {
     expect(mayMerge(judged('pr')).stderr).toMatch(/^refused: until: the run goes until pr, not to a merge; [^\n]+\n$/)
@@ -68,7 +68,7 @@ describe('zhrn pr may-merge', () => {
     r.put(PLAN, r.read().replace('phase: build\n', 'phase: build\nphase: docs\n').replace(/^---\n(?=# alpha)/m,
       'p: docs 1 output\ttrue\nv: docs 1 REQUEST_CHANGES gate same-session m ' + r.git('rev-parse', 'HEAD') + ' ' + pHash('output', 'true') + '\n---\n'))
     r.commit()
-    expect(mayMerge(r).stderr).toBe('refused: review: phase docs is not approved (changes); next: zhrn plan status --plan alpha\n')
+    expect(mayMerge(r).stderr).toBe('refused: review: phase docs is not approved (changes); next: zstack-cli plan status --plan alpha\n')
   })
   test('the plan is read at the head, not from the working tree', () => {
     const r = judged('pr')

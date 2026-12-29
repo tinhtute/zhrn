@@ -12,11 +12,11 @@ const repoRoot = resolve(import.meta.dir, '..', '..', '..')
 const cli = join(repoRoot, 'src', 'cli.ts')
 
 function fixtureRoot(): string {
-  return tempDir('zhrn-ts-update-test-')
+  return tempDir('zstack-cli-ts-update-test-')
 }
 
 function configHome(): string {
-  return tempDir('zhrn-ts-config-')
+  return tempDir('zstack-cli-ts-config-')
 }
 
 function run(args: string[], config = configHome()) {
@@ -80,12 +80,12 @@ describe('update and check', () => {
     const update = run(['update', '--root', root])
     expect(update.status).toBe(0)
     expect(readFileSync(workflow, 'utf8')).not.toBe('edited\n')
-    // An installed file is zhrn's: an edit of it is no original.
+    // An installed file is zstack-cli's: an edit of it is no original.
     expect(update.stdout).toContain('refreshed      .monows/WORKFLOW.md\n')
     expect(existsSync(join(root, ORIGINAL_DIR, originalFileNames('.monows/WORKFLOW.md')[0]!))).toBe(false)
   })
 
-  test('update saves a WORKFLOW.md zhrn does not manage, and uninstall gives it back', () => {
+  test('update saves a WORKFLOW.md zstack-cli does not manage, and uninstall gives it back', () => {
     for (const before of ['nothing', 'install and uninstall', 'an uninstall that kept PROJECT.md']) {
       const root = fixtureRoot()
       const config = configHome()
@@ -109,7 +109,7 @@ describe('update and check', () => {
     }
   })
 
-  test('what update writes into a repository zhrn does not manage goes with uninstall, byte for byte', () => {
+  test('what update writes into a repository zstack-cli does not manage goes with uninstall, byte for byte', () => {
     for (const files of [{}, { 'AGENTS.md': '# Agents\n', '.gitignore': 'dist' }, { 'AGENTS.md': 'x', '.monows/PROJECT.md': 'mine\n', '.monows/WORKFLOW.md': '' }]) {
       const root = fixtureRoot()
       const config = configHome()
@@ -121,7 +121,7 @@ describe('update and check', () => {
     }
   })
 
-  test('a file the user adds after that update is not taken for one zhrn created', () => {
+  test('a file the user adds after that update is not taken for one zstack-cli created', () => {
     const root = fixtureRoot()
     const config = configHome()
     expect(run(['update', '--root', root], config).status).toBe(0)
@@ -169,7 +169,7 @@ describe('update and check', () => {
     }
   })
 
-  test('after a lost manifest a WORKFLOW.md the user wrote is saved, though the ledger says zhrn created it', () => {
+  test('after a lost manifest a WORKFLOW.md the user wrote is saved, though the ledger says zstack-cli created it', () => {
     const root = fixtureRoot()
     const config = install(root)
     unlinkSync(join(root, '.zhrn/base/manifest.json'))

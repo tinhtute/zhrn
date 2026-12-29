@@ -1,4 +1,4 @@
-// `zhrn check formal --source ... --synced <digest>`: a hand-written model is refused once a file it restates changed.
+// `zstack-cli check formal --source ... --synced <digest>`: a hand-written model is refused once a file it restates changed.
 
 import { afterAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const CLI = join(import.meta.dir, '../../../src/cli.ts')
-const dir = mkdtempSync(join(tmpdir(), 'zhrn-synced-'))
+const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-synced-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 function formal(...args: string[]): { code: number; out: string } {
@@ -20,7 +20,7 @@ function digest(...sources: string[]): string {
   return /--synced ([0-9a-f]{64})/.exec(out)![1]!
 }
 
-describe('zhrn check formal --source --synced', () => {
+describe('zstack-cli check formal --source --synced', () => {
   test('passes on the digest it printed, and is stale with exit 40 after any source changes, without running the command', () => {
     put('a.ts', 'a\n')
     put('b.ts', 'b\n')

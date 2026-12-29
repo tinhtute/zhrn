@@ -17,7 +17,7 @@ describe('cli skeleton', () => {
   test('prints the version', () => {
     const result = run(['--version'])
     expect(result.status).toBe(0)
-    expect(result.stdout).toBe('zhrn version 0.0.0-dev\n')
+    expect(result.stdout).toBe('zstack-cli version 0.0.0-dev\n')
   })
 
   test('help lists every command', () => {
@@ -30,7 +30,7 @@ describe('cli skeleton', () => {
   test('uninstall rejects unknown arguments before resolving a repository', () => {
     const result = run(['uninstall', '--bogus'])
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain('Unrecognized flag: --bogus in command zhrn uninstall')
+    expect(result.stderr).toContain('Unrecognized flag: --bogus in command zstack-cli uninstall')
   })
 
   test('unknown commands fail closed', () => {
@@ -48,7 +48,7 @@ describe('cli skeleton', () => {
   test('update refuses --force with --check, and --all without it', () => {
     for (const [args, why] of [[['--force', '--check'], '--force cannot be combined with --check'], [['--all'], '--all requires --check']] as const) {
       const result = run(['update', ...args])
-      expect([result.status, result.stdout, result.stderr]).toEqual([2, '', `error: ${why}\nusage: zhrn update [flags]\nsee \`zhrn update --help\`\n`])
+      expect([result.status, result.stdout, result.stderr]).toEqual([2, '', `error: ${why}\nusage: zstack-cli update [flags]\nsee \`zstack-cli update --help\`\n`])
     }
   })
 
@@ -60,7 +60,7 @@ describe('cli skeleton', () => {
   }, 60_000)
 
   test('a command that ends before its result exits 3', () => {
-    const copy = join(tempDir('zhrn-early-'), 'src')
+    const copy = join(tempDir('zstack-cli-early-'), 'src')
     cpSync(join(root, 'src'), copy, { recursive: true })
     symlinkSync(join(root, 'node_modules'), join(copy, '..', 'node_modules'))
     writeFileSync(join(copy, 'git', 'scan.ts'), 'export const runScan = () => new Promise<number>(() => {})\n')
@@ -115,10 +115,10 @@ describe('release build', () => {
   test('release flags give identical binaries, and every command starts from one', () => {
     const args = buildArgs()
     args.splice(args.indexOf('--target'), 2)
-    const dir = tempDir('zhrn-release-flags-')
+    const dir = tempDir('zstack-cli-release-flags-')
     const outfile = args.indexOf('--outfile') + 1
     const [first, second] = ['a', 'b'].map((name) => {
-      const binary = join(dir, name, 'zhrn')
+      const binary = join(dir, name, 'zstack-cli')
       const built = spawnSync(process.execPath, args.map((arg, index) => (index === outfile ? binary : arg)), { cwd: root, encoding: 'utf8', env: testEnv() })
       expect(built.status, built.stderr).toBe(0)
       return binary
@@ -132,12 +132,12 @@ describe('release build', () => {
     expect(spawnSync('git', commit, { cwd: repo, env }).status).toBe(0)
     // One row per command, in order: exit code, and text its own code prints.
     const commands: [args: string[], status: number, output: string][] = [
-      [['--version'], 0, 'zhrn version '],
+      [['--version'], 0, 'zstack-cli version '],
       [['--help'], 0, 'uninstall'],
       [['install'], 0, 'installed'],
       [['update', '--check'], 0, ''],
       [['update'], 0, 'update complete.'],
-      [['plan', '--help'], 0, 'usage: zhrn plan'],
+      [['plan', '--help'], 0, 'usage: zstack-cli plan'],
       [['plan', 'new', 'demo', '--lane', 'normal', '--phase', 'main', '--classes', 'unit', '--proof', 'test -d .git'], 0, ''],
       [['plan', 'status'], 0, 'main'],
       [['plan', 'next'], 0, 'main'],
@@ -145,16 +145,16 @@ describe('release build', () => {
       [['plan', 'block', 'main'], 0, ''],
       [['plan', 'baseline', '--list'], 2, 'no gate commands found'],
       [['plan', 'guard', '--staged'], 0, ''],
-      [['check', '--help'], 0, 'zhrn check <subcommand>'],
-      [['check', 'risk', '--help'], 0, 'zhrn check risk [flags]'],
-      [['check', 'panel', '--help'], 0, 'zhrn check panel [flags]'],
+      [['check', '--help'], 0, 'zstack-cli check <subcommand>'],
+      [['check', 'risk', '--help'], 0, 'zstack-cli check risk [flags]'],
+      [['check', 'panel', '--help'], 0, 'zstack-cli check panel [flags]'],
       [['check', 'proof', '--', 'test -d .git'], 0, 'PASS'],
-      [['check', 'formal', '--help'], 0, 'Usage: zhrn check formal'],
-      [['check', 'worktree', '--help'], 0, 'zhrn check worktree [flags]'],
-      [['git', '--help'], 0, 'zhrn git <subcommand>'],
+      [['check', 'formal', '--help'], 0, 'Usage: zstack-cli check formal'],
+      [['check', 'worktree', '--help'], 0, 'zstack-cli check worktree [flags]'],
+      [['git', '--help'], 0, 'zstack-cli git <subcommand>'],
       [['git', 'scan'], 0, 'ok'],
       [['git', 'group'], 0, ''],
-      [['pr', '--help'], 0, 'zhrn pr <subcommand>'],
+      [['pr', '--help'], 0, 'zstack-cli pr <subcommand>'],
       [['pr', 'state'], 2, 'usage'],
       [['runtime', 'detect', '--json'], 0, '"matched"'],
       [['uninstall'], 0, 'removed'],
@@ -162,8 +162,8 @@ describe('release build', () => {
     for (const [command, status, output] of commands) {
       const result = spawnSync(first, command, { cwd: repo, encoding: 'utf8', env })
       const printed = result.stdout + result.stderr
-      expect(result.status, `zhrn ${command.join(' ')}: ${printed}`).toBe(status)
-      expect(printed, `zhrn ${command.join(' ')}`).toContain(output)
+      expect(result.status, `zstack-cli ${command.join(' ')}: ${printed}`).toBe(status)
+      expect(printed, `zstack-cli ${command.join(' ')}`).toContain(output)
     }
   }, 60_000)
 })

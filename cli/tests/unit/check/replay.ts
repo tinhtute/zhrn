@@ -6,7 +6,7 @@ export const CLI_ROOT = resolve(import.meta.dir, '..', '..', '..')
 export const CLI = join(CLI_ROOT, 'src', 'cli.ts')
 export const FIXTURES = join(CLI_ROOT, 'tests', 'fixtures', 'check')
 
-/** The one line `zhrn check risk` adds to the script's output (R3); parity drops it and nothing else. */
+/** The one line `zstack-cli check risk` adds to the script's output (R3); parity drops it and nothing else. */
 export const HITS_LINE = /^ {2}"hits": \[.*\],\n/m
 
 export function dropHits(stdout: string): string {

@@ -16,7 +16,7 @@ interface HistoryCase {
 }
 
 // This merge changes a dependency in the exempt cli/package.json. The retired script exempted the
-// file by path; zhrn exempts only a version-only bump, so these two facts now ask for review.
+// file by path; zstack-cli exempts only a version-only bump, so these two facts now ask for review.
 const DEPENDENCY_BUMPS = ['risk-14e81a59.json']
 const reviewed = (stdout: string): string =>
   stdout

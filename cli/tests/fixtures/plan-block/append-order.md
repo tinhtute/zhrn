@@ -15,7 +15,7 @@ v: build 1 REQUEST_CHANGES full independent claude-fable-5-2 4aba350e1f4aba350e1
 v: measure 2 APPROVED gate same-session claude-fable-5-2 e4d2c5aeace4d2c5aeace4d2c5aeace4d2c5aeac 6adddb9e5e12
 v: build 2 APPROVED full independent claude-fable-5-2 e4d2c5aeace4d2c5aeace4d2c5aeace4d2c5aeac 0bb5d1858db3
 ---
-# zhrn plan: the plan state machine in the binary
+# zstack-cli plan: the plan state machine in the binary
 
 ## Goal
 - outcome: one call per transition

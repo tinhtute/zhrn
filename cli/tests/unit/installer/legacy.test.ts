@@ -104,14 +104,14 @@ function rollBackMigration(root: string, config: string): void {
 }
 
 function repo(): string {
-  const root = tempDir('zhrn-legacy-repo-')
+  const root = tempDir('zstack-cli-legacy-repo-')
   git(root, 'init', '-q')
   return root
 }
 
 describe('renamed names', () => {
   test('pins every current and legacy name', () => {
-    expect(TOOL_NAME).toBe('zhrn')
+    expect(TOOL_NAME).toBe('zstack-cli')
     expect(STATE_DIR).toBe('.zhrn')
     expect(MANIFEST_FILE).toBe('.zhrn/base/manifest.json')
     expect(RECOVERY_DIR).toBe('.zhrn/recovery')
@@ -136,7 +136,7 @@ describe('renamed names', () => {
 describe('legacy layout', () => {
   test('update migrates every legacy item and check is clean', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     writeFileSync(join(root, 'AGENTS.md'), '# Consumer\n')
     legacyInstall(root, config)
     expect(existsSync(join(root, '.zharness/base/original/AGENTS.md.orig'))).toBe(true)
@@ -173,16 +173,16 @@ describe('legacy layout', () => {
 
   test('check reports a legacy layout as drift', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(root, config)
     const check = run(['update', '--root', root, '--check'], config)
     expect(check.status).toBe(1)
-    expect(check.stdout).toContain('legacy   .zharness/ (pre-rename layout; run `zhrn update` to migrate)')
+    expect(check.stdout).toContain('legacy   .zharness/ (pre-rename layout; run `zstack-cli update` to migrate)')
   })
 
   test('uninstall cleans a legacy layout fully', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(root, config)
     const uninstall = run(['uninstall', '--root', root], config)
     expect(uninstall.stderr).toBe('')
@@ -196,7 +196,7 @@ describe('legacy layout', () => {
 
   test('both state directories present refuses and writes nothing', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(root, config)
     mkdirSync(join(root, '.zhrn/base'), { recursive: true })
     writeFileSync(join(root, '.zhrn/base/manifest.json'), '{}\n')
@@ -217,7 +217,7 @@ describe('legacy layout', () => {
 
   test('a hand-edited legacy block refuses update and writes nothing', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(root, config)
     const agentsPath = join(root, 'AGENTS.md')
     const agents = readFileSync(agentsPath, 'utf8')
@@ -229,7 +229,7 @@ describe('legacy layout', () => {
 
     const result = run(['update', '--root', root], config)
     expect(result.status).toBe(1)
-    expect(result.stdout).toContain('refused    AGENTS.md: the marked block was edited since zhrn last wrote it')
+    expect(result.stdout).toContain('refused    AGENTS.md: the marked block was edited since zstack-cli last wrote it')
     expect(snapshot(root)).toEqual(before)
     expect(readFileSync(join(config, 'zharness/repos'), 'utf8')).toBe(registryBefore)
     expect(existsSync(join(config, 'zhrn'))).toBe(false)
@@ -237,7 +237,7 @@ describe('legacy layout', () => {
 
   test('a rolled-back migration leaves residue that the next update migrates over', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(root, config)
     mkdirSync(join(root, '.zhrn/base/original'), { recursive: true })
     mkdirSync(join(root, '.zhrn/recovery/r1'), { recursive: true })
@@ -257,7 +257,7 @@ describe('legacy layout', () => {
   for (const command of ['update', 'install', 'uninstall']) {
     test(`a real migration rollback leaves residue that ${command} settles`, () => {
       const root = repo()
-      const config = tempDir('zhrn-legacy-config-')
+      const config = tempDir('zstack-cli-legacy-config-')
       legacyInstall(root, config)
       const legacyBefore = snapshot(root, '.zharness')
       rollBackMigration(root, config)
@@ -284,7 +284,7 @@ describe('legacy layout', () => {
   for (const [label, seed] of unsettled) {
     test(`${label} beside legacy state refuses every command and writes nothing`, () => {
       const root = repo()
-      const config = tempDir('zhrn-legacy-config-')
+      const config = tempDir('zstack-cli-legacy-config-')
       legacyInstall(root, config)
       mkdirSync(join(root, '.zhrn/recovery/r1'), { recursive: true })
       seed(join(root, '.zhrn/recovery/r1'))
@@ -303,7 +303,7 @@ describe('legacy layout', () => {
 
   test('check reports an unsettled recovery record beside legacy state as a conflict', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(root, config)
     mkdirSync(join(root, '.zhrn/recovery/r1'), { recursive: true })
     writeFileSync(join(root, '.zhrn/recovery/r1/recovery.json'), `${JSON.stringify({ transactionId: 'r1', rollback: 'failed', rollbackFailures: ['x: EACCES'] })}\n`)
@@ -317,7 +317,7 @@ describe('legacy layout', () => {
 
   test('a failed recovery record without legacy state does not block update', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     expect(run(['install', '--root', root], config).status).toBe(0)
     mkdirSync(join(root, '.zhrn/recovery/r1'), { recursive: true })
     const record = `${JSON.stringify({ transactionId: 'r1', rollback: 'failed', rollbackFailures: ['x: EACCES'] })}\n`
@@ -330,7 +330,7 @@ describe('legacy layout', () => {
 
   test('a held .zhrn/mutation.lock beside legacy state names the lock and writes nothing', () => {
     const root = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(root, config)
     mkdirSync(join(root, '.zhrn/mutation.lock'), { recursive: true })
     writeFileSync(join(root, '.zhrn/mutation.lock/owner'), 'tx\n')
@@ -338,7 +338,7 @@ describe('legacy layout', () => {
     for (const args of [['update'], ['install'], ['uninstall']]) {
       const result = run([...args, '--root', root], config)
       expect(result.status).toBe(1)
-      expect(result.stderr).toContain('.zhrn/mutation.lock exists: another zhrn run holds the mutation lock')
+      expect(result.stderr).toContain('.zhrn/mutation.lock exists: another zstack-cli run holds the mutation lock')
       expect(result.stderr).not.toContain('pre-rename binary ran')
       expect(snapshot(root)).toEqual(before)
     }
@@ -347,7 +347,7 @@ describe('legacy layout', () => {
   test('the legacy registry moves on the first registry write and is read before that', () => {
     const root = repo()
     const other = repo()
-    const config = tempDir('zhrn-legacy-config-')
+    const config = tempDir('zstack-cli-legacy-config-')
     legacyInstall(other, config)
     legacyInstall(root, config)
     expect(readFileSync(join(config, 'zharness/repos'), 'utf8')).toBe(`${other}\n${root}\n`)
@@ -365,7 +365,7 @@ describe('legacy layout', () => {
 
 describe('relocateOperations', () => {
   test('re-points state reads at the legacy files and renames the rest', () => {
-    const root = tempDir('zhrn-legacy-relocate-')
+    const root = tempDir('zstack-cli-legacy-relocate-')
     mkdirSync(join(root, '.zharness/base/original'), { recursive: true })
     for (const name of ['a.orig', 'b.orig', 'c.orig']) writeFileSync(join(root, '.zharness/base/original', name), name)
     writeFileSync(join(root, '.zharness/base/manifest.json'), 'old')
@@ -386,7 +386,7 @@ describe('relocateOperations', () => {
   })
 
   test('leaves operations alone without a legacy-only layout', () => {
-    const root = tempDir('zhrn-legacy-relocate-')
+    const root = tempDir('zstack-cli-legacy-relocate-')
     const operations = [{ type: 'remove' as const, path: '.zhrn/base/manifest.json' }]
     expect(relocateOperations(root, operations)).toEqual(operations)
   })

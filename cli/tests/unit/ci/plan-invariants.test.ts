@@ -10,7 +10,7 @@ const runner = resolve(import.meta.dir, '..', '..', '..', '..', 'scripts', 'ci',
 
 // A throwaway checkout holding only the runner, a fixture table and one bun test file.
 function checkout(rows: string[], deps = true): string {
-  const root = tempDir('zhrn-invariants-')
+  const root = tempDir('zstack-cli-invariants-')
   mkdirSync(join(root, 'scripts', 'ci'), { recursive: true })
   copyFileSync(runner, join(root, 'scripts', 'ci', 'test-plan-invariants.sh'))
   writeFileSync(join(root, 'scripts', 'ci', 'plan-invariants.tsv'), `id\tgroup\tstatement\tproof\twhere enforced after\n${rows.join('\n')}\n`)

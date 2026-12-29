@@ -6,13 +6,13 @@ import { dirname, join } from 'node:path'
 import { exemptGlobs, raiseLane, reviewGlobs } from '../../../src/plan/guard'
 import { CLI_ROOT, FIXTURES, dropHits, replayEnv, zhrnCheckRisk } from './replay'
 
-// Golden parity for `zhrn check risk` against the retired risk-facts script's recipe cases
+// Golden parity for `zstack-cli check risk` against the retired risk-facts script's recipe cases
 // (cli/tests/fixtures/check/risk-facts-cases). The 30 real-history cases need full
 // history and replay through tests/replay/risk-history.ts instead.
 // Named differences, and the only ones allowed:
-//   1. the `"hits": [...]` line, new in zhrn (R3), is dropped before comparing stdout;
-//   2. case `help` prints zhrn's own help, so it asserts rc 0 and the zhrn usage line;
-//   3. stderr carries the prefix `zhrn check risk` where the script said its own name;
+//   1. the `"hits": [...]` line, new in zstack-cli (R3), is dropped before comparing stdout;
+//   2. case `help` prints zstack-cli's own help, so it asserts rc 0 and the zstack-cli usage line;
+//   3. stderr carries the prefix `zstack-cli check risk` where the script said its own name;
 //   4. a usage error is effect/cli's.
 
 interface RecipeCase {
@@ -26,7 +26,7 @@ interface RecipeCase {
   rc: number
 }
 
-const USAGE = 'error: Missing required argument: head\nusage: zhrn check risk [flags] <base> <head>\nsee `zhrn check risk --help`\n'
+const USAGE = 'error: Missing required argument: head\nusage: zstack-cli check risk [flags] <base> <head>\nsee `zstack-cli check risk --help`\n'
 const CASES_DIR = join(FIXTURES, 'risk-facts-cases')
 const cases = readdirSync(CASES_DIR)
   .filter((f) => f.endsWith('.json'))
@@ -34,7 +34,7 @@ const cases = readdirSync(CASES_DIR)
   .map((f) => JSON.parse(readFileSync(join(CASES_DIR, f), 'utf8')) as RecipeCase)
 
 function sandbox(): { tmp: string; repo: string } {
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-risk-')))
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zstack-cli-risk-')))
   const repo = join(tmp, 'repo')
   mkdirSync(repo)
   return { tmp, repo }
@@ -55,7 +55,7 @@ function replay(c: RecipeCase) {
   }
 }
 
-describe('zhrn check risk: risk-facts golden parity', () => {
+describe('zstack-cli check risk: risk-facts golden parity', () => {
   test('the recipe goldens are present', () => {
     expect(cases.length).toBe(29)
   })
@@ -66,17 +66,17 @@ describe('zhrn check risk: risk-facts golden parity', () => {
       const got = replay(c)
       expect(dropHits(got.stdout)).toBe(c.stdout)
       expect(got.rc).toBe(c.rc)
-      expect(got.stderr).toBe(c.name === 'risk-facts-cases/missingarg' ? USAGE : c.stderr.replace(/^risk-facts[.]sh:/, 'zhrn check risk:'))
+      expect(got.stderr).toBe(c.name === 'risk-facts-cases/missingarg' ? USAGE : c.stderr.replace(/^risk-facts[.]sh:/, 'zstack-cli check risk:'))
     }, 20000)
   }
 
-  test('help (named exception): zhrn help, rc 0', () => {
+  test('help (named exception): zstack-cli help, rc 0', () => {
     const c = cases.find((x) => x.name === 'risk-facts-cases/help') as RecipeCase
     expect(c.rc).toBe(0)
     for (const flag of ['--help', '-h']) {
       const got = replay({ ...c, argv: [flag] })
       expect(got.rc).toBe(0)
-      expect(got.stdout).toContain('zhrn check risk [flags] <base> <head>')
+      expect(got.stdout).toContain('zstack-cli check risk [flags] <base> <head>')
     }
   })
 })
@@ -91,7 +91,7 @@ function writeFile(repo: string, path: string, text: string | Uint8Array) {
   writeFileSync(join(repo, path), text)
 }
 
-describe('zhrn check risk: hits and the R1 Always-review line', () => {
+describe('zstack-cli check risk: hits and the R1 Always-review line', () => {
   test('R1: a diff touching only check-risk.md hits Always-review under this repo AGENTS.md', () => {
     const { tmp, repo } = sandbox()
     try {
@@ -383,7 +383,7 @@ describe('a Review-exempt package.json is exempt only for a version-only bump', 
         const got = zhrnCheckRisk(['main', 'change'], repo, replayEnv({ PATH: `${join(tmp, 'bin')}:${process.env.PATH}` }))
         expect(got.rc).toBe(2)
         expect(got.stdout).toBe('')
-        expect(got.stderr).toMatch(/^zhrn check risk: git .* failed: fatal: shim\n$/)
+        expect(got.stderr).toMatch(/^zstack-cli check risk: git .* failed: fatal: shim\n$/)
       })
     }, 20000)
   }
@@ -407,7 +407,7 @@ describe('a Review-exempt package.json is exempt only for a version-only bump', 
   }, 20000)
 })
 
-describe('zhrn check risk fails closed when a git diff fails', () => {
+describe('zstack-cli check risk fails closed when a git diff fails', () => {
   const change = (body: (repo: string, tmp: string) => void) => withChange({ 'AGENTS.md': '# Agents\n' }, { 'src/a.ts': lines(3000) }, body)
 
   test('a broken diff.orderFile exits 2 with no facts; a valid one prints them', () => {
@@ -416,7 +416,7 @@ describe('zhrn check risk fails closed when a git diff fails', () => {
       const got = zhrnCheckRisk(['main', 'change'], repo, replayEnv())
       expect(got.rc).toBe(2)
       expect(got.stdout).toBe('')
-      expect(got.stderr).toContain('zhrn check risk: git diff --numstat failed: fatal:')
+      expect(got.stderr).toContain('zstack-cli check risk: git diff --numstat failed: fatal:')
       writeFile(tmp, 'order', '*.ts\n')
       g(repo, 'config', 'diff.orderFile', join(tmp, 'order'))
       expect(factsOf(repo).hits).toEqual(['size'])
@@ -439,13 +439,13 @@ describe('zhrn check risk fails closed when a git diff fails', () => {
         const got = zhrnCheckRisk(['main', 'change'], repo, env)
         expect(got.rc).toBe(2)
         expect(got.stdout).toBe('')
-        expect(got.stderr).toBe(`zhrn check risk: git diff ${flag} failed: fatal: shim\n`)
+        expect(got.stderr).toBe(`zstack-cli check risk: git diff ${flag} failed: fatal: shim\n`)
       })
     }, 20000)
   }
 })
 
-describe('zhrn check risk ignores .gitattributes when it decides what is binary', () => {
+describe('zstack-cli check risk ignores .gitattributes when it decides what is binary', () => {
   const BASE = { 'AGENTS.md': '# Agents\n', 'src/big.ts': 'old\n' }
 
   for (const [name, path, attr] of [
@@ -616,7 +616,7 @@ describe('zhrn check risk ignores .gitattributes when it decides what is binary'
   }, 20000)
 })
 
-describe('zhrn check dispatch stays out of the plan path (R9)', () => {
+describe('zstack-cli check dispatch stays out of the plan path (R9)', () => {
   const src = join(CLI_ROOT, 'src')
   test('cli.ts loads commands.ts only after it has sent `plan` elsewhere', () => {
     const cli = readFileSync(join(src, 'cli.ts'), 'utf8')
@@ -644,7 +644,7 @@ describe('glob refusal and the proof policy path', () => {
       const got = zhrnCheckRisk(['main', 'change'], repo, replayEnv())
       expect(got.rc).toBe(2)
       expect(got.stdout).toBe('')
-      expect(got.stderr).toContain('zhrn check risk:')
+      expect(got.stderr).toContain('zstack-cli check risk:')
     })
   }, 20000)
 

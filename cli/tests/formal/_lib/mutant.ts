@@ -11,7 +11,7 @@ import { CLI, mutate, readSource, SpecError, type Mutation } from './source'
 export async function mutant<T>(rel: string, mutations: readonly Mutation[]): Promise<T> {
   const srcDir = dirname(join(CLI, rel))
   const text = readSource(rel).replace(/(from\s+|import\()'(\.{1,2}\/[^']+)'/g, (_m, lead: string, spec: string) => `${lead}'${join(srcDir, spec)}'`)
-  const dir = mkdtempSync(join(tmpdir(), 'zhrn-formal-mutant-'))
+  const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-mutant-'))
   try {
     const file = join(dir, basename(rel))
     writeFileSync(file, mutate(text, mutations, rel))

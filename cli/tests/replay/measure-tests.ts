@@ -109,7 +109,7 @@ function suites(root: string): Suite[] {
   const files = [...new Bun.Glob('tests/{unit,integration}/**/*.test.ts').scanSync(cli)].sort()
   const unit = files.map((f): Suite => {
     const loaded = reach(root, join(cli, f))
-    // A test that starts the CLI as a process is run for the modules of its own topic; `zhrn check` loads one module at a time.
+    // A test that starts the CLI as a process is run for the modules of its own topic; `zstack-cli check` loads one module at a time.
     const topic = readFileSync(join(cli, f), 'utf8').includes('cli.ts') ? `cli/src/${f.includes('/check/') ? f.slice('tests/unit/'.length, -'.test.ts'.length) : `${f.split('/')[2]}/`}` : '-'
     const always = f.endsWith('unit/cli.test.ts') ? /src\/(cli|commands|help)/ : f.startsWith('tests/integration') ? /src\/(installer|transaction|projection|cli)/ : /^$/
     return { id: f, cmd: ['bun', 'test', f], loads: (s) => loaded.has(s) || s.startsWith(topic) || always.test(s) }

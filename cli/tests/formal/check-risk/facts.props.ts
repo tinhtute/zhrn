@@ -1,6 +1,6 @@
 // fast-check properties of the facts cli/src/check/risk.ts prints: the three rows that send a
 // change to a person. Each case is a temp git repo; the expected facts come from the
-// generated edits and the words of `zhrn check risk --help`, never from risk.ts's own rules.
+// generated edits and the words of `zstack-cli check risk --help`, never from risk.ts's own rules.
 // Coverage: property, sampled, real code. The version-bump exemption has its own file, risk.props.ts.
 
 import { execFileSync } from 'node:child_process'
@@ -149,7 +149,7 @@ export function expected(change: Change): Facts {
 
 /** What the real riskFacts prints for the change, in a throwaway repository whose base has moved on since. */
 function actual(m: RiskModule, change: Change): Facts {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-facts-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-facts-'))
   const cwd = process.cwd()
   const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=f@example.com', '-c', 'user.name=f', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' })
   const commit = (tree: Tree, old: Tree = {}) => {

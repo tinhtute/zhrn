@@ -1,6 +1,6 @@
 // fast-check properties of planRetirement (cli/src/installer/retirement.ts): over every mix
 // of on-disk bytes, recorded base hash, ownership row and saved original for two retired
-// playbook paths, it removes only a file zhrn created and the consumer left unchanged,
+// playbook paths, it removes only a file zstack-cli created and the consumer left unchanged,
 // restores only a pre-existing file's saved original, and drops every path it settles
 // from the base and the ledger. Coverage: property, sampled, real code and file system.
 
@@ -27,7 +27,7 @@ const state = record({
 type State = typeof state extends import('fast-check').Arbitrary<infer T> ? T : never
 
 function plan(m: RetirementModule, states: State[]) {
-  const root = mkdtempSync(join(tmpdir(), 'zhrn-formal-retire-'))
+  const root = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-retire-'))
   const paths = m.retiredLegacyPaths.slice(0, states.length)
   const base = new Map<string, string>()
   const ledger = OwnershipLedger.empty()
@@ -55,7 +55,7 @@ export function retireProps(m: RetirementModule): Record<string, Prop> {
       })
     }),
     // Every path leaves the base and the ledger; one with evidence is named in the output unless
-    // it is the silent case: created by zhrn, recorded, and already gone from disk.
+    // it is the silent case: created by zstack-cli, recorded, and already gone from disk.
     settles: property(tuple(state, state), (states) => {
       const { paths, result } = plan(m, states)
       return paths.every((path, i) => {

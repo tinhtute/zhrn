@@ -2,7 +2,7 @@
  "top-version": {
   "rc": 0,
   "out": [
-   "zhrn version 0.0.0-dev",
+   "zstack-cli version 0.0.0-dev",
    ""
   ],
   "err": []
@@ -11,7 +11,7 @@
   "rc": 0,
   "out": [
    "USAGE",
-   "  zhrn <subcommand> [flags]",
+   "  zstack-cli <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h       Show help information",
@@ -21,7 +21,7 @@
    "  install      write the harness files into a repository",
    "  update       bring the harness files of a repository up to date",
    "  uninstall    remove the harness files from a repository",
-   "  plan         run the plan state machine; see `zhrn plan --help`",
+   "  plan         run the plan state machine; see `zstack-cli plan --help`",
    "  check        run the check stage's mechanical steps",
    "  git          scan and group the staged files",
    "  pr           read the state of pull requests",
@@ -35,7 +35,7 @@
   "out": [],
   "err": [
    "USAGE",
-   "  zhrn <subcommand> [flags]",
+   "  zstack-cli <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h    Show help information",
@@ -44,7 +44,7 @@
    "  install      write the harness files into a repository",
    "  update       bring the harness files of a repository up to date",
    "  uninstall    remove the harness files from a repository",
-   "  plan         run the plan state machine; see `zhrn plan --help`",
+   "  plan         run the plan state machine; see `zstack-cli plan --help`",
    "  check        run the check stage's mechanical steps",
    "  git          scan and group the staged files",
    "  pr           read the state of pull requests",
@@ -56,9 +56,9 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unknown subcommand \"frobnicate\" for \"zhrn\"",
-   "usage: zhrn <subcommand> [flags]",
-   "see `zhrn --help`",
+   "error: Unknown subcommand \"frobnicate\" for \"zstack-cli\"",
+   "usage: zstack-cli <subcommand> [flags]",
+   "see `zstack-cli --help`",
    ""
   ]
  },
@@ -94,37 +94,37 @@
    ],
    ".git/config": [
     "[merge \"zhrn-plan\"]",
-    "\tname = zhrn plan merge driver",
-    "\tdriver = zhrn plan merge %O %A %B %P",
+    "\tname = zstack-cli plan merge driver",
+    "\tdriver = zstack-cli plan merge %O %A %B %P",
     ""
    ],
    ".git/hooks/commit-msg (executable)": [
     "#!/bin/sh",
-    "# zhrn-managed plan hook (commit-msg): written by `zhrn install`, removed by `zhrn uninstall`.",
-    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# zhrn-managed plan hook (commit-msg): written by `zstack-cli install`, removed by `zstack-cli uninstall`.",
+    "# It calls `zstack-cli plan guard`. Without zstack-cli on PATH, or with a zstack-cli too old to have `plan`,",
     "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
-    "if command -v zhrn >/dev/null 2>&1; then",
-    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "if command -v zstack-cli >/dev/null 2>&1; then",
+    "  if zstack-cli plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_ok=1",
     "  else",
     "    zhrn_ok=0",
-    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "    zhrn_reason=\"the zstack-cli on PATH is too old to have the plan command\"",
     "  fi",
     "else",
     "  zhrn_ok=0",
-    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "  zhrn_reason=\"zstack-cli is not on PATH\"",
     "fi",
     "refuse() {",
-    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "  if [ \"$zhrn_reason\" = \"zstack-cli is not on PATH\" ] && [ -x \"$HOME/.local/bin/zstack-cli\" ] && \"$HOME/.local/bin/zstack-cli\" plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
     "  else",
-    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash\"",
     "  fi",
     "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
     "  exit 1",
     "}",
     "if [ \"$zhrn_ok\" = 1 ]; then",
-    "  exec zhrn plan guard --trailer check \"$1\"",
+    "  exec zstack-cli plan guard --trailer check \"$1\"",
     "fi",
     "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
     "if plans_touched; then refuse; fi",
@@ -133,31 +133,31 @@
    ],
    ".git/hooks/pre-commit (executable)": [
     "#!/bin/sh",
-    "# zhrn-managed plan hook (pre-commit): written by `zhrn install`, removed by `zhrn uninstall`.",
-    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# zhrn-managed plan hook (pre-commit): written by `zstack-cli install`, removed by `zstack-cli uninstall`.",
+    "# It calls `zstack-cli plan guard`. Without zstack-cli on PATH, or with a zstack-cli too old to have `plan`,",
     "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
-    "if command -v zhrn >/dev/null 2>&1; then",
-    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "if command -v zstack-cli >/dev/null 2>&1; then",
+    "  if zstack-cli plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_ok=1",
     "  else",
     "    zhrn_ok=0",
-    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "    zhrn_reason=\"the zstack-cli on PATH is too old to have the plan command\"",
     "  fi",
     "else",
     "  zhrn_ok=0",
-    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "  zhrn_reason=\"zstack-cli is not on PATH\"",
     "fi",
     "refuse() {",
-    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "  if [ \"$zhrn_reason\" = \"zstack-cli is not on PATH\" ] && [ -x \"$HOME/.local/bin/zstack-cli\" ] && \"$HOME/.local/bin/zstack-cli\" plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
     "  else",
-    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash\"",
     "  fi",
     "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
     "  exit 1",
     "}",
     "if [ \"$zhrn_ok\" = 1 ]; then",
-    "  exec zhrn plan guard --staged",
+    "  exec zstack-cli plan guard --staged",
     "fi",
     "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
     "if plans_touched; then refuse; fi",
@@ -166,31 +166,31 @@
    ],
    ".git/hooks/pre-merge-commit (executable)": [
     "#!/bin/sh",
-    "# zhrn-managed plan hook (pre-merge-commit): written by `zhrn install`, removed by `zhrn uninstall`.",
-    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# zhrn-managed plan hook (pre-merge-commit): written by `zstack-cli install`, removed by `zstack-cli uninstall`.",
+    "# It calls `zstack-cli plan guard`. Without zstack-cli on PATH, or with a zstack-cli too old to have `plan`,",
     "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
-    "if command -v zhrn >/dev/null 2>&1; then",
-    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "if command -v zstack-cli >/dev/null 2>&1; then",
+    "  if zstack-cli plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_ok=1",
     "  else",
     "    zhrn_ok=0",
-    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "    zhrn_reason=\"the zstack-cli on PATH is too old to have the plan command\"",
     "  fi",
     "else",
     "  zhrn_ok=0",
-    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "  zhrn_reason=\"zstack-cli is not on PATH\"",
     "fi",
     "refuse() {",
-    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "  if [ \"$zhrn_reason\" = \"zstack-cli is not on PATH\" ] && [ -x \"$HOME/.local/bin/zstack-cli\" ] && \"$HOME/.local/bin/zstack-cli\" plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
     "  else",
-    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash\"",
     "  fi",
     "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
     "  exit 1",
     "}",
     "if [ \"$zhrn_ok\" = 1 ]; then",
-    "  exec zhrn plan guard --staged",
+    "  exec zstack-cli plan guard --staged",
     "fi",
     "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
     "if plans_touched; then refuse; fi",
@@ -199,25 +199,25 @@
    ],
    ".git/hooks/pre-push (executable)": [
     "#!/bin/sh",
-    "# zhrn-managed plan hook (pre-push): written by `zhrn install`, removed by `zhrn uninstall`.",
-    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# zhrn-managed plan hook (pre-push): written by `zstack-cli install`, removed by `zstack-cli uninstall`.",
+    "# It calls `zstack-cli plan guard`. Without zstack-cli on PATH, or with a zstack-cli too old to have `plan`,",
     "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
-    "if command -v zhrn >/dev/null 2>&1; then",
-    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "if command -v zstack-cli >/dev/null 2>&1; then",
+    "  if zstack-cli plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_ok=1",
     "  else",
     "    zhrn_ok=0",
-    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "    zhrn_reason=\"the zstack-cli on PATH is too old to have the plan command\"",
     "  fi",
     "else",
     "  zhrn_ok=0",
-    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "  zhrn_reason=\"zstack-cli is not on PATH\"",
     "fi",
     "refuse() {",
-    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "  if [ \"$zhrn_reason\" = \"zstack-cli is not on PATH\" ] && [ -x \"$HOME/.local/bin/zstack-cli\" ] && \"$HOME/.local/bin/zstack-cli\" plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
     "  else",
-    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash\"",
     "  fi",
     "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
     "  exit 1",
@@ -269,17 +269,17 @@
     "      case \"$remote_ref\" in refs/heads/?*) [ \"$remote_ref\" = \"$default_ref\" ] || skip_proofs=1 ;; esac",
     "    fi",
     "    if [ \"$skip_proofs\" = 1 ]; then",
-    "      # stdout passes through; stderr is held so a zhrn that predates --no-proofs shows no usage text.",
-    "      { zhrn_err=$(zhrn plan guard --range \"$base..$local_sha\" --no-proofs </dev/null 2>&1 1>&3); zhrn_rc=$?; } 3>&1",
+    "      # stdout passes through; stderr is held so a zstack-cli that predates --no-proofs shows no usage text.",
+    "      { zhrn_err=$(zstack-cli plan guard --range \"$base..$local_sha\" --no-proofs </dev/null 2>&1 1>&3); zhrn_rc=$?; } 3>&1",
     "      if [ \"$zhrn_rc\" -ne 2 ]; then",
     "        [ -z \"$zhrn_err\" ] || printf '%s",
     "' \"$zhrn_err\" >&2",
     "        [ \"$zhrn_rc\" -eq 0 ] || exit \"$zhrn_rc\"",
     "        continue",
     "      fi",
-    "      echo \"note: the zhrn on PATH predates --no-proofs, so the cited proofs are re-executed\" >&2",
+    "      echo \"note: the zstack-cli on PATH predates --no-proofs, so the cited proofs are re-executed\" >&2",
     "    fi",
-    "    zhrn plan guard --range \"$base..$local_sha\" </dev/null || exit $?",
+    "    zstack-cli plan guard --range \"$base..$local_sha\" </dev/null || exit $?",
     "  else",
     "    if ! changed=$(git diff --name-only \"$base\" \"$local_sha\" -- .monows/plans/ </dev/null); then",
     "      echo \"refused: $remote_ref: git diff $base $local_sha failed, so plan changes cannot be checked; next: git fetch $remote_name\" >&2",
@@ -293,31 +293,31 @@
    ],
    ".git/hooks/prepare-commit-msg (executable)": [
     "#!/bin/sh",
-    "# zhrn-managed plan hook (prepare-commit-msg): written by `zhrn install`, removed by `zhrn uninstall`.",
-    "# It calls `zhrn plan guard`. Without zhrn on PATH, or with a zhrn too old to have `plan`,",
+    "# zhrn-managed plan hook (prepare-commit-msg): written by `zstack-cli install`, removed by `zstack-cli uninstall`.",
+    "# It calls `zstack-cli plan guard`. Without zstack-cli on PATH, or with a zstack-cli too old to have `plan`,",
     "# it refuses only changes that touch .monows/plans/ and lets every other change through.",
-    "if command -v zhrn >/dev/null 2>&1; then",
-    "  if zhrn plan --help </dev/null >/dev/null 2>&1; then",
+    "if command -v zstack-cli >/dev/null 2>&1; then",
+    "  if zstack-cli plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_ok=1",
     "  else",
     "    zhrn_ok=0",
-    "    zhrn_reason=\"the zhrn on PATH is too old to have the plan command\"",
+    "    zhrn_reason=\"the zstack-cli on PATH is too old to have the plan command\"",
     "  fi",
     "else",
     "  zhrn_ok=0",
-    "  zhrn_reason=\"zhrn is not on PATH\"",
+    "  zhrn_reason=\"zstack-cli is not on PATH\"",
     "fi",
     "refuse() {",
-    "  if [ \"$zhrn_reason\" = \"zhrn is not on PATH\" ] && [ -x \"$HOME/.local/bin/zhrn\" ] && \"$HOME/.local/bin/zhrn\" plan --help </dev/null >/dev/null 2>&1; then",
+    "  if [ \"$zhrn_reason\" = \"zstack-cli is not on PATH\" ] && [ -x \"$HOME/.local/bin/zstack-cli\" ] && \"$HOME/.local/bin/zstack-cli\" plan --help </dev/null >/dev/null 2>&1; then",
     "    zhrn_next='export PATH=\"$HOME/.local/bin:$PATH\"'",
     "  else",
-    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash\"",
+    "    zhrn_next=\"gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash\"",
     "  fi",
     "  echo \"refused: .monows/plans/: $zhrn_reason, so plan changes cannot be guarded; next: $zhrn_next\" >&2",
     "  exit 1",
     "}",
     "if [ \"$zhrn_ok\" = 1 ]; then",
-    "  exec zhrn plan guard --trailer prepare \"$1\"",
+    "  exec zstack-cli plan guard --trailer prepare \"$1\"",
     "fi",
     "plans_touched() { [ -n \"$(git diff --cached --name-only -- .monows/plans/)\" ]; }",
     "if plans_touched; then refuse; fi",
@@ -329,11 +329,11 @@
     ""
    ],
    ".github/workflows/zhrn-plan-guard.yml": [
-    "# zhrn-managed CI workflow template: written by `zhrn install`, removed by `zhrn uninstall` while unchanged.",
-    "# It replays `zhrn plan guard --range` over the pull-request range, so a push made with",
+    "# zhrn-managed CI workflow template: written by `zstack-cli install`, removed by `zstack-cli uninstall` while unchanged.",
+    "# It replays `zstack-cli plan guard --range` over the pull-request range, so a push made with",
     "# --no-verify is still guarded. The guard re-runs the proofs the plans cite: add the setup",
     "# steps those proofs need before the last step. An edited copy is kept on uninstall.",
-    "name: zhrn plan guard",
+    "name: zstack-cli plan guard",
     "",
     "on:",
     "  pull_request:",
@@ -349,11 +349,11 @@
     "        with:",
     "          fetch-depth: 0",
     "",
-    "      - name: Install zhrn",
+    "      - name: Install zstack-cli",
     "        env:",
     "          GH_TOKEN: ${{ github.token }}",
     "        run: |",
-    "          gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zhrn/contents/scripts/install-zhrn.sh | bash",
+    "          gh api -H 'Accept: application/vnd.github.raw' repos/tinhtute/zstack/contents/scripts/install-zstack-cli.sh | bash",
     "          echo \"$HOME/.local/bin\" >>\"$GITHUB_PATH\"",
     "",
     "      - name: Guard the pull-request range",
@@ -363,7 +363,7 @@
     "        run: |",
     "          # The fork point, as the pre-push hook uses: the base tip would count its later plans as deleted.",
     "          base=$(git merge-base \"$PR_BASE\" \"$PR_HEAD\")",
-    "          zhrn plan guard --range \"$base..$PR_HEAD\"",
+    "          zstack-cli plan guard --range \"$base..$PR_HEAD\"",
     ""
    ],
    ".gitignore": [
@@ -412,7 +412,7 @@
     "",
     "## Context",
     "",
-    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, and the verb that makes it: `new` and `lock` for a draft and its run contract, `gate`, `block` and `unblock` for a phase, `answer` and `may-deploy` for the owner's answers and a deploy, `close` at the end, `base` to fill a missing base. The guard refuses to add or change a plan without a `zhrn-plan` block; `zhrn plan migrate` converts an older one.",
+    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zstack-cli` neither detects nor installs skills. A stage reads its reference once per session, then calls `zstack-cli plan next` before each plan transition, and the verb that makes it: `new` and `lock` for a draft and its run contract, `gate`, `block` and `unblock` for a phase, `answer` and `may-deploy` for the owner's answers and a deploy, `close` at the end, `base` to fill a missing base. The guard refuses to add or change a plan without a `zhrn-plan` block; `zstack-cli plan migrate` converts an older one.",
     "",
     "| Stage | Reference in the installed skill’s references/ directory |",
     "|---|---|",
@@ -431,7 +431,7 @@
     ""
    ],
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"74303613ca30f0163947985c50513373df9f51806e930427f7c7b72f23e26205\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"77d128af72f8d72884c2cabe5a59002dd8cf97b5ccf69a4c17833249332b5969\"},{\"path\":\"AGENTS.md\",\"sha256\":\"0623efea6198263d8dfc715554974eb41d80cf9d9ddf112cd3f975dad99d7af0\"}]}",
     ""
    ],
    ".zhrn/base/original/AGENTS.md.orig": [
@@ -455,11 +455,11 @@
     "gitignore\t/.zhrn/\tcreated_by_installer",
     "file\t.gitattributes\tcreated_by_installer",
     "gitattributes\t.monows/plans/**/*.md merge=zhrn-plan\tcreated_by_installer",
-    "hook\tpre-commit\tfd1cdbadecca5cce4800f89848e0942ada1357a14f11d9b9cb4642047e04417b",
-    "hook\tprepare-commit-msg\tfea6ed51d3c0b42af588e16573bc7b305ee9803e8010dfadfa7486574df9fcd6",
-    "hook\tcommit-msg\teb2cdc6b4c177403a839fdd041d8f80e2f7a2a7a1dab4050c56a6edc33946273",
-    "hook\tpre-merge-commit\t18504397683ecae005ab389734494e1c3f75c19d8ab5d079bc09b238ae295444",
-    "hook\tpre-push\t0571e57c8734d15da48a6d2e33fa319512b9907add14ce75d1bb6b828e226ace",
+    "hook\tpre-commit\tf67d99689189abcf0016c02cdec2b137983ab57e0b6c195216739e5d33816d7b",
+    "hook\tprepare-commit-msg\t32d3a595356f996a936f4eb97391bab57be4eb040bdefca294daac28f9b0342e",
+    "hook\tcommit-msg\t6883b7ee0a272f27d4b123b83e1d0988e844d23573ada8f7b225d1cdcb90f602",
+    "hook\tpre-merge-commit\ta0027dc4476dca4bee5f4b1792d7542bdd4ef67e1d0bd083ec3246bb02d55afe",
+    "hook\tpre-push\tdff06baddadec8eba2d11a5f351d1f581585ed88eac8669979afacb9edc8858b",
     "file\t.github/workflows/zhrn-plan-guard.yml\tcreated_by_installer",
     ""
    ],
@@ -481,11 +481,11 @@
     "",
     "- Answers, reviews, diagnoses, plans, and status reports are read-only.",
     "- A bounded change needs no plan: implement and validate.",
-    "- Use one `.monows/plans/active/` file when work spans sessions, has dependencies, or needs recovery; move it to `.monows/plans/completed/` only after validation, or after `zhrn plan abandon` when the owner drops it.",
+    "- Use one `.monows/plans/active/` file when work spans sessions, has dependencies, or needs recovery; move it to `.monows/plans/completed/` only after validation, or after `zstack-cli plan abandon` when the owner drops it.",
     "- Before adding an externally observable policy, find its repository authority; IF materially different choices remain open → stop before edits (a configurable default is not authority).",
     "- Claim completion only with executable or observable evidence.",
     "",
-    "`zhrn` installs, updates, and uninstalls the harness; `zhrn plan new` and `lock` write a plan's draft, run contract and phases; after that `zhrn plan` moves it one appended block line per transition, except `zhrn plan base`, which writes a missing `base:` line and appends one Log decision line. There is no task database. There is no parallel control-plane state.",
+    "`zstack-cli` installs, updates, and uninstalls the harness; `zstack-cli plan new` and `lock` write a plan's draft, run contract and phases; after that `zstack-cli plan` moves it one appended block line per transition, except `zstack-cli plan base`, which writes a missing `base:` line and appends one Log decision line. There is no task database. There is no parallel control-plane state.",
     "<!-- ZHRN:END -->",
     ""
    ]
@@ -518,7 +518,7 @@
   "err": [],
   "files": {
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"74303613ca30f0163947985c50513373df9f51806e930427f7c7b72f23e26205\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"77d128af72f8d72884c2cabe5a59002dd8cf97b5ccf69a4c17833249332b5969\"},{\"path\":\"AGENTS.md\",\"sha256\":\"0623efea6198263d8dfc715554974eb41d80cf9d9ddf112cd3f975dad99d7af0\"}]}",
     ""
    ]
   }
@@ -536,8 +536,8 @@
   "out": [],
   "err": [
    "error: Missing value for flag --root. Expected: DIR",
-   "usage: zhrn install [flags]",
-   "see `zhrn install --help`",
+   "usage: zstack-cli install [flags]",
+   "see `zstack-cli install --help`",
    ""
   ]
  },
@@ -545,9 +545,9 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unrecognized flag: --bogus in command zhrn install",
-   "usage: zhrn install [flags]",
-   "see `zhrn install --help`",
+   "error: Unrecognized flag: --bogus in command zstack-cli install",
+   "usage: zstack-cli install [flags]",
+   "see `zstack-cli install --help`",
    ""
   ]
  },
@@ -560,7 +560,7 @@
   "err": [],
   "files": {
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"74303613ca30f0163947985c50513373df9f51806e930427f7c7b72f23e26205\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"77d128af72f8d72884c2cabe5a59002dd8cf97b5ccf69a4c17833249332b5969\"},{\"path\":\"AGENTS.md\",\"sha256\":\"0623efea6198263d8dfc715554974eb41d80cf9d9ddf112cd3f975dad99d7af0\"}]}",
     ""
    ]
   }
@@ -578,11 +578,11 @@
   "out": [
    "drift    <TMP>/repo",
    "  stale    .monows/WORKFLOW.md",
-   "1 repository(ies) drifted — run `zhrn update` in each.",
+   "1 repository(ies) drifted — run `zstack-cli update` in each.",
    ""
   ],
   "err": [
-   "error: managed docs drift from this zhrn binary",
+   "error: managed docs drift from this zstack-cli binary",
    ""
   ]
  },
@@ -606,7 +606,7 @@
     "",
     "## Context",
     "",
-    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zhrn` neither detects nor installs skills. A stage reads its reference once per session, then calls `zhrn plan next` before each plan transition, and the verb that makes it: `new` and `lock` for a draft and its run contract, `gate`, `block` and `unblock` for a phase, `answer` and `may-deploy` for the owner's answers and a deploy, `close` at the end, `base` to fill a missing base. The guard refuses to add or change a plan without a `zhrn-plan` block; `zhrn plan migrate` converts an older one.",
+    "Resolve the selected stage through the host's skill metadata. Read only its primary reference and the companions it routes to, relative to that installed skill. Resolve repository data paths from the consumer root. Install brainstorm, to-plan, work, check, handoff and recall independently before upgrade. If a required skill or reference is unavailable, report the missing dependency and stop; retained legacy procedures are not a fallback. `zstack-cli` neither detects nor installs skills. A stage reads its reference once per session, then calls `zstack-cli plan next` before each plan transition, and the verb that makes it: `new` and `lock` for a draft and its run contract, `gate`, `block` and `unblock` for a phase, `answer` and `may-deploy` for the owner's answers and a deploy, `close` at the end, `base` to fill a missing base. The guard refuses to add or change a plan without a `zhrn-plan` block; `zstack-cli plan migrate` converts an older one.",
     "",
     "| Stage | Reference in the installed skill’s references/ directory |",
     "|---|---|",
@@ -625,7 +625,7 @@
     ""
    ],
    ".zhrn/base/manifest.json": [
-    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"133dece0ed5adadf80fe9b153431b775be315489a86e7ffd98dc59cc6de9f116\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"d199255bb96a5600dc4cc053cf84c12139f1ccd43475fb08553115d968407e08\"},{\"path\":\"AGENTS.md\",\"sha256\":\"2dae71fa0e3e1ee0f5460a2a731a35d6c065ac0560f3a863ee60de32122bc569\"}]}",
+    "{\"zhrn_version\":\"0.0.0-dev\",\"installed_at\":\"<NOW>\",\"files\":[{\"path\":\".github/workflows/zhrn-plan-guard.yml\",\"sha256\":\"74303613ca30f0163947985c50513373df9f51806e930427f7c7b72f23e26205\"},{\"path\":\".monows/PROJECT.md\",\"sha256\":\"b84922d97e104ca4511cc3f3f3425e4f9d2ea696664e38b14c12ad1964bb6015\"},{\"path\":\".monows/WORKFLOW.md\",\"sha256\":\"77d128af72f8d72884c2cabe5a59002dd8cf97b5ccf69a4c17833249332b5969\"},{\"path\":\"AGENTS.md\",\"sha256\":\"0623efea6198263d8dfc715554974eb41d80cf9d9ddf112cd3f975dad99d7af0\"}]}",
     ""
    ]
   }
@@ -633,7 +633,7 @@
  "update-unreadable": {
   "rc": 1,
   "out": [
-   "refused    AGENTS.md: file is not valid UTF-8; zhrn will not rewrite it lossily. Convert it to UTF-8 or move zhrn-managed text out, then rerun. Nothing was written.",
+   "refused    AGENTS.md: file is not valid UTF-8; zstack-cli will not rewrite it lossily. Convert it to UTF-8 or move zstack-cli-managed text out, then rerun. Nothing was written.",
    ""
   ],
   "err": [
@@ -646,8 +646,8 @@
   "out": [],
   "err": [
    "error: --force cannot be combined with --check",
-   "usage: zhrn update [flags]",
-   "see `zhrn update --help`",
+   "usage: zstack-cli update [flags]",
+   "see `zstack-cli update --help`",
    ""
   ]
  },
@@ -713,16 +713,16 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unrecognized flag: --bogus in command zhrn uninstall",
-   "usage: zhrn uninstall [flags]",
-   "see `zhrn uninstall --help`",
+   "error: Unrecognized flag: --bogus in command zstack-cli uninstall",
+   "usage: zstack-cli uninstall [flags]",
+   "see `zstack-cli uninstall --help`",
    ""
   ]
  },
  "plan-help": {
   "rc": 0,
   "out": [
-   "usage: zhrn plan <command> [--plan <slug>] [args]",
+   "usage: zstack-cli plan <command> [--plan <slug>] [args]",
    "",
    "  new <slug> --lane tiny|normal|high-risk",
    "      a draft; or with phases, which also go into a draft or a locked plan, once:",
@@ -757,7 +757,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan <command> [--plan <slug>] [args]",
+   "usage: zstack-cli plan <command> [--plan <slug>] [args]",
    "",
    "  new <slug> --lane tiny|normal|high-risk",
    "      a draft; or with phases, which also go into a draft or a locked plan, once:",
@@ -792,7 +792,7 @@
   "out": [],
   "err": [
    "usage: unknown plan command 'frobnicate'",
-   "usage: zhrn plan <command> [--plan <slug>] [args]",
+   "usage: zstack-cli plan <command> [--plan <slug>] [args]",
    "",
    "  new <slug> --lane tiny|normal|high-risk",
    "      a draft; or with phases, which also go into a draft or a locked plan, once:",
@@ -871,7 +871,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: slug: plan demo already exists; next: zhrn plan status --plan demo",
+   "refused: slug: plan demo already exists; next: zstack-cli plan status --plan demo",
    ""
   ]
  },
@@ -879,7 +879,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: proof: a has no --proof; next: zhrn plan new demo ... --phase a --classes unit --proof <cmd>",
+   "refused: proof: a has no --proof; next: zstack-cli plan new demo ... --phase a --classes unit --proof <cmd>",
    ""
   ]
  },
@@ -945,7 +945,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: acceptance: no --proof is exactly the acceptance command of R1; next: zhrn plan new demo ... --phase only --classes unit --proof <cmd>",
+   "refused: acceptance: no --proof is exactly the acceptance command of R1; next: zstack-cli plan new demo ... --phase only --classes unit --proof <cmd>",
    ""
   ]
  },
@@ -989,7 +989,7 @@
    ""
   ],
   "err": [
-   "refused: --confirm: read the Goal, then confirm its hash; next: zhrn plan lock --until live --decides owner --accepts client --by agent --confirm ebeaecb5ea4a",
+   "refused: --confirm: read Goal and confirm its hash; next: zstack-cli plan lock --until live --decides owner --accepts client --by agent --confirm ebeaecb5ea4a",
    ""
   ]
  },
@@ -997,7 +997,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: --until: missing, one of verified pr merged live; next: zhrn plan lock --until live --decides <role> --accepts <role> --by <role>",
+   "refused: --until: missing, one of verified pr merged live; next: zstack-cli plan lock --until live --decides <role> --accepts <role> --by <role>",
    ""
   ]
  },
@@ -1054,7 +1054,7 @@
    ""
   ],
   "err": [
-   "refused: --confirm: read the Goal, then confirm its hash; next: zhrn plan answer goal yes --by owner --confirm ebeaecb5ea4a",
+   "refused: --confirm: read Goal and confirm its hash; next: zstack-cli plan answer goal yes --by owner --confirm ebeaecb5ea4a",
    ""
   ]
  },
@@ -1062,7 +1062,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: --by: deploy is answered by owner, not agent; next: zhrn plan next",
+   "refused: --by: deploy is answered by owner, not agent; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1103,7 +1103,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: live: the check exited 7, no is recorded, roll the deploy back; next: zhrn plan next",
+   "refused: live: the check exited 7, no is recorded, roll the deploy back; next: zstack-cli plan next",
    ""
   ],
   "files": {
@@ -1152,14 +1152,14 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: accept: no current yes to accept; next: zhrn plan next",
+   "refused: accept: no current yes to accept; next: zstack-cli plan next",
    ""
   ]
  },
  "plan-may-deploy-running": {
   "rc": 4,
   "out": [
-   "2e5ed47 already running; next: zhrn plan answer live --sha <sha> --version-cmd <cmd> -- <check>",
+   "2e5ed47 already running; next: zstack-cli plan answer live --sha <sha> --version-cmd <cmd> -- <check>",
    ""
   ],
   "err": []
@@ -1201,7 +1201,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: deploy: a deploy of 2e5ed47 was started on the last deploy yes; next: zhrn plan answer deploy <yes|no> --by owner --sha <sha>",
+   "refused: deploy: a deploy of 2e5ed47 was started on the last deploy yes; next: zstack-cli plan answer deploy <yes|no> --by owner --sha <sha>",
    ""
   ]
  },
@@ -1216,7 +1216,7 @@
  "plan-next": {
   "rc": 0,
   "out": [
-   "build open; next: zhrn plan gate build --verdict APPROVED --mode gate --judge same-session --judge-model <id>",
+   "build open; next: zstack-cli plan gate build --verdict APPROVED --mode gate --judge same-session --judge-model <id>",
    ""
   ],
   "err": []
@@ -1224,7 +1224,7 @@
  "plan-next-second": {
   "rc": 0,
   "out": [
-   "ship open; next: zhrn plan gate ship --verdict APPROVED --mode gate --judge same-session --judge-model <id>",
+   "ship open; next: zstack-cli plan gate ship --verdict APPROVED --mode gate --judge same-session --judge-model <id>",
    ""
   ],
   "err": []
@@ -1232,7 +1232,7 @@
  "plan-next-blocked": {
   "rc": 0,
   "out": [
-   "build BLOCKED; next: zhrn plan unblock build",
+   "build BLOCKED; next: zstack-cli plan unblock build",
    ""
   ],
   "err": []
@@ -1240,7 +1240,7 @@
  "plan-next-done": {
   "rc": 0,
   "out": [
-   "all phases done; next: zhrn plan close",
+   "all phases done; next: zstack-cli plan close",
    ""
   ],
   "err": []
@@ -1256,7 +1256,7 @@
  "plan-next-parallel": {
   "rc": 0,
   "out": [
-   "only open, other open; next: zhrn plan gate only --verdict APPROVED --mode gate --judge same-session --judge-model <id>",
+   "only open, other open; next: zstack-cli plan gate only --verdict APPROVED --mode gate --judge same-session --judge-model <id>",
    ""
   ],
   "err": []
@@ -1264,7 +1264,7 @@
  "plan-next-draft": {
   "rc": 0,
   "out": [
-   "draft; next: zhrn plan lock --until live --decides <role> --accepts <role> --by <role>",
+   "draft; next: zstack-cli plan lock --until live --decides <role> --accepts <role> --by <role>",
    ""
   ],
   "err": []
@@ -1272,7 +1272,7 @@
  "plan-next-waiting": {
   "rc": 0,
   "out": [
-   "waiting for deploy and accept; next: zhrn plan answer deploy <yes|no> --by owner --sha <sha>",
+   "waiting for deploy and accept; next: zstack-cli plan answer deploy <yes|no> --by owner --sha <sha>",
    ""
   ],
   "err": []
@@ -1281,7 +1281,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: plan: no plan in .monows/plans/active; next: zhrn plan new <slug> --lane normal --phase <name> --classes unit --proof <cmd>",
+   "refused: plan: no plan in .monows/plans/active; next: zstack-cli plan new <slug> --lane normal --phase <name> --classes unit --proof <cmd>",
    ""
   ]
  },
@@ -1289,7 +1289,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: --plan: 2 plans are active (demo, other); next: zhrn plan status --plan demo",
+   "refused: --plan: 2 plans are active (demo, other); next: zstack-cli plan status --plan demo",
    ""
   ]
  },
@@ -1338,7 +1338,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: zhrn-plan: plan has no block (old shape); next: zhrn plan migrate",
+   "refused: zhrn-plan: plan has no block (old shape); next: zstack-cli plan migrate",
    ""
   ]
  },
@@ -1384,7 +1384,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: after: phase ship needs an APPROVED v line on build; next: zhrn plan next",
+   "refused: after: phase ship needs an APPROVED v line on build; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1392,7 +1392,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: phase: no phase nope (phases: build,ship); next: zhrn plan status",
+   "refused: phase: no phase nope (phases: build,ship); next: zstack-cli plan status",
    ""
   ]
  },
@@ -1400,7 +1400,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: --judge: mode full needs an independent judge; next: zhrn plan next",
+   "refused: --judge: mode full needs an independent judge; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1439,7 +1439,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: proof: phase build already has this proof set; next: zhrn plan next",
+   "refused: proof: phase build already has this proof set; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1475,7 +1475,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: verdict: phase build has no current APPROVED v line; next: zhrn plan next",
+   "refused: verdict: phase build has no current APPROVED v line; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1517,7 +1517,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: contract: the last live answer is not a yes; next: zhrn plan next",
+   "refused: contract: the last live answer is not a yes; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1525,7 +1525,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan close takes no arguments besides --plan",
+   "usage: zstack-cli plan close takes no arguments besides --plan",
    ""
   ]
  },
@@ -1555,7 +1555,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: close: plan closed at 2e5ed47; next: zhrn plan status",
+   "refused: close: plan closed at 2e5ed47; next: zstack-cli plan status",
    ""
   ]
  },
@@ -1601,7 +1601,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: verdict: phase build is BLOCKED; next: zhrn plan unblock build",
+   "refused: verdict: phase build is BLOCKED; next: zstack-cli plan unblock build",
    ""
   ]
  },
@@ -1609,7 +1609,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan block <phase>",
+   "usage: zstack-cli plan block <phase>",
    ""
   ]
  },
@@ -1640,7 +1640,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: verdict: phase build is not BLOCKED; next: zhrn plan next",
+   "refused: verdict: phase build is not BLOCKED; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1648,7 +1648,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan unblock <phase>",
+   "usage: zstack-cli plan unblock <phase>",
    ""
   ]
  },
@@ -1688,7 +1688,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: block: the plan already has a zhrn-plan block; next: zhrn plan next",
+   "refused: block: the plan already has a zhrn-plan block; next: zstack-cli plan next",
    ""
   ]
  },
@@ -1696,7 +1696,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan migrate takes no arguments besides --plan",
+   "usage: zstack-cli plan migrate takes no arguments besides --plan",
    ""
   ]
  },
@@ -1730,7 +1730,7 @@
     "",
     "## Log",
     "- 2026-01-01T00:00:00Z — only — decision — baseline: 1111111111111111111111111111111111111111 true rc=0",
-    "- <NOW> — plan — decision — base: none → 1111111111111111111111111111111111111111 rc=0 from 1 Log baseline line(s) (zhrn plan base)",
+    "- <NOW> — plan — decision — base: none → 1111111111111111111111111111111111111111 rc=0 from 1 Log baseline line(s) (zstack-cli plan base)",
     ""
    ]
   }
@@ -1739,7 +1739,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: base: the block already has a base; next: zhrn plan status",
+   "refused: base: the block already has a base; next: zstack-cli plan status",
    ""
   ]
  },
@@ -1747,7 +1747,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan base takes no arguments besides --plan",
+   "usage: zstack-cli plan base takes no arguments besides --plan",
    ""
   ]
  },
@@ -1783,7 +1783,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: log: the plan has no ## Log section; next: zhrn plan status",
+   "refused: log: the plan has no ## Log section; next: zstack-cli plan status",
    ""
   ]
  },
@@ -1848,7 +1848,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: close: plan closed at 2e5ed47; next: zhrn plan status",
+   "refused: close: plan closed at 2e5ed47; next: zstack-cli plan status",
    ""
   ]
  },
@@ -1856,7 +1856,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan baseline [--plan <slug>] [--list] [-- <cmd>...]",
+   "usage: zstack-cli plan baseline [--plan <slug>] [--list] [-- <cmd>...]",
    ""
   ]
  },
@@ -1882,7 +1882,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: demo block: a plan without a zhrn-plan block cannot be added or changed; next: zhrn plan migrate --plan demo",
+   "refused: demo block: a plan without a zhrn-plan block cannot be added or changed; next: zstack-cli plan migrate --plan demo",
    ""
   ]
  },
@@ -1890,7 +1890,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: demo goal: the Goal, until or roles differ from the contract last confirmed; next: zhrn plan answer goal <yes|no> --by owner",
+   "refused: demo goal: the Goal, until or roles differ from the contract last confirmed; next: zstack-cli plan answer goal <yes|no> --by owner",
    ""
   ]
  },
@@ -1918,7 +1918,7 @@
   "rc": 1,
   "out": [],
   "err": [
-   "refused: demo v build 1: R3: the lane is high-risk (declared, or raised for an always-review path) and the judge is same-session; next: zhrn plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>",
+   "refused: demo v build 1: R3: the lane is high-risk (declared, or raised for an always-review path) and the judge is same-session; next: zstack-cli plan gate build --verdict APPROVED --mode full --judge independent --judge-model <id>",
    ""
   ]
  },
@@ -1948,7 +1948,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan guard [--staged [<merge-parent>...]] | --range <base>..<head> [--no-proofs] | --trailer prepare|check <msgfile>",
+   "usage: zstack-cli plan guard [--staged [<merge-parent>...]] | --range <base>..<head> [--no-proofs] | --trailer prepare|check <msgfile>",
    ""
   ]
  },
@@ -2018,7 +2018,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn plan merge %O %A %B %P",
+   "usage: zstack-cli plan merge %O %A %B %P",
    ""
   ]
  },
@@ -2029,7 +2029,7 @@
    "  run the check stage's mechanical steps",
    "",
    "USAGE",
-   "  zhrn check <subcommand> [flags]",
+   "  zstack-cli check <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h    Show help information",
@@ -2038,7 +2038,7 @@
    "  risk        print the mechanical risk facts of <base>...<head> as JSON",
    "  panel       merge reviewer reports into one verdict",
    "  proof       run each proof command via sh -c",
-   "  formal      run one checker, classify its outcome; see `zhrn check formal --help`",
+   "  formal      run one checker, classify its outcome; see `zstack-cli check formal --help`",
    "  worktree    create or remove a read-only verify worktree",
    ""
   ],
@@ -2052,7 +2052,7 @@
    "  run the check stage's mechanical steps",
    "",
    "USAGE",
-   "  zhrn check <subcommand> [flags]",
+   "  zstack-cli check <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h       Show help information",
@@ -2062,7 +2062,7 @@
    "  risk        print the mechanical risk facts of <base>...<head> as JSON",
    "  panel       merge reviewer reports into one verdict",
    "  proof       run each proof command via sh -c",
-   "  formal      run one checker, classify its outcome; see `zhrn check formal --help`",
+   "  formal      run one checker, classify its outcome; see `zstack-cli check formal --help`",
    "  worktree    create or remove a read-only verify worktree",
    ""
   ]
@@ -2071,9 +2071,9 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unknown subcommand \"frobnicate\" for \"zhrn check\"",
-   "usage: zhrn check <subcommand> [flags]",
-   "see `zhrn check --help`",
+   "error: Unknown subcommand \"frobnicate\" for \"zstack-cli check\"",
+   "usage: zstack-cli check <subcommand> [flags]",
+   "see `zstack-cli check --help`",
    ""
   ]
  },
@@ -2154,7 +2154,7 @@
    "  here).",
    "",
    "USAGE",
-   "  zhrn check risk [flags] <base> <head>",
+   "  zstack-cli check risk [flags] <base> <head>",
    "",
    "ARGUMENTS",
    "  base string    ",
@@ -2170,7 +2170,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "zhrn check risk: unknown commit: nope",
+   "zstack-cli check risk: unknown commit: nope",
    ""
   ]
  },
@@ -2179,8 +2179,8 @@
   "out": [],
   "err": [
    "error: Missing required argument: head",
-   "usage: zhrn check risk [flags] <base> <head>",
-   "see `zhrn check risk --help`",
+   "usage: zstack-cli check risk [flags] <base> <head>",
+   "see `zstack-cli check risk --help`",
    ""
   ]
  },
@@ -2255,8 +2255,8 @@
   "out": [],
   "err": [
    "error: Missing required flag: --head",
-   "usage: zhrn check panel [flags] <report...>",
-   "see `zhrn check panel --help`",
+   "usage: zstack-cli check panel [flags] <report...>",
+   "see `zstack-cli check panel --help`",
    ""
   ]
  },
@@ -2293,8 +2293,8 @@
   "out": [],
   "err": [
    "error: Invalid value for flag --timeout: \"5s\". Expected: a plain number of seconds, such as 5 or 2.5",
-   "usage: zhrn check proof [flags] <command...>",
-   "see `zhrn check proof --help`",
+   "usage: zstack-cli check proof [flags] <command...>",
+   "see `zstack-cli check proof --help`",
    ""
   ]
  },
@@ -2358,7 +2358,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "usage: zhrn check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] [--source path... --synced sha256] -- cmd [args...]",
+   "usage: zstack-cli check formal [--expect pass|violation] [-t seconds] [--violation-exit n] [--violation-match regex] [--source path... --synced sha256] -- cmd [args...]",
    ""
   ]
  },
@@ -2414,8 +2414,8 @@
   "out": [],
   "err": [
    "error: give either <sha> or --remove PATH",
-   "usage: zhrn check worktree [flags] [<sha>]",
-   "see `zhrn check worktree --help`",
+   "usage: zstack-cli check worktree [flags] [<sha>]",
+   "see `zstack-cli check worktree --help`",
    ""
   ]
  },
@@ -2451,7 +2451,7 @@
   "rc": 2,
   "out": [],
   "err": [
-   "not a zhrn check worktree path: ../tmp/mine",
+   "not a zstack-cli check worktree path: ../tmp/mine",
    ""
   ]
  },
@@ -2460,8 +2460,8 @@
   "out": [],
   "err": [
    "error: Missing value for flag --remove. Expected: PATH",
-   "usage: zhrn check worktree [flags] [<sha>]",
-   "see `zhrn check worktree --help`",
+   "usage: zstack-cli check worktree [flags] [<sha>]",
+   "see `zstack-cli check worktree --help`",
    ""
   ]
  },
@@ -2472,7 +2472,7 @@
    "  scan and group the staged files",
    "",
    "USAGE",
-   "  zhrn git <subcommand> [flags]",
+   "  zstack-cli git <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h    Show help information",
@@ -2492,7 +2492,7 @@
    "  scan and group the staged files",
    "",
    "USAGE",
-   "  zhrn git <subcommand> [flags]",
+   "  zstack-cli git <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h       Show help information",
@@ -2508,9 +2508,9 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unknown subcommand \"frobnicate\" for \"zhrn git\"",
-   "usage: zhrn git <subcommand> [flags]",
-   "see `zhrn git --help`",
+   "error: Unknown subcommand \"frobnicate\" for \"zstack-cli git\"",
+   "usage: zstack-cli git <subcommand> [flags]",
+   "see `zstack-cli git --help`",
    ""
   ]
  },
@@ -2566,7 +2566,7 @@
    "  read the state of pull requests",
    "",
    "USAGE",
-   "  zhrn pr <subcommand> [flags]",
+   "  zstack-cli pr <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h    Show help information",
@@ -2586,7 +2586,7 @@
    "  read the state of pull requests",
    "",
    "USAGE",
-   "  zhrn pr <subcommand> [flags]",
+   "  zstack-cli pr <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h       Show help information",
@@ -2602,9 +2602,9 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unknown subcommand \"frobnicate\" for \"zhrn pr\"",
-   "usage: zhrn pr <subcommand> [flags]",
-   "see `zhrn pr --help`",
+   "error: Unknown subcommand \"frobnicate\" for \"zstack-cli pr\"",
+   "usage: zstack-cli pr <subcommand> [flags]",
+   "see `zstack-cli pr --help`",
    ""
   ]
  },
@@ -2631,8 +2631,8 @@
   "out": [],
   "err": [
    "error: Missing required argument: PR",
-   "usage: zhrn pr state [flags] <PR...>",
-   "see `zhrn pr state --help`",
+   "usage: zstack-cli pr state [flags] <PR...>",
+   "see `zstack-cli pr state --help`",
    ""
   ]
  },
@@ -2649,8 +2649,8 @@
   "out": [],
   "err": [
    "error: Missing required flag: --plan",
-   "usage: zhrn pr may-merge [flags] <PR>",
-   "see `zhrn pr may-merge --help`",
+   "usage: zstack-cli pr may-merge [flags] <PR>",
+   "see `zstack-cli pr may-merge --help`",
    ""
   ]
  },
@@ -2661,7 +2661,7 @@
    "  name this session's agent host and terminal",
    "",
    "USAGE",
-   "  zhrn runtime <subcommand> [flags]",
+   "  zstack-cli runtime <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h    Show help information",
@@ -2680,7 +2680,7 @@
    "  name this session's agent host and terminal",
    "",
    "USAGE",
-   "  zhrn runtime <subcommand> [flags]",
+   "  zstack-cli runtime <subcommand> [flags]",
    "",
    "GLOBAL FLAGS",
    "  --help, -h       Show help information",
@@ -2695,9 +2695,9 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unknown subcommand \"frobnicate\" for \"zhrn runtime\"",
-   "usage: zhrn runtime <subcommand> [flags]",
-   "see `zhrn runtime --help`",
+   "error: Unknown subcommand \"frobnicate\" for \"zstack-cli runtime\"",
+   "usage: zstack-cli runtime <subcommand> [flags]",
+   "see `zstack-cli runtime --help`",
    ""
   ]
  },
@@ -2710,9 +2710,9 @@
   "rc": 2,
   "out": [],
   "err": [
-   "error: Unrecognized flag: --bogus in command zhrn runtime detect",
-   "usage: zhrn runtime detect [flags]",
-   "see `zhrn runtime detect --help`",
+   "error: Unrecognized flag: --bogus in command zstack-cli runtime detect",
+   "usage: zstack-cli runtime detect [flags]",
+   "see `zstack-cli runtime detect --help`",
    ""
   ]
  },

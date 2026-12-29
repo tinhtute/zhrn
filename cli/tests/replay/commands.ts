@@ -1,4 +1,4 @@
-// Runs every zhrn command in throwaway repositories and compares its exit code, its output and the
+// Runs every zstack-cli command in throwaway repositories and compares its exit code, its output and the
 // files it writes with the recorded answers in commands.expected.json (PR 1b, R2 and R3).
 //
 //   bun tests/replay/commands.ts                compare; exit 0 only when every command has its cases and every answer matches
@@ -9,7 +9,7 @@
 //
 // Every command needs a success, a refusal and a usage case, or a line in CANNOT saying why it has none.
 // The commands come from the help texts and from the names cli.ts and commands.ts declare.
-// Not recorded: the text of zhrn runtime detect, which depends on the terminal; its exit code is.
+// Not recorded: the text of zstack-cli runtime detect, which depends on the terminal; its exit code is.
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -23,7 +23,7 @@ const PARALLEL = 6
 const GROUPS = ['plan', 'check', 'git', 'pr', 'runtime']
 
 type Kind = 'success' | 'refusal' | 'usage'
-/** A shell line, or a zhrn argv; every step must exit 0. */
+/** A shell line, or a zstack-cli argv; every step must exit 0. */
 type Step = string | string[]
 interface Case {
   id: string
@@ -104,10 +104,10 @@ const SECRET = 'AKIA' + 'A'.repeat(16)
 
 /** success, refusal and usage of one command, in that order. */
 const CASES: Case[] = [
-  { id: 'top-version', command: 'zhrn', kind: 'success', argv: ['--version'] },
-  { id: 'top-help', command: 'zhrn', kind: 'success', argv: ['--help'] },
-  { id: 'top-none', command: 'zhrn', kind: 'usage', argv: [] },
-  { id: 'top-unknown', command: 'zhrn', kind: 'usage', argv: ['frobnicate'] },
+  { id: 'top-version', command: 'zstack-cli', kind: 'success', argv: ['--version'] },
+  { id: 'top-help', command: 'zstack-cli', kind: 'success', argv: ['--help'] },
+  { id: 'top-none', command: 'zstack-cli', kind: 'usage', argv: [] },
+  { id: 'top-unknown', command: 'zstack-cli', kind: 'usage', argv: ['frobnicate'] },
 
   { id: 'install', command: 'install', kind: 'success', before: REPO, argv: ['install'] },
   { id: 'install-again', command: 'install', kind: 'success', before: INSTALLED, argv: ['install'] },
@@ -276,7 +276,7 @@ const CASES: Case[] = [
 
 /** The cases a command cannot give, with the reason. A stale line fails too. */
 const CANNOT: Record<string, string> = {
-  'zhrn refusal': 'version and help cannot be refused; an unknown command is a usage error',
+  'zstack-cli refusal': 'version and help cannot be refused; an unknown command is a usage error',
   'plan refusal': 'only its commands refuse',
   'check refusal': 'only its commands refuse',
   'git refusal': 'only its commands refuse',
@@ -363,24 +363,24 @@ function snapshot(tmp: string): Map<string, string> {
 }
 
 function removeAll(dir: string): void {
-  // zhrn check worktree leaves a tree without write permission.
+  // zstack-cli check worktree leaves a tree without write permission.
   spawnSync('chmod', ['-R', 'u+w', dir], { stdio: 'ignore' })
   rmSync(dir, { recursive: true, force: true })
 }
 
 async function answer(c: Case, cli: string): Promise<Answer> {
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-commands-')))
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zstack-cli-commands-')))
   try {
     const repo = join(tmp, 'repo')
     for (const dir of [repo, join(tmp, 'home'), join(tmp, 'tmp')]) mkdirSync(dir)
-    const zhrn = (argv: string[]): string[] => [process.execPath, cli, ...argv]
+    const zstackCli = (argv: string[]): string[] => [process.execPath, cli, ...argv]
     const started = Date.now()
     for (const step of c.before ?? []) {
-      const r = await run(typeof step === 'string' ? ['sh', '-c', step] : zhrn(step), repo, envOf(tmp))
+      const r = await run(typeof step === 'string' ? ['sh', '-c', step] : zstackCli(step), repo, envOf(tmp))
       if (r.rc !== 0) throw new Error(c.id + ': step ' + JSON.stringify(step) + ' exited ' + r.rc + ': ' + r.err)
     }
     const was = snapshot(tmp)
-    const r = await run(zhrn(c.argv), c.outside === true ? tmp : repo, envOf(tmp, c.env))
+    const r = await run(zstackCli(c.argv), c.outside === true ? tmp : repo, envOf(tmp, c.env))
     if (c.rcOnly === true) return { rc: r.rc, out: [], err: [] }
     const got: Answer = { rc: r.rc, out: lines(r.out, tmp, started), err: lines(r.err, tmp, started) }
     const now = snapshot(tmp)
@@ -407,8 +407,8 @@ async function answers(cases: Case[], cli: string): Promise<Record<string, Answe
 
 /** Every command the help texts under dir offer or its source declares. */
 async function commandsOf(dir: string): Promise<string[]> {
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-commands-')))
-  const found = new Set(['zhrn'])
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zstack-cli-commands-')))
+  const found = new Set(['zstack-cli'])
   const source = join(dir, 'cli', 'src')
   const text = (path: string): string => (existsSync(join(source, path)) ? readFileSync(join(source, path), 'utf8') : '')
   const help = async (argv: string[]): Promise<string> => (await run([process.execPath, join(source, 'cli.ts'), ...argv], tmp, envOf(tmp))).out
@@ -435,11 +435,11 @@ function coverage(commands: string[], cases: Case[]): string[] {
   for (const command of commands) {
     for (const kind of ['success', 'refusal', 'usage'] as const) {
       const key = command + ' ' + kind
-      if (!have.has(key) && CANNOT[key] === undefined) problems.push('zhrn ' + command + ': no recorded ' + kind + ' case')
+      if (!have.has(key) && CANNOT[key] === undefined) problems.push('zstack-cli ' + command + ': no recorded ' + kind + ' case')
       if (have.has(key) && CANNOT[key] !== undefined) problems.push(key + ': has a case, so its CANNOT line is stale')
     }
   }
-  for (const c of cases) if (!commands.includes(c.command)) problems.push(c.id + ': zhrn ' + c.command + ' is not a command')
+  for (const c of cases) if (!commands.includes(c.command)) problems.push(c.id + ': zstack-cli ' + c.command + ' is not a command')
   if (new Set(cases.map((c) => c.id)).size !== cases.length) problems.push('two cases share an id')
   return problems
 }
@@ -499,7 +499,7 @@ function plant(dir: string, from: string, to: string): void {
 }
 
 async function selfTest(): Promise<number> {
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-commands-self-')))
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'zstack-cli-commands-self-')))
   const pick = (...ids: string[]): Case[] => CASES.filter((c) => ids.includes(c.id))
   let failed = 0
   const say = (ok: boolean, what: string): void => {
@@ -531,7 +531,7 @@ async function selfTest(): Promise<number> {
     const codes = await changed(code, some)
     say(codes.length === 2 && codes.every((p) => p.endsWith('exit code 1 became 4')), 'refused: a changed exit code: ' + (codes.join('; ') || 'nothing'))
 
-    const file = await changed(scratch('file', (src) => plant(src, '(zhrn plan base)', '(zhrn base)')), pick('plan-base'))
+    const file = await changed(scratch('file', (src) => plant(src, '(zstack-cli plan base)', '(zstack-cli base)')), pick('plan-base'))
     say(file.length === 1 && file[0]?.startsWith('plan-base: ' + PLAN) === true, 'refused: changed bytes in a written file: ' + (file[0] ?? 'nothing').split('\n')[0])
 
     const hook = await changed(scratch('hook', (src) => plant(src, 'then refuse; fi', 'then exit 0; fi')), pick('install'))
@@ -539,9 +539,9 @@ async function selfTest(): Promise<number> {
 
     const more = await commandsOf(scratch('command', (src) => plant(src, '\n  migrate\n', '\n  migrate\n  frobnicate\n')))
     const uncovered = coverage(more, CASES)
-    say(uncovered.length === 3 && uncovered[0] === 'zhrn plan frobnicate: no recorded success case', 'refused: a new command without a case: ' + (uncovered[0] ?? 'nothing'))
+    say(uncovered.length === 3 && uncovered[0] === 'zstack-cli plan frobnicate: no recorded success case', 'refused: a new command without a case: ' + (uncovered[0] ?? 'nothing'))
     const dropped = coverage(await commandsOf(ROOT), CASES.filter((c) => c.id !== 'pr-state-error'))
-    say(dropped.length === 1 && dropped[0] === 'zhrn pr state: no recorded refusal case', 'refused: a removed case: ' + (dropped[0] ?? 'nothing'))
+    say(dropped.length === 1 && dropped[0] === 'zstack-cli pr state: no recorded refusal case', 'refused: a removed case: ' + (dropped[0] ?? 'nothing'))
   } finally {
     removeAll(tmp)
   }

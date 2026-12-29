@@ -4,7 +4,7 @@
 // Substitutions: the file system is one state variable (`disk`, '' = absent) read
 // through stub `present`/`current`; sha256 is `h:` + bytes (node:crypto does not
 // load); the ledger and the base manifest are one-row stubs over `origin` and `base`;
-// `oldInstall` stands for an older zhrn that wrote template 'tpl1' and recorded it.
+// `oldInstall` stands for an older zstack-cli that wrote template 'tpl1' and recorded it.
 // The steps: install, uninstall, an old install, and a user edit to 'user' or 'tpl1'.
 // @any Operation OwnershipLedger CiTemplateUninstall
 // @decl src/installer/ci-template.ts ciTemplateInstallOperations ciTemplateUninstallOperations

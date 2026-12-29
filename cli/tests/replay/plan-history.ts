@@ -7,11 +7,11 @@
 //   bun tests/replay/plan-history.ts --self-test   plant breaks in scratch copies; each must be caught
 //
 // Not a "bun test" file: it needs full history, which most CI jobs do not check out. The baseline is
-// unpacked from git, so no answer is stored. Commits run through zhrn plan guard --range --no-proofs,
+// unpacked from git, so no answer is stored. Commits run through zstack-cli plan guard --range --no-proofs,
 // with a runProof that throws. Each distinct plan file runs through parse + serialise, next, status
 // and migrate. Allowed differences: plan-history.expected.tsv, which explains its own columns.
 // --forward gives every past plan with a block a run contract, answers or no phases yet, and asks the
-// baseline: an older zhrn that read such a plan as a block-less one would let it pass (PR 3b, R8).
+// baseline: an older zstack-cli that read such a plan as a block-less one would let it pass (PR 3b, R8).
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -511,6 +511,12 @@ if (forwarding) ok = await forward(corpus, await load(baseline), await load(root
 else if (selfTesting) ok = await selfTest(corpus, baseline, await answers(await load(baseline), corpus))
 else {
   const old = await answers(await load(baseline), corpus)
+  // Translate only command suggestions from the pinned CLI. Keep saved proof text verbatim.
+  for (const [key, answer] of old) {
+    if (key.startsWith('block ')) continue
+    const text = answer.text.replaceAll(/(; next: |the owner runs )zhrn plan /g, '$1zstack-cli plan ')
+    old.set(key, { ...answer, text })
+  }
   const src = argv[1] === undefined ? root : resolve(argv[1])
   const allowed = parseAllowed(readFileSync(EXPECTED, 'utf8'))
   const differences = compare(items(corpus, old), old, await answers(await load(src), corpus))

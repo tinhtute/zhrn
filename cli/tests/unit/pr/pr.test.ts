@@ -3,12 +3,12 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { formatRow, oneLine, rollup, stateRow } from '../../../src/pr/state'
 import { replayEnv } from '../check/replay'
-import { goldens, replay, withSandbox, zhrn } from '../git/golden'
+import { goldens, replay, withSandbox, zstackCli } from '../git/golden'
 
-// Golden parity for `zhrn pr state` against the pr goldens in cli/tests/fixtures/pr,
+// Golden parity for `zstack-cli pr state` against the pr goldens in cli/tests/fixtures/pr,
 // replayed with the fake gh first on PATH. Named differences, and the only ones:
 //   1. a usage error is effect/cli's (case pr-state-usage);
-//   2. gh output at rc 0 that is not a JSON object gives an ERROR row with zhrn's
+//   2. gh output at rc 0 that is not a JSON object gives an ERROR row with zstack-cli's
 //      message, where the original printed jq's error (holding a temp-file path);
 //   3. a gh that cannot start gives `gh: command not found`;
 //   4. numbers print as JavaScript formats them (jq 1.7 kept the literal text);
@@ -40,7 +40,7 @@ function withFakeGh<T>(body: string, err: string, rc: number, fn: (cwd: string, 
   })
 }
 
-describe('zhrn pr state: golden parity', () => {
+describe('zstack-cli pr state: golden parity', () => {
   test('the three pr goldens are present', () => {
     expect(cases.map((c) => c.name)).toEqual(['pr-state-error', 'pr-state-hit', 'pr-state-usage'])
   })
@@ -50,12 +50,12 @@ describe('zhrn pr state: golden parity', () => {
       const got = replay('pr', c, ['pr', 'state'])
       expect(got.stdout).toBe(c.stdout)
       expect(got.rc).toBe(c.rc)
-      expect(got.stderr).toBe(c.name === 'pr-state-usage' ? 'error: Missing required argument: PR\nusage: zhrn pr state [flags] <PR...>\nsee `zhrn pr state --help`\n' : c.stderr)
+      expect(got.stderr).toBe(c.name === 'pr-state-usage' ? 'error: Missing required argument: PR\nusage: zstack-cli pr state [flags] <PR...>\nsee `zstack-cli pr state --help`\n' : c.stderr)
     }, 20000)
   }
 })
 
-describe('zhrn pr state: rollup', () => {
+describe('zstack-cli pr state: rollup', () => {
   test('a rerun counts once: the later startedAt wins, wherever it sits in the list', () => {
     expect(rollup([run('ci', 'e2e', '2026-01-01T00:00:02Z', 'SUCCESS'), run('ci', 'e2e', '2026-01-01T00:00:01Z', 'FAILURE')])).toEqual({ pass: 1, fail: 0, pending: 0 })
     expect(rollup([run('ci', 'e2e', '2026-01-01T00:00:01Z', 'SUCCESS'), run('ci', 'e2e', '2026-01-01T00:00:02Z', 'FAILURE')])).toEqual({ pass: 0, fail: 1, pending: 0 })
@@ -99,10 +99,10 @@ describe('zhrn pr state: rollup', () => {
   })
 })
 
-describe('zhrn pr state: gh edge cases', () => {
-  test('named difference: a JSON error from gh at exit 0 is an ERROR row with zhrn\'s message, rc 1', () => {
+describe('zstack-cli pr state: gh edge cases', () => {
+  test('named difference: a JSON error from gh at exit 0 is an ERROR row with zstack-cli\'s message, rc 1', () => {
     withFakeGh('{"number": 9, oops', 'ignored\n', 0, (cwd, env) => {
-      const got = zhrn(['pr', 'state', '9'], cwd, env)
+      const got = zstackCli(['pr', 'state', '9'], cwd, env)
       expect(got.rc).toBe(1)
       expect(got.stdout).toMatch(/^9\tERROR\tinvalid JSON from gh: [^\t\n]+\n$/)
       expect(got.stderr).toBe('')
@@ -111,7 +111,7 @@ describe('zhrn pr state: gh edge cases', () => {
 
   test('a non-object payload at exit 0 is an ERROR row, rc 1', () => {
     withFakeGh('"text"', '', 0, (cwd, env) => {
-      const got = zhrn(['pr', 'state', '9'], cwd, env)
+      const got = zstackCli(['pr', 'state', '9'], cwd, env)
       expect(got.rc).toBe(1)
       expect(got.stdout).toBe('9\tERROR\tcannot index string with "statusCheckRollup"\n')
     })
@@ -119,7 +119,7 @@ describe('zhrn pr state: gh edge cases', () => {
 
   test('gh failing prints its stderr on one line; every argument gets a row in order', () => {
     withFakeGh('', 'HTTP 401:\tbad   credentials\n(https://api.github.com)\n', 1, (cwd, env) => {
-      const got = zhrn(['pr', 'state', '4', 'x'], cwd, env)
+      const got = zstackCli(['pr', 'state', '4', 'x'], cwd, env)
       expect(got.rc).toBe(1)
       expect(got.stdout).toBe('4\tERROR\tHTTP 401: bad credentials (https://api.github.com)\nx\tERROR\tHTTP 401: bad credentials (https://api.github.com)\n')
     })
@@ -128,15 +128,15 @@ describe('zhrn pr state: gh edge cases', () => {
   test('named difference: no gh on PATH gives an ERROR row "gh: command not found", rc 1', () => {
     withSandbox((tmp, repo) => {
       const env = { ...replayEnv(), PATH: join(tmp, 'empty') }
-      // zhrn starts from the absolute bun path, so an empty PATH only hides gh.
-      const got = zhrn(['pr', 'state', '1'], repo, env)
+      // zstack-cli starts from the absolute bun path, so an empty PATH only hides gh.
+      const got = zstackCli(['pr', 'state', '1'], repo, env)
       expect(got.rc).toBe(1)
       expect(got.stdout).toBe('1\tERROR\tgh: command not found\n')
     })
   })
 })
 
-describe('zhrn pr state: gh killed by a signal', () => {
+describe('zstack-cli pr state: gh killed by a signal', () => {
   test('named difference 5: a gh killed by TERM gives "gh exited 143", rc 1', () => {
     withSandbox((tmp, repo) => {
       const bin = join(tmp, 'bin')
@@ -145,26 +145,26 @@ describe('zhrn pr state: gh killed by a signal', () => {
       chmodSync(join(bin, 'gh'), 0o755)
       const env = replayEnv()
       env.PATH = `${bin}:${env.PATH ?? ''}`
-      expect(zhrn(['pr', 'state', '7'], repo, env)).toEqual({ stdout: '7\tERROR\tgh exited 143\n', stderr: '', rc: 1 })
+      expect(zstackCli(['pr', 'state', '7'], repo, env)).toEqual({ stdout: '7\tERROR\tgh exited 143\n', stderr: '', rc: 1 })
     })
   })
 })
 
-describe('zhrn pr: dispatch', () => {
+describe('zstack-cli pr: dispatch', () => {
   test('--help prints usage, exit 0; no or unknown subcommand prints usage, exit 2', () => {
     withSandbox((tmp) => {
       const env = replayEnv()
       for (const flag of ['--help', '-h']) {
-        const got = zhrn(['pr', flag], tmp, env)
+        const got = zstackCli(['pr', flag], tmp, env)
         expect(got.rc).toBe(0)
-        expect(got.stdout).toContain('zhrn pr <subcommand> [flags]')
+        expect(got.stdout).toContain('zstack-cli pr <subcommand> [flags]')
       }
-      const none = zhrn(['pr'], tmp, env)
+      const none = zstackCli(['pr'], tmp, env)
       expect(none.rc).toBe(2)
-      expect(none.stderr).toContain('zhrn pr <subcommand> [flags]')
-      const bad = zhrn(['pr', 'nope'], tmp, env)
+      expect(none.stderr).toContain('zstack-cli pr <subcommand> [flags]')
+      const bad = zstackCli(['pr', 'nope'], tmp, env)
       expect(bad.rc).toBe(2)
-      expect(bad.stderr).toStartWith('error: Unknown subcommand "nope" for "zhrn pr"\nusage: zhrn pr <subcommand>')
+      expect(bad.stderr).toStartWith('error: Unknown subcommand "nope" for "zstack-cli pr"\nusage: zstack-cli pr <subcommand>')
     })
   })
 })

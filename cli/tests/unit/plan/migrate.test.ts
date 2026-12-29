@@ -31,7 +31,7 @@ let dest = ''
 let snapshots: string[] = []
 
 beforeAll(() => {
-  dest = mkdtempSync(join(tmpdir(), 'zhrn-migrate-'))
+  dest = mkdtempSync(join(tmpdir(), 'zstack-cli-migrate-'))
   const run = spawnSync('bash', [join(CORPUS, 'reconstruct.sh'), dest], { encoding: 'utf8' })
   if (run.status !== 0) throw new Error(`reconstruct.sh failed: ${run.stderr}${run.stdout}`)
   snapshots = readdirSync(dest)

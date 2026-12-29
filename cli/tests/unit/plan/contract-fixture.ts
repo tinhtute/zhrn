@@ -13,7 +13,7 @@ export const SHA = 'a'.repeat(40)
 export const SHA2 = 'b'.repeat(40)
 export const PLAN = '.monows/plans/active/alpha.md'
 export const CHECK = 'test -f app.txt'
-export const REFUSAL = /^refused: [^:\n]+: [^;\n]+; next: (zhrn|git|chmod) [^\n]+\n$/
+export const REFUSAL = /^refused: [^:\n]+: [^;\n]+; next: (zstack-cli|git|chmod) [^\n]+\n$/
 
 export const goal = (...more: string[]): string[] => [
   '- outcome: the shop takes orders',
@@ -77,7 +77,7 @@ export interface Repo {
 
 /** A real throwaway repository, so no test depends on the name of a git seam. */
 export function repo(): Repo {
-  const dir = tempDir('zhrn-contract-')
+  const dir = tempDir('zstack-cli-contract-')
   const env = testEnv({ HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' })
   const git = (...args: string[]): string => {
     const result = Bun.spawnSync(['git', ...args], { cwd: dir, env, stdout: 'pipe', stderr: 'pipe' })

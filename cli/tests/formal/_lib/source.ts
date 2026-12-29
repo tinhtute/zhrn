@@ -36,7 +36,7 @@ const DECL = /^(?:export\s+)?(?:async\s+)?(?:function|const|let|type|interface)\
 
 /**
  * One top-level declaration by name: its first line, then every following line
- * that is indented, empty, or closes a bracket at column 0. zhrn's sources keep
+ * that is indented, empty, or closes a bracket at column 0. zstack-cli's sources keep
  * this shape (prettier output), so a function ends at its column-0 `}`.
  */
 export function decl(rel: string, name: string): string {

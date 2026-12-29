@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { CLI_ROOT, replayEnv } from './replay'
 
-// `zhrn check formal`: five outcomes, each with its own exit code; `--expect` exits 0
+// `zstack-cli check formal`: five outcomes, each with its own exit code; `--expect` exits 0
 // only on that outcome. The fake checker exits 1 for both a violation and a parse
 // error, so only the caller's declared signal (--violation-match) tells them apart.
 
@@ -11,7 +11,7 @@ const FORMAL = join(CLI_ROOT, 'src', 'check', 'formal.ts')
 const CHECKER = join(CLI_ROOT, 'tests', 'fixtures', 'formal', 'checker.sh')
 const MATCH = ['--violation-match', 'invariant \\w+ is violated']
 
-function zhrn(argv: string[]) {
+function zstackCli(argv: string[]) {
   const code = `import { runFormal } from ${JSON.stringify(FORMAL)}; process.exitCode = await runFormal(${JSON.stringify(argv)})`
   const r = spawnSync(process.execPath, ['-e', code], {
     env: replayEnv(),
@@ -20,9 +20,9 @@ function zhrn(argv: string[]) {
   })
   return { stdout: r.stdout, stderr: r.stderr, rc: r.status }
 }
-const check = (mode: string, ...flags: string[]) => zhrn([...flags, '--', 'sh', CHECKER, mode])
+const check = (mode: string, ...flags: string[]) => zstackCli([...flags, '--', 'sh', CHECKER, mode])
 
-describe('zhrn check formal: outcomes', () => {
+describe('zstack-cli check formal: outcomes', () => {
   test('pass exits 0', () => {
     const r = check('pass', ...MATCH)
     expect(r.rc).toBe(0)
@@ -59,7 +59,7 @@ describe('zhrn check formal: outcomes', () => {
 
   test('a timeout ends a checker that ignores SIGTERM: SIGKILL to the group after the grace', () => {
     const start = Date.now()
-    const r = zhrn(['-t', '1', '--', 'sh', '-c', 'trap "" TERM; sleep 9; echo la""te'])
+    const r = zstackCli(['-t', '1', '--', 'sh', '-c', 'trap "" TERM; sleep 9; echo la""te'])
     expect(Date.now() - start).toBeLessThan(7_000)
     expect(r.rc).toBe(20)
     expect(r.stdout).toContain('formal: inconclusive (timeout after 1 s)')
@@ -67,7 +67,7 @@ describe('zhrn check formal: outcomes', () => {
   }, 20_000)
 
   test('a tool not on PATH is tool missing, exit 30', () => {
-    const r = zhrn([...MATCH, '--', 'zhrn-no-such-checker-xyz', 'spec.tla'])
+    const r = zstackCli([...MATCH, '--', 'zstack-cli-no-such-checker-xyz', 'spec.tla'])
     expect(r.rc).toBe(30)
     expect(r.stdout).toContain('formal: tool missing')
   })
@@ -88,13 +88,13 @@ describe('zhrn check formal: outcomes', () => {
   })
 
   test('the command after -- runs as one argv, not through a shell', () => {
-    const r = zhrn(['--', 'echo', '$HOME;', 'exit', '3'])
+    const r = zstackCli(['--', 'echo', '$HOME;', 'exit', '3'])
     expect(r.rc).toBe(0)
     expect(r.stdout).toContain('$HOME; exit 3')
   })
 })
 
-describe('zhrn check formal: --expect', () => {
+describe('zstack-cli check formal: --expect', () => {
   test('--expect pass exits 0 on pass', () => {
     expect(check('pass', '--expect', 'pass').rc).toBe(0)
   })
@@ -114,7 +114,7 @@ describe('zhrn check formal: --expect', () => {
   })
 
   test('--expect violation fails on a missing tool', () => {
-    expect(zhrn(['--expect', 'violation', ...MATCH, '--', 'zhrn-no-such-checker-xyz']).rc).toBe(1)
+    expect(zstackCli(['--expect', 'violation', ...MATCH, '--', 'zstack-cli-no-such-checker-xyz']).rc).toBe(1)
     expect(check('missing', '--expect', 'violation', '--violation-exit', '127').rc).toBe(2)
   })
 
@@ -133,15 +133,15 @@ describe('zhrn check formal: --expect', () => {
   test('--expect violation without a declared violation signal is a usage error', () => {
     const r = check('violation', '--expect', 'violation')
     expect(r.rc).toBe(2)
-    expect(r.stderr).toContain('usage: zhrn check formal')
+    expect(r.stderr).toContain('usage: zstack-cli check formal')
   })
 })
 
-describe('zhrn check formal: usage', () => {
+describe('zstack-cli check formal: usage', () => {
   test('-h prints the help and exits 0', () => {
-    const r = zhrn(['-h'])
+    const r = zstackCli(['-h'])
     expect(r.rc).toBe(0)
-    expect(r.stdout).toContain('zhrn check formal')
+    expect(r.stdout).toContain('zstack-cli check formal')
   })
 
   for (const argv of [
@@ -158,7 +158,7 @@ describe('zhrn check formal: usage', () => {
     ['--expect', 'violation', '--violation-exit', '1', '--expect', 'pass', '--', 'true'],
   ]) {
     test(`usage error: ${JSON.stringify(argv)}`, () => {
-      expect(zhrn(argv).rc).toBe(2)
+      expect(zstackCli(argv).rc).toBe(2)
     })
   }
 })

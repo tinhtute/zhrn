@@ -8,8 +8,8 @@ import { defaultGuardDeps, runGuard, type ProofResult } from '../../../src/plan/
 import { proofSetHash } from '../../../src/plan/block'
 import { POLICY_FILE, type PolicyDomain } from '../../../src/plan/policy'
 
-const PASS = 'zhrn check formal --expect pass -- test -f core.sh'
-const VIOLATION = 'zhrn check formal --expect violation --violation-exit 1 -- false'
+const PASS = 'zstack-cli check formal --expect pass -- test -f core.sh'
+const VIOLATION = 'zstack-cli check formal --expect violation --violation-exit 1 -- false'
 const CORE: PolicyDomain = { name: 'core', globs: ['src/**'], class: 'property', checks: [PASS, VIOLATION] }
 const PLAN = '.monows/plans/active/demo.md'
 const OK: ProofResult = { code: 0, output: '' }
@@ -23,7 +23,7 @@ const ownerLine = (text: string): string => '- 2026-12-26T00:00:00Z â€” build â€
 
 /** A repository whose first commit holds `base` as its policy, and src/a.ts and src/b.ts. */
 function repo(base: string | null = policy(CORE)) {
-  const dir = mkdtempSync(join(tmpdir(), 'zhrn-covered-'))
+  const dir = mkdtempSync(join(tmpdir(), 'zstack-cli-covered-'))
   dirs.push(dir)
   const env = { PATH: process.env['PATH'], HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
   const git = (...args: string[]): string => {
@@ -126,11 +126,11 @@ describe('R1: a covered change runs the checks of its domain', () => {
     r.git('add', '-A')
     const staged = await r.guard(['--staged'])
     expect(staged).toMatchObject({ code: 0, err: '', ran: [] })
-    expect(staged.out).toBe([PASS, VIOLATION].map((c) => 'covered: core: not run at commit time, zhrn plan guard --range in CI runs it: ' + c + '\n').join(''))
+    expect(staged.out).toBe([PASS, VIOLATION].map((c) => 'covered: core: not run at commit time, zstack-cli plan guard --range in CI runs it: ' + c + '\n').join(''))
     r.git('commit', '-q', '-m', 'chore: a')
     const skipped = await r.guard(['--range', r.range, '--no-proofs'])
     expect(skipped).toMatchObject({ code: 0, err: '', ran: [] })
-    expect(skipped.out).toContain('covered: core: not rerun (--no-proofs), zhrn plan guard --range in CI runs it: ' + PASS)
+    expect(skipped.out).toContain('covered: core: not rerun (--no-proofs), zstack-cli plan guard --range in CI runs it: ' + PASS)
   })
 
   test('refused when the checked-out tree is not the range: another commit, or an uncommitted change to covered code', async () => {
@@ -190,7 +190,7 @@ describe('R4: coverage changes with its own checks, and shrinks only with the ow
   }
 
   test('a glob, a check or the domain taken out in the same diff is refused', async () => {
-    const other = 'zhrn check formal --expect pass -- true'
+    const other = 'zstack-cli check formal --expect pass -- true'
     for (const [next, part] of [
       [[{ ...CORE, globs: ['lib/**'] }], 'core glob src/**'],
       [[{ ...CORE, checks: [other, VIOLATION] }], 'core check 1'],
@@ -205,7 +205,7 @@ describe('R4: coverage changes with its own checks, and shrinks only with the ow
   })
 
   test("the owner's line lets it through; the head's commands run, and a removed domain runs none", async () => {
-    const other = 'zhrn check formal --expect pass -- true'
+    const other = 'zstack-cli check formal --expect pass -- true'
     expect(await change([{ ...CORE, checks: [other, VIOLATION] }], 'approve removing core check 1 from ' + POLICY_FILE)).toMatchObject({ code: 0, err: '', ran: [other, VIOLATION] })
     expect(await change([], 'approve removing core from ' + POLICY_FILE)).toMatchObject({ code: 0, err: '', ran: [] })
   })
@@ -214,7 +214,7 @@ describe('R4: coverage changes with its own checks, and shrinks only with the ow
     const r = repo(null)
     r.commit({ [POLICY_FILE]: policy(CORE) })
     expect(await r.guard(['--range', r.range])).toMatchObject({ code: 0, ran: [PASS, VIOLATION] })
-    const synced = (c: string): string => 'zhrn check formal --source src/a.ts --synced ' + c.repeat(64) + ' --expect pass -- true'
+    const synced = (c: string): string => 'zstack-cli check formal --source src/a.ts --synced ' + c.repeat(64) + ' --expect pass -- true'
     const s = repo(policy({ ...CORE, checks: [synced('1'), VIOLATION] }))
     s.commit({ [POLICY_FILE]: policy({ ...CORE, checks: [synced('2'), VIOLATION] }) })
     expect(await s.guard(['--range', s.range])).toMatchObject({ code: 0, err: '', ran: [synced('2'), VIOLATION] })

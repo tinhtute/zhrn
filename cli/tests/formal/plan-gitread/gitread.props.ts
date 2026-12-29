@@ -39,7 +39,7 @@ export interface Tally {
 /** One seeded DAG: returns the first disagreement with git, or null. */
 export async function differential(m: M, seed: number, tally: Tally): Promise<string | null> {
   const env = cleanEnv()
-  const repo = mkdtempSync(join(tmpdir(), 'zhrn-formal-gitread-'))
+  const repo = mkdtempSync(join(tmpdir(), 'zstack-cli-formal-gitread-'))
   try {
     let s = seed >>> 0
     const rnd = (n: number): number => {

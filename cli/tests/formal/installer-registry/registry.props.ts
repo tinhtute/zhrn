@@ -15,7 +15,7 @@ const op = record({ add: boolean(), repo: constantFrom(0, 1, 2), viaLink: boolea
 
 /** Three real repo dirs and a symlink to each, so canonical paths are tested, under a fresh config home. */
 function world() {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'zhrn-formal-reg-')))
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'zstack-cli-formal-reg-')))
   process.env.XDG_CONFIG_HOME = join(base, 'config')
   const repos = [0, 1, 2].map((i) => {
     const dir = join(base, `r${i}`)
