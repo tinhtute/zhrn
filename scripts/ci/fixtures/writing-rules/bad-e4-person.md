@@ -1,2 +1,2 @@
 ## What changed
-- Alice confirmed the squash path works in `skills/poteto-mode/playbooks/shipping.md`.
+- Alice confirmed the squash path works in `skills/poteto/playbooks/shipping.md`.

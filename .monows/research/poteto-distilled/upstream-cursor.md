@@ -1,6 +1,6 @@
 # Upstream ledger
 
-One row per upstream commit this repository has read, with the verdict it got. `skills/poteto-mode/NOTICE.md` is the pin and the per-file attribution; this file is the history behind it. It is a document, not state: nothing writes it but a reviewed commit, and a row is added in the same commit that ports, adapts or rejects the change.
+One row per upstream commit this repository has read, with the verdict it got. `skills/poteto/NOTICE.md` is the pin and the per-file attribution; this file is the history behind it. It is a document, not state: nothing writes it but a reviewed commit, and a row is added in the same commit that ports, adapts or rejects the change.
 
 - Before reading upstream, grep this file for the sha (`grep -n '<first 7 chars>' .monows/research/poteto-distilled/upstream-cursor.md`). A hit is a duplicate: stop and reuse the earlier verdict.
 - Verdicts: `adopt` (copy), `adapt` (take the idea, our text), `reject` (not taken). A commit with mixed verdicts is `adapt`, and its Reason names the rejected part.

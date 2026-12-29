@@ -634,7 +634,7 @@ sk_accepted() { # <label> <expected output> [<git args>]: the commit lands; rese
 	sk_reset
 }
 sk_seed=$(git -C "$sk/w" rev-parse HEAD)
-for f in skills/cat/one/SKILL.md skills/poteto-mode/SKILL.md .claude/skills/one/SKILL.md skills/cat/kỹ-năng/SKILL.md; do
+for f in skills/cat/one/SKILL.md skills/poteto/SKILL.md .claude/skills/one/SKILL.md skills/cat/kỹ-năng/SKILL.md; do
 	sk_write "$f" bad; sk_add "$f"; sk_write "$f" good
 	sk_refused "$f staged bad, worktree good" "they must match"
 	sk_write "$f" good; sk_add "$f"; sk_write "$f" bad
@@ -679,9 +679,9 @@ git -C "$sk/w" rm -q scripts/ci/validate-skill.sh
 mkdir -p "$sk/w/skills/cat/one" && printf -- '---\nname: one\n---\n' > "$sk/w/$f"; sk_add "$f"; sk_write "$f" good
 sk_refused "a staged skill without a description, no validator" "Missing description: $f"
 # git commit <path> judges the temporary index git builds for it, not the real one.
-sk_write "$f" good; sk_write skills/poteto-mode/SKILL.md good; sk_add skills
+sk_write "$f" good; sk_write skills/poteto/SKILL.md good; sk_add skills
 git -C "$sk/w" commit -qm "feat: skills" --no-verify; sk_seed=$(git -C "$sk/w" rev-parse HEAD)
-sk_write "$f" good "Edited"; sk_write skills/poteto-mode/SKILL.md bad; sk_add skills
+sk_write "$f" good "Edited"; sk_write skills/poteto/SKILL.md bad; sk_add skills
 sk_accepted "git commit <path> beside another bad staged skill" "Checking: $f" commit -qm "feat: one" "$f"
 sk_write "$f" good 'Defer to: `two`'; sk_write skills/cat/two/SKILL.md good; sk_add skills
 sk_refused "git commit <path> deferring to a skill only the real index has" "non-existent skill(s): two" commit -qm "feat: one" "$f"
@@ -691,13 +691,13 @@ git -C "$sk/w" mv skills/cat/one skills/cat/renamed
 sk_refused "a renamed skill whose name is now wrong" "Validation failed: skills/cat/renamed/SKILL.md"
 # Pre-merge-commit: a clean merge bringing in a bad skill.
 git -C "$sk/w" checkout -qb side
-sk_write skills/poteto-mode/SKILL.md bad; sk_add skills; git -C "$sk/w" commit -qm "feat: bad" --no-verify
+sk_write skills/poteto/SKILL.md bad; sk_add skills; git -C "$sk/w" commit -qm "feat: bad" --no-verify
 git -C "$sk/w" checkout -q master
 sk_refused "a merge bringing in a bad skill" "they must match" merge -q --no-ff -m "chore: merge side" side
 # A sparse checkout: entries outside the cone are in the index, not the worktree.
-sk_write "$f" good 'Defer to: `poteto-mode`'; sk_add skills
+sk_write "$f" good 'Defer to: `poteto`'; sk_add skills
 git -C "$sk/w" sparse-checkout set --no-cone /scripts/ /skills/cat/ 2>/dev/null
-if [ ! -e "$sk/w/skills/poteto-mode" ]; then
+if [ ! -e "$sk/w/skills/poteto" ]; then
 	sk_accepted "a skill deferring to one outside the sparse checkout" "Checking: $f"
 	sk_refused "a merge bringing in a bad skill outside the sparse checkout" "they must match" merge -q --no-ff -m "chore: merge side" side
 else

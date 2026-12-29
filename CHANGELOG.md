@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Breaking:** the router is `/poteto` again, with no alias; 0.50.0 had renamed it to `/poteto-mode`. Its playbooks keep their names. `scripts/reinstall-all.sh` removes the old skill. A repository whose `AGENTS.md` lists `skills/poteto-mode/**` needs the new path.
+
 ## 0.50.2 — 2026-12-29
 
 Two fixes to how path globs are read. Repeated code in the installer and the plan guard is now shared, with no change in what the commands do.

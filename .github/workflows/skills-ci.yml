@@ -2,7 +2,7 @@ name: skills-ci
 
 # Promotes scripts/ci/validate-skill.sh from `Optional hook` to `CI` on the
 # ladder of encoding invariants (issue #167, ADR 0017).
-# `**/SKILL.md` covers every skill root (skills/poteto-mode, skills/{stages,reason,
+# `**/SKILL.md` covers every skill root (skills/poteto, skills/{stages,reason,
 # tools}/*) and any root added later. A green job here is not proof of
 # merge blocking.
 
@@ -18,7 +18,7 @@ on:
       - "scripts/ci/test-skill-scripts.sh"
       - "scripts/ci/test-brief-card.sh"
       - "scripts/ci/test-writing-rules.sh"
-      - "skills/poteto-mode/references/brief.md"
+      - "skills/poteto/references/brief.md"
       - "skills/tools/technical-writing/references/**"
       - "models.json"
       - "skills/**/scripts/**"
