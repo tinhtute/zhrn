@@ -46,7 +46,7 @@ Of the 24 principles in [cursor/plugins `pstack/`](https://github.com/cursor/plu
 ## Names that differ from pstack
 Theirs is [cursor/plugins `pstack/`](https://github.com/cursor/plugins/tree/main/pstack) v0.15.36. Since is the commit where our name first appeared, with the older name when it has changed. Add a row in the commit that introduces a new divergence.
 
-`poteto-mode`, `sharpen`, `create-verification-skill` and the playbooks `shipping`, `perf-issue` and `pause-safely` carry pstack's names, and `create-formal-verification-skill` has the name of a pstack skill too, so these skills collide when pstack is installed beside zhrn.
+`sharpen`, `create-verification-skill` and the playbooks `shipping`, `perf-issue` and `pause-safely` carry pstack's names, and `create-formal-verification-skill` has the name of a pstack skill too, so these skills collide when pstack is installed beside zhrn.
 
 Kinds:
 - `rename`: ours maps to theirs under another name; Why says where the two differ.
@@ -57,6 +57,7 @@ Kinds:
 
 | Ours | Theirs | Kind | Why | Since |
 |---|---|---|---|---|
+| skill `poteto` | `poteto-mode` | rename | the shorter command is typed often; ours routes to our own playbooks. It was `poteto-mode` in 0.50.0 to 0.50.2 | `375862d` 2026-11-11 |
 | skill `sharpen` | `sharpen` | rewrite | asks one question (build the task, or research a deeper one) unless a lens is named or the task is one small change; adds lenses, a prompt linter and `unclear.md`, which turns an unclear requirement into a prototype or a small model | `0974b3e` 2026-10-30, as `ambition` |
 | playbook `shipping` | `shipping` | rewrite | ours lands one PR behind a risk verdict; theirs lands a verified stack bottom-up | `e83c556` 2026-10-23, as `ship` |
 | playbook `swarm` | skill `swarm` | rewrite | a playbook over `work-swarm.md` that runs on `work full`; theirs is one skill | `5ce7106` 2026-11-13 |

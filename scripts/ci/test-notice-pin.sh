@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-notice-pin.sh - every adapted file has a complete row in skills/poteto-mode/NOTICE.md.
+# test-notice-pin.sh - every adapted file has a complete row in skills/poteto/NOTICE.md.
 #
 # A row is one line of NOTICE's prose section (before the first "## " heading);
 # a clause is a part of a row split at "; " or ". " outside parentheses. Every
@@ -19,13 +19,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # tracked path | the token NOTICE names it by
-ADAPTED='skills/poteto-mode/playbooks/shipping.md|playbooks/shipping.md
-skills/poteto-mode/playbooks/refactoring.md|refactoring.md
-skills/poteto-mode/playbooks/perf-issue.md|perf-issue.md
-skills/poteto-mode/playbooks/babysit.md|babysit.md
-skills/poteto-mode/playbooks/prototype.md|prototype.md
-skills/poteto-mode/playbooks/hillclimb.md|playbooks/hillclimb.md
-skills/poteto-mode/playbooks/pause-safely.md|pause-safely.md
+ADAPTED='skills/poteto/playbooks/shipping.md|playbooks/shipping.md
+skills/poteto/playbooks/refactoring.md|refactoring.md
+skills/poteto/playbooks/perf-issue.md|perf-issue.md
+skills/poteto/playbooks/babysit.md|babysit.md
+skills/poteto/playbooks/prototype.md|prototype.md
+skills/poteto/playbooks/hillclimb.md|playbooks/hillclimb.md
+skills/poteto/playbooks/pause-safely.md|pause-safely.md
 skills/reason/how/SKILL.md|skills/reason/how
 skills/reason/architect/SKILL.md|skills/reason/architect
 skills/reason/why/SKILL.md|skills/reason/why
@@ -35,9 +35,9 @@ skills/stages/interrogate/SKILL.md|skills/stages/interrogate
 skills/stages/recall/SKILL.md|skills/stages/recall
 skills/reason/reframe/SKILL.md|skills/reason/reframe
 skills/reason/in-your-own-words/SKILL.md|skills/reason/in-your-own-words
-skills/poteto-mode/playbooks/teamwork.md|playbooks/teamwork.md
+skills/poteto/playbooks/teamwork.md|playbooks/teamwork.md
 skills/stages/work/references/work-swarm.md|skills/stages/work/references/work-swarm.md
-skills/poteto-mode/playbooks/autonomous-run.md|autonomous-run.md
+skills/poteto/playbooks/autonomous-run.md|autonomous-run.md
 skills/tools/create-verification-skill/SKILL.md|skills/tools/create-verification-skill
 skills/tools/create-verification-skill/references/feature-map.md|references/feature-map.md
 skills/tools/create-formal-verification-skill/SKILL.md|skills/tools/create-formal-verification-skill
@@ -126,8 +126,8 @@ expected() { # <fixture name>: the exact problems its one defect causes
   case $1 in
     borrowed-fields | unlisted-row) echo '❌ no clause naming `skills/tools/git/SKILL.md` carries: commit, version, license, copyright holder' ;;
     commit-is-version) echo '❌ no clause naming `skills/tools/onboard` carries: commit' ;;
-    dropped-row) echo '❌ adapted file has no NOTICE row: skills/poteto-mode/playbooks/hillclimb.md (`playbooks/hillclimb.md`)
-❌ adapted file has no NOTICE row: skills/poteto-mode/playbooks/pause-safely.md (`pause-safely.md`)' ;;
+    dropped-row) echo '❌ adapted file has no NOTICE row: skills/poteto/playbooks/hillclimb.md (`playbooks/hillclimb.md`)
+❌ adapted file has no NOTICE row: skills/poteto/playbooks/pause-safely.md (`pause-safely.md`)' ;;
     no-commit) echo '❌ no clause naming `pause-safely.md` carries: commit
 ❌ no clause naming `playbooks/hillclimb.md` carries: commit' ;;
     no-copyright) echo '❌ no clause naming `skills/stages/check/references/check-exercise.md` carries: copyright holder' ;;
@@ -143,5 +143,5 @@ for fx in scripts/ci/fixtures/notice-pin/*.md; do
   [ "$got" = "$want" ] || { printf '❌ %s failed for another reason; want:\n%s\ngot:\n%s\n' "$fx" "$want" "$got"; fx_bad=1; }
 done
 [ "$fx_bad" -eq 0 ] || exit 1
-check skills/poteto-mode/NOTICE.md
-echo "✅ skills/poteto-mode/NOTICE.md: $checked adapted paths, each named by a clause with a complete row; fixtures refused"
+check skills/poteto/NOTICE.md
+echo "✅ skills/poteto/NOTICE.md: $checked adapted paths, each named by a clause with a complete row; fixtures refused"

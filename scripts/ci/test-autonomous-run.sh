@@ -42,7 +42,7 @@ trap 'rm -rf "${T:?}"' EXIT
 die() { echo "FAIL  $mode: $*" >&2; exit 1; }
 ok() { echo "ok    $mode: $*"; }
 
-PLAYBOOK=$ROOT/skills/poteto-mode/playbooks/autonomous-run.md
+PLAYBOOK=$ROOT/skills/poteto/playbooks/autonomous-run.md
 # block NAME: the bash block under "### NAME" of the playbook.
 block() {
   awk -v want="### $1" '$0 == want { on = 1; next } on && /^#/ { exit } on && /^```bash$/ { code = 1; next } code && /^```$/ { exit } code' "$PLAYBOOK"
@@ -364,7 +364,7 @@ mode_merge() {
 broken() {
   local name=$1 file=$2 copy=$5
   mkdir "$copy"
-  (cd "$ROOT" && git ls-files -co --exclude-standard cli/src cli/docs cli/package.json models.json skills/poteto-mode | tar cf - -T -) | tar xf - -C "$copy"
+  (cd "$ROOT" && git ls-files -co --exclude-standard cli/src cli/docs cli/package.json models.json skills/poteto | tar cf - -T -) | tar xf - -C "$copy"
   ln -s "$ROOT/cli/node_modules" "$copy/cli/node_modules"
   FROM=$3 TO=$4 perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/ or die "nothing to break\n"' "$copy/$file"
   if AUTONOMOUS_RUN_ROOT=$copy bash "$HERE/scripts/ci/test-autonomous-run.sh" "--$name" >"$copy.log" 2>&1; then
@@ -382,23 +382,23 @@ mode_selftest() {
     if [ $((n % 4)) = 0 ]; then for job in $(jobs -p); do wait "$job" || failed=1; done; fi
   done <<'BREAKS'
 stop@cli/src/plan/verbs.ts@if (contract?.until !== 'live' ||@if (true ||
-stop@skills/poteto-mode/playbooks/autonomous-run.md@0) sh -c "$deploy"@*) sh -c "$deploy"
+stop@skills/poteto/playbooks/autonomous-run.md@0) sh -c "$deploy"@*) sh -c "$deploy"
 quiet@cli/src/plan/verbs.ts@if (contract !== null && !approved(plan, 'goal'))@if (contract !== null)
 environment@cli/src/plan/verbs.ts@rc === 127@rc === 126
 approved@cli/src/plan/verbs.ts@if (changed.length > 0) throw@if (false) throw
 stop@cli/src/plan/verbs.ts@for (const ask of ['goal', 'deploy', 'accept'] as const) if (!approved(plan, ask)) throw@for (const ask of ['goal'] as const) if (!approved(plan, ask)) throw
-approved@skills/poteto-mode/playbooks/autonomous-run.md@ --onto "origin/$base"@
-live@skills/poteto-mode/playbooks/autonomous-run.md@"$live_check" || back@"$live_check" || exit 1
-live@skills/poteto-mode/playbooks/autonomous-run.md@"$deploy" || back@"$deploy" || exit 1
-live@skills/poteto-mode/playbooks/autonomous-run.md@[ "$now" = "$before" ] && @
-live@skills/poteto-mode/playbooks/autonomous-run.md@ && [ "$now" != "$sha" ]@
-live@skills/poteto-mode/playbooks/autonomous-run.md@sh -c "$rollback" && now@sh -c "$rollback"; now
-live@skills/poteto-mode/playbooks/autonomous-run.md@  4) ;;@  4) exit 1 ;;
-limit@skills/poteto-mode/playbooks/autonomous-run.md@[ -r "$plan_file" ] || exit 1@
+approved@skills/poteto/playbooks/autonomous-run.md@ --onto "origin/$base"@
+live@skills/poteto/playbooks/autonomous-run.md@"$live_check" || back@"$live_check" || exit 1
+live@skills/poteto/playbooks/autonomous-run.md@"$deploy" || back@"$deploy" || exit 1
+live@skills/poteto/playbooks/autonomous-run.md@[ "$now" = "$before" ] && @
+live@skills/poteto/playbooks/autonomous-run.md@ && [ "$now" != "$sha" ]@
+live@skills/poteto/playbooks/autonomous-run.md@sh -c "$rollback" && now@sh -c "$rollback"; now
+live@skills/poteto/playbooks/autonomous-run.md@  4) ;;@  4) exit 1 ;;
+limit@skills/poteto/playbooks/autonomous-run.md@[ -r "$plan_file" ] || exit 1@
 live@cli/src/plan/verbs.ts@if (rc === 0 && !moved) {@if (true) {
 live@cli/src/plan/verbs.ts@if (used !== null) throw@if (false) throw
-live@skills/poteto-mode/playbooks/autonomous-run.md@ --start@
-limit@skills/poteto-mode/playbooks/autonomous-run.md@-ge 2@-ge 3
+live@skills/poteto/playbooks/autonomous-run.md@ --start@
+limit@skills/poteto/playbooks/autonomous-run.md@-ge 2@-ge 3
 merge@cli/src/pr/may-merge.ts@last.judge === 'independent'@last.judge !== null
 merge@cli/src/pr/may-merge.ts@last?.mode === 'full'@last !== null
 merge@cli/src/pr/may-merge.ts@every((path) => own.includes(path))@every(() => true)
@@ -412,8 +412,8 @@ merge@cli/src/pr/may-merge.ts@!classes.some(@false && classes.some(
 merge@cli/src/pr/may-merge.ts@if (fix && contract?.until === 'live')@if (false)
 merge@cli/src/pr/may-merge.ts@judged.length === 0 || fix)@judged.length === 0)
 merge@cli/src/pr/may-merge.ts@judged.length === 0) lacks@judged.length === 0 && !fix) lacks
-merge@skills/poteto-mode/playbooks/autonomous-run.md@${fix:+--fix}@--fix
-merge@skills/poteto-mode/playbooks/autonomous-run.md@ ${fix:+--fix}@
+merge@skills/poteto/playbooks/autonomous-run.md@${fix:+--fix}@--fix
+merge@skills/poteto/playbooks/autonomous-run.md@ ${fix:+--fix}@
 BREAKS
   for job in $(jobs -p); do wait "$job" || failed=1; done
   return $failed

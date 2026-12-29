@@ -37,7 +37,7 @@ RETIRED_SKILLS=( # "<name>=<start of its last description>"
   "mono=Entry router: match a task to one of"
   "mono-write=Polish a research or learn draft"
   "watzup=Recap: read branch state"
-  "poteto=Entry router: match a task to one of"
+  "poteto-mode=Entry router: match a task to one of"
   "ambition=Rewrite a task so it is done to a field-leading standard"
   "create-verify=Generate or maintain a project verify-* skill"
 )

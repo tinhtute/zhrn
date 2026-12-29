@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print an upstream intake proposal: python3 -I scripts/ci/upstream-intake.py --dry-run
 
-Reads the pin and the per-file rows in skills/poteto-mode/NOTICE.md and the ledger in
+Reads the pin and the per-file rows in skills/poteto/NOTICE.md and the ledger in
 .monows/research/poteto-distilled/upstream-cursor.md, then prints, for each tracked
 adapted file, the upstream commit its row cites, whether that is behind the pin,
 and the verdict it would need. It reads no network, writes nothing, never edits
@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-NOTICE = ROOT / "skills/poteto-mode/NOTICE.md"
+NOTICE = ROOT / "skills/poteto/NOTICE.md"
 LEDGER = ROOT / ".monows/research/poteto-distilled/upstream-cursor.md"
 APPLY_REFUSAL = (
     "upstream-intake.py: --apply is refused. A port is a planned change: an agent applies it "
@@ -76,7 +76,7 @@ def dry_run():
     files = tracked()
     ledger = ledger_shas()
     print(f"Upstream intake proposal (dry run: nothing written, no network read)")
-    print(f"pin: cursor/plugins pstack/ {version} ({pin_sha}), from skills/poteto-mode/NOTICE.md")
+    print(f"pin: cursor/plugins pstack/ {version} ({pin_sha}), from skills/poteto/NOTICE.md")
     print(f"ledger: {len(ledger)} rows in {LEDGER.relative_to(ROOT)}; grep it for a sha before reading upstream")
     print()
     seen = set()

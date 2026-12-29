@@ -178,7 +178,7 @@ done
 # ── Commands and claims in the skill docs. The real bash blocks run, in throwaway
 # clones of local bare remotes only: no network protocol, no user Git config, stub gh.
 gitdoc="$root/skills/tools/git/references/workflow.md"
-shipdoc="$root/skills/poteto-mode/playbooks/shipping.md"
+shipdoc="$root/skills/poteto/playbooks/shipping.md"
 docs="$tmp/docs"
 mkdir -p "$docs/bin"
 cat > "$docs/gitconfig" <<'CFG'
@@ -427,12 +427,12 @@ has "shipping.md gives the squash revert line" "$ship_text" '`git revert <merged
 }
 
 # A writer whose environment is broken has a reason of its own to report.
-for f in skills/stages/work/references/operator-rules.md skills/stages/work/references/work-swarm.md agents/engineer.md agents/worker.md skills/poteto-mode/playbooks/autonomous-run.md; do
+for f in skills/stages/work/references/operator-rules.md skills/stages/work/references/work-swarm.md agents/engineer.md agents/worker.md skills/poteto/playbooks/autonomous-run.md; do
 	if grep -qE 'BLOCKED \((spec \| premise \| scope \| )?environment\)' "$root/$f"; then ok "BLOCKED (environment) is a reason in $f"; else bad "BLOCKED (environment) is missing from $f"; fi
 done
 
 # What a run may fix beside its goal is the owner's decision: these three conditions and no others.
-run_text=$(cat "$root/skills/poteto-mode/playbooks/autonomous-run.md")
+run_text=$(cat "$root/skills/poteto/playbooks/autonomous-run.md")
 has "autonomous-run: a problem beside the goal is fixed only under the three conditions" "$run_text" 'Fix a problem outside the Goal only when it blocks the Goal, the fix can be undone, and the fix sits in its own PR; log it as a `decision`'
 has "autonomous-run: the job does not merge or ask for the deploy before its fix PR" "$run_text" "The job's PR can build on it, but asks for no deploy yes and does not merge before it"
 has "autonomous-run: a fix PR merges on two checks" "$run_text" 'On a run `until: merged` or `live` the fix'\''s plan goes `until: merged`, and the coordinator merges the fix PR through step 6 with no word from the owner, on two checks: an independent full verdict and green CI at its head.'
@@ -452,7 +452,7 @@ has "sharpen still only rewrites" "$sharpen_text" "Authorization: rewrite only."
 has "sharpen does not ask for the goal twice" "$sharpen_text" 'do not ask for the goal again'
 has "sharpen skips the question for a bounded change" "$sharpen_text" 'when the task is one bounded change, which is A'
 has "sharpen sends an unclear requirement to unclear.md" "$sharpen_text" '[references/unclear.md](references/unclear.md) first'
-has "a yes to the rewrite does not start the playbook again" "$(cat "$root/skills/poteto-mode/playbooks/sharpen.md")" 'A yes to a rewrite that exists starts at step 4.'
+has "a yes to the rewrite does not start the playbook again" "$(cat "$root/skills/poteto/playbooks/sharpen.md")" 'A yes to a rewrite that exists starts at step 4.'
 has "think prototypes in the scratchpad only" "$(cat "$root/skills/reason/think/SKILL.md")" "a prototype inside the project needs the user's go-ahead"
 has "unclear.md writes nothing into the project" "$(cat "$root/skills/reason/sharpen/references/unclear.md")" 'no prototype, model or package goes into the project'
 has "sharpen: never build the deeper version unasked" "$sharpen_text" "never build the deeper version without the user's yes to the rewrite"
@@ -484,16 +484,16 @@ stages/check/references/check-review.md|Make operations idempotent
 stages/check/references/check.md|Prove it works
 stages/to-plan/references/to-plan.md|Outcome-oriented execution
 stages/to-plan/references/to-plan.md|Sequence verifiable units
-poteto-mode/playbooks/prototype.md|Exhaust the design space
-poteto-mode/playbooks/perf-issue.md|Explain the number
-poteto-mode/playbooks/feature.md|Foundational thinking
-poteto-mode/playbooks/feature.md|Redesign from first principles
-poteto-mode/playbooks/refactoring.md|Model the domain
-poteto-mode/playbooks/refactoring.md|Migrate callers, then delete the old API
-poteto-mode/playbooks/refactoring.md|Minimize reader load
-poteto-mode/playbooks/refactoring.md|Subtract before you add
+poteto/playbooks/prototype.md|Exhaust the design space
+poteto/playbooks/perf-issue.md|Explain the number
+poteto/playbooks/feature.md|Foundational thinking
+poteto/playbooks/feature.md|Redesign from first principles
+poteto/playbooks/refactoring.md|Model the domain
+poteto/playbooks/refactoring.md|Migrate callers, then delete the old API
+poteto/playbooks/refactoring.md|Minimize reader load
+poteto/playbooks/refactoring.md|Subtract before you add
 EOF
-notice=$(cat "$root/skills/poteto-mode/NOTICE.md")
+notice=$(cat "$root/skills/poteto/NOTICE.md")
 has "NOTICE lists experience-first as left out" "$notice" '`experience-first` settles product taste'
 has "NOTICE lists type-system-discipline as left out" "$notice" '`type-system-discipline` holds only for typed languages'
 for f in to-plan/references/to-plan.md brainstorm/references/brainstorm-lock.md; do
@@ -539,10 +539,10 @@ worker: p50 3.0 min, p90 21.0 min, 300 output tokens p50, 6 runs'
 same "agent-time.py --days drops older runs" "$(at --days 0.001)" 'no agent runs recorded for this project'
 
 # The names dropped for pstack's: none left outside history, the code that retires them, NOTICE and the
-# review lists of AGENTS.md, which keep skills/poteto/** until the owner approves removing it. `architect` is a
+# review lists of AGENTS.md, which keep skills/poteto-mode/** until the owner approves removing it. `architect` is a
 # skill again; only the agent of that name (now `challenger`) stays gone.
-old_paths='skills/poteto([^-]|$)|poteto/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'
-old_names='(^|[^[:alnum:]-])([Pp]oteto|[Aa]mbition|create-verify|Create Verify)([^[:alnum:]-]|$)|(^|[^[:alnum:]-])architect[`"*]* (sub-?)?agents?([^[:alnum:]-]|$)|(^|[^[:alnum:]])(sub-?)?agents? [`"*]*architect([^[:alnum:]-]|$)|subagent_type["`]?[:=] ?["`]?architect'
+old_paths='skills/poteto-mode|poteto-mode/(playbooks|references|scripts)|reason/ambition|tools/create-verify([^[:alnum:]-]|$)|agents/architect|(^|[^[:alnum:]-])(ship|perf|pause|ambition)[.]md'
+old_names='(^|[^[:alnum:]-])([Pp]oteto-mode|[Aa]mbition|create-verify|Create Verify)([^[:alnum:]-]|$)|(^|[^[:alnum:]-])architect[`"*]* (sub-?)?agents?([^[:alnum:]-]|$)|(^|[^[:alnum:]])(sub-?)?agents? [`"*]*architect([^[:alnum:]-]|$)|subagent_type["`]?[:=] ?["`]?architect'
 old_playbooks='`(ship|perf|pause)`|\[(ship|perf|pause)\]\(|Playbook: (ship|perf|pause)$|ship stage|(ship|perf|pause)`? playbook'
 left() { # <pattern> <pathspec>...: the hits; a grep that cannot run is a hit too
 	local rc=0 pattern=$1
@@ -551,7 +551,7 @@ left() { # <pattern> <pathspec>...: the hits; a grep that cannot run is a hit to
 	[ "$rc" -le 1 ] || echo "git grep exited $rc"
 }
 history=(':!.monows/plans' ':!.monows/research' ':!CHANGELOG.md' ':!evals' ':!site' ':!cli/tests/fixtures' ':!scripts/ci/fixtures/upstream-ledger')
-retiring=(':!skills/poteto-mode/NOTICE.md' ':!scripts/reinstall-all.sh' ':!scripts/install-agents.sh' ':!scripts/ci/test-reinstall-all.sh' ':!scripts/ci/test-skill-scripts.sh')
+retiring=(':!skills/poteto/NOTICE.md' ':!scripts/ci/fixtures/notice-pin' ':!scripts/reinstall-all.sh' ':!scripts/install-agents.sh' ':!scripts/ci/test-reinstall-all.sh' ':!scripts/ci/test-skill-scripts.sh')
 left=$(left "$old_paths|$old_names" . "${history[@]}" "${retiring[@]}" ':!skills/reason/sharpen/references/depth.md' ':!scripts/ci/test-plan-consumer.sh' 2>&1 |
 	grep -vE '^AGENTS[.]md:[0-9]+:- (Always-review|High-risk) paths: ' || true)
 left+=$(left "$old_playbooks" . "${history[@]}" "${retiring[@]}" ':!skills/tools/git/SKILL.md' 2>&1)

@@ -363,28 +363,31 @@ while IFS='=' read -r name marker; do
   retired_skill "$AGENTS_SKILLS_DIR/$name" "$marker and more"
   ln -s "$AGENTS_SKILLS_DIR/$name" "$CLAUDE_DIR/skills/$name"
 done <<'EOF'
-poteto=Entry router: match a task to one of seventeen playbooks
+poteto-mode=Entry router: match a task to one of seventeen playbooks
 ambition=Rewrite a task so it is done to a field-leading standard
 create-verify=Generate or maintain a project verify-* skill
 EOF
+retired_skill "$AGENTS_SKILLS_DIR/poteto" "Entry router: match a task to one of seventeen playbooks" # the current name
 printf -- '---\nname: architect\ndescription: Read-only design challenger for a hard-to-reverse trade-off, sealed\n---\n' >"$CLAUDE_DIR/agents/architect.md"
 run --no-pull
 check "renamed skills: reinstall ok" 0 "$RC" "$OUT" "✓ skill   foo" "✓ agent   bar"
 gone=0
-for name in poteto ambition create-verify; do
+for name in poteto-mode ambition create-verify; do
   for dir in "$CLAUDE_DIR/skills/$name" "$AGENTS_SKILLS_DIR/$name"; do
     if [ -e "$dir" ] || [ -L "$dir" ]; then gone=1; fi
   done
 done
 [ ! -e "$CLAUDE_DIR/agents/architect.md" ] || gone=1
 check "renamed skills: folder, symlink and agent all gone" 0 "$gone" ""
+kept=1; [ -f "$AGENTS_SKILLS_DIR/poteto/SKILL.md" ] && kept=0
+check "renamed skills: the current poteto skill is kept" 0 "$kept" ""
 real_agents_repo
-retired_skill "$AGENTS_SKILLS_DIR/poteto" "My own potato notes"
-ln -s "$AGENTS_SKILLS_DIR/poteto" "$CLAUDE_DIR/skills/poteto"
+retired_skill "$AGENTS_SKILLS_DIR/poteto-mode" "My own potato notes"
+ln -s "$AGENTS_SKILLS_DIR/poteto-mode" "$CLAUDE_DIR/skills/poteto-mode"
 printf -- '---\nname: architect\ndescription: My own architect\n---\n' >"$CLAUDE_DIR/agents/architect.md"
 run --no-pull
-kept=1; [ -f "$CLAUDE_DIR/skills/poteto/SKILL.md" ] && grep -q "My own architect" "$CLAUDE_DIR/agents/architect.md" && kept=0
-check "own poteto skill and architect agent: kept" 0 "$kept" ""
+kept=1; [ -f "$CLAUDE_DIR/skills/poteto-mode/SKILL.md" ] && grep -q "My own architect" "$CLAUDE_DIR/agents/architect.md" && kept=0
+check "own poteto-mode skill and architect agent: kept" 0 "$kept" ""
 
 echo "passed=$PASSED failed=$FAILED"
 [ "$FAILED" = 0 ]

@@ -56,14 +56,16 @@ moves to `.zhrn/` on the first update.
    refuses the plans the new skills write.
 2. Then update the skills and agents, and run `zhrn update` in each repo. A repo
    without zhrn's git hooks needs `zhrn install` once.
-3. The router is now `/poteto-mode`, and other skills, playbooks and one agent
-   have new names. The old names are gone, but the word "autopilot" still works.
+3. The router stays `/poteto`, but other skills, playbooks and one agent have
+   new names. The old names are gone, but the word "autopilot" still works.
+   Coming from 0.50.0 to 0.50.2? Those releases gave the router another name:
+   see the top of [`CHANGELOG.md`](CHANGELOG.md) for the skill to remove.
    `npx skills add` leaves the old skills in place: remove them yourself, or run
    `bash scripts/reinstall-all.sh` from a clone on `master` with `trash` installed.
 
-The 0.50.0 section of [`CHANGELOG.md`](CHANGELOG.md) lists every rename. Its
-**Breaking** entries also cover plans without a `zhrn-plan` block, version 1
-proof policies and extended path globs, which need a change.
+The 0.50.0 section of [`CHANGELOG.md`](CHANGELOG.md) lists every other
+rename. Its **Breaking** entries also cover plans without a `zhrn-plan` block,
+version 1 proof policies and extended path globs, which need a change.
 
 ## Install the skills and agents
 
@@ -84,8 +86,8 @@ and prints a ✓/✗ table (`--verify`: table only).
 
 ## Usage
 
-Start a task with `/poteto-mode <task>`. The router picks one playbook in
-`skills/poteto-mode` and runs the skills its steps name.
+Start a task with `/poteto <task>`. The router picks one playbook in
+`skills/poteto` and runs the skills its steps name.
 
 New in 0.50.0, each also usable on its own:
 
@@ -94,13 +96,13 @@ New in 0.50.0, each also usable on its own:
 - `deslop`: cleans the lines a change added; four playbooks run it before `check`.
 - `interrogate`: tries to break a change and reports only what a run proves.
 
-![poteto-mode routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
+![poteto routes a task to one of seventeen playbooks, each a chain of skills](site/assets/workflow.png)
 
 ![zhrn installs the doc set and moves plan state; skills are installed separately and read it](site/assets/architecture.png)
 
-`/poteto-mode teamwork: <program>` or `/poteto-mode slp: <program>` runs a multi-day
+`/poteto teamwork: <program>` or `/poteto slp: <program>` runs a multi-day
 program with a Lead, Peers and an optional Supervisor
-([playbook](skills/poteto-mode/playbooks/teamwork.md)).
+([playbook](skills/poteto/playbooks/teamwork.md)).
 
 ![teamwork (SLP): the Lead assigns work to Peers, evidence of a wrong premise goes back up and can change the plan, an optional Supervisor beside the Lead only asks](site/assets/teamwork-slp.png)
 
