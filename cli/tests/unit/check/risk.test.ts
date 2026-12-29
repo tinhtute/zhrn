@@ -648,6 +648,17 @@ describe('glob refusal and the proof policy path', () => {
     })
   }, 20000)
 
+  test('a refused glob exits 2 also when an earlier glob matches every changed path', () => {
+    for (const agents of ['- Always-review paths: src/**, lib/@(a|b)\n', '- Review-exempt paths: src/**, lib/@(a|b)\n']) {
+      withChange({ 'AGENTS.md': agents, 'src/f.ts': 'a\n' }, { 'src/f.ts': 'b\n' }, (repo) => {
+        const got = zhrnCheckRisk(['main', 'change'], repo, replayEnv())
+        expect(got.rc).toBe(2)
+        expect(got.stdout).toBe('')
+        expect(got.stderr).toContain('glob "lib/@(a|b)": uses the extended glob "@("')
+      })
+    }
+  }, 20000)
+
   test('.monows/proof-policy.json is always-review, even under a bare AGENTS.md or an exempt glob', () => {
     for (const agents of ['# Agents\n', '- Review-exempt paths: .monows/**\n']) {
       withChange({ 'AGENTS.md': agents, '.monows/proof-policy.json': '{}\n' }, { '.monows/proof-policy.json': '{"a":1}\n' }, (repo) => {

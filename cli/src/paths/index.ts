@@ -86,8 +86,9 @@ const isOpener = (c: string, next: string): boolean => next === '(' && c !== NUL
  *
  * Where BRACKMATCH closes a bracket depends on the character tested: it reads items until one
  * matches, then skips to the "]" by simpler rules, so "[aA-[:alpha:]@(b)]" has two ends. The scan
- * follows both rules, takes every item as one that may match, and counts every end. Each fact at i
- * depends only on facts to its right, so one pass from right to left costs a constant per character.
+ * follows both rules, takes every item but an inverted range as one that may match, and counts every
+ * end. Each fact at i depends only on facts to its right, so one pass from right to left costs a
+ * constant per character.
  */
 function extglobOpener(glob: string): string | null {
   const p = Array.from(glob)
@@ -98,7 +99,7 @@ function extglobOpener(glob: string): string | null {
   const outside = new Array<number>(len + 1).fill(NONE) // first opener when matching goes on at i
   const skip = new Array<number>(len + 1).fill(NONE) // end of a bracket whose match was before i
   const inside = new Array<number>(len + 1).fill(NONE) // first opener past any end, the next item being at i
-  const mayUnclose = new Array<boolean>(len + 1).fill(true) // some character finds no end from the item at i
+  const mayUnclose = new Array<boolean>(len + 1).fill(true) // "[" finds no end from the item at i
   const last = new Array<number>(len + 1).fill(NONE) // end when no item from i on matches
   let bracket = NONE // the first "]" after i
   let dot = NONE // the first ".]" after i
@@ -111,8 +112,13 @@ function extglobOpener(glob: string): string | null {
     const close = (type === '.' ? nextDot[i] : (nextBracket[i] as number) - 1) as number
     return close !== NONE && close > i && at(close) === type ? close + 2 : null
   }
-  /** Just past the item at i, or null when the pattern ends first. */
+  // The code points the item just read can match; a class or a [.sym.] counts as any.
+  let low = 0
+  let high = Infinity
+  /** Just past the item at i, or null when the pattern ends first. Sets low and high. */
   const item = (i: number): number | null => {
+    low = 0
+    high = Infinity
     const c = at(i)
     if (c === NUL) return null
     let q = i + 1
@@ -122,13 +128,16 @@ function extglobOpener(glob: string): string | null {
       q = symbol
     }
     if (c === '\\' && at(q++) === NUL) return null
+    if (symbol === null) low = high = cp(at(q - 1))
     if (at(q) === NUL) return null
     if (at(q) !== '-' || at(q + 1) === ']') return q
     q++
     let end = at(q++)
     if (end === '\\') end = at(q++)
     if (end === NUL) return null
-    return (end === '[' && at(q) === '.' ? sub(q) : null) ?? q
+    const endSymbol = end === '[' && at(q) === '.' ? sub(q) : null
+    high = endSymbol === null ? cp(end) : Infinity
+    return endSymbol ?? q
   }
   for (let i = len - 1; i >= 0; i--) {
     nextBracket[i] = bracket
@@ -145,8 +154,9 @@ function extglobOpener(glob: string): string | null {
     if (next !== null) {
       const end = skip[next] as number
       const closed = at(next) === ']'
-      inside[i] = Math.min(outside[end] ?? NONE, closed ? NONE : (inside[next] as number))
-      mayUnclose[i] = end === NONE || (!closed && (mayUnclose[next] as boolean))
+      inside[i] = Math.min(low <= high ? (outside[end] ?? NONE) : NONE, closed ? NONE : (inside[next] as number))
+      // Only for "[" does an unclosed bracket go on, as a literal.
+      mayUnclose[i] = (end === NONE && low <= cp('[') && cp('[') <= high) || (!closed && (mayUnclose[next] as boolean))
       last[i] = closed ? next + 1 : (last[next] as number)
     }
 
