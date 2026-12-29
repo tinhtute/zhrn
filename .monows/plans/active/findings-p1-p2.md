@@ -12,6 +12,10 @@ a: goal 1 yes owner e05234409633e599738ac28c0e34bc85e37dd8be a22764110cce
 p: notice-pin 1 output	grep -q test-notice-pin.sh .github/workflows/skills-ci.yml	grep -q test-notice-pin.sh AGENTS.md	bash scripts/ci/test-notice-pin.sh
 p: proof-timeout 1 unit,integration,model	cd cli && bun test tests/unit/plan/proof-timeout.test.ts	bash scripts/ci/test-guards.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
 p: git-helper 1 output,unit,integration,property,model	! grep -rnE "spawn(Sync)?\(\s*\[?.git." cli/src --include=*.ts | grep -v -e ^cli/src/git/run.ts: -e cat-file	bash scripts/ci/test-behaviour-list.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index
+v: notice-pin 1 APPROVED full independent opus 1d90f88a2aee24ba6440f62764fabd7132a48ecf 2bdd3221204f
+p: notice-pin 2 output,unit,integration	grep -q test-notice-pin.sh .github/workflows/skills-ci.yml	grep -q test-notice-pin.sh AGENTS.md	bash scripts/ci/test-notice-pin.sh
+p: proof-timeout 2 output,unit,integration,model	cd cli && bun test tests/unit/plan/proof-timeout.test.ts	bash scripts/ci/test-guards.sh	bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'	bun cli/src/cli.ts check formal --expect violation --violation-exit 10 -- bun --bun cli/tests/formal/run-flow/flow_broken.fc.ts
+v: notice-pin 2 APPROVED full independent opus 1d90f88a2aee24ba6440f62764fabd7132a48ecf c0432005d28e
 ---
 # Fix the P1 and P2 findings
 
@@ -39,7 +43,7 @@ p: git-helper 1 output,unit,integration,property,model	! grep -rnE "spawn(Sync)?
 - at once: wave 1 notice-pin and proof-timeout in parallel; git-helper after proof-timeout (both edit guard.ts); files: worker → .github/workflows/skills-ci.yml, AGENTS.md; engineer → cli/src/plan/guard.ts, cli/tests/unit/plan/proof-timeout.test.ts; engineer → cli/src/git/run.ts and the 9 caller modules
 - agent time: engineer p50 47.0 min over 6 runs; worker too few runs; longest path proof-timeout → git-helper
 - phase_slug: `notice-pin`
-  status: planned
+  status: checked
   - goal: R2 | depends_on: none
   - surfaces: .github/workflows/skills-ci.yml, AGENTS.md | avoided: scripts/ci/test-notice-pin.sh, NOTICE.md
   - escalate_when: the script fails in CI but passes locally
@@ -68,12 +72,20 @@ p: git-helper 1 output,unit,integration,property,model	! grep -rnE "spawn(Sync)?
   - phase check: `! grep -rnE "spawn(Sync)?\(\s*\[?.git." cli/src --include=*.ts | grep -v -e ^cli/src/git/run.ts: -e cat-file` `bash scripts/ci/test-behaviour-list.sh` `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only run-flow --only 'plan-*'` `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only 'installer-*' --only transaction-plan --only projection-documents` `bun cli/src/cli.ts check formal --expect pass -- bash scripts/ci/test-formal-pilot.sh --only check-risk --only paths-index`
 
 ## Log
+- 2026-12-29T06:50:07Z — notice-pin — start — wire test-notice-pin.sh into validate-skills and AGENTS.md
+- 2026-12-29T06:50:07Z — notice-pin — decision — TRM: low: the script has fixtures and passes locally, but no gate has run it yet
+- 2026-12-29T06:50:07Z — notice-pin — decision — branch: this phase ships on docs/out-of-scope-findings with the findings and plan commits, since the plan file is not on master yet; later phases branch from master after it merges
+- 2026-12-29T06:50:10Z — notice-pin — decision — baseline: 1d90f88a2aee24ba6440f62764fabd7132a48ecf bash scripts/ci/test-notice-pin.sh rc=0
+- 2026-12-29T06:50:45Z — notice-pin/T1 — done — check: grep -q test-notice-pin.sh .github/workflows/skills-ci.yml rc=0, grep -q test-notice-pin.sh AGENTS.md rc=0, bash scripts/ci/test-notice-pin.sh rc=0, bash scripts/ci/test-lint-tools.sh rc=0 (actionlint clean); changed: skills-ci.yml (validate-skills step + push paths for the script and NOTICE.md), AGENTS.md gate line; source: HEAD 1d90f88a + diff sha256 f94182381237; no behaviour change, so no red test; stop_if: not matched
+- 2026-12-29T06:52:28Z — notice-pin — decision — gate: APPROVED by independent verifier (claude-opus-5-5); F1 minor: push path filter omits some adapted files the script checks; PRs are unfiltered so every PR runs it; left as is
+- 2026-12-29T07:09:44Z — notice-pin — decision — amend: the guard requires classes output,unit,integration on a high-risk phase; notice-pin now declares them (the script runs its fixtures and the real NOTICE) and proof-timeout adds output; same proof commands; notice-pin needs a new verdict
+- 2026-12-29T07:11:16Z — notice-pin — decision — re-gate after class amend: APPROVED by independent verifier (claude-opus-5-5), diff sha256 f94182381237 unchanged; F2 minor: the workflow grep also matches the push-path line, so it does not prove the step itself; kept since it is the Goal's acceptance command; actionlint via test-lint-tools.sh ran clean
 
 ## Validation
 
 ## Current State and Next Action
 - active_phase: none
-- lifecycle_status: planned
+- lifecycle_status: in-progress
 - blockers: none
 - open_items: none
-- exact_next_action: work full phase notice-pin
+- exact_next_action: work full phase proof-timeout
