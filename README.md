@@ -59,7 +59,7 @@ moves to `.zhrn/` on the first update.
 3. The router stays `/poteto`, but other skills, playbooks and one agent have
    new names. The old names are gone, but the word "autopilot" still works.
    Coming from 0.50.0 to 0.50.2? Those releases gave the router another name:
-   see the top of [`CHANGELOG.md`](CHANGELOG.md) for the skill to remove.
+   see 0.51.0 in [`CHANGELOG.md`](CHANGELOG.md) for the skill to remove.
    `npx skills add` leaves the old skills in place: remove them yourself, or run
    `bash scripts/reinstall-all.sh` from a clone on `master` with `trash` installed.
 
@@ -112,7 +112,7 @@ Diagram sources: [`workflow.tldraw`](site/assets/workflow.tldraw),
 
 ## Versions
 
-Current release: v0.50.2. Since v0.15 there is no SQLite or task database; pin
+Current release: v0.51.0. Since v0.15 there is no SQLite or task database; pin
 `v0.14.x` for the old binary. CLI contract: [`cli/docs/CONTRACT.md`](cli/docs/CONTRACT.md).
 
 ## Development
