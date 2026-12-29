@@ -132,7 +132,7 @@ describe('globMatches', () => {
 
   test('an extended glob past a bracket that closes early for some character is refused', () => {
     // A range that ends in "[" takes the "[" of "[:digit:]", so the bracket closes at the first "]".
-    for (const glob of ['[+-[:digit:]@(a|b)[x]', '[aA-[:alpha:]@(b)]', 'src/[--[:alpha:]!(z)/[ab]', '[!+-[:digit:]@(a|b)[x]', '[+-[.x.@(]@(a|b)[x]', '[!([X-[:alpha:]', '[@(Z-a-[:digit:]b']) {
+    for (const glob of ['[+-[:digit:]@(a|b)[x]', '[aA-[:alpha:]@(b)]', 'src/[--[:alpha:]!(z)/[ab]', '[!+-[:digit:]@(a|b)[x]', '[+-[.x.@(]@(a|b)[x]', '[!([X-[:alpha:]', '[@(Z-a-[:digit:]b', '[[:punct:]@(a-[:digit:]b']) {
       for (const path of ['', 'a', '1ax']) expect(() => globMatches(glob, path), glob).toThrow('uses the extended glob "')
     }
     for (const n of [1, 100, 1000, 5000]) {

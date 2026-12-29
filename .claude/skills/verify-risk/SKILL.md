@@ -46,7 +46,7 @@ The source of each promise is the text of `zhrn check risk --help` and `skills/s
 | outside docs, each added skip marker and each assertion changed in place is shown; removed assertions are shown when the whole change removes more than it adds; a deleted test file is shown | `check-risk/facts.fc.ts` (`weakerTestsShow`) |
 | every kind of path the help text names (docs, tests, generated files, lockfiles, CI config), every manifest name and every skip spelling it lists is recognised | `check-risk/facts.fc.ts` (`everyNameShows`) |
 | an exempt `package.json` stays exempt only when its version goes up and no other line changes | `check-risk/risk.fc.ts` (`exemptIffUp`) |
-| a glob the matcher refuses, in either list, stops `check risk` with exit 2 and no facts | `check-risk/risk.fc.ts` (`refusedGlobExits2`) |
+| a glob the matcher refuses, in either list, stops `check risk` with exit 2 and no facts | `check-risk/risk.fc.ts` (`refusedGlobExits2`); behind a glob that already matches: `cli/tests/unit/check/risk.test.ts` |
 | an equivalence class, an unknown class name and a range that ends in a named symbol are refused, never read as "not listed" | `paths-index/index.fc.ts` (`refusesLibc`) |
 | an escaped path matches only itself; `dir/*` and `dir/**` cover exactly the paths under `dir/`, at any depth | `paths-index/index.fc.ts` (`escapedOnlySelf`, `dirStar`) |
 | the three path lists hold exactly the items `AGENTS.md` writes at column 0 | `paths-index/index.fc.ts` (`pathLists`) |

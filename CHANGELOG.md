@@ -4,7 +4,7 @@
 
 ### Fixed
 - `zhrn check risk` refuses an unsupported glob in the Always-review or Review-exempt list on every run. Before, it said nothing when an earlier glob already matched every changed path.
-- A path glob with `@(` or another opener inside a bracket that no path can leave early, such as `[@(a-[:digit:]b`, matches again as bash does. 0.50.0 refused it as an extended glob.
+- A path glob whose `@(` or other opener no path can reach, such as `[@(a-[:digit:]b`, matches again as bash does. 0.50.0 refused it as an extended glob. An opener after a bracket that matches nothing, as in `[b-a]@(x)`, counts as one too: that glob is accepted and matches no path.
 
 ## 0.50.1 — 2026-12-28
 
